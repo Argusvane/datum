@@ -58,10 +58,7 @@ const CHROME: Record<
   // The bar's file actions: a page with a plus, an open folder, an arrow down onto a tray.
   "new-form": `<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/><path d="M12 11v7M8.5 14.5h7"/>`,
   "open-form": `<path d="M3 19V6a1 1 0 0 1 1-1h5l2 2h8a1 1 0 0 1 1 1v3"/><path d="M3 19l3-8h15l-3 8z"/>`,
-  "download-form": `<path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>`,
-  validate: `<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v2H9z"/><path d="m8.5 13 2.5 2.5 4.5-4.5"/>`,
-  print: `<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/>`,
-  pdf: `<path d="M6 2h8l5 5v15H6z"/><path d="M14 2v5h5"/><path d="M9 13h6M9 17h6"/>`
+  "download-form": `<path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>`
 };
 
 /** One drawing per palette kind. */

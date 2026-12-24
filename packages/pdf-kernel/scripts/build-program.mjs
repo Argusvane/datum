@@ -127,7 +127,7 @@ const result = await build({
         // initialization for them at all, and the program answers no ABI. Their re-exports
         // (`export *` in the render barrel) resolve to empty modules here.
         pluginBuild.onResolve(
-          { filter: /[/]web-component[/](?:form-renderer-element|form-host-element|locale-select-element)\.js$/ },
+          { filter: /[/]web-component[/](?:form-renderer-element|locale-select-element)\.js$/ },
           (args) => ({
             path: join(args.resolveDir, args.path.replace(/\.js$/, ".ts")),
             namespace: "datum-program-stub"

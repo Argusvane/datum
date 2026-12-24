@@ -111,6 +111,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `datum-builder.js` about 3.6 KB. Import it from `@argusvane/datum/webauthn` (`datum-webauthn.js`) instead, where it is
   unchanged and synchronous: `import { verifyRegistration } from "@argusvane/datum/webauthn";`. The types `RegistrationVerdict` and
   `VerifyRegistrationOptions` come from there too (`RegistrationVerdict` is still exported by `datum-form.js`).
+- Engine: `<datum-form-host>` is gone, with its form texts (`validateLabel`, `printLabel`, `printAnswers`, `printBlank`,
+  `printFilled`, `pdfLabel`, `downloadPdfLabel`, `pdfLayoutLabel` and `pdfLayoutAutomatic`) and the `validate`,
+  `print` and `pdf` icon names. No published file ever defined the element. A page that wants a Print, Validate or PDF
+  button draws its own beside `<datum-form>` and calls `print()`, `validate()` or `downloadPdf()`.
 
 ### Fixed
 

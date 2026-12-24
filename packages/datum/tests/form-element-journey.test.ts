@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import "../src/form.js";
 import type {
@@ -10,22 +10,14 @@ import type {
 } from "../src/form.js";
 import { presentationForm } from "@argusvane/datum-engine/tests/fixtures/presentation-form";
 import {
-  EagerJourneyEngine,
-  EagerJourneyRenderKit,
-  defaultJourneyRenderKit,
-  defineDatumFormHostElement,
   sourceHash,
-  setDefaultJourneyRenderKit,
   type DatumFormActionDetail,
-  type DatumFormHostElement,
   type FormDefinition,
   type FormPlugin,
   type Journey,
-  type JourneyConfiguration,
-  type JourneyRenderKit
+  type JourneyConfiguration
 } from "@argusvane/datum-engine";
 
-import { createFormRuntime } from "../src/runtime-factory.js";
 import { createDatumBinding } from "../../../engine/form-engine/render/live/renderer.js";
 import { journeyTitleOf, until } from "./helpers.js";
 import {
@@ -1023,73 +1015,6 @@ describe("<datum-form> journeys: debug", () => {
       ]
     });
     expect(diagnose(definition).map((finding) => finding.code)).toContain("page.unknown-component");
-  });
-});
-
-describe("<datum-form-host> journeys", () => {
-  // A page that builds its runtimes itself names the engine that runs a journey, and the kit its
-  // renderer draws pages with, as the builder bundle's and the demo app's entries do:
-  // nothing registers them by being imported, and the host element draws with the page's default kit.
-  let previousKit: JourneyRenderKit;
-  beforeAll(() => {
-    previousKit = defaultJourneyRenderKit();
-    setDefaultJourneyRenderKit(EagerJourneyRenderKit);
-  });
-  afterAll(() => {
-    setDefaultJourneyRenderKit(previousKit);
-  });
-
-  function engineRuntime(definition: FormDefinition) {
-    return createFormRuntime(definition, { journeyEngine: EagerJourneyEngine });
-  }
-
-  it("the journey's Submit reaches the host page as a submit, like a submit button's, naming the journey", async () => {
-    defineDatumFormHostElement();
-    const host = document.createElement("datum-form-host") as DatumFormHostElement;
-    document.body.append(host);
-    const runtime = engineRuntime(eligibility());
-    host.runtime = runtime;
-    const actions = listen<DatumFormActionDetail>(document.body, "datum-form-action");
-    runtime.setValue("adult", "yes");
-    runtime.setValue("resident", "yes");
-    runtime.setValue("province", "ON");
-    runtime.setValue("email", "ada@example.com");
-    await runtime.nextPage();
-    await runtime.nextPage();
-    const renderer = host.shadowRoot!.querySelector("datum-form-renderer")!;
-    await until(() => journeySubmit(renderer.shadowRoot!));
-    journeySubmit(renderer.shadowRoot!)!.click();
-    await until(() => actions.length === 1);
-    expect(actions[0]).toEqual({
-      componentId: "root",
-      action: "submit",
-      journey: { journeyId: "apply", pageId: "contact" }
-    });
-  });
-
-  it("takes the host's journey choice, and keeps it for every runtime handed over after it", async () => {
-    defineDatumFormHostElement();
-    const host = document.createElement("datum-form-host") as DatumFormHostElement;
-    host.setAttribute("journey", "form");
-    document.body.append(host);
-    const first = engineRuntime(eligibility());
-    expect(first.journeyView()?.journeyId).toBe("apply");
-    host.runtime = first;
-    expect(first.journeyView()).toBeUndefined();
-
-    host.journey = "short";
-    expect(first.journeyView()?.journeyId).toBe("short");
-    const second = engineRuntime(eligibility());
-    host.runtime = second;
-    expect(second.journeyView()?.journeyId).toBe("short");
-
-    // An unknown id warns once, however many runtimes follow.
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    host.journey = "renew";
-    host.runtime = engineRuntime(eligibility());
-    host.runtime = engineRuntime(eligibility());
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(host.runtime.journeyView?.()?.journeyId).toBe("apply");
   });
 });
 

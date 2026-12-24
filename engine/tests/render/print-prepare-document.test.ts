@@ -14,17 +14,11 @@ import {
   type DatumFormRendererElement,
   type DatumPrintDetail
 } from "../../form-engine/render/web-component/form-renderer-element.js";
-import {
-  DATUM_FORM_HOST_TAG,
-  defineDatumFormHostElement,
-  type DatumFormHostElement
-} from "../../form-engine/render/web-component/form-host-element.js";
 
 /**
  * The print's two halves on `<datum-form-renderer>`: `preparePrintDocument` builds what `print()`
  * would present and touches nothing of the live form; `print()` presents it. `printRenditions`
- * reads what the form offers, and `<datum-form-host>`'s Print button follows it: a plain button
- * for one rendition, a menu of the offered ones for more.
+ * reads what the form offers.
  */
 
 afterEach(() => {
@@ -196,154 +190,5 @@ describe("printRenditions", () => {
     // A copy: changing it changes nothing.
     element.printRenditions.offered.push("filled");
     expect(element.printRenditions.offered).toEqual(["answers", "blank"]);
-  });
-});
-
-describe("<datum-form-host>'s Print button", () => {
-  function host(print?: Record<string, unknown>): {
-    host: DatumFormHostElement;
-    renderer: DatumFormRendererElement;
-    root: ShadowRoot;
-    printed: Array<Parameters<DatumFormRendererElement["print"]>[0]>;
-  } {
-    defineDatumFormHostElement();
-    const element = document.createElement(DATUM_FORM_HOST_TAG) as DatumFormHostElement;
-    element.runtime = runtimeOf(definition(print));
-    document.body.append(element);
-    const root = element.shadowRoot!;
-    const renderer = root.querySelector("datum-form-renderer") as DatumFormRendererElement;
-    const printed: Array<Parameters<DatumFormRendererElement["print"]>[0]> = [];
-    vi.spyOn(renderer, "print").mockImplementation(async (options) => {
-      printed.push(options);
-    });
-    return { host: element, renderer, root, printed };
-  }
-  const key = (target: Element, name: string): KeyboardEvent => {
-    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, composed: true, cancelable: true });
-    target.dispatchEvent(event);
-    return event;
-  };
-
-  it("stays a plain button that prints at once when the form offers one rendition", () => {
-    const { root, printed } = host();
-    const button = root.querySelector<HTMLButtonElement>("[data-print]")!;
-    expect(button.hasAttribute("aria-haspopup")).toBe(false);
-    expect(button.hasAttribute("aria-expanded")).toBe(false);
-    expect(root.querySelectorAll("[data-print-rendition]")).toHaveLength(0);
-    button.click();
-    expect(printed).toEqual([undefined]);
-    expect(root.querySelector<HTMLElement>("[data-print-menu]")!.hidden).toBe(true);
-  });
-
-  it("opens a menu of the offered renditions, in the form's order, and prints the one chosen", () => {
-    const { root, printed } = host({ renditions: ["blank", "answers"] });
-    const button = root.querySelector<HTMLButtonElement>("[data-print]")!;
-    const menu = root.querySelector<HTMLElement>("[data-print-menu]")!;
-    expect(button.getAttribute("aria-haspopup")).toBe("menu");
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(button.getAttribute("aria-controls")).toBe(menu.id);
-    expect(menu.getAttribute("role")).toBe("menu");
-    expect(menu.getAttribute("part")).toBe("print-menu");
-    const options = [...menu.querySelectorAll<HTMLButtonElement>("[data-print-rendition]")];
-    expect(
-      options.map((option) => [
-        option.dataset.printRendition,
-        option.textContent,
-        option.getAttribute("role"),
-        option.getAttribute("part")
-      ])
-    ).toEqual([
-      ["blank", "Blank form", "menuitem", "print-option"],
-      ["answers", "Answers", "menuitem", "print-option"]
-    ]);
-    button.click();
-    expect(printed).toEqual([]);
-    expect(menu.hidden).toBe(false);
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    expect(root.activeElement).toBe(options[0]);
-    options[1]!.click();
-    expect(printed).toEqual([{ rendition: "answers" }]);
-    expect(menu.hidden).toBe(true);
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    expect(root.activeElement).toBe(button);
-  });
-
-  it("works from the keyboard: arrows open and move, Home and End jump, Escape closes onto the button, Tab leaves", () => {
-    const { root, printed } = host({ renditions: ["answers", "blank", "filled"] });
-    const button = root.querySelector<HTMLButtonElement>("[data-print]")!;
-    const menu = root.querySelector<HTMLElement>("[data-print-menu]")!;
-    const options = [...menu.querySelectorAll<HTMLButtonElement>("[data-print-rendition]")];
-    expect(options.map((option) => option.tabIndex)).toEqual([-1, -1, -1]);
-    button.focus();
-    expect(key(button, "ArrowDown").defaultPrevented).toBe(true);
-    expect(menu.hidden).toBe(false);
-    expect(root.activeElement).toBe(options[0]);
-    key(options[0]!, "ArrowDown");
-    expect(root.activeElement).toBe(options[1]);
-    key(options[1]!, "End");
-    expect(root.activeElement).toBe(options[2]);
-    key(options[2]!, "ArrowDown");
-    expect(root.activeElement).toBe(options[0]);
-    key(options[0]!, "ArrowUp");
-    expect(root.activeElement).toBe(options[2]);
-    key(options[2]!, "Home");
-    expect(root.activeElement).toBe(options[0]);
-    key(options[0]!, "Escape");
-    expect(menu.hidden).toBe(true);
-    expect(root.activeElement).toBe(button);
-    key(button, "ArrowUp");
-    expect(root.activeElement).toBe(options[2]);
-    // Enter on a menu item is its click.
-    options[2]!.click();
-    expect(printed).toEqual([{ rendition: "filled" }]);
-    key(button, "ArrowDown");
-    key(options[0]!, "Tab");
-    expect(menu.hidden).toBe(true);
-  });
-
-  it("closes when the person presses outside it, and follows a new runtime's renditions", () => {
-    const { host: element, root } = host({ renditions: ["answers", "blank"] });
-    const button = root.querySelector<HTMLButtonElement>("[data-print]")!;
-    const menu = root.querySelector<HTMLElement>("[data-print-menu]")!;
-    button.click();
-    expect(menu.hidden).toBe(false);
-    document.body.dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
-    expect(menu.hidden).toBe(true);
-
-    element.runtime = runtimeOf(definition());
-    expect(button.hasAttribute("aria-haspopup")).toBe(false);
-    expect(menu.children).toHaveLength(0);
-    element.runtime = runtimeOf(definition({ renditions: ["filled", "blank"] }));
-    expect(
-      [...menu.querySelectorAll<HTMLElement>("[data-print-rendition]")].map((option) => option.dataset.printRendition)
-    ).toEqual(["filled", "blank"]);
-  });
-
-  it("words the menu through the form texts, in the form's locale", () => {
-    defineDatumFormHostElement();
-    const element = document.createElement(DATUM_FORM_HOST_TAG) as DatumFormHostElement;
-    element.texts = {
-      printLabel: { default: "Print", locales: { fr: "Imprimer" } },
-      printAnswers: { default: "Answers", locales: { fr: "Réponses" } },
-      printBlank: { default: "Blank form", locales: { fr: "Formulaire vierge" } }
-    };
-    const runtime = runtimeOf(definition({ renditions: ["answers", "blank"] }));
-    element.runtime = runtime;
-    document.body.append(element);
-    const root = element.shadowRoot!;
-    runtime.setLocale("fr");
-    expect(root.querySelector("[data-print-menu]")!.getAttribute("aria-label")).toBe("Imprimer");
-    expect([...root.querySelectorAll("[data-print-rendition]")].map((option) => option.textContent)).toEqual([
-      "Réponses",
-      "Formulaire vierge"
-    ]);
-  });
-
-  it("is hidden, menu and all, when print is left out of the features", () => {
-    const { host: element, root } = host({ renditions: ["answers", "blank"] });
-    element.features = "minimal";
-    expect(root.querySelector<HTMLButtonElement>("[data-print]")!.hidden).toBe(true);
-    expect(root.querySelector<HTMLElement>("[data-print-wrap]")!.hidden).toBe(true);
-    expect(root.querySelectorAll("[data-print-rendition]")).toHaveLength(0);
   });
 });

@@ -13,20 +13,13 @@ import {
   DATUM_FORM_RENDERER_TAG,
   type DatumFormRendererElement
 } from "../../form-engine/render/web-component/form-renderer-element.js";
-import {
-  defineDatumFormHostElement,
-  DATUM_FORM_HOST_TAG,
-  type DatumFormHostElement
-} from "../../form-engine/render/web-component/form-host-element.js";
 import { extendBinding } from "../../form-engine/render/live/contract.js";
-import { registerBinding } from "../../form-engine/render/live/binding-registry.js";
 import { createDatumBinding } from "../../form-engine/render/live/datum/options.js";
 
 /*
- * The seam between <datum-form-renderer> (and <datum-form-host>) and the live renderer, where it
+ * The seam between <datum-form-renderer> and the live renderer, where it
  * must give: an agent's refused submit and the person's focus, the host's
- * `headingLevel` through the outline, a remount and the answer being typed, and the host toolbar's
- * words from a binding registered late. Asserted on focus, accessible roles and heading levels,
+ * `headingLevel` through the outline, and a remount and the answer being typed. Asserted on focus, accessible roles and heading levels,
  * the DOM contract and the runtime's events.
  */
 
@@ -189,7 +182,7 @@ describe("a remount and the answer being typed", () => {
     typeInto(name, "Half");
     await element.painted();
 
-    // A host writes the same list again (as <datum-form-host> does on every set): nothing remounts.
+    // A host writes the same list again (as <datum-form> does on every set): nothing remounts.
     element.setAttribute("features", "all");
     element.features = "all";
     await element.painted();
@@ -206,54 +199,5 @@ describe("a remount and the answer being typed", () => {
     expect(commits).toHaveLength(1);
     expect(runtime.state().values["name"]).toBe("Half");
     expect(input(root, "name").value).toBe("Half");
-  });
-});
-
-describe("the host toolbar and a binding registered late", () => {
-  it("takes the binding's words once a binding is registered under the id it names", async () => {
-    defineDatumFormHostElement();
-    const host = document.createElement(DATUM_FORM_HOST_TAG) as DatumFormHostElement;
-    const runtime = runtimeFor(
-      definitionOf(fields(), {
-        localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }] }
-      })
-    );
-    runtime.setLocale("fr");
-    host.runtime = runtime;
-    host.binding = "seam-late-pack";
-    document.body.append(host);
-    const label = () => host.shadowRoot!.querySelector('[part="validate-label"]')!.textContent;
-    expect(label()).toBe("Validate");
-    registerBinding(
-      extendBinding(createDatumBinding(), {
-        id: "seam-late-pack",
-        label: "Late",
-        texts: { fr: { validateLabel: "Valider (tard)" } }
-      })
-    );
-    await wait(0);
-    expect(label()).toBe("Valider (tard)");
-
-    // Off the page it hears the registry no more; back on, it does again.
-    host.remove();
-    await wait(0);
-    registerBinding(
-      extendBinding(createDatumBinding(), {
-        id: "seam-late-pack",
-        label: "Late",
-        texts: { fr: { validateLabel: "Valider (encore)" } }
-      })
-    );
-    expect(label()).toBe("Valider (tard)");
-    document.body.append(host);
-    registerBinding(
-      extendBinding(createDatumBinding(), {
-        id: "seam-late-pack",
-        label: "Late",
-        texts: { fr: { validateLabel: "Valider (de retour)" } }
-      })
-    );
-    await wait(0);
-    expect(label()).toBe("Valider (de retour)");
   });
 });

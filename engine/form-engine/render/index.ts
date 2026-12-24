@@ -76,7 +76,6 @@ export {
   type RootStyleOptions
 } from "./web-component/root-styles.js";
 export * from "./web-component/form-renderer-element.js";
-export * from "./web-component/form-host-element.js";
 export * from "./pdf/pdf-document.js";
 export * from "./pdf/pdf-theme.js";
 export * from "./pdf/pdf-values.js";

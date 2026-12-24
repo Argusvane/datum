@@ -112,7 +112,7 @@ const dataSources = defineDataSources({
   products: new LookupProvider()
 });
 
-host.dataSources = dataSources;      // <datum-form-host>, forwarded to <datum-form-renderer>
+form.dataSources = dataSources;      // <datum-form>, forwarded to <datum-form-renderer>
 builder.dataSources = dataSources;   // <datum-builder>: the canvas previews them, the picker lists them
 ```
 

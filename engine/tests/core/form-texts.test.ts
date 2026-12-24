@@ -104,14 +104,8 @@ describe("form texts (the form's own wording)", () => {
     expect(en.plural("fileAnnounced", 2, { count: 2, names: "a, b" })).toBe("You have selected 2 files: a, b");
   });
 
-  it("carries the host toolbar's, the loading line's and the locale select's wording", () => {
+  it("carries the loading line's and the locale select's wording", () => {
     for (const [key, value] of [
-      ["validateLabel", "Validate"],
-      ["printLabel", "Print"],
-      ["pdfLabel", "PDF"],
-      ["downloadPdfLabel", "Download PDF"],
-      ["pdfLayoutLabel", "PDF layout"],
-      ["pdfLayoutAutomatic", "Automatic (by the answers)"],
       ["loading", "Loading form…"],
       ["localeLabel", "Form locale"]
     ] as const) {

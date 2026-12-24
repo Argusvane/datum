@@ -4,7 +4,7 @@ import { escapeHtml } from "../core/escape-html.js";
 
 /**
  * Pluggable icons for the engine's chrome. The builder shell, the canvas toolbar,
- * the component palette, the drag grips and the form host's action row draw every glyph by
+ * the component palette and the drag grips draw every glyph by
  * name through an {@link IconSet}; which set is a host's choice — the Font Awesome package the
  * `datum-icons-fontawesome.js` bundle registers, the host's own SVGs, a sprite,
  * an icon font — and the engine itself ships only {@link BUILTIN_ICONS}, a small fallback with

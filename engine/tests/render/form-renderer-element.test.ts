@@ -565,6 +565,26 @@ describe("<datum-form-renderer> containers", () => {
     await until(() => shown(root).includes("one"));
     expect(root.activeElement).toBeNull();
   });
+
+  it("keeps the step it shows when moved within one task, and draws again when put back after leaving the page", async () => {
+    const { element, root } = await mount(runtimeFor(definitionOf([steps()])));
+    element.revealComponent("second");
+    await until(() => shown(root).includes("two"));
+    const live = element.live;
+    const other = document.createElement("div");
+    document.body.append(other);
+    other.append(element);
+    await wait();
+    await element.painted();
+    expect(element.live).toBe(live);
+    expect(shown(root)).toEqual(["two"]);
+
+    element.remove();
+    await wait();
+    document.body.append(element);
+    await element.painted();
+    expect(shown(root)).toHaveLength(1);
+  });
 });
 
 describe("<datum-form-renderer> journeys and the language switch", () => {

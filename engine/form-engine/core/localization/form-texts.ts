@@ -49,18 +49,6 @@ export interface FormTextCatalog {
   "summaryHeading.one"?: LocalizedText | undefined;
   "summaryHeading.other"?: LocalizedText | undefined;
   loading?: LocalizedText | undefined;
-  validateLabel?: LocalizedText | undefined;
-  printLabel?: LocalizedText | undefined;
-  /**
-   * The host toolbar's Print menu, when the form offers more than one rendition: what prints the
-   * person's answers, a blank paper form to fill in by hand, and the paper form with the answers
-   * written in.
-   */
-  printAnswers?: LocalizedText | undefined;
-  printBlank?: LocalizedText | undefined;
-  printFilled?: LocalizedText | undefined;
-  pdfLabel?: LocalizedText | undefined;
-  downloadPdfLabel?: LocalizedText | undefined;
   /** The alert a form's own PDF button shows when the PDF module could not be loaded (the form still works when the PDF code is absent). */
   pdfUnavailable?: LocalizedText | undefined;
   /** The alert a form shows in place of the form when its definition could not be loaded from `src` (or the one the page gave was refused). */
@@ -69,9 +57,6 @@ export interface FormTextCatalog {
   journeysUnavailable?: LocalizedText | undefined;
   /** The Retry button on that alert. */
   retry?: LocalizedText | undefined;
-  pdfLayoutLabel?: LocalizedText | undefined;
-  /** The PDF layout picker's first choice once a layout has a `when`: no layout is named, and the answers choose. */
-  pdfLayoutAutomatic?: LocalizedText | undefined;
   localeLabel?: LocalizedText | undefined;
   /** One entry of the error summary; `{{label}}` the field's, `{{message}}` the error's. */
   summaryEntry?: LocalizedText | undefined;
@@ -252,19 +237,10 @@ export type EngineFormTextKey =
   | "summaryHeading.one"
   | "summaryHeading.other"
   | "loading"
-  | "validateLabel"
-  | "printLabel"
-  | "printAnswers"
-  | "printBlank"
-  | "printFilled"
-  | "pdfLabel"
-  | "downloadPdfLabel"
   | "pdfUnavailable"
   | "definitionUnavailable"
   | "journeysUnavailable"
   | "retry"
-  | "pdfLayoutLabel"
-  | "pdfLayoutAutomatic"
   | "localeLabel"
   | "summaryEntry"
   | "fileRemove"
@@ -377,25 +353,15 @@ export const DEFAULT_FORM_TEXTS: Readonly<Record<EngineFormTextKey, string>> = {
   errorPrefix: "",
   "summaryHeading.one": "{{count}} error",
   "summaryHeading.other": "{{count}} errors",
-  // The form host's toolbar (names for the buttons and the layout picker) and the placeholder
-  // shown before the first paint; the locale select's title when the host gives no label.
+  // The placeholder shown before the first paint.
   loading: "Loading form…",
-  validateLabel: "Validate",
-  printLabel: "Print",
-  // The Print menu's choices, when the form offers more than one rendition.
-  printAnswers: "Answers",
-  printBlank: "Blank form",
-  printFilled: "Filled-in form",
-  pdfLabel: "PDF",
-  downloadPdfLabel: "Download PDF",
   pdfUnavailable:
     "The PDF could not be created because part of the form did not load. Check the connection and try again.",
   definitionUnavailable: "This form could not be loaded.",
   journeysUnavailable:
     "This form could not be loaded because part of it did not arrive. Check the connection and try again.",
   retry: "Try again",
-  pdfLayoutLabel: "PDF layout",
-  pdfLayoutAutomatic: "Automatic (by the answers)",
+  // The locale select's title when the host gives no label.
   localeLabel: "Form locale",
   summaryEntry: "{{label}}: {{message}}",
   fileRemove: "Remove",

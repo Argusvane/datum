@@ -247,8 +247,8 @@ open. Word the default note with the `printOnlyIf` text key. The form root's `pr
 which versions a form offers (`renditions`, `defaultRendition`), the heading, the `scale`, a
 `header` and a `footer` with a `start` and an `end` line of text with `{{placeholders}}`
 (the renderer's names carry a `$`: `{{$title}}`, `{{$date}}`, `{{$page}}`, `{{$pages}}`,
-`{{$receipt.<path>}}`, `{{$host.<path>}}`; a bare name is a field's value path), and `journeyPageBreaks`. When a form offers more than one version, the form host's
-Print button is a menu of them; `print({ rendition, page, locale })` picks one, and
+`{{$receipt.<path>}}`, `{{$host.<path>}}`; a bare name is a field's value path), and `journeyPageBreaks`. `printRenditions` lists the versions a form offers;
+`print({ rendition, page, locale })` picks one, and
 `preparePrintDocument(options)` builds the document without printing it. The builder's Print
 workspace (`features` token `print`) edits all of it beside a preview; `<datum-builder>.printTheme`
 is the theme that preview draws with.
@@ -261,7 +261,7 @@ binding's stylesheets and fonts but never its scripts. See [Print support](../pr
 ## Icons
 
 Bring your own icons (ADR 0048). The builder's chrome — palette, the canvas's row, drag grips,
-the strip's buttons — and `<datum-form-host>`'s Validate / Print / PDF buttons draw every
+the strip's buttons — draws every
 glyph by name through an icon set. `datum-builder.js` carries no icon library and draws with the
 engine's own glyphs; `datum-icons-fontawesome.js`, loaded before it, registers Font Awesome as
 the default (ADR 0095). To draw with something else, register a set before the elements

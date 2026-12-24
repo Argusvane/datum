@@ -246,3 +246,12 @@ they read and not in how they are drawn.
 - Hosts translate the `printOnlyIf` text key. `print.*` is configuration the server-side
   programs ignore.
 - The full account is in [`docs/print-support.md`](../print-support.md).
+
+## Amendment: there is no form host element
+
+Decision 6 gave the Print button to `<datum-form-host>`, a toolbar around the renderer with Validate, Print and PDF
+buttons. No published bundle ever defined that element, so it is removed, with the form texts and the `validate`,
+`print` and `pdf` glyphs only it drew. The page draws its own controls and calls `validate()`, `print()` and
+`downloadPdf()` on `<datum-form>` or `<datum-form-renderer>`; `printRenditions` and `pdfLayouts()` give it the choices
+to offer. The other ADRs that name `<datum-form-host>` (0034, 0037, 0038, 0043, 0044, 0048, 0062, 0066, 0068, 0112,
+0158, 0174) describe it as it was; what each decides for `<datum-form>` and the renderer stands.

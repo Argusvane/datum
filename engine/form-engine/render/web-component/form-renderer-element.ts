@@ -1640,8 +1640,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
 
   /**
    * Runs validation and moves focus to the first error, the same as submitting the inner form.
-   * Public so a wrapper that draws its own Validate control (see `<datum-form-host>`) drives
-   * validation *through* the renderer and keeps that focus behaviour, rather than calling
+   * Public so a wrapper that draws its own Validate control drives validation *through*
+   * the renderer and keeps that focus behaviour, rather than calling
    * `runtime.validate()` behind its back. `focus: false` shows the errors without moving focus
    * (or scrolling): a page validating a form it is only showing, as a review page does at load.
    */

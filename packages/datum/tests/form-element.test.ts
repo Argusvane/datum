@@ -74,8 +74,7 @@ describe("<datum-form>", () => {
     const form = await paintedForm(element);
     expect(control(form, "fullName")).toBeTruthy();
     expect(control(form, "country")).toBeTruthy();
-    // No host toolbar: neither <datum-form-host> nor its Validate/Print buttons are in play.
-    expect(element.shadowRoot!.querySelector("datum-form-host")).toBeNull();
+    // No toolbar around the form.
     expect(element.shadowRoot!.querySelector("[data-validate], [data-print]")).toBeNull();
     expect(element.runtime).toBeTruthy();
   });

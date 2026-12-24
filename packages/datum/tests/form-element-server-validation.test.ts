@@ -406,7 +406,7 @@ describe("<datum-form> serverValidator", () => {
     await element.nextPage();
     const root = await onPage(element, "How to reach you");
     const runtime = element.runtime!;
-    // What `<datum-form-host>` pages do: the runtime's submit, with no lock set on the renderer.
+    // What a page that submits by itself does: the runtime's submit, with no lock set on the renderer.
     const submitted = runtime.submit(EMBED_SUBMISSION_MODE, versionContextFor(definition()));
     await until(() => root.querySelector("[data-journey-continue]")?.getAttribute("aria-disabled") === "true");
     expect(element.submitting).toBe(false);

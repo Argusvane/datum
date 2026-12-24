@@ -16,14 +16,9 @@ import {
   parseFormFeatures,
   type DatumFormRendererElement
 } from "../../form-engine/render/web-component/form-renderer-element.js";
-import {
-  defineDatumFormHostElement,
-  DATUM_FORM_HOST_TAG,
-  type DatumFormHostElement
-} from "../../form-engine/render/web-component/form-host-element.js";
 
 /*
- * `features` on <datum-form-renderer> and <datum-form-host>: the same list, parsed by
+ * `features` on <datum-form-renderer>: the list, parsed by
  * the same module, with the same meaning it has on <datum-form>. Absent is today's behaviour;
  * present is only the listed capabilities, and a capability left out is ignored with one console
  * warning, its methods reject, and its code is never loaded. The PDF pipeline is counted through
@@ -444,74 +439,5 @@ describe("<datum-form-renderer features>: translations", () => {
     expect(switcher(left.root)).toBeUndefined();
     expect(ignored(warn)).toHaveLength(1);
     expect(ignored(warn)[0]).toContain("language switcher");
-  });
-});
-
-describe("<datum-form-host features>", () => {
-  it("ignores the journey choice with one warning when journeys is left out, and honours it when listed", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    defineDatumFormHostElement();
-    const host = document.createElement(DATUM_FORM_HOST_TAG) as DatumFormHostElement;
-    host.setAttribute("features", "minimal");
-    host.journey = "flow";
-    const runtime = runtimeFor(plainForm());
-    const start = vi.spyOn(runtime, "startJourney");
-    host.runtime = runtime;
-    document.body.append(host);
-    host.journey = "flow";
-    expect(start).not.toHaveBeenCalled();
-    expect(ignored(warn)).toEqual([
-      '[datum-form-host] Ignoring the journey setting: the features list does not include "journeys".'
-    ]);
-
-    // Listed, the choice is read again (this form has no such journey, which the host says as it always did).
-    host.features = "journeys";
-    expect(warn.mock.calls.some((call) => String(call[0]).includes('The form has no journey "flow"'))).toBe(true);
-  });
-
-  it("forwards the list, draws no Print button without print and no PDF button without pdf", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    defineDatumFormHostElement();
-    const host = document.createElement(DATUM_FORM_HOST_TAG) as DatumFormHostElement;
-    host.pdfProvider = {} as never;
-    host.runtime = runtimeFor(plainForm());
-    host.setAttribute("features", "minimal");
-    document.body.append(host);
-    const root = host.shadowRoot!;
-    expect(root.querySelector("datum-form-renderer")?.getAttribute("features")).toBe("minimal");
-    expect(root.querySelector<HTMLElement>("[data-print]")?.hidden).toBe(true);
-    expect(root.querySelector<HTMLElement>("[data-pdf]")?.hidden).toBe(true);
-
-    host.features = "print pdf";
-    expect(root.querySelector<HTMLElement>("[data-print]")?.hidden).toBe(false);
-    expect(root.querySelector<HTMLElement>("[data-pdf]")?.hidden).toBe(false);
-
-    host.removeAttribute("features");
-    expect(root.querySelector("datum-form-renderer")?.hasAttribute("features")).toBe(false);
-    expect(root.querySelector<HTMLElement>("[data-print]")?.hidden).toBe(false);
-  });
-
-  it("treats an empty features attribute as the minimal list, not as absent", () => {
-    defineDatumFormHostElement();
-    const host = document.createElement(DATUM_FORM_HOST_TAG) as DatumFormHostElement;
-    host.setAttribute("features", "");
-    document.body.append(host);
-    expect(host.shadowRoot!.querySelector("datum-form-renderer")?.getAttribute("features")).toBe("");
-    expect(host.shadowRoot!.querySelector<HTMLElement>("[data-print]")?.hidden).toBe(true);
-  });
-
-  it("draws a journey runtime's form on one page with one warning when journeys is left out", async () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    defineDatumFormHostElement();
-    const host = document.createElement(DATUM_FORM_HOST_TAG) as DatumFormHostElement;
-    host.setAttribute("features", "minimal");
-    host.runtime = runtimeFor(journeyForm());
-    document.body.append(host);
-    const inner = host.shadowRoot!.querySelector("datum-form-renderer") as DatumFormRendererElement;
-    await painted(inner.shadowRoot!);
-
-    expect(heading(inner.shadowRoot!)).toBeUndefined();
-    expect(inner.shadowRoot!.textContent).toContain("Second answer");
-    expect(ignored(warn)).toHaveLength(1);
   });
 });

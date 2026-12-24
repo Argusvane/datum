@@ -1,7 +1,7 @@
 /**
  * Which optional capabilities a form element has. The `features` attribute (and the
- * `features` property) of `<datum-form>`, `<datum-form-renderer>` and `<datum-form-host>` is a
- * list of the ones that exist on this page:
+ * `features` property) of `<datum-form>` and `<datum-form-renderer>` is a list of the ones that
+ * exist on this page:
  *
  * - absent: today's behaviour exactly, every capability there for the attributes and properties
  *   that configure it;

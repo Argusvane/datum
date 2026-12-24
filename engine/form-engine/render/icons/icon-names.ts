@@ -3,8 +3,8 @@
  * host supplying its own icons knows what each one is for without seeing the
  * drawing it replaces.
  *
- * Two kinds of name. A chrome name (`undo`, `validate`, `drag-handle`) is one control in the
- * builder shell, the canvas toolbar or the form host's action row. A palette name
+ * Two kinds of name. A chrome name (`undo`, `form-panel`, `drag-handle`) is one control in the
+ * builder shell or the canvas toolbar. A palette name
  * (`field-date`, `container-grid`, `content-heading`) is the glyph the component palette shows
  * for a kind of component; the builder keeps the table from component *types* to these names
  * (`text` and `gcds-text` both land on `field-text`, `tel` on `field-phone`), so a set never
@@ -56,13 +56,6 @@ export const DATUM_ICON_NAMES = [
   "open-form",
   /** The bar's Download button, which saves the form's definition as a JSON file. */
   "download-form",
-  // --- chrome: the form host's action row ---
-  /** The Validate button. */
-  "validate",
-  /** The Print button. */
-  "print",
-  /** The Download PDF button. */
-  "pdf",
   // --- palette: fields ---
   "field-text",
   "field-textarea",

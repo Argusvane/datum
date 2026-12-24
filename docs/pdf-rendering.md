@@ -156,7 +156,7 @@ Which theme a document renders under, from the most specific:
 1. the render call — `renderFormPdf(runtime, deps, { themeId })`, `renderPdf({ themeId })`
 2. the layout — `PdfGeneratedLayout.theme`, the PDF side's **PDF theme** property on the document
    (a select of the host's registered themes, or a free id when the host lists none)
-3. the host's default — `deps.theme`, `<datum-form-host>.pdfTheme`, `<datum-form pdf-theme>`
+3. the host's default — `deps.theme`, `<datum-form-renderer>.pdfTheme`, `<datum-form pdf-theme>`
 4. the PDF theme the form's binding suggests — `LiveBinding.pdfTheme`, an id the host's registry
    holds or a theme object. A suggestion, never a derivation: nothing about the binding's look is
    turned into paper. The GC Design System binding suggests `gcds`; the Datum binding suggests
@@ -166,7 +166,7 @@ Which theme a document renders under, from the most specific:
 5. the engine default, `datum-pdf`
 
 A theme of another target is refused at every rung (`theme.notPdf`), and nothing is derived from a
-form look. An id is looked up through `deps.themes` (`<datum-form-host>.pdfThemes`): the host's
+form look. An id is looked up through `deps.themes` (`<datum-form-renderer>.pdfThemes`): the host's
 registry, or a `(id) => theme` function; `datum-pdf` and `datum-plain` answer without one. An id
 nothing supplies is a `theme.notFound` warning and the next rung answers — a layout authored
 against one host's registry still prints on another. The result's `themeId` says which theme
@@ -377,11 +377,9 @@ function, `selectPdfLayout`, and reports how it chose as `layoutChoice`:
 | `derived` | one derived from the form tree: the form declares no usable layout |
 
 An explicit choice always wins over the conditions: a host's `layoutId`, a layout picked in
-`<datum-form-host>`'s picker, an operator's layout in a submissions server's PDF settings (`PdfSettings.layoutId`), a
+a page's own list, an operator's layout in a submissions server's PDF settings (`PdfSettings.layoutId`), a
 sample's `LAYOUT_ID`. What names nothing follows them: `<datum-form>`'s `pdf` button,
-`renderPdf()` and `downloadPdf()` without options, `<datum-form-host>`'s picker on *Automatic
-(by the answers)* — its first entry whenever a layout has a `when` — and the submissions server
-when no layout is set. `renderFormPdf`'s result, the `datum-pdf` event's detail and a stored
+`renderPdf()` and `downloadPdf()` without options, and the submissions server when no layout is set. `renderFormPdf`'s result, the `datum-pdf` event's detail and a stored
 PDF (`StoredPdf.layoutChoice`) all say which layout printed and why, as does the submissions
 renderer's `SubmissionPdfRenderResult.layoutChoice`; the providers pass the reply's fields on
 from `document`, and the file name follows the layout.
@@ -1322,9 +1320,9 @@ kernel's algorithm id, PIN and touch policies (`passphrase` / `never` for a file
 `slot` takes 9c, or the one usable certificate when there is no 9c (an agent run for a file), and
 refuses with `no_certificate` when several would do.
 `pdfSigner` / `pdfSignature` (settings over the layout's `signature` block, and a timestamper) are
-properties on `<datum-form>`, `datum-form-host` and the renderer element, never attributes: a key
-does not belong in markup. Set, every PDF that names no `signature` of its own is signed (the
-toolbar button and a button's `pdf` action included) and is refused rather than delivered
+properties on `<datum-form>` and the renderer element, never attributes: a key
+does not belong in markup. Set, every PDF that names no `signature` of its own is signed (a
+button's `pdf` action included) and is refused rather than delivered
 unsigned when the provider cannot complete a signature; the `datum-pdf` detail carries what was
 signed. `datum-form.js` exports the agent client, so a page with the bundle alone can use it.
 
@@ -1607,14 +1605,12 @@ const french = await renderPdf(runtime, { layoutId: "record", locale: "fr" });
 Every label, option caption, layout text, the document's `/Lang` and its text direction follow
 the locale asked for, through the same translation catalog the HTML form uses. A locale the form
 does not declare is refused, as `FormRuntime.setLocale` refuses it; a form that declares none
-renders in whatever is asked. `<datum-form-renderer>.renderPdf()` / `downloadPdf()`,
-`<datum-form-host>.downloadPdf()` and `<datum-form>.renderPdf()` take the same options.
+renders in whatever is asked. `<datum-form-renderer>.renderPdf()` / `downloadPdf()`
+and `<datum-form>.renderPdf()` take the same options.
 
-`<datum-form-host>` takes `pdfProvider`, `pdfFonts`, `pdfTemplates`, `pdfImages`, `pdfTheme`
-(the default theme) and `pdfThemes` (where a theme named by id is looked up — see *Themes*)
-and shows a PDF button (with a layout picker when there are several; the picker is filled when
-the runtime or the provider is set, and `refreshPdfLayouts()` re-reads it for a host whose
-layouts change while the form runs, such as a designer beside it). `<datum-form-renderer>`
+`<datum-form-renderer>` takes `pdfProvider`, `pdfFonts`, `pdfTemplates`, `pdfImages`, `pdfTheme`
+(the default theme) and `pdfThemes` (where a theme named by id is looked up — see *Themes*).
+`pdfLayouts()` lists the form's layouts, for a page that offers a choice. It
 has `renderPdf()` / `downloadPdf()`; the latter dispatches a cancelable `datum-pdf` event with
 the bytes before saving. A `button` component with `action: "pdf"` asks the host for the same.
 
