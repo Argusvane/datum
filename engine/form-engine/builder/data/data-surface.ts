@@ -85,9 +85,6 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
   private readonly importer = new DataModelImporter({
     controller: () => this.ctrl,
     words: () => this.words,
-    canBuild: () => true,
-    // Behind a modal dialog the canvas cannot follow a selection: the rows only list.
-    selectsRows: () => false,
     scope: () => this.importDialog(),
     paint: () => this.paintImport(),
     announce: (text) => {

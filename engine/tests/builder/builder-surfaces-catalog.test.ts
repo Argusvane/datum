@@ -49,16 +49,14 @@ describe("builder surfaces read their words from the catalog", () => {
   });
 
   it("draws a model row's required mark in the host's words", () => {
-    expect(dataModelRowHtml(numberNode(), 0, false, undefined)).toContain(">required</span>");
-    expect(dataModelRowHtml(numberNode(), 0, false, undefined, frWords())).toContain(">obligatoire</span>");
+    expect(dataModelRowHtml(numberNode(), 0)).toContain(">required</span>");
+    expect(dataModelRowHtml(numberNode(), 0, frWords())).toContain(">obligatoire</span>");
   });
 
   it("draws the Import tab's open button in the host's words", () => {
     const importer = new DataModelImporter({
       controller: () => undefined,
       words: () => frWords(),
-      canBuild: () => true,
-      selectsRows: () => false,
       scope: () => undefined,
       paint: () => undefined,
       announce: () => undefined,

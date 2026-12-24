@@ -80,8 +80,6 @@ function importerRun(
     }, options);
   const importer = new DataModelImporter({
     controller: () => target,
-    canBuild: () => true,
-    selectsRows: () => false,
     scope: () => undefined,
     paint: () => undefined,
     announce: () => undefined,

@@ -152,8 +152,6 @@ function importerRun(target: BuilderController, value: unknown, action: "add" | 
     }, options);
   const importer = new DataModelImporter({
     controller: () => target,
-    canBuild: () => true,
-    selectsRows: () => false,
     scope: () => undefined,
     paint: () => undefined,
     announce: () => undefined,
