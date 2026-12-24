@@ -80,6 +80,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   source that reads that answer.
 - Browser assistants: `set_properties`, `add_components` and `replace_form` refuse to write an option filter
   (`rules.filter`) and say why. `null` removes one.
+- FastAPI, Spring Boot and the Python and Java sandboxes: the server no longer reads the whole program again for each
+  check or PDF. A check of a small form takes about a third of the time it took. A PDF is ready about a quarter of a
+  second sooner, which is about a tenth of a PDF with fonts. The host compiles its own copy of each program once at start
+  and keeps the result in memory. Each run still gets a fresh sandbox, with the same limits and answers. Health and the
+  status say how the runs load each program, as `sandboxProgram` and `pdfProgram`: `compiled`, or `text` with the reason,
+  as for a runtime of your own that cannot compile. A stand-in runtime that answers runs itself, in a test for example,
+  now sees one extra run per program at start and must answer it with nothing: `ProgramCompiler.isCompile(run)` (Java) and
+  `datum_sandbox.protocol.is_compile(run)` (Python) tell which run it is.
 
 ### Removed
 
@@ -356,10 +364,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   paused and brought back failed to start, and so did a test suite whose tests go back to a cached context. A sandbox
   that was closed says so when it is started. A run cancelled by a stop holds its slot until it ends, and counts as
   stuck when it does not.
-- Python sandbox: a sandbox used in a process forked after its start (`gunicorn --preload`, Celery's default pool) is
-  refused with `SandboxForkedError`, 503 `server.unavailable`, and `status()` is down; the message says to start one in
-  each worker. On Linux a run there had no time limit; on macOS the worker crashed. A new sandbox in such a worker is
-  refused too, where its start never ended.
 - PIV signing agent, macOS: the signing dialog shows accented letters, dashes and quotation marks as
   written. Every character outside plain ASCII was garbled, including the quotation marks around the page's words.
 - PIV signing agent: a passphrase-protected key, or a key file replaced since the agent started, that does not belong to
@@ -399,6 +403,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   when" `validWhen`.
 - Docs: the formula pages no longer say that a `filter` rule limits the options of a choice field, and the list of what
   **New rule** offers in Logic is right.
+- Python sandbox: a sandbox used in a process forked after its start (`gunicorn --preload`, Celery's default pool) is
+  refused with `SandboxForkedError`, 503 `server.unavailable`, and `status()` is down; the message says to start one in
+  each worker. On Linux a run there had no time limit; on macOS the worker crashed. A new sandbox in such a worker is
+  refused too, where its start never ended. Its `stats()`, `slot_limit()`, `pdf_kernel` and `pdf_runnable` answer there as
+  a sandbox that is down does, where they could wait for ever or say that a PDF can be made.
 
 ### Security
 
