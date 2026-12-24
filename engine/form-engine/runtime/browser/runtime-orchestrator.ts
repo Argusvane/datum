@@ -4,7 +4,7 @@ import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import type { ComponentTree } from "../../core/tree/component-tree.js";
 import type { FormState, FormValues } from "../../core/state/form-state.js";
 import type { EffectiveNodeState, SemanticNodeState } from "../../core/state/effective-state.js";
-import type { JourneyPlacement, JourneyTrace } from "../../core/journey/journey-types.js";
+import type { JourneyTrace } from "../../core/journey/journey-types.js";
 import type { PresentationIndex } from "../../core/journey/presentation.js";
 // A running presentation's worked-out values and overlay are the journey engine's.
 import { defaultJourneyEngine, type JourneyEngine, type PresentationOverlay } from "./journey-engine.js";
@@ -406,7 +406,6 @@ export class RuntimeOrchestrator {
     return defined;
   };
   private lastTrace: JourneyTrace | undefined;
-  private lastPlacements: Record<string, JourneyPlacement> | undefined;
   private lastConverged = true;
   /**
    * The overlay of the last recompute: the state of each node the running
@@ -731,7 +730,6 @@ export class RuntimeOrchestrator {
     this.views = views;
     this.effectiveValueView = fold.submittable;
     this.lastTrace = fold.trace;
-    this.lastPlacements = fold.placements;
     this.lastConverged = fold.converged;
     this.overlay = overlay;
     this.overlayOrder = overlay !== undefined && presentation !== undefined ? presentation.order : [];
@@ -1396,11 +1394,6 @@ export class RuntimeOrchestrator {
     return kernelOwn(this.effectiveValueView, key) !== undefined;
   }
 
-  /** The submittable view keyed by component id, as the rules read it: each section's entries as one list under its id. */
-  public effectiveValuesById(): FormValues {
-    return valuesByComponentId(this.effectiveValueView, this.componentIdsByPath, this.foldCollectionOwners);
-  }
-
   /**
    * The component whose answer is stored at a value path — the first in document order,
    * should a hand-written definition give two one place. `undefined` for a path no component
@@ -1551,11 +1544,6 @@ export class RuntimeOrchestrator {
   /** The active journey's path from the last recompute; `undefined` without a journey. */
   public lastJourneyTrace(): JourneyTrace | undefined {
     return this.lastTrace;
-  }
-
-  /** Where each component stood against that path; `undefined` without a journey. */
-  public lastJourneyPlacements(): Readonly<Record<string, JourneyPlacement>> | undefined {
-    return this.lastPlacements;
   }
 
   /**

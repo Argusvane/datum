@@ -751,11 +751,6 @@ export class FormRuntime {
     return this.problems;
   }
 
-  /** The policy the definition's formulas were judged by (`FormRuntimeDependencies.formulaErrors`, else the form's, else `"fail"`). */
-  public formulaErrorPolicy(): FormulaErrorPolicy {
-    return this.formulaPolicy;
-  }
-
   /** The host-supplied translation catalog (`deps.translationCatalog`), if any. */
   public translationCatalog(): TranslationCatalog | undefined {
     return this.translationCatalogValue;
@@ -897,11 +892,6 @@ export class FormRuntime {
 
   public errors() {
     return this.errorStore.listAll();
-  }
-
-  /** Per-container `{ own, descendants }` error counts from the last validation. */
-  public containerErrorCounts() {
-    return this.errorStore.aggregateByContainer();
   }
 
   /** Error summary (count + component ids) for a wizard step / tab subtree. */

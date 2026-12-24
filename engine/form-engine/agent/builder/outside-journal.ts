@@ -231,8 +231,6 @@ export interface OutsideJournal {
    * to the ceiling; an `init` change marks its entries `history-gone`.
    */
   followLayout(layoutId: string, controller: BuilderController): void;
-  /** The layout's designer went (removed, rebuilt): its entries can no longer be reversed. */
-  layoutGone(layoutId: string): void;
   /** The newest save barrier among `entries`, if any. */
   barrier(entries: readonly OutsideEntry[]): SaveEntry | undefined;
   /** Empties the journal and drops every layout follower (a reseed, unregister). */
@@ -867,10 +865,6 @@ export function createOutsideJournal(host: BuilderToolHost, memory: BuilderMemor
         offChange();
       };
       memory.layoutFollowers.set(layoutId, follower);
-    },
-
-    layoutGone(layoutId) {
-      markLayoutGone(layoutId);
     },
 
     barrier(entries) {

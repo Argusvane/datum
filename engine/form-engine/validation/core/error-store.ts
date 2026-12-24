@@ -1,11 +1,5 @@
 import type { FormError } from "../../core/errors/form-error.js";
 import type { ComponentTree } from "../../core/tree/component-tree.js";
-import { resolveErrorNavigationTarget } from "../../core/errors/error-navigation.js";
-
-export interface ContainerErrorCount {
-  own: number;
-  descendants: number;
-}
 
 export interface StepErrorSummary {
   errorCount: number;
@@ -27,7 +21,7 @@ export class ErrorStore {
   private errors: FormError[] = [];
   private tree: ComponentTree | undefined;
 
-  /** Attaches a component tree so subtree / container aggregation can resolve ancestry. */
+  /** Attaches a component tree so a subtree's errors and the form's order can be worked out. */
   public setTree(tree: ComponentTree): void {
     this.tree = tree;
   }
@@ -137,16 +131,6 @@ export class ErrorStore {
     };
   }
 
-  /**
-   * Replaces the errors on `componentIds` with `errors`, keeping every other error — what a
-   * journey page's Continue does: the page's own errors are found again, and the
-   * ones earlier pages left stand. `errors` are appended whatever they name.
-   */
-  public replaceWithin(componentIds: Iterable<string>, errors: FormError[]): void {
-    const within = new Set(componentIds);
-    this.replaceWhere((error) => error.componentId !== undefined && within.has(error.componentId), errors);
-  }
-
   /** Drops every error `predicate` picks out. */
   public removeWhere(predicate: (error: FormError) => boolean): void {
     this.errors = this.errors.filter((error) => !predicate(error));
@@ -178,46 +162,6 @@ export class ErrorStore {
       ids.add(descendant.id);
     }
     return this.errors.filter((error) => error.componentId !== undefined && ids.has(error.componentId));
-  }
-
-  public aggregateByComponent(): Map<string, number> {
-    const aggregate = new Map<string, number>();
-    for (const error of this.errors) {
-      if (!error.componentId) {
-        continue;
-      }
-      aggregate.set(error.componentId, (aggregate.get(error.componentId) ?? 0) + 1);
-    }
-    return aggregate;
-  }
-
-  /**
-   * For every component that owns errors or contains descendants that do, the count of
-   * errors directly on it (`own`) and within its subtree (`descendants`). Requires
-   * {@link setTree}; without a tree only `own` counts are produced.
-   */
-  public aggregateByContainer(): Map<string, ContainerErrorCount> {
-    const aggregate = new Map<string, ContainerErrorCount>();
-    const bump = (id: string, key: keyof ContainerErrorCount): void => {
-      const entry = aggregate.get(id) ?? { own: 0, descendants: 0 };
-      entry[key] += 1;
-      aggregate.set(id, entry);
-    };
-
-    for (const error of this.errors) {
-      if (!error.componentId) {
-        continue;
-      }
-      bump(error.componentId, "own");
-      if (this.tree) {
-        const target = resolveErrorNavigationTarget(error, this.tree);
-        for (const ancestorId of target.ancestorIds) {
-          bump(ancestorId, "descendants");
-        }
-      }
-    }
-
-    return aggregate;
   }
 
   /** Error summary for a wizard step / tab subtree. */

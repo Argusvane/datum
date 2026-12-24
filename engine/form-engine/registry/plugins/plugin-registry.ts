@@ -1,4 +1,4 @@
-import type { FormPlugin, PluginDependency, PluginContext } from "../../core/schema/contracts.js";
+import type { FormPlugin, PluginDependency } from "../../core/schema/contracts.js";
 import { compareVersions } from "../versioning.js";
 import { satisfies } from "../version-range.js";
 
@@ -43,12 +43,6 @@ export class PluginRegistry {
       throw new Error(`No plugin registered for id: ${id}`);
     }
     return latest;
-  }
-
-  public initializeAll(context: PluginContext): void {
-    for (const plugin of this.listLatest()) {
-      plugin.initialize?.(context);
-    }
   }
 
   public listLatest(): FormPlugin[] {

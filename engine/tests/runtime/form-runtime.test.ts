@@ -1712,7 +1712,7 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
     }
   });
 
-  it("evaluates a string rule through its compiled tree, refuses a rule written as a tree, and defaults the policy to fail", () => {
+  it("evaluates a string rule through its compiled tree, and refuses a rule written as a tree", () => {
     const tree: Expression = {
       kind: "binary",
       operator: "eq",
@@ -1722,7 +1722,6 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
     const asText = build(
       definition({ name: undefined, greeting: { visibleWhen: 'name = "Ada"', value: 'concat("Hi ", name)' } })
     );
-    expect(asText.formulaErrorPolicy()).toBe("fail");
     expect(asText.formulaProblems()).toEqual([]);
     expect(asText.effectiveState("greeting")?.visible).toBe(false);
     asText.setValue("name", "Ada");
@@ -1897,7 +1896,6 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
       expect(runtime.formulaProblems()).toEqual([
         expect.objectContaining({ where: "rules:a:visibleWhen", code: "expectedValue", text: "a = " })
       ]);
-      expect(runtime.formulaErrorPolicy()).toBe("warn");
       expect(published).toEqual([{ problems: runtime.formulaProblems() }]);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(warn.mock.calls[0]?.[0]).toMatch(/^\[FormRuntime\] Form "f1" definition: rules:a:visibleWhen: /);
@@ -1936,11 +1934,9 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
 
       // The form's own setting, and the host's word over it.
       expect(() => build(definition({ a: { visibleWhen: "a = " } }, { formulaErrors: "fail" }))).toThrow(FormulaError);
-      expect(
-        build(definition({ a: { visibleWhen: "a = " } }, { formulaErrors: "fail" }), {
-          formulaErrors: "warn"
-        }).formulaErrorPolicy()
-      ).toBe("warn");
+      expect(() =>
+        build(definition({ a: { visibleWhen: "a = " } }, { formulaErrors: "fail" }), { formulaErrors: "warn" })
+      ).not.toThrow();
     } finally {
       warn.mockRestore();
     }
@@ -2088,14 +2084,12 @@ describe("form runtime: formulas, the policy, the day and the run scopes", () =>
       const result = await runtime.submit("normal", envelope);
       expect(result.accepted).toBe(false);
       expect(result.errors.some((error) => error.code === "formula.invalid")).toBe(true);
-      expect(runtime.formulaErrorPolicy()).toBe("fail");
     });
 
     it("refuses under the default policy too (the default is fail)", async () => {
       const runtime = build(rules(), { formulaFunctions: throwing() });
       const errors = await runtime.validate();
       expect(errors.some((error) => error.code === "formula.invalid")).toBe(true);
-      expect(runtime.formulaErrorPolicy()).toBe("fail");
     });
 
     it("says nothing under the explicit warn opt-in, and the rule reads nothing as before", async () => {

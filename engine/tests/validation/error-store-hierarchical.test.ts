@@ -68,18 +68,6 @@ describe("ErrorStore hierarchical aggregation", () => {
     expect(store.forSubtree("step2")).toHaveLength(1);
   });
 
-  it("rolls counts up to containers via ancestor resolution", () => {
-    const store = new ErrorStore();
-    store.setTree(tree());
-    store.setAll([err("street"), err("postalCode")]);
-
-    const byContainer = store.aggregateByContainer();
-    expect(byContainer.get("street")).toEqual({ own: 1, descendants: 0 });
-    expect(byContainer.get("addressTab")).toEqual({ own: 0, descendants: 2 });
-    expect(byContainer.get("step1")).toEqual({ own: 0, descendants: 2 });
-    expect(byContainer.get("root")).toEqual({ own: 0, descendants: 2 });
-  });
-
   it("summarizes errors per wizard step", () => {
     const store = new ErrorStore();
     store.setTree(tree());

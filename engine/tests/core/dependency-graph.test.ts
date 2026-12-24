@@ -6,7 +6,7 @@ import { DependencyGraph } from "../../form-engine/core/rules/dependencies/depen
 const path = (p: string): Expression => ({ kind: "path", path: p });
 
 describe("DependencyGraph", () => {
-  it("maps changed form paths to dependent components (direct + transitive)", () => {
+  it("knows the form paths each component's rules read", () => {
     const graph = new DependencyGraph();
     // total = price * qty   (calculation)
     graph.registerRule(
@@ -22,9 +22,9 @@ describe("DependencyGraph", () => {
       right: { kind: "literal", value: 100 }
     });
 
-    expect(graph.affectedBy(["price"]).sort()).toEqual(["shipping", "total"]);
-    expect(graph.affectedBy(["qty"]).sort()).toEqual(["shipping", "total"]);
-    expect(graph.affectedBy(["unrelated"])).toEqual([]);
+    expect(graph.dependenciesOf("total")).toEqual(["price", "qty"]);
+    expect(graph.dependenciesOf("shipping")).toEqual(["total"]);
+    expect(graph.dependenciesOf("price")).toEqual([]);
   });
 
   it("ignores contextual (row/ancestor/component/host) scopes", () => {
@@ -35,7 +35,6 @@ describe("DependencyGraph", () => {
       left: path("row.status"),
       right: path("ancestor.section.mode")
     });
-    expect(graph.affectedBy(["status"])).toEqual([]);
     expect(graph.dependenciesOf("field")).toEqual([]);
   });
 
@@ -51,8 +50,7 @@ describe("DependencyGraph", () => {
       true
     );
 
-    expect(graph.affectedBy(["standardFee"])).toEqual(["fee"]);
-    expect(graph.affectedBy(["member"])).toEqual(["fee"]);
+    expect(graph.dependenciesOf("fee").sort()).toEqual(["member", "standardFee"]);
   });
 
   it("detects calculation cycles", () => {

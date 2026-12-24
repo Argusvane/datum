@@ -334,7 +334,6 @@ describe("RuntimeOrchestrator: the form pipeline never sees a presentation's own
     expect(harness.values().first_month).toBe(0);
     expect(harness.values()["@apply.m1"]).toBe(12000);
     expect(harness.orchestrator.effectiveValues()).toEqual({ annual_income: 12000, first_month: 0 });
-    expect(harness.orchestrator.effectiveValuesById()).toEqual({ annual_income: 12000, first_month: 0 });
   });
 });
 

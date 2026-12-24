@@ -127,6 +127,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Engine: the renderer's `errorPresentation` option, which no element could set. The definition's
   `accessibility.focusFirstError` says whether the first error takes focus, and `error-summary` on `<datum-form>` where
   the summary goes.
+- Engine: `FormRuntime.containerErrorCounts()` and `formulaErrorPolicy()`, `PluginRegistry.initializeAll()`, and the
+  accessibility options `announceErrors`, `focusFirstError` and `keyboardMode`, which nothing read. The PDF document
+  model's table cells lose `colSpan`, which no layout wrote.
 
 ### Fixed
 
