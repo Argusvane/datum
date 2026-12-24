@@ -338,8 +338,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   let decorAttributes: string[] = [];
   /** The first draw stays hidden until its fields are ready (or the budget runs out). */
   let settlingFirst = true;
-  /** Shown above the form when part of it did not get ready in time. */
-  let partlyShown = false;
+  /** The first draw's fields that did not get ready in time and are not ready yet: while there are any, a line above the form says so. */
+  const late = new Set<Instance>();
   const stops: Array<() => void> = [];
 
   const trace = (hook: TraceEntry["hook"], id?: string): void => {
@@ -819,15 +819,25 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
 
   function release(key: string, instance: Instance): void {
     instances.delete(key);
+    late.delete(instance);
+    disconnect(key, instance);
+  }
+
+  /** Runs what a field's guard, `connect` and features asked to have run when it leaves. */
+  function disconnect(key: string, instance: Instance): void {
     if (instance.connected) {
       trace("disconnect", key);
+      instance.connected = false;
     }
     for (const cleanup of instance.cleanups.splice(0).reverse()) {
       call("disconnect", key, cleanup);
     }
   }
 
-  /** The `ready` of each new field (its adapter's, else the binding's), budgeted; then `after` once more and `connect`. */
+  /**
+   * The `ready` of each new field (its adapter's, else the binding's), budgeted; then `after` once more and
+   * `connect`. A field that gets ready past its budget has both again, on what it has drawn by then.
+   */
   function settle(added: readonly DrawnField[], first: boolean): Promise<void> {
     if (!mounted) {
       return Promise.resolve();
@@ -856,16 +866,14 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
           timer = setTimeout(() => done("late"), budgetMs);
         }
       });
-      return Promise.race([
-        ready.then(
-          () => "ready" as const,
-          (thrown: unknown) => {
-            error({ hook: "ready", id: field.key, message: messageOf(thrown) });
-            return "failed" as const;
-          }
-        ),
-        budget
-      ]).then((outcome) => {
+      const answered = ready.then(
+        () => "ready" as const,
+        (thrown: unknown) => {
+          error({ hook: "ready", id: field.key, message: messageOf(thrown) });
+          return "failed" as const;
+        }
+      );
+      return Promise.race([answered, budget]).then((outcome) => {
         clearTimeout(timer);
         if (!mounted || instances.get(field.key) !== instance) {
           return;
@@ -873,8 +881,13 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
         if (outcome === "late") {
           error({ hook: "ready", id: field.key, message: `not ready within ${budgetMs} ms; shown as it is` });
           if (first) {
-            partlyShown = true;
+            late.add(instance);
           }
+          void answered.then((answer) => {
+            if (answer === "ready" && mounted && instances.get(field.key) === instance) {
+              finish(field.key, instance);
+            }
+          });
         }
         connect(field.key, instance);
       });
@@ -886,11 +899,29 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       if (first && settlingFirst) {
         settlingFirst = false;
         formElement()?.removeAttribute("data-settling");
-        if (partlyShown) {
+        if (late.size > 0) {
           // The alert that part of the form did not get ready, drawn with the form shown.
           redraw();
         }
       }
+    });
+  }
+
+  /** Connects a late field again now that its component has drawn itself, and takes away the line that says part of the form is missing once none is. */
+  function finish(key: string, instance: Instance): void {
+    disconnect(key, instance);
+    instance.cleanups.push(readOnlyGuardOf(key, instance.wrapper));
+    connect(key, instance);
+    if (late.delete(instance) && late.size === 0 && !settlingFirst) {
+      redraw();
+    }
+  }
+
+  /** Read-only choice controls take focus but no change (guards.ts), whatever the binding draws. */
+  function readOnlyGuardOf(key: string, wrapper: HTMLElement): () => void {
+    return installReadOnlyGuard(wrapper, () => {
+      const current = fieldsByKey.get(key)?.state;
+      return mounted && current !== undefined && current.readOnly && !current.disabled;
     });
   }
 
@@ -1709,7 +1740,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
    */
   function regionOf(region: FormRegion, d: DrawContext): View {
     const views: Array<{ key: string; view: View }> = [];
-    if (region === "alerts" && partlyShown) {
+    if (region === "alerts" && late.size > 0) {
       views.push({
         key: "\u0000renderer:partly-shown",
         view: html`<p class="datum-live-alert" role="alert">${d.words("formPartlyShown")}</p>`
@@ -2034,16 +2065,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
         instance = undefined;
       }
       if (!instance) {
-        const key = field.key;
-        // Read-only choice controls take focus but no change (guards.ts), whatever the binding draws.
-        const guard = installReadOnlyGuard(wrapper, () => {
-          const current = fieldsByKey.get(key)?.state;
-          return mounted && current !== undefined && current.readOnly && !current.disabled;
-        });
         instance = {
           adapterId: field.adapter ? adapterIdOf(field.adapter) : 0,
           wrapper,
-          cleanups: [guard],
+          cleanups: [readOnlyGuardOf(field.key, wrapper)],
           connected: false,
           readOnlyMarked: false
         };

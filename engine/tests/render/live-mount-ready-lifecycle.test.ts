@@ -202,6 +202,101 @@ describe("the ready budget", () => {
   }
 });
 
+describe("a field that is ready after its budget", () => {
+  /** A text adapter whose fields are ready when told to be, saying what runs for each. */
+  function lateAdapter() {
+    const log: string[] = [];
+    const arrive = new Map<string, () => void>();
+    const adapter: FieldAdapter<TextFieldState> = {
+      ...textAdapter(lit),
+      after: (wrapper, state) => {
+        // What a component draws only once it has loaded.
+        wrapper.dataset["shown"] = arrive.has(state.key) ? "bare" : state.value;
+        log.push(`after ${state.key}`);
+      },
+      ready: (wrapper) =>
+        new Promise<void>((done) => {
+          const key = wrapper.dataset["componentId"] ?? "";
+          arrive.set(key, () => {
+            arrive.delete(key);
+            done();
+          });
+        }),
+      connect: (_wrapper, state) => {
+        log.push(`connect ${state.key}`);
+        return () => log.push(`disconnect ${state.key}`);
+      }
+    };
+    return { log, arrive, adapter };
+  }
+  const ALERT = ".datum-live-alert";
+
+  it("is finished once it is, its first cleanup run, and the line above the form goes with the last one", async () => {
+    quiet();
+    const { log, arrive, adapter } = lateAdapter();
+    const runtime = runtimeOf(definitionOf([text("a"), text("b")]));
+    runtime.setValue("a", "one");
+    const { root, form, errors } = mount({
+      runtime,
+      binding: bindingOf(lit, adapter as never),
+      readyBudgetMs: 20
+    });
+    await form.ready;
+    expect(errors.map((error) => error.id)).toEqual(["a", "b"]);
+    expect(root.querySelector(ALERT)).not.toBeNull();
+    const wrapper = root.querySelector<HTMLElement>('.datum-live-field[data-component-id="a"]');
+    expect(wrapper?.dataset["shown"]).toBe("bare");
+    log.length = 0;
+    arrive.get("a")?.();
+    await pause(5);
+    expect(log).toEqual(["disconnect a", "after a", "connect a"]);
+    expect(wrapper?.dataset["shown"]).toBe("one");
+    expect(root.querySelector(ALERT)).not.toBeNull();
+    arrive.get("b")?.();
+    await pause(5);
+    expect(root.querySelector(ALERT)).toBeNull();
+    expect(errors).toHaveLength(2);
+    log.length = 0;
+    form.unmount();
+    expect(log.sort()).toEqual(["disconnect a", "disconnect b"]);
+  });
+
+  it("still refuses a change while it is read-only", async () => {
+    quiet();
+    const { arrive, adapter } = lateAdapter();
+    const { root, form } = mount({
+      runtime: runtimeOf(definitionOf([text("a", { readOnly: true })])),
+      binding: bindingOf(lit, {
+        ...adapter,
+        template: () => lit.html`<input type="checkbox" />`
+      } as never),
+      readyBudgetMs: 20
+    });
+    await form.ready;
+    arrive.get("a")?.();
+    await pause(5);
+    const box = root.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    box?.click();
+    expect(box?.checked).toBe(false);
+  });
+
+  it("is left alone when it has gone meanwhile", async () => {
+    quiet();
+    const { log, arrive, adapter } = lateAdapter();
+    const { form } = mount({
+      runtime: runtimeOf(definitionOf([text("a")])),
+      binding: bindingOf(lit, adapter as never),
+      readyBudgetMs: 20
+    });
+    await form.ready;
+    form.unmount();
+    log.length = 0;
+    arrive.get("a")?.();
+    await pause(5);
+    expect(log).toEqual([]);
+  });
+});
+
 describe("describedBy with a hint made by folding", () => {
   it("names the folded hint before the drawn tooltip", async () => {
     quiet();
