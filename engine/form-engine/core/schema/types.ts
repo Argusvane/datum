@@ -174,7 +174,6 @@ export interface SlotDefinition {
   max?: number;
   allowedTypes?: string[];
   allowReorder?: boolean;
-  allowNested?: boolean;
   /**
    * What the builder's canvas says in the slot while it is empty, in place of its "Drop
    * components here." — what goes there, for a slot that takes only some types (a journey's

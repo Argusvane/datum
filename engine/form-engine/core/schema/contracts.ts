@@ -128,7 +128,6 @@ export interface PropertyEditorField {
    * equals }` (the inspector reads the draft). Any other shape leaves the field always drawn.
    */
   visibleWhen?: unknown;
-  disabledWhen?: unknown;
   /**
    * What a `value-map` field translates: a row per value to translate, the values each may be
    * translated to, and the map that pairs row i with target i (the "Match by order" button
@@ -650,14 +649,6 @@ export interface DataSourceProvider {
    * provider whose list excludes the runtime's own environment.
    */
   environments?: Array<DataSourceContext["environment"]>;
-  /**
-   * Declared, advisory privilege footprint. Not enforced by the engine; surfaced for
-   * host policy / certification review (e.g. a `client` provider that needs `network`).
-   */
-  privileges?: {
-    network?: boolean;
-    storage?: boolean;
-  };
   load(request: DataSourceRequest, context: DataSourceContext): Promise<DataSourceResult>;
 }
 

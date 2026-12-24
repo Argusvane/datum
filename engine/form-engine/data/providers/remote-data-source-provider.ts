@@ -25,14 +25,11 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 export interface RemoteDataSourceProviderOptions {
   environments?: NonNullable<DataSourceProvider["environments"]>;
-  privileges?: NonNullable<DataSourceProvider["privileges"]>;
 }
 
 export class RemoteDataSourceProvider implements DataSourceProvider {
   /** Defaults to both environments; a network-backed provider is typically pinned to `["server"]`. */
   public readonly environments?: NonNullable<DataSourceProvider["environments"]>;
-  /** Network-backed by construction. */
-  public readonly privileges: NonNullable<DataSourceProvider["privileges"]>;
 
   constructor(
     public readonly id: string,
@@ -45,7 +42,6 @@ export class RemoteDataSourceProvider implements DataSourceProvider {
     if (options.environments) {
       this.environments = options.environments;
     }
-    this.privileges = options.privileges ?? { network: true };
   }
 
   public async load(request: DataSourceRequest, context: DataSourceContext): Promise<DataSourceResult> {

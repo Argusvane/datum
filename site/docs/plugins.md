@@ -174,7 +174,7 @@ plugins.register({
 ```
 
 - A plugin's sources resolve behind the page's own, on the form and in the builder's picker.
-- A provider may name `environments` and an advisory `privileges: { network, storage }`.
+- A provider may name the `environments` it runs in, `["client"]` or `["server"]`.
 
 More on options and sources: [Data model and data sources](/data).
 

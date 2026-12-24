@@ -225,7 +225,6 @@ type DataSourceProvider = Extract<DataSourceInputs[string], { load: unknown }>;
 class LookupProvider implements DataSourceProvider {
   readonly id = "lookup";
   readonly environments: Array<"client" | "server"> = ["client"];   // omit to allow both
-  readonly privileges = { network: true };          // advisory, for host policy review
 
   readonly load: DataSourceProvider["load"] = async (request, context) => {
     const rows = await lookup(request.sourceId, request.query, context.locale);
@@ -241,7 +240,6 @@ exports them only through `DataSourceInputs`.
 |---|---|
 | `id` | What a definition's `providerId` names. |
 | `environments` | Where it may run: `["client"]`, `["server"]`, or both (omitted). A runtime refuses a provider that excludes its own. |
-| `privileges` | Declared, not enforced: a `client` provider that needs `network` says so, for review. |
 | `load` | Returns `{ items: [{ value, label, meta? }] }`. `meta` is carried but not rendered. |
 
 Two are in the engine, internal to this repository:
