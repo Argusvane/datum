@@ -1,6 +1,5 @@
 /**
- * Delivery after acceptance: the submission handlers the host's registry and the installed
- * plugins provide, run in order over the accepted envelope. A handler that throws is isolated:
+ * Delivery after acceptance: the submission handlers the installed plugins provide, run in order over the accepted envelope. A handler that throws is isolated:
  * SUBMISSION_HANDLER_FAILED reports it and the submission stays accepted.
  */
 import type { CanonicalSubmission } from "../../../core/submission/canonical-submission.js";

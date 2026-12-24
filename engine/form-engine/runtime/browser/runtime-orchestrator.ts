@@ -113,14 +113,6 @@ function browserRule(
     : undefined;
 }
 
-/**
- * Produces the per-node {@link SemanticNodeState} the orchestrator feeds into
- * `computeEffectiveNodeState` (through the fold, `core/state/submittable-fold.ts`).
- */
-export interface SemanticStateResolver {
-  resolve(node: ComponentNode, context: SemanticResolutionContext): SemanticNodeState;
-}
-
 function ruleContext(node: ComponentNode, context: SemanticResolutionContext): RuleEvaluationContext {
   // In one entry of a section: that entry's answers under `row.`, its place, and the node's own
   // answer there — the kernel's `kernelRuleContext` with the same row.
@@ -145,12 +137,13 @@ function ruleContext(node: ComponentNode, context: SemanticResolutionContext): R
 }
 
 /**
- * Default resolver: evaluates `node.rules` (`visibleWhen` / `enabledWhen` / `readonlyWhen`)
+ * Produces the per-node {@link SemanticNodeState} the orchestrator feeds into
+ * `computeEffectiveNodeState` (through the fold, `core/state/submittable-fold.ts`): evaluates `node.rules` (`visibleWhen` / `enabledWhen` / `readonlyWhen`)
  * against scoped contexts, falling back to configuration flags when a rule is absent. A rule
  * scoped to the server (`run: "server"` or `"server-secret"`) is absent here: the browser
  * leaves it to the kernel.
  */
-export class RulesSemanticStateResolver implements SemanticStateResolver {
+export class RulesSemanticStateResolver {
   public resolve(node: ComponentNode, context: SemanticResolutionContext): SemanticNodeState {
     const state = kernelBaseSemanticState(node);
     const rules = node.rules;
@@ -252,7 +245,6 @@ export interface RuntimeOrchestratorDependencies {
    * `context.rowsCap`. Absent: 500.
    */
   rowsCap?: number | undefined;
-  semanticStateResolver?: SemanticStateResolver | undefined;
   hostContext?: Record<string, unknown> | undefined;
   /** Persists calculation / default-value write-backs (without marking the field dirty). */
   applyComputedValue?: ((componentId: string, value: unknown) => void) | undefined;
@@ -326,7 +318,7 @@ export interface RuntimeOrchestratorDependencies {
  * rule machinery, and keeps what the rounds settled on.
  */
 export class RuntimeOrchestrator {
-  private readonly resolver: SemanticStateResolver;
+  private readonly resolver = new RulesSemanticStateResolver();
   /** What `host.` reads; replaced whole by {@link setHostContext}, never edited in place. */
   private hostContext: Record<string, unknown>;
   /**
@@ -496,7 +488,6 @@ export class RuntimeOrchestrator {
     private readonly deps: RuntimeOrchestratorDependencies
   ) {
     this.regexCache = deps.riskyPatterns === "allow" ? {} : { refuseRisky: true };
-    this.resolver = deps.semanticStateResolver ?? new RulesSemanticStateResolver();
     this.journeyEngine = deps.journeyEngine ?? defaultJourneyEngine();
     this.hostContext = deps.hostContext ?? {};
     this.hostKnown = deps.hostContext !== undefined;
@@ -822,11 +813,11 @@ export class RuntimeOrchestrator {
    * Whether what a field answers may show, hide or lock the field itself: a rule of its own or of a
    * container around it reads that answer, directly or through the rules of what it reads (a
    * calculation, a default, what hides an answer). Errs on yes where a rule's reads cannot all be
-   * named: a journey's path, a host's own resolver, `ancestor.`, a `row.` read of no column. How many
+   * named: a journey's path, `ancestor.`, a `row.` read of no column. How many
    * rows a section holds is not counted as one of its fields' answers.
    */
   public stateReadsItself(componentId: string): boolean {
-    if (this.deps.semanticStateResolver !== undefined || this.deps.journey?.() !== undefined) {
+    if (this.deps.journey?.() !== undefined) {
       return true;
     }
     this.stateInputs ??= this.readStateInputs();

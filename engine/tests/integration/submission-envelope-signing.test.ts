@@ -8,7 +8,7 @@ import { ComponentRegistry } from "../../form-engine/registry/components/compone
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { SigningProvider } from "../../form-engine/core/submission/signing.js";
 import { serializeCanonicalSubmission } from "../../form-engine/core/submission/canonical-submission.js";
-import { SubmissionHandlerRegistry } from "../../form-engine/registry/submission/submission-handler-registry.js";
+import { platformDelivering } from "../plugin-platform-kit.js";
 
 // The runtime only reads `.version` off a resolved component definition.
 const def = (type: string, version: string): ComponentDefinition =>
@@ -284,8 +284,7 @@ describe("signing by name and the signing format", () => {
     );
     // Submission handlers see the wrapper document beside the envelope.
     const contexts: unknown[] = [];
-    const handlers = new SubmissionHandlerRegistry();
-    handlers.register({
+    const pluginPlatform = platformDelivering({
       id: "h",
       version: "1.0.0",
       handle: (_submission, context) => {
@@ -295,7 +294,7 @@ describe("signing by name and the signing format", () => {
     const withHandler = baseRuntime({
       signingProvider: spy,
       signing: { placement: "wrapper" },
-      submissionHandlerRegistry: handlers
+      pluginPlatform
     });
     await withHandler.submit("signed", clientCtx());
     expect(contexts[0]).toMatchObject({ modeId: "signed", formId: "f1", signed: { format: { placement: "wrapper" } } });

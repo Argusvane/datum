@@ -57,13 +57,12 @@ Submission (`submit`, under a `SubmissionMode` of `{ id, validate, sign, serverV
 2. The `beforeSubmit` hooks run, then the `transformValues` transforms run in order over the answers.
 3. When the mode validates, the transformed answers are validated (the flow above, marked as the submission's own). A blocking error ends the submission.
 4. When a sandbox host is configured, the sandbox judges the same transformed answers and its sanitized values become the submission from there on. A blocking error, or a sandbox that fails to run, ends the submission: the sandbox fails closed.
-5. When the mode asks for `serverValidation` and a runner is configured, the server stage runs over the same snapshot.
-6. The hidden-value policy is applied, the journey's end check runs, and `assertEnvelopeComplete` requires the version context to be whole.
-7. The payload is canonicalized.
-8. Signing runs when the mode or the call asks for it.
-9. `SUBMISSION_COMPLETED` is published, post-acceptance submission handlers run (one that throws is isolated and reported; the submission stays accepted), and then the `afterSubmit` hooks run.
+5. The hidden-value policy is applied, the journey's end check runs, and `assertEnvelopeComplete` requires the version context to be whole.
+6. The payload is canonicalized.
+7. Signing runs when the mode or the call asks for it.
+8. `SUBMISSION_COMPLETED` is published, post-acceptance submission handlers run (one that throws is isolated and reported; the submission stays accepted), and then the `afterSubmit` hooks run.
 
-A blocking error in any stage returns `{ accepted: false, errors }`, puts the errors in the error store for the renderer to show, and publishes `SUBMISSION_FAILED`, so a host can tell the failing stage (`client`, `wasm`, `server`, `signing`) from the errors' `stage`. Canonicalization, signing and delivery happen only after every required validation stage has passed. A hook or transform that throws settles the submission back to idle and publishes `SUBMISSION_FAILED` with the stage `host`.
+A blocking error in any stage returns `{ accepted: false, errors }`, puts the errors in the error store for the renderer to show, and publishes `SUBMISSION_FAILED`, so a host can tell the failing stage (`client`, `wasm`, `signing`) from the errors' `stage`. Canonicalization, signing and delivery happen only after every required validation stage has passed. A hook or transform that throws settles the submission back to idle and publishes `SUBMISSION_FAILED` with the stage `host`.
 
 Reasoning: one transformed snapshot flows through every stage, so the failure source is unambiguous and the canonical envelope is made only from answers that every required stage accepted.
 
@@ -91,7 +90,7 @@ Cross-environment parity is a release gate, not a convention. `evaluateReleaseGa
 2. Its contributions (components, with the adapters that draw them, capabilities, validators, builder and PDF themes, property editors, data-source providers and data sources, submission handlers, PDF renditions, formula functions) are registered. If any registration throws, the registries are put back to how they were before this plugin and its initialization is skipped.
 3. The plugins that installed are initialized by `PluginLifecycle`; a plugin whose `initialize` throws is recorded and the others still run.
 
-A broken plugin therefore cannot block an unrelated one. The result lists the installed, incompatible, initialized and failed plugin ids, together with the hooks, handlers, validators, formula functions and sandbox modules the installed plugins contribute. `FormRuntime` takes the platform's result at startup (`pluginPlatform`), merges the hooks after the host's own, and publishes `PLUGIN_INCOMPATIBLE`, `PLUGIN_INITIALIZE_FAILED` and `PLUGINS_INITIALIZED`. How a plugin is described and discovered is in `docs/plugins/packaging-and-discovery.md`.
+A broken plugin therefore cannot block an unrelated one. The result lists the installed, incompatible, initialized and failed plugin ids, together with the hooks, handlers, validators, formula functions and sandbox modules the installed plugins contribute. `FormRuntime` takes the platform's result at startup (`pluginPlatform`), merges the hooks after the host's own, and publishes `PLUGIN_INCOMPATIBLE` and `PLUGINS_INITIALIZED`. How a plugin is described and discovered is in `docs/plugins/packaging-and-discovery.md`.
 
 ### Data sources resolve through providers
 A component names a data source by a semantic id (`data.sourceId` by default); it never names an implementation. A `DataSourceProvider` (`core/schema/contracts.ts`) loads items and may declare the environments it can resolve in; a `DataSourceDefinition` maps a source id to a provider id and an optional `defaultQuery`; `RegisteredDataSourceRuntime` resolves the definition, then the provider, and merges the request's query over the default. The environment belongs to the runtime (`RegisteredClientDataSourceRuntime` in a browser) and a request cannot set it: resolving a provider that excludes it throws, and so does resolving a provider id the registry does not hold (`DataSourceProviderRegistry`).
@@ -138,7 +137,7 @@ Reasoning: a component gets a useful editor by declaring what it can do, a compl
 ### Drafts are behavior, not only values
 A draft (`FormDraft`, `persistence/core/draft-store.ts`) holds the values, the touched and dirty sets, the locale, the navigation (step, visited and completed steps) and the journey position. `FormRuntime.hydrateFromDraft` restores all of it: it checks the draft before changing anything and throws a `DraftError` (`draft.malformed`, `draft.formMismatch` or `draft.incompatible`) rather than half restoring; it recomputes the effective state and revalidates; it runs the `afterDraftLoad` hooks and publishes `DRAFT_LOADED`.
 
-`evaluateDraftCompatibility` requires the draft's schema version to be the runtime's, and its form version to be one the host's `DraftCompatibilityPolicy.allowedFormVersions` lists (any, without a policy).
+`evaluateDraftCompatibility` requires the draft's schema version to be the runtime's. A draft of any version of the form is taken.
 
 `DraftStore` (`save`, `load`, `list`, `delete`) is the only persistence the runtime sees, and `load` rejects with `draft.notFound` for an unknown id. An adapter takes its storage through an injected contract, so it is tested without the environment and the core carries no storage code: `BrowserLocalDraftStore` over a `StorageLike`. The form element's `server:<url>` store (`packages/datum/src/draft-store-url.ts`) is another; a host writes its own the same way. A draft can also be saved to and read from a file (`persistence/file-draft/draft-file.ts`).
 
@@ -156,5 +155,8 @@ above no longer names them: the telemetry contract with its bridge and sinks (a 
 bus itself), the plugin manifest loader (the plugin object says what a manifest repeated), the IndexedDB and server
 draft stores, the client and server data runtimes that skipped the source definitions and the registered runtime
 pinned to `"server"`, the keyboard navigation helpers and `buildErrorAnnouncement`. The in-memory draft store is a
-test double (`engine/form-engine/testing/`). No decision changes: the seams they stood on (`DraftStore`,
+test double (`engine/form-engine/testing/`). `FormRuntime` no longer takes what only tests passed it: a second plugin
+registry, submission handlers beside the plugins' own, a server validation stage run in the browser (server hooks run
+on the server, in `@argusvane/datum-submissions` or behind the journey checks of ADR 0112), a resolver of the host's
+own for semantic state, and an allow list of form versions for drafts. No decision changes: the seams they stood on (`DraftStore`,
 `DataSourceRuntime`, `EventBus`, `FormPlugin`) are as decided.

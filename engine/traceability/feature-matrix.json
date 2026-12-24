@@ -78,11 +78,11 @@
       "engine": "wired",
       "engineEvidence": [
         "engine/form-engine/validation/server/server-validation.ts",
-        "engine/form-engine/runtime/browser/form-runtime.ts",
+        "packages/submissions/src/service.ts",
         "engine/tests/validation/server-validation.test.ts",
         "engine/tests/integration/parity.test.ts"
       ],
-      "note": "`serverValidationRunner` + `serverServicesProvider` are dependencies a host passes."
+      "note": "The runner and its services are dependencies of the submissions service (`packages/submissions`), which runs it when it receives or validates an answer."
     },
     {
       "feature": "Cross-runtime deterministic parity (browser / wasm / server adapters + three-way diff)",

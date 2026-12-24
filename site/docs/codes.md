@@ -353,7 +353,7 @@ A draft call rejects with a `DraftError`, which has a `code`. [Drafts](/drafts) 
 |---|---|---|
 | `draft.notFound` | Nothing is stored under the key. Every store raises it, and the server store raises it on a 404 | Start a fresh form |
 | `draft.formMismatch` | The draft is for another form: its `formId` is not this definition's `id` | Use a different key per form |
-| `draft.incompatible` | The draft was saved under another `schemaVersion` than the definition now carries. A host that passes an allow list of form versions refuses any version not on it too | A draft does not survive a `schemaVersion` change. A change of `version` alone does not refuse it |
+| `draft.incompatible` | The draft was saved under another `schemaVersion` than the definition now carries. | A draft does not survive a `schemaVersion` change. A change of `version` alone does not refuse it |
 | `draft.malformed` | The draft is not a record, its `values` are not a record, or it has no `state` | Discard it. A draft written by this library never has this |
 | `draft.reservedKey` | The browser store was given a key starting `__`, which it keeps for its own index. Thrown as `ReservedDraftKeyError`, with `draftId` | Choose a key that does not begin with two underscores |
 

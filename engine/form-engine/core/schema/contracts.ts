@@ -595,8 +595,6 @@ export interface PluginContext {
 }
 
 export interface PluginLifecycleHooks {
-  beforeInitialize?(context: PluginContext): void;
-  afterInitialize?(context: PluginContext): void;
   onError?(error: unknown, context: PluginContext): void;
   /** Called when a plugin is rejected at install time by a compatibility check. */
   onIncompatible?(pluginId: string, reason: string, context: PluginContext): void;

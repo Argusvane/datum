@@ -13,7 +13,7 @@ import { ValidationPipeline } from "../../form-engine/validation/core/validation
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
 import type { WasmValidationHost } from "../../form-engine/validation/wasm/wasm-validation-host.js";
 import { WASM_ABI_VERSION } from "../../form-engine/validation/wasm/wasm-validation-host.js";
-import { SubmissionHandlerRegistry } from "../../form-engine/registry/submission/submission-handler-registry.js";
+import { platformDelivering } from "../plugin-platform-kit.js";
 
 type Hooks = NonNullable<FormRuntimeDependencies["hooks"]>;
 
@@ -69,32 +69,22 @@ const boom = (): never => {
 };
 
 describe("a submit that throws part way", () => {
-  const sites: Array<[string, () => Partial<FormRuntimeDependencies>, string]> = [
-    ["a beforeValidation hook", () => ({ hooks: { beforeValidation: [boom] } as Hooks }), "submit"],
-    ["an afterValidation hook", () => ({ hooks: { afterValidation: [boom] } as Hooks }), "submit"],
+  const sites: Array<[string, () => Partial<FormRuntimeDependencies>]> = [
+    ["a beforeValidation hook", () => ({ hooks: { beforeValidation: [boom] } as Hooks })],
+    ["an afterValidation hook", () => ({ hooks: { afterValidation: [boom] } as Hooks })],
     [
       "a pipeline stage",
-      () => ({ validationPipeline: new ValidationPipeline([{ id: "bad", version: "1.0.0", validate: boom }]) }),
-      "submit"
-    ],
-    [
-      "a server validation runner",
-      () => ({
-        serverValidationRunner: { run: async () => boom() } as unknown as NonNullable<
-          FormRuntimeDependencies["serverValidationRunner"]
-        >
-      }),
-      "server"
+      () => ({ validationPipeline: new ValidationPipeline([{ id: "bad", version: "1.0.0", validate: boom }]) })
     ]
   ];
 
-  for (const [label, deps, modeId] of sites) {
+  for (const [label, deps] of sites) {
     it(`settles back to idle and reports one failure when ${label} throws`, async () => {
       const runtime = build(deps());
       const seen = failures(runtime);
-      await expect(runtime.submit(modeId, VERSION)).rejects.toThrow("boom");
+      await expect(runtime.submit("submit", VERSION)).rejects.toThrow("boom");
       expect(runtime.state().submission.status).toBe("idle");
-      expect(seen).toEqual([{ modeId, stage: "host" }]);
+      expect(seen).toEqual([{ modeId: "submit", stage: "host" }]);
     });
   }
 
@@ -193,17 +183,16 @@ describe("a second submit while one is in flight", () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     let delivered = 0;
-    const handlers = new SubmissionHandlerRegistry();
-    handlers.register({
+    const pluginPlatform = platformDelivering({
       id: "count",
       version: "1.0.0",
       handle: async () => {
         delivered += 1;
       }
-    } as Parameters<SubmissionHandlerRegistry["register"]>[0]);
+    });
     const runtime = build({
       hooks: { beforeValidation: [async () => held] } as Hooks,
-      submissionHandlerRegistry: handlers
+      pluginPlatform
     });
     return { runtime, release, delivered: () => delivered };
   }

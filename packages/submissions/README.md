@@ -249,8 +249,6 @@ const service = createSubmissionService({
   a sandbox that refuses the request before parsing it (`request_refused`: past its depth or
   length limit) is `bad_document` (400) too; a verdict too large for the sandbox's cap is
   `outcome_too_large`, a 503 like every run that gives no verdict.
-- A browser that runs the same runner in-process (`FormRuntime`'s `serverValidationRunner`)
-  and also checks the journey's end with this server runs its hooks twice.
 
 ## Data-source choices: the option snapshot
 

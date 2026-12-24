@@ -16,7 +16,6 @@ import {
 import type { FormDefinition } from "../../../core/schema/types.js";
 import type { ComponentTree } from "../../../core/tree/component-tree.js";
 import type { ComponentRegistry } from "../../../registry/components/component-registry.js";
-import type { PluginRegistry } from "../../../registry/plugins/plugin-registry.js";
 import type { PluginPlatform, PluginPlatformResult } from "../../../plugins/platform/plugin-platform.js";
 
 /** The envelopes of one compiled form. */
@@ -24,7 +23,6 @@ export class SubmissionEnvelopes {
   private readonly form: FormDefinition;
   private readonly tree: ComponentTree;
   private readonly componentRegistry: ComponentRegistry | undefined;
-  private readonly pluginRegistry: PluginRegistry | undefined;
   private readonly pluginPlatform: PluginPlatform | undefined;
   /** What the plugin platform installed, once it has. */
   private readonly installedPlugins: () => PluginPlatformResult | undefined;
@@ -33,14 +31,12 @@ export class SubmissionEnvelopes {
     form: FormDefinition;
     tree: ComponentTree;
     componentRegistry: ComponentRegistry | undefined;
-    pluginRegistry: PluginRegistry | undefined;
     pluginPlatform: PluginPlatform | undefined;
     installedPlugins: () => PluginPlatformResult | undefined;
   }) {
     this.form = options.form;
     this.tree = options.tree;
     this.componentRegistry = options.componentRegistry;
-    this.pluginRegistry = options.pluginRegistry;
     this.pluginPlatform = options.pluginPlatform;
     this.installedPlugins = options.installedPlugins;
   }
@@ -121,13 +117,8 @@ export class SubmissionEnvelopes {
   }
 
   private installedPluginVersions(): Record<string, string> {
-    // The plugins the platform installed (what shaped a formula's value), then the engine registry's.
+    // The plugins the platform installed: what shaped a formula's value.
     const installed = this.installedPlugins();
-    const versions: Record<string, string> =
-      this.pluginPlatform && installed ? this.pluginPlatform.pluginVersions(installed.installedPluginIds) : {};
-    for (const plugin of this.pluginRegistry?.listLatest() ?? []) {
-      versions[plugin.id] = plugin.version;
-    }
-    return versions;
+    return this.pluginPlatform && installed ? this.pluginPlatform.pluginVersions(installed.installedPluginIds) : {};
   }
 }

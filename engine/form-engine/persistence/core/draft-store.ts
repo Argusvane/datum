@@ -70,8 +70,8 @@ export interface DraftStore {
 
 /**
  * Why a draft could not be brought back: nothing stored under the key (`draft.notFound`), a
- * draft of another form (`draft.formMismatch`), a version the form cannot read
- * (`draft.incompatible`, the compatibility policy's verdict), or a draft that is not one
+ * draft of another form (`draft.formMismatch`), a schema version the form
+ * does not read (`draft.incompatible`), or a draft that is not one
  * (`draft.malformed`: not a record, `values` not a record, no `state`, or a `state` without
  * its `mode`, `visitedSteps` or `completedSteps`).
  */

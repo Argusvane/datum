@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EventBus } from "../../form-engine/core/events/event-bus.js";
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
 import { FormStateStore } from "../../form-engine/core/state/form-state.js";
-import { RuntimeOrchestrator, type RecomputeResult } from "../../form-engine/runtime/browser/runtime-orchestrator.js";
+import {
+  RulesSemanticStateResolver,
+  RuntimeOrchestrator,
+  type RecomputeResult
+} from "../../form-engine/runtime/browser/runtime-orchestrator.js";
 import { compileFormDefinition } from "../../form-engine/runtime/browser/compile-form-definition.js";
 import { applyHiddenValuePolicy } from "../../form-engine/core/state/hidden-value-policy.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
@@ -1118,33 +1122,37 @@ describe("RuntimeOrchestrator: ancestors, views and the answers it is handed", (
     } as unknown as ComponentNode);
   }
 
-  /** A resolver that records what `ancestorValuesFor` hands a rule, per component. */
-  function recordingResolver(seen: Record<string, Record<string, unknown>>) {
-    return {
-      resolve: (node: ComponentNode, context: { ancestorValuesFor(id: string): Record<string, unknown> }) => {
-        seen[node.id] = context.ancestorValuesFor(node.id);
-        return {
-          visible: true,
-          disabled: false,
-          readonly: false,
-          requiredApplies: true,
-          runValidation: true,
-          submitValue: true,
-          clearValue: false
-        } as never;
-      }
-    };
+  /** Records what `ancestorValuesFor` hands a rule, per component. */
+  function recordAncestorValues(
+    seen: Record<string, Record<string, unknown>>,
+    also: (ask: (id: string) => Record<string, unknown>) => void = () => undefined
+  ): void {
+    vi.spyOn(RulesSemanticStateResolver.prototype, "resolve").mockImplementation((node, context) => {
+      also(context.ancestorValuesFor);
+      seen[node.id] = context.ancestorValuesFor(node.id);
+      return {
+        visible: true,
+        disabled: false,
+        readonly: false,
+        requiredApplies: true,
+        runValidation: true,
+        submitValue: true,
+        clearValue: false
+      } as never;
+    });
   }
+
+  afterEach(() => vi.restoreAllMocks());
 
   it("hands a rule its ancestors nearest first with their answers, without searching the tree for them", () => {
     const tree = nestedTree();
     const parentOf = vi.spyOn(tree, "parentOf");
     const ancestorsOf = vi.spyOn(tree, "ancestorsOf");
     const seen: Record<string, Record<string, unknown>> = {};
+    recordAncestorValues(seen);
     const orchestrator = new RuntimeOrchestrator(tree, {
       eventBus: new EventBus(),
-      formId: "f",
-      semanticStateResolver: recordingResolver(seen)
+      formId: "f"
     });
     const store = new FormStateStore("en");
     store.setValue(parseComponentPath("outer"), "O");
@@ -1167,19 +1175,9 @@ describe("RuntimeOrchestrator: ancestors, views and the answers it is handed", (
   });
 
   it("reads an id the tree does not hold as having no ancestors", () => {
-    const seen: Record<string, Record<string, unknown>> = {};
     let ask: ((id: string) => Record<string, unknown>) | undefined;
-    const resolver = {
-      resolve: (node: ComponentNode, context: { ancestorValuesFor(id: string): Record<string, unknown> }) => {
-        ask = context.ancestorValuesFor;
-        return recordingResolver(seen).resolve(node, context);
-      }
-    };
-    const orchestrator = new RuntimeOrchestrator(nestedTree(), {
-      eventBus: new EventBus(),
-      formId: "f",
-      semanticStateResolver: resolver
-    });
+    recordAncestorValues({}, (askFor) => (ask = askFor));
+    const orchestrator = new RuntimeOrchestrator(nestedTree(), { eventBus: new EventBus(), formId: "f" });
     orchestrator.recompute(new FormStateStore("en").snapshot());
     expect(ask?.("nobody")).toEqual({});
     expect(ask?.("constructor")).toEqual({});

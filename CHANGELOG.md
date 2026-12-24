@@ -115,6 +115,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `printFilled`, `pdfLabel`, `downloadPdfLabel`, `pdfLayoutLabel` and `pdfLayoutAutomatic`) and the `validate`,
   `print` and `pdf` icon names. No published file ever defined the element. A page that wants a Print, Validate or PDF
   button draws its own beside `<datum-form>` and calls `print()`, `validate()` or `downloadPdf()`.
+- Engine: `FormRuntime` no longer takes `pluginRegistry`, `submissionHandlerRegistry`, `serverValidationRunner`,
+  `serverServicesProvider`, `semanticStateResolver` or `draftCompatibilityPolicy`. Pass plugins, with the submission
+  handlers they contribute, as `pluginPlatform`; run server hooks in `@argusvane/datum-submissions`, which keeps its own
+  `serverValidationRunner`. The `PLUGIN_INITIALIZE_FAILED` event, which only the removed plugin path raised, is gone
+  too, as are the `beforeInitialize` and `afterInitialize` hooks of a plugin platform.
 
 ### Fixed
 

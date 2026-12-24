@@ -155,7 +155,6 @@ describe("DraftError at every place a draft is refused", () => {
     let thrown: unknown;
     try {
       assertDraftCompatible(draft({ runtime: { schemaVersion: "2", rendererVersion: "1.0.0" } }), {
-        formVersion: "1",
         schemaVersion: "1"
       });
     } catch (error) {
@@ -167,7 +166,7 @@ describe("DraftError at every place a draft is refused", () => {
       "Draft is incompatible: draft schema version 2 is incompatible with runtime schema 1"
     );
     // A compatible draft passes as before.
-    expect(() => assertDraftCompatible(draft(), { formVersion: "1", schemaVersion: "1" })).not.toThrow();
+    expect(() => assertDraftCompatible(draft(), { schemaVersion: "1" })).not.toThrow();
   });
 
   it("the runtime, for a draft of another form: draft.formMismatch, 'Draft form mismatch: <draft> != <form>', nothing restored", async () => {
@@ -179,7 +178,7 @@ describe("DraftError at every place a draft is refused", () => {
     expect(form.state().values.name).toBe("Grace");
   });
 
-  it("the runtime, for a version its policy refuses: draft.incompatible through the check, nothing restored", async () => {
+  it("the runtime, for another schema version: draft.incompatible through the check, nothing restored", async () => {
     const form = runtime(true);
     form.setValue("name", "Grace");
     const seen = await failure(

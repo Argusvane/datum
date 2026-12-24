@@ -25,7 +25,6 @@ import { buildValuePaths } from "../../form-engine/core/tree/data-scope.js";
 import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import { presentationForm } from "../fixtures/presentation-form.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
-import { ServerValidationRunner } from "../../form-engine/validation/server/server-validation.js";
 import { RegisteredClientDataSourceRuntime } from "../../form-engine/data/client/registered-client-data-source-runtime.js";
 import { DataSourceProviderRegistry } from "../../form-engine/data/providers/data-source-provider-registry.js";
 import { StaticDataSourceProvider } from "../../form-engine/data/providers/static-data-source-provider.js";
@@ -488,44 +487,6 @@ describe("form runtime", () => {
 
     expect(result.accepted).toBe(false);
     expect(result.errors[0]?.source).toBe("wasm");
-  });
-
-  it("blocks submit when server validation fails", async () => {
-    const modes = new SubmissionModeRegistry();
-    modes.register({ id: "strict", validate: true, sign: false, serverValidation: true });
-
-    const runtime = new FormRuntime(form(), {
-      submissionModes: modes,
-      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
-      serverValidationRunner: new ServerValidationRunner([
-        {
-          id: "eligibility",
-          version: "1.0.0",
-          validate: async () => ({
-            errors: [
-              {
-                code: "server.ineligible",
-                stage: "server",
-                source: "server"
-              }
-            ]
-          })
-        }
-      ])
-    });
-
-    runtime.setValue("firstName", "Ada");
-    const result = await runtime.submit("strict", {
-      form: { id: "f1", version: "1" },
-      client: {
-        runtimeVersion: "0.1.0",
-        rendererVersion: "0.1.0",
-        schemaVersion: "1"
-      }
-    });
-
-    expect(result.accepted).toBe(false);
-    expect(result.errors[0]?.source).toBe("server");
   });
 
   it("resolves component data source with runtime locale and values", async () => {
@@ -1043,39 +1004,6 @@ describe("form runtime", () => {
     expect(result.errors[0]?.source).toBe("wasm");
   });
 
-  it("stores server validation errors for display, like the wasm stage", async () => {
-    const modes = new SubmissionModeRegistry();
-    modes.register({ id: "strict", validate: true, sign: false, serverValidation: true });
-
-    const runtime = new FormRuntime(form(), {
-      submissionModes: modes,
-      validationPipeline: new ValidationPipeline([{ id: "field", version: "1.0.0", validate: () => ({ errors: [] }) }]),
-      serverValidationRunner: new ServerValidationRunner([
-        {
-          id: "eligibility",
-          version: "1.0.0",
-          validate: async () => ({
-            errors: [
-              {
-                code: "server.ineligible",
-                componentId: "firstName",
-                path: "firstName",
-                stage: "server",
-                source: "server"
-              }
-            ]
-          })
-        }
-      ])
-    });
-
-    runtime.setValue("firstName", "Ada");
-    const result = await runtime.submit("strict", submitEnvelope);
-
-    expect(result.accepted).toBe(false);
-    expect(runtime.errors().map((error) => error.code)).toEqual(["server.ineligible"]);
-  });
-
   it("stores host-supplied errors for display, until the next validation replaces them", async () => {
     const modes = new SubmissionModeRegistry();
     modes.register({ id: "validate", validate: true, sign: false, serverValidation: false });
@@ -1588,17 +1516,6 @@ describe("form runtime: no presentation key leaves the browser", () => {
         record("sandbox external-data provider", context.values);
         return {};
       },
-      serverValidationRunner: new ServerValidationRunner([
-        {
-          id: "recording",
-          version: "1.0.0",
-          validate: async (context) => {
-            record("server validation runner values", context.values);
-            record("server validation runner context", context.validationContext.values);
-            return { errors: [{ code: "stop", stage: "server", source: "server" }] };
-          }
-        }
-      ]),
       journeyServerValidator: async (request) => {
         record(`${request.scope} check request`, request.values);
         return { errors: [] };
@@ -1660,8 +1577,6 @@ describe("form runtime: no presentation key leaves the browser", () => {
     await runtime.resolveDataSource({ componentId: "country" });
     await runtime.saveDraft("d1");
     const draft = await store.load("d1");
-    const stopped = await runtime.submit("server", presentationEnvelope);
-    expect(stopped.errors.map((error) => error.code)).toEqual(["stop"]);
     const sent = await runtime.submit("submit", presentationEnvelope);
     expect(sent.accepted).toBe(true);
     record("envelope", sent.canonicalSubmission?.submission.values);
@@ -1678,8 +1593,6 @@ describe("form runtime: no presentation key leaves the browser", () => {
       "sandbox request",
       "sandbox exchange event",
       "sandbox external-data provider",
-      "server validation runner values",
-      "server validation runner context",
       "page check request",
       "journey check request",
       "beforeSubmit context",

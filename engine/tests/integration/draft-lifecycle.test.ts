@@ -166,30 +166,14 @@ describe("draft lifecycle integration", () => {
     await expect(reader.hydrateFromDraft(draft)).rejects.toThrow(/incompatible/i);
   });
 
-  it("takes a draft of another form version only when the host's policy lists it", async () => {
+  it("takes a draft of another version of the form", async () => {
     const store = new InMemoryDraftStore();
     const writer = makeRuntime(store);
     await writer.saveDraft("earlier-form");
     const draft = await store.load("earlier-form");
     (draft as { formVersion: string }).formVersion = "0.9.0";
 
-    const readerWith = (allowedFormVersions: string[]): FormRuntime => {
-      const modes = new SubmissionModeRegistry();
-      modes.register({ id: "m", validate: false, sign: false, serverValidation: false });
-      return new FormRuntime(form(), {
-        submissionModes: modes,
-        validationPipeline: new ValidationPipeline([]),
-        draftStore: store,
-        versionContext,
-        draftCompatibilityPolicy: { allowedFormVersions }
-      });
-    };
-    await expect(readerWith([versionContext.formVersion]).hydrateFromDraft(draft)).rejects.toThrow(
-      /form version 0\.9\.0/
-    );
-    await expect(readerWith(["0.9.0", versionContext.formVersion]).hydrateFromDraft(draft)).resolves.toEqual({
-      dropped: []
-    });
+    await expect(makeRuntime(store).hydrateFromDraft(draft)).resolves.toEqual({ dropped: [] });
   });
 
   describe("journeys", () => {

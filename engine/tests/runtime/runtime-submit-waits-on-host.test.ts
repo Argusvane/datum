@@ -9,7 +9,7 @@ import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-en
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
-import { SubmissionHandlerRegistry } from "../../form-engine/registry/submission/submission-handler-registry.js";
+import { platformDelivering } from "../plugin-platform-kit.js";
 
 /*
  * submitWaitsOnHost() is what a caller that joins submits at its own level (the <datum-form>
@@ -84,15 +84,14 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
 
   it("is false while the submission's handlers deliver it, where a double click joins", async () => {
     const seen: boolean[] = [];
-    const handlers = new SubmissionHandlerRegistry();
-    handlers.register({
+    const pluginPlatform = platformDelivering({
       id: "watch",
       version: "1.0.0",
       handle: async () => {
         seen.push(runtime.submitWaitsOnHost());
       }
-    } as Parameters<SubmissionHandlerRegistry["register"]>[0]);
-    const runtime: FormRuntime = build({ submissionHandlerRegistry: handlers });
+    });
+    const runtime: FormRuntime = build({ pluginPlatform });
     expect((await runtime.submit("submit", VERSION)).accepted).toBe(true);
     expect(seen).toEqual([false]);
   });
@@ -105,17 +104,16 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
     let openHook!: () => void;
     const hookGate = new Promise<void>((resolve) => (openHook = resolve));
     let gateHook = false;
-    const handlers = new SubmissionHandlerRegistry();
-    handlers.register({
+    const pluginPlatform = platformDelivering({
       id: "post",
       version: "1.0.0",
       handle: async () => {
         delivering();
         await delivery;
       }
-    } as Parameters<SubmissionHandlerRegistry["register"]>[0]);
+    });
     const runtime = build({
-      submissionHandlerRegistry: handlers,
+      pluginPlatform,
       hooks: {
         beforeValidation: [
           async () => {
@@ -153,9 +151,8 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
     const hookGate = new Promise<void>((resolve) => (openHook = resolve));
     let gateHook = false;
     const seen: boolean[] = [];
-    const handlers = new SubmissionHandlerRegistry();
     let delivered = 0;
-    handlers.register({
+    const pluginPlatform = platformDelivering({
       id: "post",
       version: "1.0.0",
       handle: async () => {
@@ -170,9 +167,9 @@ describe("FormRuntime.submitWaitsOnHost()", () => {
           seen.push(runtime.submitWaitsOnHost());
         }
       }
-    } as Parameters<SubmissionHandlerRegistry["register"]>[0]);
+    });
     const runtime: FormRuntime = build({
-      submissionHandlerRegistry: handlers,
+      pluginPlatform,
       hooks: {
         beforeValidation: [
           async () => {

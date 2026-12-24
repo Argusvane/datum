@@ -719,8 +719,7 @@ and the locale), so Continue asks again only when something changed; the end che
 nothing about a check is kept in a draft. An answer changed while a check was out drops its reply, and Back, a
 jump or leaving the journey calls a check in flight off. An error the server reported stays on its field until
 that answer changes; the page's own re-validation does not clear it. The end check's errors have their own
-source, `journey-server`, apart from the `serverValidationRunner` stage of a host that runs its hooks in
-process; a host that configures both runs its hooks twice. A download button skips the end check, and the
+source, `journey-server`. A download button skips the end check, and the
 builder's preview never asks. On the server, `@argusvane/datum-submissions`' `validate` is receive's verdict and hooks with
 nothing stored — the page's part of it for `scope: "page"` — and `POST /api/submissions/validate`
 its route, answering 200 `{ accepted, errors }`; the check's body is what the route takes, and `receive`
