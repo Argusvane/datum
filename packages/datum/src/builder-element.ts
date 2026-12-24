@@ -3185,8 +3185,6 @@ export class DatumFormBuilderElement extends HTMLElementBase {
     return runtime;
   }
 
-  // `translations` rides the options as the controller reads it; the shell's option type does not
-  // name it, so it is widened here and nowhere else.
   private buildOptions(): DatumBuilderOptions {
     const locale = this.localeValue ?? declaredDefaultLocale(this.seed.localization);
     return {

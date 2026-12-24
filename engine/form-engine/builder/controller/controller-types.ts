@@ -171,9 +171,16 @@ export interface BuilderControllerOptions {
    * The `FormDefinition.localization` of the form being edited. Like `initialRoot`, this is
    * the *initial* value: the form-level properties panel edits it (supported locales and
    * their labels, default locale), and the host reads the authored result back via
-   * {@link BuilderController.localization} to persist on the definition beside the tree.
+   * {@link BuilderController.localization} (or the element's `localization`) on each change to
+   * persist on the definition beside the tree.
    * The canvas's locale switcher and the inspector's per-locale editors are derived from it;
    * with no localization configured, neither is offered.
+   * Removing a language (in Languages) deletes its translations from the definition's
+   * `translations` map in the same undo step. A host keeping per-locale data of its own (a
+   * translation catalog) does not hear of removals and renames as they happen (Undo would then
+   * lose its data): it reads the net change since the form was loaded or last saved when it
+   * saves, from `localeChangesSinceSave()` or the `localeChanges` handed to `fileActions.save`,
+   * applies it to its catalog, and the builder starts counting again from there.
    */
   localization?: LocalizationConfiguration | undefined;
   /**
@@ -198,12 +205,17 @@ export interface BuilderControllerOptions {
    * given it: a binding, the id of one registered on the page (or offered in
    * {@link availableBindings}), or nothing for Datum's own. A pick in the binding picker wins
    * over it until the host sets another. Choosing a binding changes nothing in the form or its
-   * PDF layouts.
+   * PDF layouts. A design-system stylesheet that cannot be fetched draws the form element's
+   * alert in the canvas's place.
    */
   binding?: LiveBinding | string | undefined;
   /** The design system's files, as the host serves them to its form element (`assets`). */
   assets?: LiveAssets | undefined;
-  /** The design-system bindings the canvas offers in its binding picker ({@link BuilderController.availableBindings}). */
+  /**
+   * The bindings the canvas's binding picker offers (`"datum"` for Datum's own; see
+   * {@link BuilderController.availableBindings}): choosing one draws the canvas with it and emits
+   * `builder-binding-change` with its id. With one entry or none there is no picker.
+   */
   availableBindings?: BuilderBindingOption[];
   /**
    * Adapters by component type laid over the binding the canvas draws with
