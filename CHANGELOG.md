@@ -37,6 +37,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   someone else's list is refused.
 - FastAPI: a validator can read from `ValidatedSubmission.scope` whether it is judging a delivery, a whole journey or
   one page.
+- `datum-binding-check`: nine more new cases check what a screen reader is told. A field's help, error and notices are all
+  in its description (ERR-08, ERR-09, NTC-10), a live field is not reported as disabled (RO-07, in Chromium only), a
+  summary at both ends of the form is announced once (SUM-06), a tab set's help is drawn (TAB-06), a journey page says
+  when it is shown in place of a refused one (JNY-07) and while Continue waits for a check (JNY-08), and the language
+  switcher reaches every language (I18N-06). A binding of your own may fail them on its first run.
 
 ### Changed
 
@@ -371,6 +376,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: setting `builder.panel` from code no longer hides a question or an editor open in the properties panel and
   leaves the page unresponsive. In a builder narrower than 1,280 px, where the two share one place, the panel stays as
   it was until the dialog is answered. A browser assistant is told so in `notDone`.
+- Alberta binding: a screen reader no longer reports fields and buttons as unavailable while they can be used. A radio group
+  that a rule disables can no longer be used.
+- Alberta and GC Design System bindings: a text field or text area with a character limit reads out its error, and in
+  Alberta its help and notices too, not only the limit. Québec binding: a single checkbox with a hint reads out its error.
+- Alberta binding: a data grid's help and error are read out with the grid, and in the table layout each column has its
+  name, with the required mark, over its own cells.
+- GC Design System binding: a form in more than two languages, or in two that are not English and French, shows a language
+  switcher that reaches all of them.
+- GC Design System, GOV.UK and Ontario bindings: a journey page shown because the one asked for could not be opened says
+  so. In the GC Design System and Ontario bindings, a page whose Continue waits for a check says that too.
+- GC Design System and GOV.UK bindings: when the error summary is shown at both ends of a form, a screen reader announces
+  it once.
+- GOV.UK, Bootstrap and USWDS bindings: the help written for a set of tabs is shown and read out.
 
 ### Security
 
