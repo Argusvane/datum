@@ -17,9 +17,6 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class InMemoryDefinitionSnapshotStore implements DefinitionSnapshotStore {
 
-    /** The default bound. */
-    public static final int DEFAULT_MAX_ENTRIES = 500;
-
     private final int maxEntries;
     private final Map<String, ObjectNode> entries;
 

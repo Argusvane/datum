@@ -22,7 +22,6 @@ __all__ = [
     "DefinitionRequest",
     "DefinitionSnapshotStore",
     "FormDefinitionRepository",
-    "SnapshotNotRecordedError",
     "StoredDefinition",
     "TranslationCatalogStore",
     "WritableFormDefinitionRepository",
@@ -58,13 +57,6 @@ class WritableFormDefinitionRepository(FormDefinitionRepository, Protocol):
         an as-sent replace of a form that exists). It never creates a form.
         """
         ...
-
-
-class SnapshotNotRecordedError(Exception):
-    """A snapshot store could not record a version (the table is gone, the disk is full); the builder alone catches it.
-
-    The save has already happened when a snapshot is recorded, so the builder logs this and goes on.
-    """
 
 
 class DefinitionSnapshotStore(Protocol):

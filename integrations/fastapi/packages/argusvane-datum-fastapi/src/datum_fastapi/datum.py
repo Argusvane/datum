@@ -31,13 +31,12 @@ from datum_core.config.models import Throttle
 from datum_core.datum import Datum as CoreDatum
 from datum_core.datum import DatumOptions
 from datum_core.health import HealthReport
-from datum_core.http import HttpAnswer, datum_error_answer, preferred_language
+from datum_core.http import HttpAnswer, preferred_language
 from datum_core.throttle import AsyncLimitsThrottle
 from datum_fastapi import routers
 from datum_fastapi.lifespan import StartedGuard
 from datum_fastapi.routing import AnswerError
 from datum_sandbox.checks import DatumConfigurationError
-from datum_sandbox.wasi import EngineBusyError
 
 __all__ = ["Datum", "LocaleDependency", "PrincipalDependency", "accept_language", "preferred_language"]
 
@@ -198,13 +197,6 @@ class Datum(CoreDatum):
     def unavailable_answer(self) -> HttpAnswer:
         """503 `server.unavailable` (no `Retry-After`), in the configured error format."""
         return self._guard.unavailable()
-
-    def busy_answer(self) -> HttpAnswer:
-        """503 `server.busy` with `Retry-After`, in the configured error format."""
-        api = self.config.web.api
-        return datum_error_answer(
-            EngineBusyError("slots"), retry_after=api.busy_retry_after, problem_details=api.problem_details
-        )
 
     # -- mounted mode ------------------------------------------------------------------------------------------------
     def asgi_app(self) -> FastAPI:

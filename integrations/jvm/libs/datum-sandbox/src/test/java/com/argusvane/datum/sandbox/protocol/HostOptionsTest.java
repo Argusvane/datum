@@ -81,26 +81,20 @@ class HostOptionsTest {
     }
 
     @Test
-    void mergeOverwritesAndAddMissingKeepsTheCallers() {
+    void mergeOverwritesTheCallers() {
         HostOptions options = new HostOptions("warn", "allow", "UTC", CLOCK);
         ObjectNode context = JsonNodeFactory.instance.objectNode();
         context.put("formulaErrors", "fail").put("today", "1999-01-01").put("riskyPatterns", "allow");
         options.mergeInto(context);
         assertThat(context.get("formulaErrors").stringValue()).isEqualTo("warn");
         assertThat(context.get("today").stringValue()).isEqualTo("2026-10-15");
-        ObjectNode request = JsonNodeFactory.instance.objectNode();
-        request.put("today", "2026-01-02");
-        request.putNull("riskyPatterns");
-        options.addMissing(request);
-        assertThat(request.get("today").stringValue()).isEqualTo("2026-01-02");
-        assertThat(request.get("riskyPatterns").stringValue()).isEqualTo("allow");
-        assertThat(request.get("formulaErrors").stringValue()).isEqualTo("warn");
+        assertThat(context.get("riskyPatterns").stringValue()).isEqualTo("allow");
     }
 
     /**
      * The row cap is the host's: sent as {@code rowsCap} when the host set one, over a caller's; with none set the key
      * is not sent and a caller's is removed, so the program's default (500) applies and a body never raises it. It is
-     * a validation context's key only: a PDF request is given none.
+     * a validation context's key only: {@code contextKeys()}, which every program gets, does not hold it.
      */
     @Test
     void theRowCapIsSetOverTheCallersWhenTheHostHasOneAndTheCallersIsRemovedWhenItHasNone() {
@@ -125,9 +119,6 @@ class HostOptionsTest {
         assertThat(raised.withRowsCap(null).rowsCap()).isNull();
 
         assertThat(raised.contextKeys()).containsOnlyKeys("today", "formulaErrors", "riskyPatterns");
-        ObjectNode request = JsonNodeFactory.instance.objectNode();
-        raised.addMissing(request);
-        assertThat(request.has("rowsCap")).isFalse();
     }
 
     /**

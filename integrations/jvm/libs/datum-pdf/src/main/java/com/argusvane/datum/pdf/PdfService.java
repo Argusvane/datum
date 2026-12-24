@@ -848,11 +848,6 @@ public final class PdfService {
 
     // ------------------------------------------------------------------------------------------------- definitions
 
-    /** A layout's own {@code signature} block, when it declares one. */
-    public static ObjectNode layoutSignature(ObjectNode definition, String layout) {
-        return PdfLayouts.signature(definition, layout);
-    }
-
     /** Whether the definition's layout by this id is a template layout ({@code kind: "template"}). */
     public static boolean isTemplateLayout(ObjectNode definition, String id) {
         return PdfLayouts.isTemplate(definition, id);

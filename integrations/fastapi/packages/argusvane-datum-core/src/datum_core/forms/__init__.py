@@ -23,7 +23,6 @@ from datum_core.forms.protocols import (
     DefinitionRequest,
     DefinitionSnapshotStore,
     FormDefinitionRepository,
-    SnapshotNotRecordedError,
     TranslationCatalogStore,
     WritableFormDefinitionRepository,
 )
@@ -54,7 +53,6 @@ __all__ = [
     "Items",
     "NotFound",
     "Served",
-    "SnapshotNotRecordedError",
     "StoredCatalog",
     "StoredDefinition",
     "TooDeep",

@@ -102,8 +102,21 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - `datum-host-check`: the texts say that the hardening case HRD-04 needs a host whose run fails on an `import()` nobody
   handles, or whose answer frame refuses extra output. A Node host on the page's sandbox does neither: nothing is forged
   there, but the run answers as usual, so the case fails.
+- Spring Boot: Datum's OpenAPI documents say the same on Spring MVC and on WebFlux. WebFlux gains the groups'
+  descriptions, the type of every parameter and the `WWW-Authenticate` header of the timestamp server's 401; Spring MVC
+  gains the description of a passkey's id. A 304 no longer claims a body, and the `ETag`, `Retry-After` and
+  `X-Datum-Removed-Locales` headers are plain references to their shared definitions. The descriptions are annotation types
+  of the bindings (`...spring.openapi`, such as `PdfOperations.FillPdf`).
 
 ### Removed
+
+- Java hosts: members nothing used. `DataSourceOptions.storedKey`, `SignedText.digestHex`,
+  `TimestampRequestDraft.hasNonce`, `PdfService.layoutSignature`, `PdfSettings.VERIFY_MAX_BYTES_KEY`,
+  `DatumMediaTypes.TIMESTAMP_QUERY` and `TIMESTAMP_REPLY`, `InMemoryDefinitionSnapshotStore.DEFAULT_MAX_ENTRIES`,
+  `HostOptions.addMissing` and the host kit's `TckFixtures.formBBytes`.
+- Python hosts: `SnapshotNotRecordedError` (`datum_core.forms`), `jcs_digest` (`datum_core.canonical.jcs`) and
+  `Datum.busy_answer()`, which nothing used. A snapshot store of your own that raised `SnapshotNotRecordedError` can
+  raise any exception: the builder logs it and the save stands, as before.
 
 - `verifyRegistration` is no longer exported from `datum-form.js` or `datum-builder.js` (or `window.DatumForm` and
   `window.DatumBuilder`, and the package's `./form` and root entries). This is a breaking change for a host that

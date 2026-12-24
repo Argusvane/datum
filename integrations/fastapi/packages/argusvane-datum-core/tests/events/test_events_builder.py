@@ -260,10 +260,8 @@ def test_the_event_carries_no_definition_text_and_no_server_secret() -> None:
 
 
 def test_a_snapshot_failure_of_the_stores_own_does_not_stop_the_event() -> None:
-    from datum_core.forms import SnapshotNotRecordedError  # noqa: PLC0415
-
     with started_builder() as rig:
-        rig.snapshots.fail = SnapshotNotRecordedError("the table is gone")
+        rig.snapshots.fail = RuntimeError("the table is gone")
         outcome = rig.save(definition(version="2"))
         assert isinstance(outcome, Saved)
         assert outcome.warnings

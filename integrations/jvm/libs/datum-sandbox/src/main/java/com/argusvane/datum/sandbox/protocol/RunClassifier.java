@@ -156,9 +156,12 @@ public final class RunClassifier {
         }
         // A time stop is the runtime's structural report (Termination.BUDGET), never a word on stderr: a thrown
         // message can say anything. The one line read is QuickJS's own report of its memory limit (the harness never
-        // reports Termination.MEMORY), and only as stderr's whole first line, as the FastAPI host reads it: words
-        // anywhere else (`Error: the field 'out of memory' is invalid`) are a throw like any other. The guest ran into
-        // the limit only when it had started: before that it proves nothing about what was asked of it.
+        // reports Termination.MEMORY), and only as stderr's whole first line: words anywhere else
+        // (`Error: the field 'out of memory' is invalid`) are a throw like any other. A rule module that throws that
+        // very
+        // line is read as the memory stop too; the FastAPI host, whose engine reports the limit itself, reads no line.
+        // The
+        // guest ran into the limit only when it had started: before that it proves nothing about what was asked of it.
         if (quickJsOutOfMemory(stderr)) {
             throw new SandboxException(Reason.MEMORY, "The " + run + " passed its memory budget.", stderr, started);
         }

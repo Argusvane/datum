@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from datum_core.canonical.jcs import format_number, jcs_bytes, jcs_digest
+from datum_core.canonical.jcs import format_number, jcs_bytes
 from datum_sandbox.json import BadDocumentError, read
 
 FIXTURES = Path(__file__).resolve().parents[4].parent / "shared" / "fixtures"
@@ -16,7 +16,6 @@ VECTORS = json.loads((FIXTURES / "jcs-vectors.json").read_text(encoding="utf-8")
 def test_shared_vectors(case: dict[str, str]) -> None:
     value = read(case["input"].encode(), max_depth=256)
     assert jcs_bytes(value).decode() == case["canonical"]
-    assert jcs_digest(value) == __import__("hashlib").sha256(case["canonical"].encode()).hexdigest()
 
 
 @pytest.mark.parametrize("case", VECTORS, ids=[case["name"] for case in VECTORS])

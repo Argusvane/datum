@@ -9,12 +9,11 @@ severity, so a warning or an info item sits beside a blocking error), `sent` (th
 
 from collections.abc import Mapping, Sequence
 
-from datum_core.hooks import HookProblem
 from datum_core.submissions._model import SubmissionError
 from datum_core.submissions._outcomes import REPORT_ID_LISTS
 from datum_sandbox.json import JsonValue
 
-__all__ = ["assemble", "finding", "refusal", "sandbox_finding", "server_finding", "trace"]
+__all__ = ["assemble", "finding", "refusal", "sandbox_finding", "trace"]
 
 
 def finding(
@@ -35,13 +34,6 @@ def finding(
         "stage": stage,
         "source": source,
     }
-
-
-def server_finding(problem: HookProblem, severity: str) -> dict[str, JsonValue]:
-    """Return a validator's finding: its own words, `stage` and `source` both `server`."""
-    return finding(
-        problem.field, problem.code, problem.message or None, severity=severity, stage="server", source="server"
-    )
 
 
 def _text(item: Mapping[str, JsonValue], key: str) -> str | None:
