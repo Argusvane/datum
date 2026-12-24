@@ -85,7 +85,8 @@ export const noticesOf = (lit: Lit, s: Pick<FieldState, "notices" | "noticeId" |
           lit.html`<p class="datum-gcds-notice" data-severity=${notice.severity}><gcds-icon name=${notice.severity === "warning" ? "warning-triangle" : "info-circle"} size="text" margin-right="100"></gcds-icon><strong>${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</strong>${notice.message}</p>`
       )}</div>`;
 
-const lastOwn = new WeakMap<HTMLElement, Element[]>();
+/** The ids a component last wrote in a box's `aria-describedby`, by box. */
+const ownIds = new WeakMap<HTMLElement, readonly string[]>();
 const reflected = new WeakSet<HTMLElement>();
 
 /**
@@ -95,7 +96,8 @@ const reflected = new WeakSet<HTMLElement>();
  * Element reflection can: `ariaDescribedByElements` may name an element in an ancestor shadow
  * tree. The elements to add are the ones the adapter marked `data-describes` inside the field.
  * Run after every draw, and again whenever the component rewrites the box's attribute (which
- * resets the reflected list).
+ * resets the reflected list) or draws an element that attribute names: an error message takes its id
+ * a moment after the attribute names it.
  */
 export function reflectDescription(field: HTMLElement, box: HTMLElement | null | undefined): void {
   if (!box || !("ariaDescribedByElements" in box)) {
@@ -107,17 +109,13 @@ export function reflectDescription(field: HTMLElement, box: HTMLElement | null |
     return;
   }
   const attribute = box.getAttribute("aria-describedby");
-  const home = box.getRootNode() as Partial<NonElementParentNode>;
   if (attribute) {
-    lastOwn.set(
-      box,
-      attribute
-        .split(/\s+/)
-        .map((id) => home.getElementById?.(id) ?? null)
-        .filter((element): element is HTMLElement => element !== null)
-    );
+    ownIds.set(box, attribute.split(/\s+/));
   }
-  const own = (lastOwn.get(box) ?? []).filter((element) => element.isConnected);
+  const home = box.getRootNode() as Partial<NonElementParentNode>;
+  const own = (ownIds.get(box) ?? [])
+    .map((id) => home.getElementById?.(id) ?? null)
+    .filter((element): element is HTMLElement => element !== null);
   const next = [...own, ...outside];
   const current = reflecting.ariaDescribedByElements ?? [];
   if (next.length === current.length && next.every((element, index) => element === current[index])) {
@@ -127,14 +125,18 @@ export function reflectDescription(field: HTMLElement, box: HTMLElement | null |
   reflecting.ariaDescribedByElements = next;
 }
 
-/** Keeps `reflectDescription` true after the component redraws its box's attributes; returns the cleanup. */
+/** Keeps `reflectDescription` true after the component redraws its box's attributes or what they name; returns the cleanup. */
 export function keepDescription(field: HTMLElement, box: () => HTMLElement | null | undefined): () => void {
   const target = box();
   if (!target) {
     return () => undefined;
   }
   const observer = new MutationObserver(() => reflectDescription(field, target));
-  observer.observe(target, { attributes: true, attributeFilter: ["aria-describedby"] });
+  observer.observe(target.getRootNode(), {
+    childList: true,
+    subtree: true,
+    attributeFilter: ["aria-describedby", "id"]
+  });
   return () => observer.disconnect();
 }
 

@@ -19,6 +19,9 @@ import pending from "./pending.mjs";
 import canvas from "./canvas.mjs";
 import choices from "./choices.mjs";
 import sources from "./sources.mjs";
+import described from "./described.mjs";
+import serverCheck from "./server-check.mjs";
+import languages from "./languages.mjs";
 export const FIXTURES = Object.fromEntries(
   [
     text,
@@ -41,6 +44,9 @@ export const FIXTURES = Object.fromEntries(
     pending,
     canvas,
     choices,
-    sources
+    sources,
+    described,
+    serverCheck,
+    languages
   ].map((fixture) => [fixture.id, fixture])
 );

@@ -30,7 +30,8 @@
     "global": "DatumBindingOntario",
     "budgetKb": 14,
     "checks": [
-      "tests/checks.mjs"
+      "tests/checks.mjs",
+      "tests/hooks-check.mjs"
     ]
   },
   "scripts": {

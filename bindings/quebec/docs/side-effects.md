@@ -104,8 +104,9 @@ defines none.
   reflection (`ariaDescribedByElements`), and by `aria-description` where the browser has none. A lone
   `qc-checkbox` takes no description (the custom element does not pass the inner component's
   `description` through), so its hint is the toolkit's `.qc-description` slotted under the label and
-  named by the checkbox (`aria-describedby`); its errors and notices are the checkbox's own
-  `aria-description`, since its error is drawn in the component's shadow tree.
+  named by the checkbox (`aria-describedby`). Its error is drawn in the component's shadow tree, so
+  with errors or notices the hint and those are the checkbox's own `aria-description` instead (a
+  browser reads that only from a control that names no description by id).
 - **The character count is Datum's, in the toolkit's markup** (`.qc-textfield-charcount`). `max-length`
   counts from the component's own `input` listener, speaks on every keystroke and goes stale when a rule
   writes the value; Datum counts code points, announces once when typing pauses and tells assistive

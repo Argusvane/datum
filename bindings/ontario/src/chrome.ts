@@ -125,12 +125,12 @@ export function createChrome(
   const page: Hook<"page"> = {
     heading: (p) => html`${p.progress ? html`<p class="datum-ontario-hint">${p.progress}</p>` : nothing}
       ${headingOf(lit, p.headingLevel, { id: p.headingId, className: `ontario-h${Math.min(6, Math.max(1, p.headingLevel))}`, tabindex: "-1" }, p.title)}
-      ${p.description ? html`<p>${p.description}</p>` : nothing}`,
+      ${p.description ? html`<p>${p.description}</p>` : nothing}${p.redirected ? html`<p role="status">${p.words("pageRedirected")}</p>` : nothing}`,
     // A busy page draws aria-disabled, never disabled, on the button inside (busyButton); the click is dropped here.
     actions: (p) => html`<div class="datum-ontario-page-actions">
       ${p.next ? html`<ontario-button type="primary" label=${p.nextLabel} ${ref(busyButton(p.busy))} @click=${() => (p.busy ? undefined : p.next?.())}></ontario-button>` : nothing}
       ${p.back ? html`<ontario-button type="secondary" label=${p.backLabel} ${ref(busyButton(p.busy))} @click=${() => (p.busy ? undefined : p.back?.())}></ontario-button>` : nothing}
-    </div>`
+    </div>${p.checking ? html`<p class="datum-ontario-hint" role="status" data-journey-checking>${p.checking}</p>` : nothing}`
   };
 
   /**

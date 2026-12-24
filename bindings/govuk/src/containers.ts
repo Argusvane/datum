@@ -111,18 +111,20 @@ export function createContainers(lit: Lit) {
         s.legend !== undefined
           ? html`<p class=${cls("govuk-body", s.hideLegend && "govuk-visually-hidden")}>${s.legend}</p>`
           : nothing;
+      const hint =
+        s.hint !== undefined ? html`<div id=${ifDefined(s.hintId)} class="govuk-hint">${s.hint}</div>` : nothing;
 
       if (s.flat) {
         // A review or a print: every tab as a headed section.
         return html`<div class=${cls("datum-govuk-tabs", "datum-govuk-tabs--flat", ...s.classNames)}>
-          ${legend}${s.tabs.map((tab) => html`<section class="datum-govuk-tabpanel" id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${panelHeading(tab.label, `${tab.panelId}__heading`)}${tab.content}</section>`)}
+          ${legend}${hint}${s.tabs.map((tab) => html`<section class="datum-govuk-tabpanel" id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${panelHeading(tab.label, `${tab.panelId}__heading`)}${tab.content}</section>`)}
         </div>`;
       }
 
       if (s.narrow) {
         // GOV.UK's no-JavaScript view: a list of links to the panels, which stand one under the other.
         return html`<div class=${cls("datum-govuk-tabs", "datum-govuk-tabs--contents", ...s.classNames)} data-tabs-view="contents">
-          ${legend}${heading(level, { className: "govuk-heading-s" }, s.words("tabsContents"))}
+          ${legend}${hint}${heading(level, { className: "govuk-heading-s" }, s.words("tabsContents"))}
           <ul class="govuk-list govuk-list--bullet">
             ${s.tabs.map(
               (tab) =>
@@ -140,8 +142,8 @@ export function createContainers(lit: Lit) {
 
       // The strip, as GOV.UK's script leaves it: the selection is the renderer's, the roles and ids are what its keys read.
       return html`<div class=${cls("govuk-tabs", ...s.classNames)}>
-        ${legend}${heading(level, { className: "govuk-tabs__title" }, s.words("tabsContents"))}
-        <ul class="govuk-tabs__list" role="tablist">
+        ${legend}${hint}${heading(level, { className: "govuk-tabs__title" }, s.words("tabsContents"))}
+        <ul class="govuk-tabs__list" role="tablist" aria-describedby=${ifDefined(s.hint !== undefined ? s.hintId : undefined)}>
           ${s.tabs.map(
             (
               tab

@@ -37,8 +37,8 @@ removed by the elements on unmount), and, never removed by 3.2.0: **a `goa:close
 listener on `document`** (the Svelte runtime bundled in `index.js` adds it once, to keep a bound
 control in step with a form reset). Both are the design system's, inert once no component needs them,
 and not the binding's to remove: a binding that reached for them would be patching the design
-system. Every handler the binding writes is a lit event binding or a `MutationObserver` on an
-element inside the form (`keepDescription`), removed with the element or by the field's cleanup.
+system. Every handler the binding writes is a lit event binding on an element inside the form, removed
+with the element.
 
 ## Markers on `<body>` or `<html>`
 
@@ -78,11 +78,12 @@ once a page loads it. The binding defines none.
   neither the help text nor the error from the design system's markup (the design system's own
   limit, `idsWrittenBy: "component"`). So that Datum's description reaches the control anyway, the
   binding writes the help text (with the tooltip, pending and worked-out words the renderer folds
-  into it) and the blocking errors as the control's own `aria-description`, and what Datum describes
-  the control by that lives in the form's tree (a field's notices, the count's limit sentence) is
-  added by element reflection (`ariaDescribedByElements`). A group (radios, checkboxes) carries
-  both on the element inside the component that has the group's role. A design-system release that
-  resolves its own ids would read the help text and error twice (no version detection).
+  into it), the blocking errors, the notices (their severity word first) and the count's limit
+  sentence as the control's own `aria-description`. Nothing is added by element reflection
+  (`ariaDescribedByElements`): a browser reads `aria-description` only from a control that no other
+  element describes. A group (radios, checkboxes) carries it on the element inside the component
+  that has the group's role. In a design-system release that resolves its own ids the control would
+  be described by those alone (no version detection).
 - **Warnings and info are `goa-callout`**, `type="important"` (warning) and `type="information"`,
   `emphasis="low"`, with the severity word read first for assistive technology. Never `emergency`,
   never an alert, never in the summary.
@@ -100,7 +101,10 @@ once a page loads it. The binding defines none.
   their own selection and initialise once from their children, which a renderer-owned selection
   cannot drive. `unsupported()` reports it.
 - **A data grid left to the form is stacked** (a fieldset per row, the cells keep their labels):
-  `goa-table` cannot change with the width. An explicit `table` layout is `goa-table`.
-- **A busy page or form draws `aria-disabled`, never `disabled`.** The form's own button writes no
-  `disabled` attribute when it is not disabled: the renderer's button module reads the attribute's
-  presence, and `goa-button` is told `disabled` by string.
+  `goa-table` cannot change with the width. An explicit `table` layout is `goa-table`, its columns named
+  by `<th scope="col">` and its rows by their number. Either way the grid's help and error describe it.
+- **A busy page or form draws `aria-disabled`, never `disabled`.**
+- **`disabled` is written only while something is disabled**, never `disabled="false"`: a `goa-*`
+  component reads the attribute's words, but a browser reads its presence, and takes a host that
+  carries it, and the controls inside, for disabled. A disabled radio group says so on each
+  `goa-radio-item` too, which otherwise forgets it when its other attributes change.

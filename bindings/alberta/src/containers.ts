@@ -23,7 +23,7 @@ import type {
   GroupAdapter,
   LiveBinding
 } from "../../../engine/form-engine/render/live/contract.js";
-import { bool, type Lit } from "./shared.js";
+import type { Lit } from "./shared.js";
 
 export function createContainers(
   lit: Lit,
@@ -76,7 +76,7 @@ export function createContainers(
               size="compact"
               variant=${action === "remove" ? "destructive" : "normal"}
               data-row-action=${action}
-              disabled=${bool(press === undefined)}
+              disabled=${press === undefined ? "true" : nothing}
               arialabel=${`${caption}, ${row.label}`}
               @click=${() => press?.()}
               >${caption}</goa-button
@@ -86,7 +86,7 @@ export function createContainers(
         ${button(s.offers.reorder, row.moveUp, s.captions.moveUp, row, "up")}${button(s.offers.reorder, row.moveDown, s.captions.moveDown, row, "down")}${button(s.offers.remove, row.remove, s.captions.remove, row, "remove")}
       </div>`;
       const add = s.offers.add
-        ? html`<goa-button type="secondary" id=${s.addId} data-row-action="add" disabled=${bool(s.add === undefined)} @click=${() => s.add?.()}>${s.captions.add}</goa-button>`
+        ? html`<goa-button type="secondary" id=${s.addId} data-row-action="add" disabled=${s.add === undefined ? "true" : nothing} @click=${() => s.add?.()}>${s.captions.add}</goa-button>`
         : nothing;
       const empty = s.rows.length === 0 ? html`<div class="datum-goa-hint">${s.captions.empty}</div>` : nothing;
       const error =
@@ -96,20 +96,27 @@ export function createContainers(
       const legend = (hidden: boolean) =>
         s.legend === undefined
           ? nothing
-          : html`<legend class=${hidden ? "datum-goa-sr-only" : "datum-goa-legend"}>${s.legend}</legend>${s.hint ? html`<div class="datum-goa-hint">${s.hint}</div>` : nothing}`;
+          : html`<legend class=${hidden ? "datum-goa-sr-only" : "datum-goa-legend"}>${s.legend}</legend>${s.hint ? html`<div id=${ifDefined(s.hintId)} class="datum-goa-hint">${s.hint}</div>` : nothing}`;
+      const described = [
+        s.legend !== undefined && s.hint ? s.hintId : undefined,
+        s.errors.length > 0 ? s.errorId : undefined
+      ].filter((id): id is string => id !== undefined);
+      const describedBy = ifDefined(described.length > 0 ? described.join(" ") : undefined);
+      const mark = s.words("required");
+      const requiredMark = mark === "" ? nothing : html` <span class="datum-goa-requirement">${mark}</span>`;
       // `auto` leaves the layout to the form (a table while wide, stacked when narrow): goa-table cannot change with the width, and the
       // cells' labels are kept when the author left it to the form, so it is drawn stacked. A table is drawn when the author asked for one.
       if (s.layout === "table" && !s.responsive) {
         const head = s.showHeader
-          ? html`<thead><tr>${s.showRowNumbers ? html`<th><span class="datum-goa-sr-only">${s.captions.actions}</span></th>` : nothing}${s.columns.map((column) => html`<th>${column.label}</th>`)}<th><span class="datum-goa-sr-only">${s.captions.actions}</span></th></tr></thead>`
+          ? html`<thead><tr>${s.showRowNumbers ? html`<td></td>` : nothing}${s.columns.map((column) => html`<th scope="col">${column.label}${column.required ? requiredMark : nothing}</th>`)}<th><span class="datum-goa-sr-only">${s.captions.actions}</span></th></tr></thead>`
           : nothing;
-        return html`<fieldset class="datum-goa-group datum-goa-grid">
+        return html`<fieldset class="datum-goa-group datum-goa-grid" aria-describedby=${describedBy}>
           ${legend(s.hideLegend)}${error}
           <goa-table width="100%">
             <table>
               ${head}
               <tbody>
-                ${s.eachRow((row) => html`<tr>${s.showRowNumbers ? html`<td class="datum-goa-rownum">${row.label}</td>` : nothing}${row.cells.map((cell) => html`<td>${cell.content}</td>`)}<td>${buttons(row)}</td></tr>`)}
+                ${s.eachRow((row) => html`<tr>${s.showRowNumbers ? html`<th scope="row" class="datum-goa-rownum">${row.label}</th>` : nothing}${row.cells.map((cell) => html`<td>${cell.content}</td>`)}<td>${buttons(row)}</td></tr>`)}
               </tbody>
             </table>
           </goa-table>
@@ -117,7 +124,7 @@ export function createContainers(
           <div class="datum-goa-grid-add">${add}</div>
         </fieldset>`;
       }
-      return html`<fieldset class="datum-goa-group datum-goa-grid datum-goa-grid--stacked">
+      return html`<fieldset class="datum-goa-group datum-goa-grid datum-goa-grid--stacked" aria-describedby=${describedBy}>
         ${legend(s.hideLegend)}${error}${empty}
         ${s.eachRow(
           (row) =>

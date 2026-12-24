@@ -113,7 +113,10 @@ export const ALBERTA_CSS = `
   .datum-goa-row-actions { display: flex; flex-wrap: wrap; gap: var(--goa-space-xs); }
   .datum-goa-grid { --datum-goa-gap: var(--goa-space-m); }
   .datum-goa-grid td goa-form-item { display: block; }
-  .datum-goa-grid td.datum-goa-rownum { white-space: nowrap; }
+  /* goa-table draws a body cell only as a td and a head cell only as a th: a row's heading and the empty corner take the same look here. */
+  .datum-goa-grid .datum-goa-rownum { box-sizing: border-box; padding: var(--goa-table-padding-data); padding-left: var(--goa-space-l); font: var(--goa-typography-body-m); text-align: left; vertical-align: top; white-space: nowrap; background-color: var(--goa-table-color-bg-data); border-bottom: var(--goa-table-data-border); }
+  .datum-goa-grid tr:last-child > .datum-goa-rownum { border-bottom: none; }
+  .datum-goa-grid thead td { background-color: var(--goa-table-color-bg-heading); border-bottom: var(--goa-table-heading-border); }
   .datum-goa-grid-add { margin-top: var(--goa-space-m); }
   .datum-goa-row { margin: 0 0 var(--goa-space-l); }
 `;

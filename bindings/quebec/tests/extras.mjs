@@ -256,6 +256,20 @@ try {
       "CB-02",
       `the hint is drawn under the label, lined up with its text, and describes the checkbox by id, once: ${JSON.stringify(info)}`
     );
+    // A browser reads aria-description only from a control that names no description by id.
+    await p.validate();
+    const refused = JSON.parse(
+      await p.ev(
+        `(() => { const box = ${wrap("terms")}.querySelector("qc-checkbox input"); return JSON.stringify({ ids: box.getAttribute("aria-describedby"), description: box.getAttribute("aria-description") }); })()`
+      )
+    );
+    say(
+      refused.ids === null && /^You can withdraw at any time\. .*required/.test(refused.description ?? "")
+        ? "PASS"
+        : "FAIL",
+      "CB-03",
+      `refused, the checkbox is described by its hint and its error: ${JSON.stringify(refused)}`
+    );
   });
 
   // ── 4. pending: degraded, a word in the description while the async check runs ───────

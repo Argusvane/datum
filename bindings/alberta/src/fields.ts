@@ -10,9 +10,8 @@
  *   event of the box inside is heard as well, since an autofill sends that and no key.
  * - The label, help text and error message are not the control's: `goa-form-item` owns them around
  *   the control and writes `aria-label`, `aria-required` and `aria-describedby` onto it, with ids
- *   inside its own shadow root (`idsWrittenBy: "component"`). What Datum describes the control by
- *   that lives in the form's tree (a field's notices, the count's limit sentence) is added by
- *   element reflection (`reflectDescription`).
+ *   inside its own shadow root (`idsWrittenBy: "component"`), which the control cannot resolve: all
+ *   that describes the control is its `aria-description` (`describeText`).
  * - A choice control (radio group, checkbox list, dropdown) has no `readonly`, so the adapter's
  *   guard refuses changes while the field is read-only (`data-readonly` on the wrapper).
  *
@@ -41,13 +40,11 @@ import {
   describeText,
   detailOf,
   formItem,
-  keepDescription,
   keepFocus,
   noteFocus,
   noticesOf,
   keepChoice,
   readyWhen,
-  reflectDescription,
   showChoice,
   type Lit
 } from "./shared.js";
@@ -142,11 +139,6 @@ export function createFields(lit: Lit) {
     }
   };
 
-  const connectDescription =
-    (tag: string) =>
-    (field: HTMLElement): (() => void) =>
-      keepDescription(field, () => boxIn(field, tag));
-
   /** goa-input's `leadingContent` / `trailingContent` slots hold a prefix and a suffix. */
   const affixes = (s: TextFieldState) =>
     html`${s.prefix === undefined ? nothing : html`<div slot="leadingContent">${s.prefix}</div>`}${s.suffix === undefined ? nothing : html`<div slot="trailingContent">${s.suffix}</div>`}`;
@@ -172,7 +164,7 @@ export function createFields(lit: Lit) {
           autocomplete=${s.autocomplete ?? ""}
           arialabel=${s.hideLabel ? s.label : ""}
           error=${bool(s.errors.length > 0)}
-          disabled=${bool(s.disabled)}
+          disabled=${s.disabled ? "true" : nothing}
           readonly=${bool(s.readOnly)}
           @_change=${(event: Event) => on.input(String(detailOf(event).value ?? ""), { interim: true })}
           @input=${(event: Event) => (fromBox(event) ? on.input(nativeText(event), { interim: true }) : undefined)}
@@ -194,10 +186,8 @@ export function createFields(lit: Lit) {
         box.setAttribute("inputmode", s.inputMode);
       }
       spell(box, s);
-      reflectDescription(field, box);
       describeText(box, s);
     },
-    connect: connectDescription("goa-input"),
     ready: readyWhen("goa-input", "input")
   };
 
@@ -224,7 +214,7 @@ export function createFields(lit: Lit) {
           step=${s.step === undefined ? "" : String(s.step)}
           arialabel=${s.hideLabel ? s.label : ""}
           error=${bool(s.errors.length > 0)}
-          disabled=${bool(s.disabled)}
+          disabled=${s.disabled ? "true" : nothing}
           readonly=${bool(s.readOnly)}
           @_change=${(event: Event) => {
             const { value, badInput } = numberReport(
@@ -253,11 +243,9 @@ export function createFields(lit: Lit) {
           box.setAttribute("inputmode", s.inputMode);
         }
         spell(box, s);
-        reflectDescription(field, box);
         describeText(box, s);
       }
     },
-    connect: connectDescription("goa-input"),
     ready: readyWhen("goa-input", "input")
   };
 
@@ -280,7 +268,7 @@ export function createFields(lit: Lit) {
           autocomplete=${s.autocomplete ?? ""}
           arialabel=${s.label}
           error=${bool(s.errors.length > 0)}
-          disabled=${bool(s.disabled)}
+          disabled=${s.disabled ? "true" : nothing}
           readonly=${bool(s.readOnly)}
           @_change=${(event: Event) => on.input(String(detailOf(event).value ?? ""), { interim: true })}
           @input=${(event: Event) => (fromBox(event) ? on.input(nativeText(event), { interim: true }) : undefined)}
@@ -295,10 +283,8 @@ export function createFields(lit: Lit) {
         return;
       }
       spell(box, s);
-      reflectDescription(field, box);
       describeText(box, s);
     },
-    connect: connectDescription("goa-textarea"),
     ready: readyWhen("goa-textarea", "textarea")
   };
 
@@ -322,7 +308,7 @@ export function createFields(lit: Lit) {
           .value=${live(s.value)}
           placeholder=${s.emptyLabel}
           error=${bool(s.errors.length > 0)}
-          disabled=${bool(s.disabled)}
+          disabled=${s.disabled ? "true" : nothing}
           arialabel=${s.hideLabel ? s.label : ""}
           .__datumOn=${on}
           @_change=${(event: Event) => {
@@ -346,19 +332,17 @@ export function createFields(lit: Lit) {
     after(field, s) {
       const box = boxIn(field, "goa-dropdown");
       showChoice(box, s.value);
-      reflectDescription(field, box);
       describeText(box, s);
       if (box) {
         box.setAttribute("aria-readonly", String(s.readOnly));
       }
     },
     connect(field) {
-      const stop = keepDescription(field, () => boxIn(field, "goa-dropdown"));
       // A browser's autofill sends `change` to the <select> inside the component, which stays in its shadow root: heard there.
       const box = boxIn(field, "goa-dropdown");
       const host = field.querySelector<HTMLElement & { __datumOn?: FieldEvents }>("goa-dropdown");
       if (!native || !(box instanceof HTMLSelectElement) || !host) {
-        return stop;
+        return undefined;
       }
       const heard = (): void => {
         host.__datumOn?.input(box.value);
@@ -369,7 +353,6 @@ export function createFields(lit: Lit) {
       return () => {
         stopChoice();
         box.removeEventListener("change", heard);
-        stop();
       };
     },
     // The component draws its <select> and then the options its items say: ready means every option is there (an autofill before that finds none).
@@ -394,6 +377,7 @@ export function createFields(lit: Lit) {
     name: "goa-radio-group",
     capabilities: COMMON,
     idsWrittenBy: "component",
+    // Each item says it is disabled too: one whose other attributes change goes back to its own `disabled`, whatever the group told it.
     template: (s, on) =>
       formItem(
         lit,
@@ -404,7 +388,7 @@ export function createFields(lit: Lit) {
           name=${s.name}
           .value=${live(s.value)}
           error=${bool(s.errors.length > 0)}
-          disabled=${bool(s.disabled)}
+          disabled=${s.disabled ? "true" : nothing}
           arialabel=${s.hideLabel ? s.label : ""}
           @_change=${(event: Event) => {
             // A choice settles the answer at once, as a native radio's change does: its error is checked again now, not when focus leaves.
@@ -416,7 +400,7 @@ export function createFields(lit: Lit) {
             s.options,
             (option, index) => `${index} ${option.value}`,
             (option) =>
-              html`<goa-radio-item value=${option.value} label=${option.label} description=${ifDefined(option.hint)}></goa-radio-item>`
+              html`<goa-radio-item value=${option.value} disabled=${s.disabled ? "true" : nothing} label=${option.label} description=${ifDefined(option.hint)}></goa-radio-item>`
           )}</goa-radio-group
         >`,
         noticesOf(lit, s)
@@ -425,11 +409,9 @@ export function createFields(lit: Lit) {
     guard: choiceGuard("goa-radio-item"),
     after(field, s) {
       const group = groupIn(field, "goa-radio-group");
-      reflectDescription(field, group);
       describeText(group, s);
       keepFocus(field, "goa-radio-group", "goa-radio-item", [s.value]);
     },
-    connect: (field) => keepDescription(field, () => groupIn(field, "goa-radio-group")),
     // A radio, never the group: the checked one, else the first.
     focusTarget(field) {
       const radios = Array.from(field.querySelectorAll("goa-radio-item")).flatMap((item) =>
@@ -458,7 +440,7 @@ export function createFields(lit: Lit) {
           name=${s.name}
           .value=${s.selected}
           error=${bool(s.errors.length > 0)}
-          disabled=${bool(s.disabled)}
+          disabled=${s.disabled ? "true" : nothing}
           arialabel=${s.hideLabel ? s.label : ""}
           @_change=${(event: Event) => {
             // goa-checkbox-list names each item by its `name` (the option's value) and says the chosen names.
@@ -482,11 +464,9 @@ export function createFields(lit: Lit) {
     guard: choiceGuard("goa-checkbox"),
     after(field, s) {
       const group = groupIn(field, "goa-checkbox-list");
-      reflectDescription(field, group);
       describeText(group, s);
       keepFocus(field, "goa-checkbox-list", "goa-checkbox", s.selected);
     },
-    connect: (field) => keepDescription(field, () => groupIn(field, "goa-checkbox-list")),
     focusTarget(field) {
       const boxes = Array.from(field.querySelectorAll("goa-checkbox")).flatMap((item) =>
         Array.from(item.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? [])
@@ -516,7 +496,7 @@ export function createFields(lit: Lit) {
           text=${s.label}
           checked=${bool(s.checked)}
           error=${bool(s.errors.length > 0)}
-          disabled=${bool(s.disabled)}
+          disabled=${s.disabled ? "true" : nothing}
           arialabel=${s.hideLabel ? s.label : ""}
           @_change=${(event: Event) => {
             on.input(detailOf(event).checked === true);
@@ -526,13 +506,7 @@ export function createFields(lit: Lit) {
         noticesOf(lit, s)
       ),
     guard: choiceGuard("goa-checkbox"),
-    // The notices (marked data-describes) reach the box by element reflection, as for the other controls; hint and errors by aria-description.
-    after(field, s) {
-      const box = loneBox(field);
-      reflectDescription(field, box);
-      describeText(box, s);
-    },
-    connect: (field) => keepDescription(field, () => loneBox(field)),
+    after: (field, s) => describeText(loneBox(field), s),
     focusTarget: (field) =>
       Array.from(
         field.querySelector("goa-checkbox")?.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ??
@@ -563,7 +537,7 @@ export function createFields(lit: Lit) {
         size=${(s.size ?? s.model.buttonSize) === "sm" ? "compact" : "normal"}
         data-button-action=${ifDefined(action)}
         data-button-signature=${ifDefined(s.model.buttonSignature)}
-        disabled=${ifDefined(s.disabled || s.readOnly ? "true" : undefined)}
+        disabled=${s.disabled || s.readOnly ? "true" : nothing}
         >${s.label}</goa-button
       >`;
     },

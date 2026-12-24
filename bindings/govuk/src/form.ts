@@ -57,12 +57,12 @@ export function createForm(lit: Lit) {
     }
   };
 
-  /** govuk-error-summary: form-level errors as text first, then one link per field error; its own alert role. */
+  /** govuk-error-summary: form-level errors as text first, then one link per field error; its own alert role. The second copy of a summary placed at both ends is a visual echo: no role, never focused. */
   const summary = (
     entries: readonly SummaryEntry[],
     state: SummaryState
-  ): TemplateResult => html`<div class="govuk-error-summary" tabindex="-1">
-    <div role="alert">
+  ): TemplateResult => html`<div class="govuk-error-summary" tabindex=${state.echo ? nothing : "-1"} aria-hidden=${state.echo ? "true" : nothing}>
+    <div role=${state.echo ? nothing : "alert"}>
       ${heading(state.headingLevel, { id: state.headingId, className: "govuk-error-summary__title" }, state.heading)}
       <div class="govuk-error-summary__body">
         <ul class="govuk-list govuk-error-summary__list">
@@ -113,7 +113,7 @@ export function createForm(lit: Lit) {
         p.title !== ""
           ? heading(p.headingLevel, { id: p.headingId, className: "govuk-heading-l", page: true }, p.title)
           : nothing
-      }${p.description !== undefined && p.description !== "" ? html`<p class="govuk-body">${p.description}</p>` : nothing}`,
+      }${p.description !== undefined && p.description !== "" ? html`<p class="govuk-body">${p.description}</p>` : nothing}${p.redirected === true ? html`<p class="govuk-body" role="status">${p.words("pageRedirected")}</p>` : nothing}`,
     // Busy is aria-disabled, never disabled: the button keeps the focus it was pressed with.
     actions: (p: PageState): TemplateResult => html`<div class="govuk-button-group">
         ${

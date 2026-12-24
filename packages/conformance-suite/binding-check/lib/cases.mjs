@@ -395,6 +395,32 @@ def(
     );
   }
 );
+/** The control's own description: the browser's where it can be asked, else worked out from what the control names. */
+const describedAs = async (c, id) => {
+  const control = `bc.control(${JSON.stringify(id)})`;
+  return (await c.ax(control))?.description ?? (await c.ev(`bc.describedText(${control})`));
+};
+for (const [id, type, field, help] of [
+  ["ERR-08", "text", "title", "A few words."],
+  ["ERR-09", "textarea", "story", "A few sentences."]
+])
+  def(
+    id,
+    `${type}: the control's description holds its help, its limit and its error`,
+    { needs: [type] },
+    async (c) => {
+      await c.mount("described");
+      const before = await c.ev(`bc.fieldTextNodes("${field}", 0, true)`);
+      await c.validate();
+      // Text with a letter in it: an icon font's glyph is no word.
+      const fresh = added(await c.ev(`bc.fieldTextNodes("${field}", 0, true)`), before).filter((t) => /\p{L}/u.test(t));
+      c.assert(fresh.length > 0, "no error text appeared in the field");
+      const said = await describedAs(c, field);
+      const limit = c.cap(type, "characterCount") === "none" ? [] : ["120"];
+      const unsaid = [help, ...limit, ...fresh].filter((text) => !said.includes(text));
+      c.assert(unsaid.length === 0, `the description lacks ${JSON.stringify(unsaid)}: "${said}"`);
+    }
+  );
 
 // ── NTC ───────────────────────────────────────────────────────────────────────────────────
 // A warning or an info is advice, never an error: drawn in the field, describing the control or its
@@ -508,6 +534,18 @@ def(
     );
   }
 );
+def(
+  "NTC-10",
+  "text: a notice joins the help in the control's description",
+  { needs: ["text"], cap: ["text", "notice"] },
+  async (c) => {
+    await c.mount("advice");
+    await c.validate();
+    const said = await describedAs(c, "name");
+    const unsaid = ["As on your passport.", "NOTICE name words"].filter((text) => !said.includes(text));
+    c.assert(unsaid.length === 0, `the description lacks ${JSON.stringify(unsaid)}: "${said}"`);
+  }
+);
 
 // ── SUM ───────────────────────────────────────────────────────────────────────────────────
 def("SUM-01", "the summary lists one linked entry per field error", { needs: ["text"] }, async (c) => {
@@ -580,6 +618,17 @@ def("SUM-05", "the summary is gone once every error is fixed", { needs: ["text"]
     await c.ev(`!${ROOT}.querySelector(".datum-live-summary")`),
     "the summary is still drawn after every answer is valid"
   );
+});
+def("SUM-06", "a summary at both ends is one alert", { needs: ["text"] }, async (c) => {
+  await c.mount("errors", { summaryAt: ["top", "bottom"] });
+  await c.validate();
+  const heads = `[...${ROOT}.querySelectorAll(".datum-live-summary")]`;
+  c.eq(await c.ev(`${heads}.length`), 2, "summaries drawn");
+  c.assert(await c.ev(`${heads}.every((s) => textOf(s).includes("Full name"))`), "a copy does not list the errors");
+  const seen = (selector) =>
+    c.ev(`${heads}.map((s) => deepAll(s, ${JSON.stringify(selector)}).filter((el) => bc.exposed(el)).length)`);
+  c.eq((await seen("[role=alert]"))[1], 0, "alerts in the second copy");
+  c.eq((await seen("[tabindex='-1']"))[1], 0, "places for focus in the second copy");
 });
 
 // ── ANN ───────────────────────────────────────────────────────────────────────────────────
@@ -689,6 +738,30 @@ def("RO-06", "disabled: a select and radios show the stored answer", { needs: ["
     await c.settle(700);
     for (const id of ["lead", "backup"]) c.eq((await choice(c, id)).shown, label, `shown in "${id}" for "${value}"`);
   }
+});
+def("RO-07", "a live control is not reported as disabled", { needs: ["text"] }, async (c) => {
+  await c.mount("advice", { stages: [] });
+  if (!(await c.ax("document.body"))) c.skip("only Chromium's accessibility tree can be read");
+  const wrong = [];
+  for (const [id, type] of [
+    ["name", "text"],
+    ["bio", "textarea"],
+    ["province", "select"],
+    ["contact", "radio"],
+    ["channels", "checkboxes"],
+    ["start", "date"],
+    ["agree", "checkbox"]
+  ]) {
+    const count = c.has(type) ? await c.ev(`bc.controlsOf("${id}").length`) : 0;
+    for (let at = 0; at < count; at += 1)
+      if ((await c.ax(`bc.control("${id}", 0, ${at})`)).disabled) wrong.push(`${id} ${at + 1}`);
+  }
+  if (c.has("dataGrid")) {
+    await c.mount("grid");
+    if ((await c.ax(`(() => { const add = ${ADD}; return deepAll(add, "button")[0] ?? add; })()`)).disabled)
+      wrong.push("the grid's Add button");
+  }
+  c.eq(wrong, [], "controls the browser reports as disabled");
 });
 
 // ── DAT ───────────────────────────────────────────────────────────────────────────────────
@@ -849,7 +922,6 @@ def("GRD-05", "Remove drops its row", { needs: ["dataGrid", "text"] }, async (c)
   c.eq(await c.ev(`bc.fieldCount("item")`), 1, "rows after Remove");
   c.eq(column(await c.values(), "lines", "item"), ["Pens"], "stored items after Remove");
 });
-
 // ── TAB ───────────────────────────────────────────────────────────────────────────────────
 const TABS = `deepAll(${ROOT}, "[role=tab]")`;
 const selectedTabs = `${TABS}.map((t) => t.getAttribute("aria-selected") === "true")`;
@@ -919,6 +991,12 @@ def(
     c.eq((await c.active()).field?.id, "email", "field holding focus");
   }
 );
+def("TAB-06", "tabs: the help is drawn and describes the strip", { needs: ["tabs"] }, async (c) => {
+  await c.mount("tabs");
+  c.assert((await c.ev(`textOf(${ROOT})`)).includes("Fill in both."), "the help is not drawn");
+  const said = await c.ev(`deepAll(${ROOT}, "[role=tablist]").map((el) => bc.describedText(el))`);
+  c.eq(said, ["Fill in both."], "description of the tab strip");
+});
 
 // ── JNY ───────────────────────────────────────────────────────────────────────────────────
 // The page buttons are the buttons (`button`, or `[role=button]`: a design system's own button element) that belong to
@@ -1029,6 +1107,30 @@ def("JNY-06", "an exit page draws no Continue or Submit", { needs: ["text", "rad
   const labels = await c.ev(buttonLabels);
   c.assert(labels.length <= 1, `exit page buttons ${JSON.stringify(labels)}`);
 });
+def("JNY-07", "a page shown in place of a refused one says so", { needs: ["text"] }, async (c) => {
+  await c.mount("journey");
+  const before = await c.ev("bc.statusLines()");
+  await c.ev("bc.pageRedirected(true)");
+  await c.settle(300);
+  const fresh = added(await c.ev("bc.statusLines()"), before);
+  c.eq(fresh.length, 1, `status lines that appeared (${JSON.stringify(fresh)})`);
+  await c.ev("bc.pageRedirected(false)");
+  await c.settle(300);
+  c.eq(await c.ev("bc.statusLines()"), before, "status lines once the person has moved on");
+});
+def("JNY-08", "a Continue that waits for a check says so", { needs: ["text"] }, async (c) => {
+  await c.mount("server-check");
+  await c.ev(`bc.setValue("fullName", "Ada Lovelace"); bc.setValue("email", "ada@example.ca")`);
+  await c.settle();
+  const before = await c.ev("bc.statusLines()");
+  await c.clickEl(FORWARD, "Continue");
+  await c.settle(600);
+  const fresh = added(await c.ev("bc.statusLines()"), before);
+  c.eq(fresh.length, 1, `status lines that appeared (${JSON.stringify(fresh)})`);
+  c.assert(await c.ev("bc.answerServerCheck()"), "the server was not asked (fixture or runtime problem)");
+  await c.settle(600);
+  c.eq(await c.ev(`bc.fieldCount("contact")`), 1, "page two drawn once the check answered");
+});
 
 // ── I18N ──────────────────────────────────────────────────────────────────────────────────
 const FRENCH = async (c) => {
@@ -1106,6 +1208,12 @@ def(
     if (month !== null) c.assert(/^février$/i.test(month), `the month reads "${month}" in French`);
   }
 );
+def("I18N-06", "the language switcher reaches a language that is not French", { needs: ["text"] }, async (c) => {
+  await c.mount("languages");
+  c.assert(await c.ev(`bc.pickLanguage("Español")`), "the switcher does not offer Español");
+  await c.settle(300);
+  c.eq(await c.ev("bc.locale()"), "es", "the form's language after picking Español");
+});
 
 // ── HK ────────────────────────────────────────────────────────────────────────────────────
 const wrapperAttrs = (id, index = 0) =>

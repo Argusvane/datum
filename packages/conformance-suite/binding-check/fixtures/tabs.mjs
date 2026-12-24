@@ -8,6 +8,7 @@ export default {
       type: "tabs",
       configuration: {
         label: "Sections",
+        description: "Fill in both.",
         tabs: [
           { id: "applicant", label: "Applicant" },
           { id: "items", label: "Items" }

@@ -4,8 +4,9 @@
  * function); lit arrives through `createBinding(lit, datum)`.
  *
  * Every Alberta component is a Svelte custom element with its own open shadow root. A property is
- * a string ("true" / "false", never a bare attribute) and a removed attribute reads as null, so
- * every attribute here always carries a string. A control says `_change` (a custom event, composed,
+ * a string ("true" / "false", never a bare attribute) and a removed attribute reads as null.
+ * `disabled` is written only when it is "true": a browser tells assistive technology that a custom
+ * element with the attribute, whatever it says, and the control inside it, are disabled. A control says `_change` (a custom event, composed,
  * `detail` `{ name, value }`) and `_blur`; `goa-form-item` owns the label, help text and error
  * message around the control.
  */
@@ -71,13 +72,17 @@ export const readyWhen =
     }
   };
 
+/** The word that says a notice's kind ("Warning: "). */
+const severityOf = (s: Pick<FieldState, "words">, notice: FieldNotice): string =>
+  s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo");
+
 /** A field's notices (warnings and info), drawn as Alberta's callout and never as an error. */
 export const noticesOf = (lit: Lit, s: Pick<FieldState, "notices" | "noticeId" | "words">): View =>
   s.notices.length === 0
     ? lit.nothing
-    : lit.html`<div id=${s.noticeId ?? lit.nothing} class="datum-goa-notices" data-notices data-describes>${s.notices.map(
+    : lit.html`<div id=${s.noticeId ?? lit.nothing} class="datum-goa-notices" data-notices>${s.notices.map(
         (notice: FieldNotice) =>
-          lit.html`<goa-callout type=${notice.severity === "warning" ? "important" : "information"} emphasis="low" arialive="off" data-severity=${notice.severity}><span class="datum-goa-sr-only">${s.words(notice.severity === "warning" ? "noticeWarning" : "noticeInfo")}</span>${notice.message}</goa-callout>`
+          lit.html`<goa-callout type=${notice.severity === "warning" ? "important" : "information"} emphasis="low" arialive="off" data-severity=${notice.severity}><span class="datum-goa-sr-only">${severityOf(s, notice)}</span>${notice.message}</goa-callout>`
       )}</div>`;
 
 /**
@@ -90,7 +95,7 @@ export const countLine = (lit: Lit, s: TextFieldState): View =>
   s.characterCount === undefined
     ? lit.nothing
     : lit.html`<div class=${s.characterCount.over ? "datum-goa-count datum-goa-count--over" : "datum-goa-count"}>
-        <span id=${s.characterCount.limitId} class="datum-goa-sr-only" data-describes>${s.characterCount.limit}</span>
+        <span id=${s.characterCount.limitId} class="datum-goa-sr-only">${s.characterCount.limit}</span>
         <span aria-hidden="true">${s.characterCount.status}</span>
       </div>`;
 
@@ -117,66 +122,23 @@ export function formItem(
   >`;
 }
 
-const lastOwn = new WeakMap<HTMLElement, Element[]>();
-const reflected = new WeakSet<HTMLElement>();
-
 /**
- * goa-form-item writes `aria-describedby` onto the control with ids of its own shadow root
- * (`helptext-…`, `error-…`), so an element Datum describes the control by that lives in the form's
- * tree (the notices, the count's limit sentence) cannot be named in that attribute. Element
- * reflection can: `ariaDescribedByElements` may name an element in an ancestor shadow tree. The
- * elements to add are the ones the adapter marked `data-describes` inside the field. Run after
- * every draw, and again whenever the component rewrites the attribute (which resets the list).
+ * What describes a control, as its own `aria-description`: its help text (the renderer folds a
+ * tooltip, a pending word and a worked-out line into it), its blocking errors, its notices and its
+ * count's limit sentence. goa-form-item writes ids of its own shadow root into `aria-describedby`,
+ * which a control in another shadow root cannot resolve, and a description by element would take the
+ * place of these words rather than join them. Written again on every draw; removed when there is
+ * nothing to say.
  */
-export function reflectDescription(field: HTMLElement, box: HTMLElement | null | undefined): void {
-  if (!box || !("ariaDescribedByElements" in box)) {
-    return;
-  }
-  const reflecting = box as HTMLElement & { ariaDescribedByElements: readonly Element[] | null };
-  const outside = Array.from(field.querySelectorAll<HTMLElement>("[data-describes]"));
-  if (outside.length === 0 && !reflected.has(box)) {
-    return;
-  }
-  const attribute = box.getAttribute("aria-describedby");
-  if (attribute) {
-    // The component's own ids live in its goa-form-item's shadow root.
-    const item = field.querySelector("goa-form-item");
-    const homes: Array<Partial<NonElementParentNode> | undefined> = [
-      item?.shadowRoot ?? undefined,
-      box.getRootNode() as Partial<NonElementParentNode>
-    ];
-    lastOwn.set(
-      box,
-      attribute
-        .split(/\s+/)
-        .map(
-          (id) => homes.map((home) => home?.getElementById?.(id) ?? null).find((element) => element !== null) ?? null
-        )
-        .filter((element): element is HTMLElement => element !== null)
-    );
-  }
-  const own = (lastOwn.get(box) ?? []).filter((element) => element.isConnected);
-  const next = [...own, ...outside];
-  const current = reflecting.ariaDescribedByElements ?? [];
-  if (next.length === current.length && next.every((element, index) => element === current[index])) {
-    return;
-  }
-  reflected.add(box);
-  reflecting.ariaDescribedByElements = next;
-}
-
-/**
- * What describes a control that goa-form-item cannot describe it with: its help text (the renderer
- * folds a tooltip, a pending word and a worked-out line into it) and its blocking errors, as the
- * control's own `aria-description`. goa-form-item writes ids of its own shadow root into
- * `aria-describedby`, which a control in another shadow root cannot resolve, so without this a screen
- * reader on the control hears neither. Written again on every draw; removed when there is nothing to say.
- */
-export function describeText(element: HTMLElement | null | undefined, s: Pick<FieldState, "hint" | "errors">): void {
+export function describeText(
+  element: HTMLElement | null | undefined,
+  s: Pick<TextFieldState, "hint" | "errors" | "notices" | "characterCount" | "words">
+): void {
   if (!element) {
     return;
   }
-  const text = [s.hint, ...s.errors]
+  const notices = s.notices.flatMap((notice) => [severityOf(s, notice).trim(), notice.message]);
+  const text = [s.hint, ...s.errors, ...notices, s.characterCount?.limit]
     .filter((part): part is string => typeof part === "string" && part !== "")
     .join(" ");
   if (text === "") {
@@ -262,17 +224,6 @@ export function keepFocus(field: HTMLElement, tag: string, itemTag: string, stor
       (item ?? items[0])?.shadowRoot?.querySelector<HTMLElement>("input")?.focus();
     }
   });
-}
-
-/** Keeps `reflectDescription` true after the component rewrites the control's attribute; returns the cleanup. */
-export function keepDescription(field: HTMLElement, box: () => HTMLElement | null | undefined): () => void {
-  const target = box();
-  if (!target) {
-    return () => undefined;
-  }
-  const observer = new MutationObserver(() => reflectDescription(field, target));
-  observer.observe(target, { attributes: true, attributeFilter: ["aria-describedby"] });
-  return () => observer.disconnect();
 }
 
 /** A heading of `level` (1 to 6), clamped. */

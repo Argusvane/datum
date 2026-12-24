@@ -150,6 +150,7 @@ describe.skipIf(!hasChromium())("datum-binding-check: runs in Chromium", () => {
     "SUM-01",
     "SUM-02",
     "SUM-04",
+    "SUM-06",
     "VAL-05",
     "VAL-06",
     "VAL-07",
@@ -164,18 +165,23 @@ describe.skipIf(!hasChromium())("datum-binding-check: runs in Chromium", () => {
     "RO-02",
     "RO-05",
     "RO-06",
+    "RO-07",
     "I18N-05",
+    "I18N-06",
     "ERR-03",
     "ERR-04",
     "ERR-05",
+    "ERR-08",
+    "ERR-09",
     "NTC-03",
     "NTC-04",
     "NTC-08",
+    "NTC-10",
     "HK-03",
     "KIND-01",
     "JNY"
   ];
-  const JOURNEY = ["JNY-01", "JNY-02", "JNY-03", "JNY-04", "JNY-05", "JNY-06"];
+  const JOURNEY = ["JNY-01", "JNY-02", "JNY-03", "JNY-04", "JNY-05", "JNY-06", "JNY-07", "JNY-08"];
 
   it("finds, operates and reads custom-element controls by role as it does native ones", async () => {
     const out = join(work, "custom-controls");

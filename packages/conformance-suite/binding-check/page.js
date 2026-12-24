@@ -225,7 +225,18 @@ const bc = {
   },
 
   /** Mounts a fixture form into a fresh host in #stage through mountLive; resolves once ready and drawn. */
-  async mount({ definition, mode, locale, preset, assets, expectFailure, stages, sources }) {
+  async mount({
+    definition,
+    mode,
+    locale,
+    preset,
+    assets,
+    expectFailure,
+    stages,
+    sources,
+    summaryAt,
+    holdsServerCheck
+  }) {
     const dm = state.host;
     const journeys = definition.journey ? await dm.loadJourneyEngine() : undefined;
     const runtime = dm.createFormRuntime(definition, {
@@ -233,6 +244,11 @@ const bc = {
       ...(stages?.length ? { stages } : {})
     });
     if (definition.journey) runtime.startJourney(definition.journey.journeys[0].id);
+    state.serverAnswer = undefined;
+    if (holdsServerCheck)
+      runtime.setJourneyServerValidator(
+        () => new Promise((resolve) => (state.serverAnswer = () => resolve({ valid: true, errors: [] })))
+      );
     if (locale) runtime.setLocale(locale);
     for (const [path, value] of Object.entries(preset ?? {})) runtime.setValue(path, value);
     const host = document.createElement("div");
@@ -244,7 +260,8 @@ const bc = {
         events.push({ type, detail: safe(event.detail) && JSON.parse(safe(event.detail) ?? "null") })
       );
     const before = bc.docSnapshot();
-    const cur = { host, runtime, events, before, form: undefined, context: undefined, dm, journeys };
+    const pages = journeys ? dm.createJourneyPageFeature() : undefined;
+    const cur = { host, runtime, events, before, form: undefined, context: undefined, dm, journeys, pages };
     state.cur = cur;
     // A probe module: it keeps the renderer's context, which is how the host's validate() focuses the errors.
     const probe = {
@@ -265,7 +282,11 @@ const bc = {
       ...(mode ? { mode } : {}),
       ...(journeys ? { journeyKit: journeys.renderKit } : {}),
       ...(sources ? { dataSources: sourceSet(sources) } : {}),
-      features: [...dm.createDatumFeatures(), ...(journeys ? [dm.createJourneyPageFeature()] : []), probe]
+      features: [
+        ...dm.createDatumFeatures({}, summaryAt ? { summary: { placement: () => summaryAt } } : {}),
+        ...(pages ? [pages] : []),
+        probe
+      ]
     });
     try {
       await cur.form.ready;
@@ -324,6 +345,12 @@ const bc = {
   answerPending() {
     return state.host.answerPending();
   },
+  /** The host's server finds nothing wrong with the page it was asked to check; false when it was not asked. */
+  answerServerCheck() {
+    if (!state.serverAnswer) return false;
+    state.serverAnswer();
+    return true;
+  },
   /** The value paths the runtime holds pending: an async stage that declares the path is running for each. */
   pendingPaths() {
     return [...state.cur.runtime.pendingPaths()];
@@ -332,6 +359,35 @@ const bc = {
   startValidation() {
     void state.cur.runtime.validate();
     return true;
+  },
+  /** Picks the language `label` names in the form's switcher: an option of a select, native or custom, or a link or button; false when none is offered. */
+  async pickLanguage(label) {
+    const offers = deepAll(state.cur.host.shadowRoot, "option,[role=option],a,button").concat(
+      deepAll(state.cur.host.shadowRoot, "[value]").filter((el) => el.localName.includes("-"))
+    );
+    const offer = offers.find((el) => textOf(el) === label);
+    if (!offer) return false;
+    const select = offer.localName === "option" ? offer.closest("select") : null;
+    if (select) {
+      select.value = offer.value;
+      select.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    } else {
+      // A custom listbox takes a pick only while it is open.
+      let box = null;
+      for (let n = up(offer); n && !box; n = up(n))
+        if (n.nodeType === 1 && n !== offer) box = n.querySelector("[role=combobox]");
+      box?.click();
+      await sleep(100);
+      offer.click();
+    }
+    return true;
+  },
+  locale() {
+    return state.cur.runtime.state().locale;
+  },
+  /** What the element does when a link asked for a page that was refused: the page drawn says so, until the next move. */
+  pageRedirected(on) {
+    state.cur.pages.setPageRedirected(on);
   },
   async runtimeCall(method, ...args) {
     return JSON.parse(safe(await state.cur.runtime[method](...args)) ?? "null");
@@ -644,6 +700,26 @@ const bc = {
       }
     }
     return out;
+  },
+  /** The description a browser gives `el`: the text of the elements it names, by id in its own tree or by element reflection; only where that is empty, its aria-description. */
+  describedText(el) {
+    const ids = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+    const named = [...ids.map((id) => el.getRootNode().getElementById?.(id)), ...(el.ariaDescribedByElements ?? [])];
+    const text = [...new Set(named.filter(Boolean))].map(textOf).join(" ").trim();
+    return text || (el.getAttribute("aria-description") ?? "");
+  },
+  /** Whether assistive technology is given `el`: nothing around it is aria-hidden, inert or not rendered. */
+  exposed(el) {
+    for (let n = el; n && n.nodeType !== 9; n = up(n))
+      if (n.nodeType === 1 && (n.getAttribute("aria-hidden") === "true" || n.inert)) return false;
+    return el.checkVisibility?.({ visibilityProperty: true }) !== false;
+  },
+  /** The words of the status lines on screen that belong to no field, one entry per line. */
+  statusLines() {
+    return deepAll(state.cur.host.shadowRoot, "[role=status]")
+      .filter((el) => !bc.fieldOf(el) && bc.exposed(el))
+      .map(textOf)
+      .filter(Boolean);
   },
   /** Whether a blocking error is marked on the field: the wrapper's data-invalid, or aria-invalid on any element inside it. */
   invalidMarks(id, index = 0) {
