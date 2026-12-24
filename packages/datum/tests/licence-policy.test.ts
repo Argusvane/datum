@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { available } from "../../conformance-suite/tests/helpers/requires.js";
 
 import { describe, expect, it } from "vitest";
 
@@ -128,7 +129,8 @@ describe("the bundles built today", () => {
         .map((name) => join(dist, name))
     );
 
-  it.skipIf(distLicenceFiles.length === 0)("carry only packages on the allow-list", () => {
+  const built = available("build", distLicenceFiles.length > 0, "run `npm run build` in packages/datum");
+  it.skipIf(!built)("carry only packages on the allow-list", () => {
     const problems = distLicenceFiles.flatMap((file) =>
       parseLicenceFile(readFileSync(file, "utf8")).flatMap(
         (pkg: { name: string; version: string; license: string }) =>

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { PACKAGE_ROOT } from "../helpers/paths.js";
+import { available } from "../helpers/requires.js";
 
 const exec = promisify(execFile);
 
@@ -38,8 +39,19 @@ export async function runCommand(
   }
 }
 
-/** Whether Playwright is installed here and has a Chromium to launch (CI installs the suite's packages but no browser). */
+/**
+ * Whether the suite's Playwright is installed here and has a Chromium to launch. Without one the browser tests skip,
+ * except where DATUM_TEST_REQUIRES names "chromium": there this throws.
+ */
 export function hasChromium(): boolean {
+  return available(
+    "chromium",
+    chromiumInstalled(),
+    "run `npx playwright install chromium` in packages/conformance-suite"
+  );
+}
+
+function chromiumInstalled(): boolean {
   try {
     const playwright = createRequire(join(PACKAGE_ROOT, "package.json"))("playwright") as {
       chromium: { executablePath(): string };

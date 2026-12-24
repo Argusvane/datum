@@ -68,14 +68,16 @@ export const AREAS = {
     ...WEB_COMPONENT_ACTIONS
   ],
   // Every `binding <id>` row and the Firefox and WebKit rows: the bindings, the kit in
-  // packages/datum, the engine and the conformance suite's binding-check.
+  // packages/datum, the engine, the conformance suite's binding-check, and the PDF kernel GCDS's tests render through,
+  // and the scaffold the kit's browser tests start from.
   bindings: [
     ...SELF,
     "bindings/",
     "packages/datum/",
+    "scripts/new-binding.mjs",
     "scripts/with-lock.mjs",
     "packages/conformance-suite/",
-    ...ENGINE
+    ...PDF_KERNEL
   ],
   // feature-coverage installs the engine and nothing else.
   featureCoverage: [...SELF, ...ENGINE],
@@ -163,6 +165,9 @@ export const AREAS = {
     ...SELF,
     ...WEB_COMPONENTS,
     "bindings/",
+    // What says whether a test's browser or build is there (the kit's tests and the built files' import it).
+    "packages/conformance-suite/tests/helpers/",
+    "packages/conformance-suite/tests/binding-check/helpers.ts",
     "docs/reference/",
     "THIRD_PARTY_NOTICES.md",
     "integrations/jvm/scripts/notices.json",
@@ -188,8 +193,16 @@ export const AREAS = {
     ...WEB_COMPONENT_ACTIONS,
     ".github/actions/build-plugin-packages/"
   ],
-  // conformance-suite-artifacts: the suite's command over the built sandbox program.
-  conformanceSuiteArtifacts: [...SELF, "packages/conformance-suite/", ...WEB_COMPONENTS, ...WEB_COMPONENT_ACTIONS],
+  // conformance-suite-artifacts: the suite's command over the built sandbox program, and the suite's tests that need a
+  // browser or a build (they pack the package, and run the reference submissions server).
+  conformanceSuiteArtifacts: [
+    ...SELF,
+    "packages/conformance-suite/",
+    "packages/submissions/",
+    ...NPM_RELEASE,
+    ...WEB_COMPONENTS,
+    ...WEB_COMPONENT_ACTIONS
+  ],
   // packages and plugin <package>: the plugin packages over the installed web components.
   plugins: [
     ...SELF,

@@ -1,27 +1,16 @@
 // @vitest-environment node
 // The kit's session is offline: a route in the binding's assets file answers a third-party request from the
 // package, and a request nothing answers is refused and fails the step, naming the URL. Chromium through
-// Playwright; skipped where Playwright has no Chromium (the usual CI case).
+// Playwright; skipped where Playwright has no Chromium (CI runs it in the `binding govuk` job).
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { hasChromium } from "../../../conformance-suite/tests/binding-check/helpers.js";
 import { KIT, REPO, load } from "./load.js";
 
-const chromium = ((): string | undefined => {
-  try {
-    const path = (
-      createRequire(import.meta.url)("playwright") as { chromium: { executablePath(): string } }
-    ).chromium.executablePath();
-    return existsSync(path) ? path : undefined;
-  } catch {
-    return undefined;
-  }
-})();
-
-describe.skipIf(chromium === undefined)("kit session routes and offline mode (Chromium)", () => {
+describe.skipIf(!hasChromium())("kit session routes and offline mode (Chromium)", () => {
   it("answers a routed URL from the package, refuses an unrouted one naming it, and reports a listed host", async () => {
     const root = mkdtempSync(join(tmpdir(), "kit-routes-"));
     try {

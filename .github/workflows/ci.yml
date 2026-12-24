@@ -39,8 +39,8 @@ jobs:
   #                                                             submissions,conformance-suite}
   #   jvm                     jvm / jvm-runtime, jvm / jvm (25) integrations/jvm, .github/workflows/jvm.yml, + the fastapi paths
   #                                                             other than integrations/fastapi
-  #   bindings                binding <id> (9), binding <id>    bindings, packages/datum, packages/conformance-suite, engine
-  #                           (<browser>) (4)
+  #   bindings                binding <id> (9), binding <id>    bindings, packages/datum, packages/conformance-suite,
+  #                           (<browser>) (4)                   scripts/new-binding.mjs, + pdf_kernel paths
   #   feature_coverage        feature-coverage                  engine
   #   datum_browser           datum-visual-browser,             packages/datum, packages/pdf-kernel,
   #                           datum-a11y-browser                packages/quickjs-wasm-host, engine, docs/generated
@@ -64,10 +64,11 @@ jobs:
   #   engine                  engine                            engine, docs, plugins, packages
   #   datum                   datum, datum-tests (4 shards)     packages/datum, + pdf_kernel paths, bindings,
   #                                                             docs/reference, the third-party notices files, scripts/npm,
-  #                                                             release-npm.yml
+  #                                                             release-npm.yml, the conformance suite's test helpers
   #   site                    site                              site, docs, README.md, root scripts/, plugins, bindings,
   #                                                             packages/{datum,conformance-suite}, + pdf_kernel paths
-  #   conformance_suite_artifacts  conformance-suite-artifacts  packages/{conformance-suite,datum}, + pdf_kernel paths
+  #   conformance_suite_artifacts  conformance-suite-artifacts  packages/{conformance-suite,datum,submissions}, + pdf_kernel paths, the
+  #                                                             npm release (the same five paths as conformance_suite)
   #   plugins                 packages, plugin <package>        plugins, packages/datum, + pdf_kernel paths
   changes:
     # Dependabot's pull requests run no CI at all: every job needs this one (the plugin rows through
@@ -901,11 +902,18 @@ jobs:
         run: npm run build
         working-directory: packages/datum
 
-      # The datum-tests shards run without a build, so the cases that read the real tarball skip there; this step runs the
-      # same check over the built tree: the files npm would pack (LICENSE, NOTICE, entry points) and none it must not.
+      # The files npm would pack from the built tree (LICENSE, NOTICE, entry points), and none it must not.
       - name: Check the npm tarball contents
         run: npm run pack:check
         working-directory: packages/datum
+
+      # The tests that read the built files (the tarball, the feature manifest, the licence files beside the bundles).
+      # DATUM_TEST_REQUIRES makes a missing build an error where they would otherwise skip.
+      - name: Run the tests of the built files
+        run: npx vitest run tests/npm-pack.test.ts tests/notices-lib.test.ts tests/licence-policy.test.ts
+        working-directory: packages/datum
+        env:
+          DATUM_TEST_REQUIRES: build
 
       - name: Check the generated attribute reference
         run: npm run attributes:check
@@ -1115,8 +1123,8 @@ jobs:
           retention-days: 14
 
   # The binding kit (packages/datum/binding-kit):
-  # `kit:check` on each of the eight reference bindings (bindings/<id>) and on Datum's own binding. One
-  # command, eight steps: package, build and bundle budget, tokens, the binding object, equality with the
+  # `kit:check` on each of the nine reference bindings (bindings/<id>) and on Datum's own binding. One
+  # command, nine steps: package, types, build and bundle budget, tokens, the binding object, equality with the
   # design system's own markup, behaviour, the package's own checks, and datum-binding-check (the
   # conformance suite's browser command), in Playwright's Chromium on Linux.
   #
@@ -1152,6 +1160,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             bindings/${{ matrix.binding }}/package-lock.json
+            packages/pdf-kernel/package-lock.json
             packages/datum/package-lock.json
             packages/conformance-suite/package-lock.json
             engine/package-lock.json
@@ -1179,6 +1188,12 @@ jobs:
         run: npm ci
         working-directory: bindings/${{ matrix.binding }}
 
+      # GCDS's own tests render its PDF theme through the kernel's sources, and its type check reads them.
+      - name: Install pdf-kernel dependencies
+        if: matrix.binding == 'gcds'
+        run: npm ci
+        working-directory: packages/pdf-kernel
+
       - name: Install Playwright's Chromium
         run: npx playwright install --with-deps chromium
         working-directory: packages/conformance-suite
@@ -1190,12 +1205,28 @@ jobs:
           npm run ${{ matrix.script || 'kit:check' }} 2>&1 | tee "$RUNNER_TEMP/kit/${{ matrix.binding }}.log"
         working-directory: ${{ matrix.dir || format('bindings/{0}', matrix.binding) }}
 
-      # The GCDS plugin's own unit tests (its panel, and the guard that keeps unsafe addresses out of
-      # its anchors); the kit check does not run a binding's vitest files.
+      # The GCDS package's own unit tests (the token contract, the PDF theme, the filled print rendition, the panel, and
+      # the guard that keeps unsafe addresses out of its anchors); the kit check does not run a binding's test files.
       - name: Run the GCDS unit tests
         if: matrix.binding == 'gcds'
-        run: ../../engine/node_modules/.bin/vitest run --root . tests/panel.test.ts tests/plugin-urls.test.ts
+        run: npm test
         working-directory: bindings/gcds
+
+      # Two bindings offer the design system's own date component beside Datum's date: the conformance corpus again, with
+      # that component drawing every date.
+      - name: Run the conformance corpus on the official date component
+        if: matrix.binding == 'gcds' || matrix.binding == 'ontario'
+        run: npm run test:official-date
+        working-directory: bindings/${{ matrix.binding }}
+
+      # The kit's own browser tests, on the one row whose reference they compare with (GOV.UK). DATUM_TEST_REQUIRES makes a
+      # missing Chromium an error where the tests would otherwise skip.
+      - name: Run the kit's browser tests
+        if: matrix.binding == 'govuk'
+        run: npx vitest run tests/binding-kit/kit-run.test.ts tests/binding-kit/routes.test.ts
+        working-directory: packages/datum
+        env:
+          DATUM_TEST_REQUIRES: chromium
 
       # What the Linux run did not compare is listed, not hidden.
       - name: List the skipped cases
@@ -1262,7 +1293,8 @@ jobs:
   # and its tier-2 pictures are not compared outside Chromium (they are Chromium baselines), so these rows assert the
   # binding object, boxes and words against the design system's markup, behaviour and the conformance corpus. A package's
   # own checks (datumBinding.checks) are Chromium scripts: kit:check runs nothing for them under --browser firefox or
-  # webkit (the `bindings` job runs them), so these rows install only their own browser. This job never writes a baseline.
+  # webkit (the `bindings` job runs them), so these rows install only their own browser. The type check is the same
+  # in every browser, so it is the `bindings` job's too. This job never writes a baseline.
   bindings-browsers:
     needs: changes
     if: needs.changes.outputs.bindings == 'true'
@@ -1318,7 +1350,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/kit"
-          npm run ${{ matrix.script || 'kit:check' }} -- --browser ${{ matrix.browser }} 2>&1 | tee "$RUNNER_TEMP/kit/${{ matrix.binding }}-${{ matrix.browser }}.log"
+          npm run ${{ matrix.script || 'kit:check' }} -- --browser ${{ matrix.browser }} --skip types 2>&1 | tee "$RUNNER_TEMP/kit/${{ matrix.binding }}-${{ matrix.browser }}.log"
         working-directory: ${{ matrix.dir || format('bindings/{0}', matrix.binding) }}
 
   # The marketing site has no file: dependency on the engine or the packages, so
@@ -1378,13 +1410,13 @@ jobs:
         run: npm test
         working-directory: site
 
-  # The built programs through the security suite. It builds the
-  # bundles itself (artifacts do not cross jobs).
+  # The built programs through the security suite, and the suite's tests that need a browser or a built file. It builds
+  # the bundles itself (artifacts do not cross jobs).
   conformance-suite-artifacts:
     needs: changes
     if: needs.changes.outputs.conformance_suite_artifacts == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1426,6 +1458,20 @@ jobs:
           name: conformance-suite-artifact-reports
           path: conformance-suite-report
           if-no-files-found: ignore
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: packages/conformance-suite
+
+      # The conformance-suite job has no browser and builds neither the PDF program nor packages/datum, so these files skip
+      # some of their cases there. DATUM_TEST_REQUIRES makes a missing one an error.
+      - name: Run the suite's tests that need a browser or a build
+        run: >-
+          npx vitest run tests/binding-check/run.test.ts tests/pack.test.ts tests/program-banner.test.ts
+          tests/pdf-runner.test.ts tests/cli.test.ts
+        working-directory: packages/conformance-suite
+        env:
+          DATUM_TEST_REQUIRES: chromium,build
 
   # The Python host (integrations/fastapi; argusvane-datum-core, argusvane-datum-fastapi and argusvane-datum-sandbox-wasmtime have suites that take minutes).
   # It gets its assets the way the manual JVM workflow (jvm.yml) does: the web components are built here, the conformance suite's commands

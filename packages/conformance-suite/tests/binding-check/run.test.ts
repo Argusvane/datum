@@ -21,8 +21,8 @@ interface CheckReport {
 
 const read = (path: string): CheckReport => JSON.parse(readFileSync(path, "utf8")) as CheckReport;
 
-// Real runs in headless Chromium through Playwright. CI installs the suite's packages but no browser, so these
-// are skipped there (the preflight and argument tests in cli.test.ts run everywhere).
+// Real runs in headless Chromium through Playwright, skipped where it has none (the preflight and argument tests in
+// cli.test.ts run everywhere). CI runs them in the conformance-suite-artifacts job.
 describe.skipIf(!hasChromium())("datum-binding-check: runs in Chromium", () => {
   const work = mkdtempSync(join(tmpdir(), "datum-binding-check-run-"));
   afterAll(() => rmSync(work, { recursive: true, force: true }));

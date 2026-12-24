@@ -7,11 +7,18 @@ import { createQuickJsPdfProvider, type QuickJsPdfProvider } from "@argusvane/da
 import type { PdfProvider } from "../../src/runners/pdf/checks.js";
 import { loadPdfLib } from "../../src/runners/pdf/libs.js";
 import { REPO_ROOT } from "./paths.js";
+import { available } from "./requires.js";
+
+/** Where the kernel's build writes the PDF program. */
+export const PDF_PROGRAM_PATH = join(REPO_ROOT, "packages", "pdf-kernel", "dist", "datum-pdf.program.js");
 
 /** The built PDF program in the checkout, or undefined when it has not been built. */
-export const PDF_PROGRAM_PATH = join(REPO_ROOT, "packages", "pdf-kernel", "dist", "datum-pdf.program.js");
 export const pdfProgramText = (): string | undefined =>
-  existsSync(PDF_PROGRAM_PATH) ? readFileSync(PDF_PROGRAM_PATH, "utf8") : undefined;
+  hasPdfProgram() ? readFileSync(PDF_PROGRAM_PATH, "utf8") : undefined;
+
+/** Whether the kernel's program is built here. */
+export const hasPdfProgram = (): boolean =>
+  available("build", existsSync(PDF_PROGRAM_PATH), "run `npm run build:program` in packages/pdf-kernel");
 
 /** The current kernel source as a provider: the positive control when no 3.17 program is built. */
 export const currentKernel = (): PdfProvider => createInProcessPdfProvider() as unknown as PdfProvider;

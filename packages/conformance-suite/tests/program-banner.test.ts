@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { programFromText } from "../src/runners/program/load-program.js";
 import { REPO_ROOT } from "./helpers/paths.js";
+import { available } from "./helpers/requires.js";
 
 const WRITER = join(REPO_ROOT, "packages", "datum", "scripts", "write-sandbox-program.ts");
 const BUILT = join(REPO_ROOT, "packages", "datum", "dist", "datum-sandbox-program.js");
@@ -32,7 +33,7 @@ describe("the banner of the sandbox program", () => {
 
   // The built file is the second witness; only a missing dist skips it, and the title says so as
   // vitest prints no skip reason.
-  const built = existsSync(BUILT);
+  const built = available("build", existsSync(BUILT), "run `npm run build` in packages/datum");
   const title = built
     ? "the built file names the engine's ABI version, in the form the loader reads"
     : "the built file names the engine's ABI version, in the form the loader reads (skipped: packages/datum/dist/datum-sandbox-program.js is not built; run npm run build in packages/datum)";

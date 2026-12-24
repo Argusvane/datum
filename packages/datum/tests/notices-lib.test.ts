@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFil
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { available } from "../../conformance-suite/tests/helpers/requires.js";
 
 import { describe, expect, it } from "vitest";
 
@@ -328,7 +329,11 @@ describe("a version held to its pin", () => {
 });
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
-const BUILT = existsSync(join(DIST, "feature-files.json")) && existsSync(join(DIST, "datum-form.js"));
+const BUILT = available(
+  "build",
+  existsSync(join(DIST, "feature-files.json")) && existsSync(join(DIST, "datum-form.js")),
+  "run `npm run build` in packages/datum"
+);
 
 describe.skipIf(!BUILT)("bundleScopesOfDist: the scopes bundle-notices uses follow the built feature manifest", () => {
   it("puts a built file in the pdf scope exactly when the manifest's pdf lists hold it", () => {

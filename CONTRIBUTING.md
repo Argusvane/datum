@@ -105,13 +105,13 @@ unless a directory is named, and assumes the installs above are done.
 | `pdf-kernel` | typecheck and tests, with veraPDF when installed | `cd packages/pdf-kernel && npm run typecheck && npm test` |
 | `submissions` | typecheck and tests | `cd packages/submissions && npm run typecheck && npm test` |
 | `conformance-suite` | typecheck, tests, build, and the release gate on the program built from source | `cd packages/conformance-suite && npm run typecheck && npm test && npm run build && npm run check:source -- --all --gate release --format json,md --out report` |
-| `conformance-suite-artifacts` | the release gate on the built sandbox program | `npm run datum:build`, then `node packages/conformance-suite/dist/cli.mjs --program packages/datum/dist/datum-sandbox-program.js --all --gate release --out report` |
+| `conformance-suite-artifacts` | the release gate on the built sandbox program, and the suite's tests that need a browser or a build | `npm run datum:build`, then `node packages/conformance-suite/dist/cli.mjs --program packages/datum/dist/datum-sandbox-program.js --all --gate release --out report`; `cd packages/conformance-suite && DATUM_TEST_REQUIRES=chromium,build npx vitest run tests/binding-check/run.test.ts tests/pack.test.ts tests/program-banner.test.ts tests/pdf-runner.test.ts tests/cli.test.ts` |
 | `form-test` | typecheck, tests, build and the fixture forms | `cd packages/form-test && npm run typecheck && npm test && npm run build && node dist/cli.mjs fixtures/main.json fixtures/clock.json --report junit --report json --out out` |
-| `datum` | typecheck, the bundles, the generated attribute reference and third-party notices | `cd packages/datum && npm run typecheck && npm run build && npm run attributes:check && npm run notices:check` |
+| `datum` | typecheck, the bundles, the tests of the built files, the generated attribute reference and third-party notices | `cd packages/datum && npm run typecheck && npm run build && DATUM_TEST_REQUIRES=build npx vitest run tests/npm-pack.test.ts tests/notices-lib.test.ts tests/licence-policy.test.ts && npm run attributes:check && npm run notices:check` |
 | `datum-tests` | the web components' tests, in four shards (`vitest run --shard=<n>/4`) | `cd packages/datum && npm test` |
 | `datum-a11y-browser` | the browser accessibility baseline | `cd packages/datum && npm run a11y:browser -- --check` (bundles built) |
 | `datum-visual-browser` | the visual baseline | `cd packages/datum && npm run visual -- --check` (bundles built) |
-| `bindings` | the binding kit, once per binding and for the Datum look; the GCDS unit tests | `cd bindings/<id> && npm run kit:check`, and `cd packages/datum && npm run kit:check:datum`; for GCDS also `../../engine/node_modules/.bin/vitest run --root . tests/panel.test.ts tests/plugin-urls.test.ts` in `bindings/gcds` |
+| `bindings` | the binding kit, once per binding and for the Datum look (types included); the GCDS unit tests; the GCDS and Ontario official date components; the kit's own browser tests | `cd bindings/<id> && npm run kit:check`, and `cd packages/datum && npm run kit:check:datum`; for GCDS also `npm test`, and for GCDS and Ontario `npm run test:official-date`; `cd packages/datum && DATUM_TEST_REQUIRES=chromium npx vitest run tests/binding-kit/kit-run.test.ts tests/binding-kit/routes.test.ts` |
 | `bindings-browsers` | the binding kit in Firefox and WebKit, for the Datum look and GCDS | `npm run kit:check -- --browser firefox` (or `webkit`) in the same directories |
 | `host-scripts` | the host build scripts' own tests, on Node 22, 24 and 26 | `npm run fastapi:test:scripts && npm run jvm:test:scripts && npm run offline:test` |
 | `offline` | the offline bundle, drawn in a browser that can reach nothing else | `npm run offline:bundle -- --version "$(node -p 'require("./packages/datum/package.json").version')" --skip runtime,python,maven,tools --no-archive` (the web components, plugins and bindings built first) |
@@ -121,6 +121,10 @@ unless a directory is named, and assumes the installs above are done.
 | `site` | the marketing site and docs build, and the site's tests | `cd site && npm run demo-assets && npm run build && npm test` |
 | `dco` (pull requests) | every commit is signed off | `git log --format='%an <%ae>%n%B' main..HEAD \| grep Signed-off-by` |
 | `fuzz` (nightly: `fuzz.yml`) | the engine's seeded fuzz and differential suites on a fresh seed, several times as many cases; nightly and by hand (`gh workflow run fuzz.yml -f seed=<n>`), never on a push | `cd engine && DATUM_FUZZ_SEED=<n> DATUM_FUZZ_RUNS=6 npm run test:fuzz` |
+
+Some tests need a browser (Playwright's Chromium) or built files, and skip without them. `DATUM_TEST_REQUIRES` names what is
+supposed to be there (`chromium`, `build`, or both with a comma) and turns such a skip into an error: the CI jobs that install the
+browser or make the build set it (`packages/conformance-suite/tests/helpers/requires.ts`).
 
 A failed `fuzz` run names its seed in the log, beside the command that reproduces it locally:
 `cd engine && DATUM_FUZZ_SEED=<n> DATUM_FUZZ_RUNS=<runs> npm run test:fuzz`, or the one test file the failure names. Left

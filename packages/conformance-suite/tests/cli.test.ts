@@ -23,7 +23,7 @@ import {
   staleAbiProgramText,
   yesManProgramText
 } from "./helpers/programs.js";
-import { PDF_PROGRAM_PATH } from "./helpers/pdf-programs.js";
+import { hasPdfProgram, PDF_PROGRAM_PATH } from "./helpers/pdf-programs.js";
 import { PACKAGE_ROOT } from "./helpers/paths.js";
 import { timeScaleArgs } from "./helpers/time-scale.js";
 
@@ -399,7 +399,7 @@ describe("the built bundle, spawned", () => {
 
   // vitest gives an imported CommonJS module every named export; plain Node 22 does not, so only a spawn of the bundle
   // shows whether the PDF runner can load pdf-lib under the Node it runs on.
-  it.skipIf(!existsSync(PDF_PROGRAM_PATH))(
+  it.skipIf(!hasPdfProgram())(
     "inspects PDF output with pdf-lib from the bundle: OUT-03 and OUT-10 pass against the kernel's program",
     () => {
       const run = spawn([
