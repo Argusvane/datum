@@ -16,12 +16,12 @@ const notShipped =
 
 /** Exports kept although nothing shipped names them, each with why. */
 const allowed = new Map([
-  ["STATE_HOOKS", "the attributes the binding contract names (ADR 0162)"],
+  ["STATE_HOOKS", "the attributes the binding contract names"],
   ["InMemoryDraftStore", "the draft store of the tests"],
   ["resetAssetCaches", "resets the page's stylesheet caches between tests"],
   ["RemoteDataSourceProvider", "a provider a host builds itself (docs/data-sources.md)"],
   ["StaticDataSourceProvider", "a provider a host builds itself (docs/data-sources.md)"],
-  ["readTranslationCatalog", "reads a host's catalog (ADR 0158)"],
+  ["readTranslationCatalog", "the reader of a host's translation catalog"],
   ["tooltipView", "the help bubble a binding of one's own draws (docs/binding-authoring.md)"]
 ]);
 
