@@ -55,10 +55,12 @@ it did not write itself can corrupt the guest's memory. That is why the run scri
 ## Consequences
 
 - The smoke run takes 91 million instructions in place of 429 million, and 1.5 MB of guest memory in place of 4.5 MB. A
-  PDF run takes less than half of what it took. Both Endive runners gain, and so does Endive's JVM bytecode mode.
-- A start costs one compile per program: less than half a second in all on Wasmtime and one to three seconds on Endive,
-  most of which its faster proof runs give back. The process holds the bytecode beside the text (0.4 MB for the sandbox
-  program, 1.8 MB for the PDF program).
+  validation takes about a quarter to a third of the time it took (24 ms in place of 92 on Wasmtime, 32 to 35 in place of
+  108 to 112 on Endive, on one laptop), a PDF run less than half. Endive's JVM bytecode mode gains the least, about a
+  quarter.
+- A start costs one compile per program, which its faster proof runs give back: a start is no slower than before on
+  either host. The process holds the bytecode beside the text (0.4 MB for the sandbox program, 1.8 MB for the PDF
+  program).
 - The C stack a run uses is the same for the deepest definitions (42.8 KB of the hosts' 61 KB, ADR 0183). Reading the
   bytecode peaks at 11 KB for the sandbox program and 46 KB for the PDF program, 1 KB more than reading the text.
 - The answers are the same, errors and limits included. A stack trace on stderr names the program `<evalScript>` in place
