@@ -194,9 +194,6 @@ export function functionCall(row: VariablesFunction): string {
   return `${row.name}(${row.params.filter((param) => !param.endsWith("?")).join(", ")})`;
 }
 
-/** How a field is written in a formula (see `feelName`). */
-export const feelPath = feelName;
-
 /** The function groups, as variable groups, in the table's order. */
 function functionGroups(
   functions: readonly VariablesFunction[],

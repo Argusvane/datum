@@ -6,25 +6,12 @@ import {
   composeRuleSource,
   isExpression,
   isRuleSourceShape,
-  parseConditionValue,
   parseExpressionJson,
   RULE_DESCRIPTOR_BY_KEY,
   RULE_DESCRIPTORS,
   ruleRunControl,
   withRule
 } from "../../form-engine/builder/property-editor/rules-model.js";
-
-describe("values as typed", () => {
-  it("types a value box's text the way the evaluator compares it", () => {
-    expect(parseConditionValue("true")).toBe(true);
-    expect(parseConditionValue("false")).toBe(false);
-    expect(parseConditionValue("null")).toBeNull();
-    expect(parseConditionValue("42")).toBe(42);
-    expect(parseConditionValue(" 42 ")).toBe(42);
-    expect(parseConditionValue("QC")).toBe("QC");
-    expect(parseConditionValue("")).toBe("");
-  });
-});
 
 describe("a data grid's row-bound formulas", () => {
   it("offers Minimum rows formula and Maximum rows formula on a dataGrid alone, as values", () => {

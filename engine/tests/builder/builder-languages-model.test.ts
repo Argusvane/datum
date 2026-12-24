@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
-  addressFromRowKey,
   cellEditable,
   cellStatus,
   cellText,
@@ -251,35 +250,10 @@ describe("the Languages rows", () => {
 });
 
 describe("row keys", () => {
-  it("round-trips an address, escaping slashes and percents, never splitting on a dot", () => {
-    const addresses = [
-      addressOf.form("title"),
-      addressOf.formMessage("journey.exit"),
-      addressOf.option("contact", "a/b", "label"),
-      addressOf.message("fullName", "100%.min"),
-      addressOf.pdf("copy", ["nodes", "n1", "text"])
-    ];
-    for (const address of addresses) {
-      const key = rowKey(address);
-      expect(addressFromRowKey(key)).toEqual(address);
-    }
+  it("escapes slashes and percents in a segment", () => {
     expect(rowKey(addressOf.option("contact", "a/b", "label"))).toBe("components/contact/options/a%2Fb/label");
+    expect(rowKey(addressOf.message("fullName", "100%.min"))).toBe("components/fullName/messages/100%25.min");
     expect(rowKey(addressOf.form("title"))).toBe("form/title");
-  });
-
-  it("refuses a string that names no address", () => {
-    for (const bad of [
-      "",
-      "title",
-      "colours/x/y",
-      "components/x",
-      "components//label",
-      "components/__proto__/label",
-      "components/a/%zz",
-      "form"
-    ]) {
-      expect(addressFromRowKey(bad)).toBeUndefined();
-    }
   });
 });
 

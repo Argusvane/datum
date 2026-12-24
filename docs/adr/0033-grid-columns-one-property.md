@@ -119,5 +119,5 @@ author wrote) or guessing which column gained or lost a share. Making `6/6` read
 
 ## Consequences
 
-- `grid` is the only layout container. `insertionAxisForLayout` and the layout-element drop
-  zone read its columns, and any other container stacks its children one per row.
+- `grid` is the only layout container. The layout-element drop zone reads its columns, and any
+  other container stacks its children one per row.

@@ -15,7 +15,6 @@ import {
 import {
   computeInsertionIndex,
   declaredSlotsByComponent,
-  insertionAxisForLayout,
   slotEmptyHintsByComponent
 } from "../../form-engine/builder/web-component/shared/drop-zones.js";
 import {
@@ -70,11 +69,6 @@ describe("computeInsertionIndex", () => {
     expect(computeInsertionIndex(rects, 5, "horizontal")).toBe(0);
     expect(computeInsertionIndex(rects, 35, "horizontal")).toBe(2);
     expect(computeInsertionIndex(rects, 100, "horizontal")).toBe(3);
-  });
-
-  it("maps a container's layout to the axis its children flow along", () => {
-    expect(insertionAxisForLayout("stack")).toBe("vertical");
-    expect(insertionAxisForLayout("grid")).toBe("horizontal");
   });
 });
 

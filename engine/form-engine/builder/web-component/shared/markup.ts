@@ -434,11 +434,6 @@ export function chromePartAt(parts: FormChromePart[], key: string): FormChromePa
   return at ? at.list[at.index] : undefined;
 }
 
-/** The configuration path of a row key's part: `"0.2"` under `chrome.header` is `chrome.header.0.parts.2`. */
-export function chromePartPath(fieldPath: string, key: string): string {
-  return `${fieldPath}.${key.split(".").join(".parts.")}`;
-}
-
 /**
  * The header or footer row of the form root's inspector: what is in the region,
  * and the button that opens the Header & footer panel on it, where the parts

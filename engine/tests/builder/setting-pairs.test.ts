@@ -6,7 +6,6 @@ import { buildInspectorIndex } from "../../form-engine/builder/property-editor/i
 import { drawnInspectorModel, type InspectorField } from "../../form-engine/builder/property-editor/inspector-model.js";
 import {
   isShortBox,
-  pairOf,
   SETTING_PAIRS,
   sideBySide,
   type PairedSetting
@@ -94,9 +93,9 @@ describe("which settings share a row", () => {
       ["inputmode", "spellcheck"],
       ["min", "max"]
     ]);
-    expect(pairOf("min", "max")?.fit).toBe("narrow");
-    expect(pairOf("inputmode", "spellcheck")?.fit).toBe("wide");
-    expect(pairOf("max", "min")).toBeUndefined();
+    const fitOf = (start: string): string | undefined => SETTING_PAIRS.find((pair) => pair.start === start)?.fit;
+    expect(fitOf("min")).toBe("narrow");
+    expect(fitOf("inputmode")).toBe("wide");
   });
 
   it("names each setting once, so no setting starts one pair and ends another", () => {

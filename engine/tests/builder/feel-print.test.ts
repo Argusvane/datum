@@ -470,8 +470,8 @@ describe("feel-functions", () => {
   });
 
   it("merges every built-in with its words, group key, signature and snippet", async () => {
-    const { FORMULA_FUNCTION_ROWS, functionRowByName } =
-      await import("../../form-engine/builder/formula/feel-functions.js");
+    const { FORMULA_FUNCTION_ROWS } = await import("../../form-engine/builder/formula/feel-functions.js");
+    const rowOf = (name: string) => FORMULA_FUNCTION_ROWS.find((row) => row.name === name);
     expect(FORMULA_FUNCTION_ROWS).toHaveLength(FORMULA_FUNCTION_TABLE.length);
     for (const row of FORMULA_FUNCTION_ROWS) {
       expect(row.summary, row.name).not.toBe("");
@@ -479,13 +479,13 @@ describe("feel-functions", () => {
       expect(row.groupKey).toBe(`fn.group.${row.group}`);
       expect(parse(row.snippet.replace(/\$\{\d+\}/g, "1")), row.snippet).toBeDefined();
     }
-    expect(functionRowByName("substring")?.signature).toBe("substring(text, start, length?)");
-    expect(functionRowByName("substring")?.snippet).toBe("substring(${1}, ${2})");
-    expect(functionRowByName("sum")?.signature).toBe("sum(value…)");
-    expect(functionRowByName("sum")?.snippet).toBe("sum(${1})");
-    expect(functionRowByName("today")?.snippet).toBe("today()");
-    expect(functionRowByName("roundUp")?.snippet).toBe("roundUp(${1})");
-    expect(functionRowByName("len")?.feelName).toBe("string length");
+    expect(rowOf("substring")?.signature).toBe("substring(text, start, length?)");
+    expect(rowOf("substring")?.snippet).toBe("substring(${1}, ${2})");
+    expect(rowOf("sum")?.signature).toBe("sum(value…)");
+    expect(rowOf("sum")?.snippet).toBe("sum(${1})");
+    expect(rowOf("today")?.snippet).toBe("today()");
+    expect(rowOf("roundUp")?.snippet).toBe("roundUp(${1})");
+    expect(rowOf("len")?.feelName).toBe("string length");
   });
 
   it("joins the plugin functions a host wired, their signatures and their snippets", async () => {

@@ -204,14 +204,6 @@ export function formulaSignaturesKey(signatures: readonly FormulaFunctionSignatu
   return signatures.map((signature) => `${signature.name}/${signature.min}/${signature.max}`).join(",");
 }
 
-/** The row `name` calls, among `rows` (default: the built-ins). */
-export function functionRowByName(
-  name: string,
-  rows: readonly FormulaFunctionRow[] = FORMULA_FUNCTION_ROWS
-): FormulaFunctionRow | undefined {
-  return rows.find((row) => row.name === name);
-}
-
 // --- the Helpers menu ---------------------------------------------------------------------------
 
 export type FormulaSnippetGroup = "answers" | "choices" | "dates" | "cases" | "plugin";

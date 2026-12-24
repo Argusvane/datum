@@ -92,9 +92,3 @@ export function sideBySide<T>(
   }
   return runs;
 }
-
-/** The pair two settings make, if `start` starts it and `end` ends it. */
-export function pairOf(start: string, end: string): SettingPair | undefined {
-  const pair = pairStartedAt(start);
-  return pair?.end === end ? pair : undefined;
-}
