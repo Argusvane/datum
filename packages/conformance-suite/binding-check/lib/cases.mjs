@@ -922,6 +922,7 @@ def("GRD-05", "Remove drops its row", { needs: ["dataGrid", "text"] }, async (c)
   c.eq(await c.ev(`bc.fieldCount("item")`), 1, "rows after Remove");
   c.eq(column(await c.values(), "lines", "item"), ["Pens"], "stored items after Remove");
 });
+
 // ── TAB ───────────────────────────────────────────────────────────────────────────────────
 const TABS = `deepAll(${ROOT}, "[role=tab]")`;
 const selectedTabs = `${TABS}.map((t) => t.getAttribute("aria-selected") === "true")`;

@@ -78,7 +78,7 @@ export function createChrome(
    * `error-links` is an object keyed by the link's address, so the errors one field has share one
    * link: its first line, then the other messages ("Nickname - Enter a nickname; Too short").
    * The component is an alert that takes focus, so the second copy of a summary placed at both ends
-   * is inert and hidden from assistive technology.
+   * is hidden from assistive technology; its links still work.
    */
   const linkTexts = (entries: readonly SummaryEntry[]): Record<string, string> => {
     const links = new Map<string, string>();
@@ -111,7 +111,7 @@ export function createChrome(
         capture: true
       }}
     ></gcds-error-summary>`;
-    return state.echo ? html`<div aria-hidden="true" inert>${drawn}</div>` : drawn;
+    return state.echo ? html`<div aria-hidden="true">${drawn}</div>` : drawn;
   };
 
   /**

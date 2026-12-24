@@ -840,6 +840,29 @@ try {
       `two errors on one field share its summary link and both are said: ${JSON.stringify(r)}`
     );
   });
+  // A real click at the link: a script's click() would also reach a link the pointer cannot.
+  await probe("SE", async (p) => {
+    const def = form([
+      { id: "nick", type: "text", configuration: { label: "Nickname", required: true } },
+      { id: "other", type: "text", configuration: { label: "Other", required: true } }
+    ]);
+    await p.mount({ definition: def, summaryAt: ["top", "bottom"] });
+    await p.ev(`__probe.runtime.validate().then(() => __probe.form.updated())`);
+    await p.sleep(800);
+    const link = p.page.locator("gcds-error-summary").nth(1).locator("a").first();
+    await link.scrollIntoViewIfNeeded();
+    const box = await link.boundingBox();
+    await p.page.mouse.click(box.x + 10, box.y + box.height / 2);
+    await p.sleep(300);
+    const active = await p.ev(
+      `__probe.root.activeElement?.closest(".datum-live-field")?.getAttribute("data-component-id") ?? null`
+    );
+    say(
+      active === "nick" ? "PASS" : "FAIL",
+      "SE-01",
+      `a link in the second copy of the summary goes to its field (focus in ${active})`
+    );
+  });
   await probe("OPT", async (p) => {
     const def = form([
       { id: "d", type: "date", configuration: { label: "Date optional" } },

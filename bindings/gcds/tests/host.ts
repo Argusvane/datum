@@ -32,6 +32,8 @@ export interface ProbeOptions {
   notice?: Record<string, unknown>;
   /** The form's own heading level (the host's `headingLevel`). */
   headingLevel?: number;
+  /** Where the error summary is drawn; both ends draw it twice. */
+  summaryAt?: Array<"top" | "bottom">;
   /** Records the date state's missingParts the adapter was handed, in `window.__seen`. */
   spyDate?: boolean;
 }
@@ -116,7 +118,10 @@ export async function mountProbe(options: ProbeOptions) {
     features: [
       ...createDatumFeatures(
         {},
-        { formNotices: { notice: () => options.notice as never, headingLevel: () => options.headingLevel ?? 1 } }
+        {
+          formNotices: { notice: () => options.notice as never, headingLevel: () => options.headingLevel ?? 1 },
+          ...(options.summaryAt ? { summary: { placement: () => options.summaryAt! } } : {})
+        }
       ),
       probe
     ]
