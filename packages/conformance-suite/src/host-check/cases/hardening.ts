@@ -21,7 +21,8 @@ import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } fro
  * host that registered the kit's hostile rule module (`datum-host-check fixtures` writes
  * hardening-rules.js) for the fixture form stops each attack inside the sandbox and answers the next
  * submission as usual: a loop is cut at the validation budget, memory without bound and a 40 MiB
- * answer are refused, and bytes written after the answer frame (a forged outcome) refuse the run.
+ * answer are refused, and a rule that imports the engine's own module to write a forged outcome after the
+ * answer frame refuses the run: a host keeps `import()` out of rule modules, or its frame refuses the bytes.
  * Each refuses that one submission, never an acceptance and never a 500. A run the sandbox stopped or
  * refused gave no verdict, so it answers 503 with the run's code (wasm.execution_error,
  * outcome_too_large) and no Retry-After, on a delivery and on a journey's check alike: a 422 would read
@@ -129,9 +130,9 @@ export const HARDENING: CapabilityModule = {
       expects: `POST <api>/submissions with name "${STRAY}" -> 503 wasm.execution_error without Retry-After, the body never holds "forged"; the next CTL-01 submission -> 200`,
       async run(context) {
         const reply = await submit(context, STRAY);
-        refused(reply, "bytes after the answer frame");
-        expectCode(reply, "wasm.execution_error", "bytes after the answer frame");
-        expectNotContains(reply.text(), "forged", "bytes after the answer frame");
+        refused(reply, "an outcome forged through qjs:std");
+        expectCode(reply, "wasm.execution_error", "an outcome forged through qjs:std");
+        expectNotContains(reply.text(), "forged", "an outcome forged through qjs:std");
         await theNextRunAnswers(context);
       }
     }),

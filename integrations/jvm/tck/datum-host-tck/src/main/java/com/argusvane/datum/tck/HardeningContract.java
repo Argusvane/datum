@@ -11,8 +11,9 @@ import tools.jackson.databind.node.ObjectNode;
  * The hardening subset over HTTP (integrations/jvm/README.md "Libraries and bindings"): a packaged host that
  * registered the kit's hostile rule module ({@link TckFixtures#HARDENING_RULES}) for the fixture form stops each
  * attack inside the sandbox and answers the next submission as before. A loop is cut at the validation budget, memory
- * without bound and a 40 MiB answer are refused, and bytes written after the answer frame (a forged outcome) refuse the
- * run: each refuses that one submission, never an acceptance and never a 500. A run the sandbox stopped or refused
+ * without bound and a 40 MiB answer are refused, and a rule that imports the engine's own module to write a forged
+ * outcome after the answer frame refuses the run (a host keeps {@code import()} out of rule modules, or its frame refuses
+ * the bytes): each refuses that one submission, never an acceptance and never a 500. A run the sandbox stopped or refused
  * gave no verdict, so it answers 503 with the run's code ({@code wasm.execution_error}, {@code outcome_too_large}) and no
  * {@code Retry-After}, on a delivery and on a journey's check alike: a 422 would read as a judgement of the answers. Only
  * a verdict the kernel did reach ({@code validator.failed}, a rule module that threw inside the guest) is a 422. The stale program

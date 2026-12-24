@@ -36,7 +36,16 @@ from datum_sandbox.protocol import (
     sandbox_answer,
 )
 from datum_sandbox.testing.fixtures import pdf_program, sandbox_program
-from datum_sandbox.testing.runtime_support import MIB, STARTED, budget, live_threads, run_raw, sandbox_run, settle
+from datum_sandbox.testing.runtime_support import (
+    MIB,
+    STARTED,
+    budget,
+    live_threads,
+    program_with_host_access,
+    run_raw,
+    sandbox_run,
+    settle,
+)
 from datum_sandbox.wasi import (
     GROUP,
     EngineClosedError,
@@ -440,15 +449,13 @@ def test_a_raw_sleep_past_the_budget_ends_at_the_budget_with_no_stuck_run_and_no
 
         nonce = new_nonce()
         run_budget = budget(0.5, 32)
-        sleeper = RuleModule(
-            "probe", "1", "(import('qjs:os').then(function (m) { m.sleep(60000); }), { validators: [] })"
-        )
-        slept = sandbox_run(own, nonce, run_budget, rules=[sleeper])
+        sleeper = RuleModule("probe", "1", "(hostSleep(60000), { validators: [] })")
+        slept = sandbox_run(own, nonce, run_budget, rules=[sleeper], program=program_with_host_access())
         assert slept.end is RunEnd.BUDGET
         with pytest.raises(SandboxError) as failed:
             sandbox_answer(slept, nonce, run_budget)
         assert failed.value.reason is SandboxFailure.BUDGET
-        assert failed.value.guest_stopped is True, "the rule's own sleep, after the started marker"
+        assert failed.value.guest_stopped is True, "the rule's own wait, after the started marker"
         assert own.stats()["validation"].stray_runs == 0
     finally:
         own.close()

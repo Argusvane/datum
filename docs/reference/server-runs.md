@@ -114,6 +114,10 @@ outcome = json.loads(qjs(["-I", "/app/datum-sandbox-program.js", "-e",
 # outcome["logs"]: the run log (ADR 0050), [{ level, message, data? }] — forward it to logging.
 ```
 
+This run is the short form. It has no frame and no freeze, so a rule module here has the engine's whole language, `eval`
+and `import('qjs:std')` included: load only rules you wrote. The FastAPI and Spring Boot hosts close all of that (ADR
+0186).
+
 Each request is a run of its own — a fresh instance over the shared compiled module — so
 requests share nothing and need no lock; the mount, stdin and stdout are all a run can reach,
 and the budget and the memory are wasmtime's to enforce. The one thing the runs do share is

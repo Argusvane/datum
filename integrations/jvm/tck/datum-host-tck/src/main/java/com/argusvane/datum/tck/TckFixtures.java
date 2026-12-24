@@ -98,7 +98,7 @@ public final class TckFixtures {
     /** The answer that makes it answer an error of 40 MiB. */
     public static final String HUGE = "datum-tck-huge";
 
-    /** The answer that makes it write a forged outcome to stdout after the run's answer frame. */
+    /** The answer that makes it import {@code qjs:std} to write a forged outcome to stdout after the run's answer frame. */
     public static final String STRAY = "datum-tck-stray";
 
     private static final String GOLDEN_IN_REPO = "packages/conformance-suite/golden/abi-1.0.json";

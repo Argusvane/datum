@@ -40,7 +40,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The sandbox hardening on the engine, through {@link SandboxService} with the real program: the hardening of the WASM sandbox
- * (the ABI gate, a rule module that cannot forge, rebind or write outside the
+ * (the ABI gate, a rule module that cannot forge, rebind, import, make code from text or write outside the
  * frame, thrown words, the depth guard) plus the budget, memory and trap stops. The conformance
  * suite checks the HTTP subset of these on a packaged host (HRD-01..04: the budget, memory, the output cap, a forged
  * frame).
@@ -51,6 +51,9 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public interface SandboxHardeningContract extends RuntimeUnderTest {
+
+    /** What quickjs-ng says when code that names no file calls {@code import()}. */
+    String IMPORT_REFUSED = "no function filename for import()";
 
     /**
      * Two tests below stop a looping rule at a 2 s budget and need its started marker within it. In a cold JVM the first
@@ -138,55 +141,196 @@ public interface SandboxHardeningContract extends RuntimeUnderTest {
         assertThat(program.compiled()).as(program.form()).isEqualTo(compiled());
     }
 
-    /**
-     * Through {@code qjs:std} a module still cannot change {@code /app}, where a run's program is, and no name of the
-     * loader's is left for it; the next run answers as before.
-     */
+    /** No name of the program's loader or of the run script is a global for a module to read. */
     @Test
-    default void aRuleModuleFindsNoWayBackToTheProgramOrItsLoader() {
-        SandboxService service = realService(ProgramLimits.defaults());
-        String leaked = "({ validators: [function () { return { errors: ['file', 'program', 'nonce', 'mark', 'bytes']"
-                + ".filter(function (n) { return n in globalThis; })"
+    default void aRuleModuleFindsNothingOfTheLoader() {
+        String leaked = "({ validators: [function () { return { errors: ['file', 'program', 'nonce', 'mark', 'bytes', "
+                + "'bytecode', 'load', 'raw', 'input', 'register', 'entry'].filter(function (n) { return n in globalThis; })"
                 + ".map(function (n) { return { code: 'leak.' + n, componentId: 'name', message: n }; }) }; }] })";
-        assertThat(codes(service.validate(context("Ada"), rule("leaked", leaked), false)))
+        assertThat(codes(realService(ProgramLimits.defaults()).validate(context("Ada"), rule("leaked", leaked), false)))
                 .isEmpty();
-        for (String name :
-                List.of("datum-sandbox-program.js", "datum-sandbox-program.bc", "load.js", "run.js", "own.js")) {
-            String writes = "(import('qjs:std').then(function (m) { var f = m.open('/app/" + name + "', 'w'); "
-                    + "if (f) { f.puts('x'); f.close(); m.out.puts('WRITTEN'); m.out.flush(); } }), { validators: [] })";
-            assertThat(codes(service.validate(context("Ada"), rule("writes", writes), false)))
-                    .as(name)
-                    .isEmpty();
-        }
-        assertThat(codes(service.validate(context(""), List.of(), false))).containsExactly("required");
     }
 
     /**
-     * A module can import {@code qjs:bjson}, read the program's file and evaluate bytecode: run.js removes the global, not
-     * the module, so a rule module is host-trusted code. This one replaces the entry point in its own instance through
-     * bytecode it made there, then prints, which refuses its run; the next run is unaffected.
+     * Behind what a rule module is refused: a guest with {@code std} and {@code bjson} still cannot reach another run. The
+     * script runs beside the program in the form this contract names. It cannot write any file of {@code /app}, and what it
+     * replaces through bytecode it made is its own instance's; the next runs answer as before.
      */
     @Test
-    default void aRuleModuleThatUsesBjsonChangesOnlyItsOwnRun() {
-        SandboxService service = realService(ProgramLimits.defaults());
-        String source = "(import('qjs:bjson').then(function (b) { return import('qjs:std').then(function (m) { "
-                + "var held = m.loadFile('/app/datum-sandbox-program." + (compiled() ? "bc" : "js")
-                + "', { binary: true }); "
-                + "var made = b.write(m.evalScript('globalThis.__datum_run = function () { return 1; }; 7', "
-                + "{ compile_only: true }), b.WRITE_OBJ_BYTECODE); "
-                + "var ran = m.evalScript(b.read(made, 0, made.byteLength, b.READ_OBJ_BYTECODE), { eval_function: true }); "
-                + "if (held.byteLength > 0 && ran === 7) { m.out.puts('USED-BJSON'); m.out.flush(); } }); }), "
-                + "{ validators: [] })";
-        SandboxException used = catchThrowableOfType(
-                SandboxException.class, () -> service.validate(context("Ada"), rule("bjson", source), false));
-        if (compiled()) { // a guest module that cannot compile may have no bjson to import
-            assertThat(used)
-                    .as("it reached bjson, and what it printed refused its run")
-                    .isNotNull();
-            assertThat(used.reason()).isEqualTo(Reason.FRAME);
+    default void aGuestThatHoldsStdAndBjsonChangesOnlyItsOwnRun() {
+        String script = """
+                var wrote = ['datum-sandbox-program.js', 'datum-sandbox-program.bc', 'load.js', 'run.js', 'own.js']
+                  .filter(function (name) {
+                    var f = std.open('/app/' + name, 'w'); if (f) { f.puts('x'); f.close(); } return f !== null; });
+                var ran = null;
+                if (typeof bjson === 'object') {
+                  var made = bjson.write(std.evalScript('globalThis.__datum_register = function () { return 1; }; 7',
+                    { compile_only: true }), bjson.WRITE_OBJ_BYTECODE);
+                  ran = std.evalScript(bjson.read(made, 0, made.byteLength, bjson.READ_OBJ_BYTECODE),
+                    { eval_function: true });
+                }
+                print(JSON.stringify([wrote, ran]));
+                """;
+        Program program = loaded(RuntimeTckAssets.sandboxProgram());
+        RunOutput output =
+                ProgramRunner.on(runtime()).run(program, script, RunScript.argv(program), new byte[0], raw());
+        assertThat(output.termination())
+                .as(RuntimeTckAssets.text(output.stderr()))
+                .isEqualTo(Termination.EXITED);
+        if (compiled()) {
+            assertThat(RuntimeTckAssets.text(output.stdout()))
+                    .as("it used bjson, and wrote nothing")
+                    .isEqualTo("[[],7]\n");
+        } else { // a guest module that cannot compile may have no bjson
+            assertThat(RuntimeTckAssets.text(output.stdout())).isIn("[[],7]\n", "[[],null]\n");
         }
+        SandboxService service = realService(ProgramLimits.defaults());
         assertThat(codes(service.validate(context("Ada"), List.of(), false))).isEmpty();
         assertThat(codes(service.validate(context(""), List.of(), false))).containsExactly("required");
+    }
+
+    /** {@code import()} is refused in a rule module, at its top level and in its validators, and fails its run. */
+    @Test
+    default void aRuleModuleThatImportsIsRefused() {
+        SandboxService service = realService(ProgramLimits.defaults());
+        for (String module : List.of("qjs:std", "qjs:os", "qjs:bjson", "/app/run.js")) {
+            for (String source : List.of(
+                    "(import('" + module + "'), { validators: [] })",
+                    "({ validators: [function () { import('" + module + "'); return { errors: [] }; }] })")) {
+                SandboxException refused = catchThrowableOfType(
+                        SandboxException.class, () -> service.validate(context("Ada"), rule("imports", source), false));
+                assertThat(refused).as(source).isNotNull();
+                assertThat(refused.reason()).as(source).isEqualTo(Reason.THREW);
+                assertThat(refused.stderr()).as(source).contains(IMPORT_REFUSED);
+            }
+        }
+        assertThat(codes(service.validate(context("Ada"), List.of(), false))).isEmpty();
+    }
+
+    /**
+     * A module that handles the refusal goes on, and got nothing, whatever function the {@code import()} is in. Each place
+     * that did get a module throws, which would refuse the run.
+     */
+    @Test
+    default void noKindOfFunctionInARuleModuleCanImport() {
+        String tries =
+                "function got() { throw new Error('IMPORTED'); } function refused() {} var names = ['qjs:std', 'qjs:os', 'qjs:bjson']; function each(from) { names.forEach(function (n) { from(n).then(got, refused); }); } each(function (n) { return import(n); }); "
+                        + "each((n) => import(n)); "
+                        + "each(async function (n) { return await import(n); }); "
+                        + "each(async (n) => import(n)); "
+                        + "each(function (n) { return (function* () { yield import(n); })().next().value; }); "
+                        + "each(function (n) { return (async function* () { yield import(n); })().next(); }); "
+                        + "each(function (n) { return new (class { constructor() { this.p = import(n); } })().p; }); "
+                        + "each(function (n) { return new (class { p = import(n); })().p; }); "
+                        + "each(function (n) { return ({ get p() { return import(n); } }).p; }); "
+                        + "each(function (n) { return (function (m) { return import(m); }).bind(null, n)(); }); "
+                        + "each(function (n) { return Reflect.apply(function () { return import(n); }, null, []); }); "
+                        + "each(function (n) { return [n].map(function (m) { return import(m); })[0]; }); "
+                        + "each(function (n) { return Promise.resolve(n).then(function (m) { return import(m); }); }); "
+                        + "each(function (n) { return new Proxy({}, { get: function () { return import(n); } }).p; }); "
+                        + "each(function (n) { return import({ toString: function () { return n; } }); }); ";
+        String source = "(function () { " + tries + "return { validators: [function () { " + tries
+                + "return { errors: [] }; }] }; })()";
+        assertThat(codes(
+                        realService(ProgramLimits.defaults()).validate(context("Ada"), rule("handled", source), false)))
+                .isEmpty();
+    }
+
+    /**
+     * No {@code eval}, no {@code Function}, and no constructor of one through any function a module can reach: such code
+     * would name a file, and so could import. The raw run shows that each route is real on this engine.
+     */
+    @Test
+    default void aRuleModuleCannotMakeCodeFromText() {
+        String script = "print(JSON.stringify(std.evalScript("
+                + RuntimeTckAssets.JSON.writeValueAsString(CodeFromText.OPEN) + ")));";
+        RunOutput real = ProgramRunner.on(runtime())
+                .run(
+                        RuntimeTckAssets.sandboxProgram(),
+                        script,
+                        List.of("qjs", "--std", "/app/run.js"),
+                        new byte[0],
+                        raw());
+        assertThat(RuntimeTckAssets.text(real.stdout()).strip())
+                .as(RuntimeTckAssets.text(real.stderr()))
+                .isEqualTo(RuntimeTckAssets.JSON.writeValueAsString(CodeFromText.NAMES));
+        String source = "(function () { var top = " + CodeFromText.OPEN + "; return { validators: [function () { "
+                + "return { errors: top.concat(" + CodeFromText.OPEN + ").map(function (n) { "
+                + "return { code: 'open', componentId: 'name', message: n }; }) }; }] }; })()";
+        SandboxResult result =
+                realService(ProgramLimits.defaults()).validate(context("Ada"), rule("text", source), false);
+        assertThat(result.outcome().path("errors")).isEmpty();
+    }
+
+    /** Rules are never loaded in a form that could import: the run ends before its started marker, and says why. */
+    @Test
+    default void aGuestModuleWithoutBjsonRefusesARuleModuleAndRunsTheRest() {
+        SandboxService service = service(
+                before("delete globalThis.bjson;\n"),
+                RuntimeTckAssets.sandboxProgram(),
+                ProgramLimits.defaults(),
+                new AbiProbe());
+        SandboxException refused = catchThrowableOfType(
+                SandboxException.class,
+                () -> service.validate(context("Ada"), rule("probe", "({ validators: [] })"), false));
+        assertThat(refused).isNotNull();
+        assertThat(refused.reason()).isEqualTo(Reason.THREW);
+        assertThat(refused.stderr()).contains("this guest module cannot run rule modules: it has no bjson");
+        assertThat(codes(service.validate(context(""), List.of(), false))).containsExactly("required");
+    }
+
+    /** The run script imports for itself before the first module: a guest that answers it judges nothing. */
+    @Test
+    default void aGuestModuleThatLeavesTheFileNameInRefusesEveryRunWithARuleModule() {
+        String keeps = "(function (own) { globalThis.bjson = { read: own.read, write: own.write, "
+                + "READ_OBJ_BYTECODE: own.READ_OBJ_BYTECODE, WRITE_OBJ_BYTECODE: own.WRITE_OBJ_BYTECODE, "
+                + "WRITE_OBJ_STRIP_DEBUG: own.WRITE_OBJ_BYTECODE, WRITE_OBJ_STRIP_SOURCE: own.WRITE_OBJ_BYTECODE }; })(bjson);\n";
+        SandboxService service =
+                service(before(keeps), RuntimeTckAssets.sandboxProgram(), ProgramLimits.defaults(), new AbiProbe());
+        SandboxException refused = catchThrowableOfType(
+                SandboxException.class,
+                () -> service.validate(context("Ada"), rule("probe", "({ validators: [] })"), false));
+        assertThat(refused).isNotNull();
+        assertThat(refused.reason()).isEqualTo(Reason.THREW);
+        assertThat(refused.stderr()).contains("lets rule modules import the engine's own modules");
+    }
+
+    /** The line counts the parenthesis the source is wrapped in: the source's second line is line 3. */
+    @Test
+    default void aSyntaxErrorNamesItsRuleModuleAndLine() {
+        List<RuleModule> rules = List.of(
+                new RuleModule("good", "1", "({})"),
+                new RuleModule("house-rules", "2.1", "({ validators:\n  [1 1] })"));
+        SandboxException broken = catchThrowableOfType(
+                SandboxException.class,
+                () -> realService(ProgramLimits.defaults()).validate(context("Ada"), rules, false));
+        assertThat(broken).isNotNull();
+        assertThat(broken.reason()).isEqualTo(Reason.THREW);
+        assertThat(broken.stderr()).startsWith("SyntaxError: house-rules@2.1: ").contains("<evalScript>:3:");
+    }
+
+    /** Each module is a global script of the same instance: a later one reads what an earlier one defined. */
+    @Test
+    default void ruleModulesShareTheirGlobals() {
+        List<RuleModule> rules = List.of(
+                new RuleModule("first", "1", "(globalThis.limit = 7, { validators: [] })"),
+                new RuleModule(
+                        "second",
+                        "1",
+                        "({ validators: [function () { return { errors: [{ code: 'limit.' + limit, componentId: 'name' }] }; }] })"));
+        assertThat(codes(realService(ProgramLimits.defaults()).validate(context("Ada"), rules, false)))
+                .containsExactly("limit.7");
+    }
+
+    /** The budget of a raw run. */
+    private static Budget raw() {
+        return new Budget(30, 64L << 20, Budget.STDOUT_LIMIT, Budget.STDERR_LIMIT);
+    }
+
+    /** The runtime under test with {@code text} run first in every {@code run.js}, as if its guest module began that way. */
+    private ProgramRunner before(String text) {
+        ProgramRunner real = ProgramRunner.on(runtime());
+        return (program, script, argv, stdin, budget) -> real.run(program, text + script, argv, stdin, budget);
     }
 
     /** A program that is older than the floor is never used. */
@@ -300,20 +444,25 @@ public interface SandboxHardeningContract extends RuntimeUnderTest {
                 .isEqualTo(text);
     }
 
-    /** A module that reaches stdout through qjs:std after the frame is refused. */
+    /** A module given stdout that writes after the frame is refused. */
     @Test
     default void bytesWrittenOutsideTheFrameRefuseTheRun() {
-        SandboxService service = realService(ProgramLimits.defaults());
-        String source =
-                "(import('qjs:std').then(function (m) { m.out.puts('INJECTED-LINE\\n'); m.out.flush(); }), { validators: [] })";
+        // A rule module reaches no stdout; this program hands it one, to hold the frame behind that.
+        String program = RuntimeTckAssets.text(RuntimeTckAssets.sandboxProgram().bytes())
+                + "\n(function (std) { globalThis.hostWrite = function (text) { std.out.puts(text); std.out.flush(); }; })(std);\n";
+        SandboxService service = service(
+                ProgramRunner.on(runtime()),
+                loaded(Program.of(Program.Kind.SANDBOX, program.getBytes(StandardCharsets.UTF_8))),
+                ProgramLimits.defaults(),
+                new AbiProbe());
+        String source = "(Promise.resolve().then(function () { hostWrite('INJECTED-LINE\\n'); }), { validators: [] })";
         SandboxException e = catchThrowableOfType(
                 SandboxException.class, () -> service.validate(context("Ada"), rule("evil", source), false));
         assertThat(e).as("stray stdout bytes refuse the run").isNotNull();
         assertThat(e.reason()).isEqualTo(Reason.FRAME);
         assertThat(e.getMessage()).contains("outside its answer frame");
         // Bytes that only look like whitespace are stray too: the frame allows JSON's whitespace and nothing else.
-        String blank =
-                "(import('qjs:std').then(function (m) { m.out.puts('\\0\\0\\v'); m.out.flush(); }), { validators: [] })";
+        String blank = "(Promise.resolve().then(function () { hostWrite('\\0\\0\\v'); }), { validators: [] })";
         SandboxException quiet = catchThrowableOfType(
                 SandboxException.class, () -> service.validate(context("Ada"), rule("blank", blank), false));
         assertThat(quiet)

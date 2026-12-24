@@ -14,15 +14,21 @@ import tools.jackson.databind.json.JsonMapper;
  * The {@code run.js} a run executes.
  *
  * <p>One function, so what it holds is out of the rule modules' reach. It reads stdin (the run's nonce, a
- * line, then the input) and keeps print, the entry point and register in locals; removes the host's and the
+ * line, then the input) and keeps print, the entry point, register and, for a run with rule modules, their loader in locals; removes the host's and the
  * engine's extra globals ({@link #REMOVED_GLOBALS}) from the global scope, failing the run if one stays; freezes the kernel's globals and the intrinsics (the
  * {@code freeze-intrinsics.js} resource, FREEZE_INTRINSICS_SNIPPET of
  * {@code packages/quickjs-wasm-host/src/sandbox-program.ts}); prints the "started" marker; evaluates each rule module as a global
  * expression and registers it; calls the entry point; and prints the answer between the begin and end
  * markers. A rule module therefore cannot reach stdin, print or std by name, nor print a verdict without the
- * nonce; it can still import {@code qjs:std}, {@code qjs:os} and {@code qjs:bjson} (which reads bytecode QuickJS does not
- * check), so it is host-trusted code; what it does stays in its own run's instance, and the strict frame ({@link Frame})
- * refuses anything it prints.
+ * nonce; the strict frame ({@link Frame}) refuses anything else that is printed.
+ *
+ * <p>Nor can it import them. quickjs-ng refuses {@code import()} from code that names no file, so the loader compiles each
+ * module from its text, takes the file name (with the line numbers and the source) out through QuickJS's own bytecode,
+ * made and read in this run, and evaluates that. The freeze closes {@code eval}, {@code Function} and the function
+ * constructors, whose code would name one. Every run with a rule module proves it: before the first module the script
+ * loads an {@code import()} of its own the same way, and if that one is answered the run is refused. A guest module
+ * without {@code bjson} cannot load a rule module: the run ends before its started marker, with the reason on stderr.
+ * Rule modules stay reviewed, host-trusted code; what one does stays in its own run's instance.
  *
  * <p>The order inside the function is the hardening: the entry point and the registration function are captured
  * before the globals are removed (so a module that replaces {@code __datum_run} changes nothing), the globals are
@@ -36,7 +42,7 @@ public final class RunScript {
     /**
      * Writes a rule's source as a JSON string literal (valid JavaScript): every character past ASCII as a
      * {@code \}{@code u} escape, so the script is ASCII and every source character, a lone surrogate included,
-     * reaches {@code evaluate} unchanged, and U+2028 or U+2029 never end a line of the script.
+     * reaches the loader unchanged, and U+2028 or U+2029 never end a line of the script.
      */
     private static final JsonMapper LITERALS =
             JsonMapper.builder().enable(JsonWriteFeature.ESCAPE_NON_ASCII).build();
@@ -76,6 +82,44 @@ public final class RunScript {
             "atob",
             "btoa",
             "DOMException");
+
+    /**
+     * How a run with rule modules loads them: {@code load(label, text)} evaluates a global script's text and returns its
+     * value, with no file name left in its code, so {@code import()} in it is refused. A text that does not parse is
+     * reported under its module's label.
+     */
+    private static final String RULE_LOADER = """
+              var bytecode = globalThis.bjson;
+              if (typeof bytecode !== "object" || typeof bytecode.read !== "function" || typeof bytecode.write !== "function"
+                || !(bytecode.READ_OBJ_BYTECODE > 0) || !(bytecode.WRITE_OBJ_BYTECODE > 0)
+                || !(bytecode.WRITE_OBJ_STRIP_DEBUG > 0) || !(bytecode.WRITE_OBJ_STRIP_SOURCE > 0)) {
+                throw new Error("this guest module cannot run rule modules: it has no bjson to keep import() out of their code");
+              }
+              var load = (function (evalScript, write, read, written, compiled, SyntaxError) {
+                return function (label, source) {
+                  var code;
+                  try { code = evalScript(source, { compile_only: true }); } catch (error) {
+                    if (error instanceof SyntaxError) { error.message = label + ": " + error.message; }
+                    throw error;
+                  }
+                  var bytes = write(code, written);
+                  return evalScript(read(bytes, 0, bytes.byteLength, compiled), { eval_function: true });
+                };
+              })(std.evalScript, bytecode.write, bytecode.read,
+                bytecode.WRITE_OBJ_BYTECODE | bytecode.WRITE_OBJ_STRIP_DEBUG | bytecode.WRITE_OBJ_STRIP_SOURCE,
+                bytecode.READ_OBJ_BYTECODE, SyntaxError);
+            """;
+
+    /**
+     * The proof that {@code load} keeps {@code import()} out: queued before the first module, it refuses the run if it is
+     * answered.
+     */
+    private static final String IMPORT_CHECK = """
+              load("import-check", "import('qjs:std')").then(function () {
+                print("import() answered");
+                throw new Error("this guest module lets rule modules import the engine's own modules");
+              }, function () {});
+            """;
 
     /** Which entry point a sandbox run calls. */
     public enum Entry {
@@ -147,14 +191,15 @@ public final class RunScript {
         Objects.requireNonNull(entry, "entry");
         List<String> registrations = new ArrayList<>();
         for (RuleModule rule : rules == null ? List.<RuleModule>of() : rules) {
-            registrations.add("  // " + commentLabel(rule.id() + "@" + rule.version()));
+            String label = label(rule.id() + "@" + rule.version());
+            registrations.add("  // " + label);
             // The parentheses make the source an expression, as it was when it was the argument of the
             // registration; the newlines keep a trailing line comment in it from swallowing the closing one.
-            registrations.add(
-                    "  register(evaluate(" + LITERALS.writeValueAsString("(\n" + rule.source() + "\n)") + "));");
+            registrations.add("  register(load(\"" + label + "\", "
+                    + LITERALS.writeValueAsString("(\n" + rule.source() + "\n)") + "));");
         }
         List<String> lines = new ArrayList<>();
-        lines.add("(function (std, print, evaluate) {");
+        lines.add("(function (std, print) {");
         lines.add("  \"use strict\";");
         lines.add("  var raw = std.in.readAsString();");
         lines.add("  var nonce = raw.slice(0, 32);");
@@ -165,6 +210,9 @@ public final class RunScript {
         lines.add("  var register = globalThis.__datum_register;");
         lines.add(
                 "  if (typeof entry !== \"function\" || typeof register !== \"function\") { throw new Error(\"no sandbox program\"); }");
+        if (!registrations.isEmpty()) {
+            lines.addAll(RULE_LOADER.lines().toList());
+        }
         lines.add("  ["
                 + String.join(
                         ", ",
@@ -178,12 +226,15 @@ public final class RunScript {
         lines.addAll(List.of(freezeSnippet.split("\n", -1)));
         lines.add("  var mark = function (kind) { return \"@@datum:\" + nonce + \":\" + kind + \"@@\"; };");
         lines.add("  print(mark(\"started\"));");
+        if (!registrations.isEmpty()) {
+            lines.addAll(IMPORT_CHECK.lines().toList());
+        }
         lines.addAll(registrations);
         lines.add("  var answer = entry(input);");
         lines.add("  print(mark(\"begin\"));");
         lines.add("  print(answer);");
         lines.add("  print(mark(\"end\"));");
-        lines.add("})(std, print, eval);");
+        lines.add("})(std, print);");
         return String.join("\n", lines) + "\n";
     }
 
@@ -203,11 +254,11 @@ public final class RunScript {
     }
 
     /**
-     * A rule's label in its comment line: ASCII letters, digits, underscore, {@code .}, {@code @} and {@code -}
-     * only, so nothing in an id or a version can end the line comment or the script's line (a line terminator,
-     * U+2028) and the label stays readable in a dump of run.js.
+     * A rule's label, for its comment line and its syntax errors: ASCII letters, digits, underscore, {@code .},
+     * {@code @} and {@code -} only, so nothing in an id or a version can end the line comment, the string or the
+     * script's line (a line terminator, U+2028) and the label stays readable in a dump of run.js.
      */
-    static String commentLabel(String label) {
+    static String label(String label) {
         StringBuilder out = new StringBuilder(label.length());
         for (int i = 0; i < label.length(); i++) {
             char c = label.charAt(i);

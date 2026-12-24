@@ -3,8 +3,8 @@
 The epoch interrupt only reaches a guest between its own instructions: a guest waiting inside a host call is not
 interrupted until the call returns. Of the WASI preview1 imports the pinned QuickJS links (`args_*`, `environ_*`,
 `clock_time_get`, `fd_*`, `path_*`, `poll_oneoff`, `proc_exit`), only `poll_oneoff` waits on a clock: it is how
-`os.sleep` (wasi-libc `nanosleep`) and the `os.setTimeout` event loop (wasi-libc `poll`) sleep, and a rule module can
-reach both through `import('qjs:os')`. Every other import returns without waiting: stdin is a regular file, the
+`os.sleep` (wasi-libc `nanosleep`) and the `os.setTimeout` event loop (wasi-libc `poll`) sleep. No rule module reaches
+either, and the limit does not rest on that. Every other import returns without waiting: stdin is a regular file, the
 preopened `/app` holds only the run's regular files, the two output streams are the harness's bounded sinks that never
 block, `clock_time_get` reads the run's own clock (`_determinism`) and `proc_exit` ends the guest. So the runtime
 shadows this import (`Linker.allow_shadowing` and `Linker.define_func`), beside the clock and `random_get`, with the

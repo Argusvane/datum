@@ -35,7 +35,7 @@ from datum_sandbox.protocol._errors import (
     StrayBoundError,
 )
 from datum_sandbox.protocol._frame import new_nonce, run_stdin, started
-from datum_sandbox.protocol._protocol import Program
+from datum_sandbox.protocol._protocol import Program, ProgramKind
 from datum_sandbox.protocol._run_script import APP_PROGRAM, APP_RUN_SCRIPT, program_run
 from datum_sandbox.protocol._watch import REFUSED, UNAVAILABLE, note_outcome
 from datum_sandbox.wasi import GuestRun, RunBudget, RunEnd, RunResult
@@ -194,8 +194,11 @@ class ProgramCode:
     def _cannot(cls, program: Program) -> Self:
         note_outcome(REFUSED)
         logger.warning(
-            "the runtime cannot compile the %s program: every run reads its text, which is slower",
+            "the runtime cannot compile the %s program: every run reads its text, which is slower%s",
             program.kind.value,
+            ""
+            if program.kind is ProgramKind.PDF
+            else ", and a run with a rule module is refused where the guest module has no bjson",
         )
         return cls(program, why_text="the runtime cannot compile it")
 

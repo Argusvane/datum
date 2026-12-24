@@ -453,7 +453,7 @@ every bean.
 | `DataSourceProvider` (ordered when there are several) | `forms.datasource` | none (404) | option lists and values a form loads (`GET /api/data-sources/{id}`). Several beans (separate modules each contributing a source) are asked in turn, in the framework's order, and the first whose `exists(id)` is true answers; every provider implements `items` and `exists` (the ids it owns); one bean, or one `@Primary`, is used alone |
 | `SubmissionPreCheck` (ordered) | `submissions.spi` | none | refuse before the sandbox runs (anti-spam, quotas); sees `IncomingSubmission{formKey, mode, context}`, the context's channel, principal, client facts, headers and body digest |
 | `SubmissionValidator` (ordered) | `submissions.spi` | none | host-side validation after the kernel's |
-| `SandboxRulesProvider` (ordered) | `submissions.spi` | none | host rule modules for a form: `rules(formKey, definition, SubmissionContext)` |
+| `SandboxRulesProvider` (ordered) | `submissions.spi` | none | host rule modules for a form: `rules(formKey, definition, SubmissionContext)`. A rule module has no `eval`, `Function` or `import()` (ADR 0186) |
 | `SandboxContextContributor` (ordered) | `submissions.spi` | none | add to the run's context: `contribute(ContextBuilder, SubmissionContext)` |
 | `HostOptionsCustomizer` (ordered) | `submissions.spi` | none | adjust the run settings per form: `customize(formKey, definition, RunSettings, SubmissionContext)` |
 | `HostContextProvider` (one bean) | `submissions.spi` | none: no run carries a `hostContext`, and a rule reading `host.` is left unjudged (ADR 0142) | the values the form's `host.` names read, worked out from the request, never from the body: `hostContext(HostContextRequest{formKey, formVersion, mode, submission}) -> Optional<Map>`; see "The host context" |
@@ -1425,7 +1425,8 @@ runtime overrides `engineInfo()` to say what it is (the default reports its clas
 **Programs compiled once.** At start and at a recheck the host compiles each program in one run of the runtime
 (`op=compile` in the trace) and keeps the result in memory; every later run loads it in place of the program's text (ADR
 0185). A runtime must therefore run every guest on the same module. One whose guest module cannot compile needs nothing:
-its runs load the text, more slowly, and `sandboxProgram` in health says so. A stand-in runtime that answers runs itself,
+its runs load the text, more slowly, and `sandboxProgram` in health says so. If that module has no `bjson`, it also refuses
+every run with a rule module, because it could not keep `import()` out of the rule's code (ADR 0186). A stand-in runtime that answers runs itself,
 in a test for example, sees one extra run per program at start and at each recheck. It must answer that run with nothing (a
 clean exit, no output) to be given the text; any other answer fails the start or is tried again.
 `ProgramCompiler.isCompile(run)` tells which run it is. (This is QuickJS's own compiled form; the engine mode `bytecode`
@@ -1473,7 +1474,7 @@ pinned by the conformance suite and the PDF kernel, carried in the kit's jar:
 |---|---|
 | `WasiHardeningContract` | the generic run alone, with no Datum program: a read-only `/app` of exactly the run's files as the only preopen, no environment, the budget's time and memory, output caps that stop the run even when the guest catches the write, every byte kept however the run ended, runs stopped together, instances closed, the stray bound, a closed runtime |
 | `RuntimeContract` | the private read-only `/app` and nothing reachable outside it (dot segments, absolute paths, symbolic links, `import()` of a host file), every way a run ends with the started marker kept, the output caps, a loop stopped at its budget and the next run answering, a host interrupt, QuickJS's own out-of-memory exit, parallel streams, eight runs stopped at once, shutdown, and a hundred settled runs that add less than 4 MiB of heap after GC and no thread (the slope after fifty runs, not one delta; an engine with a known leak declares it with `knownHeapLeak()` and the check reports it as aborted until the leak is gone, then fails) |
-| `SandboxHardeningContract` | the sandbox hardening through `SandboxService`: a stale program refused by the ABI probe, a rule module that cannot forge an outcome, rebind the kernel or write outside the frame, thrown words, the output cap, the depth guard, the loop, memory and recursion stops, the smoke run |
+| `SandboxHardeningContract` | the sandbox hardening through `SandboxService`: a stale program refused by the ABI probe, a rule module that cannot forge an outcome, rebind the kernel, import, make code from text or write outside the frame, thrown words, the output cap, the depth guard, the loop, memory and recursion stops, the smoke run |
 | `GoldenVerdictsContract` | the golden outcome byte for byte and the six control verdicts |
 | `PdfRenderContract` | the documents rendered to their pinned hashes (for a PDF-capable engine) |
 

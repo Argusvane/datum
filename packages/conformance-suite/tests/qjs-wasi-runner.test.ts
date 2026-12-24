@@ -74,6 +74,26 @@ describe("the run script and the answer frame of the server hosts", () => {
     expect(names(java, /REMOVED_GLOBALS = List\.of\(/)).toEqual([...REMOVED_GLOBALS]);
   });
 
+  it("loads rule modules with the very lines the FastAPI and JVM run scripts do", () => {
+    const read = (path: string): string => readFileSync(join(REPO_ROOT, "integrations", path), "utf8");
+    const python = read("fastapi/packages/argusvane-datum-sandbox/src/datum_sandbox/protocol/_run_script.py");
+    const java = read(
+      "jvm/libs/datum-sandbox/src/main/java/com/argusvane/datum/sandbox/protocol/RunScript.java"
+    ).replaceAll(/^ {12}/gm, "");
+    const script = runScript(FREEZE_INTRINSICS_SNIPPET, [{ id: "r", version: "1", source: "({})" }], "run");
+    for (const [from, to] of [
+      ["  var bytecode = globalThis.bjson;", "SyntaxError);"],
+      [`  load("import-check",`, "}, function () {});"]
+    ] as const) {
+      const start = script.indexOf(from);
+      const lines = script.slice(start, script.indexOf(to, start) + to.length);
+      expect(start).toBeGreaterThan(0);
+      expect(python).toContain(lines);
+      expect(java).toContain(lines);
+    }
+    expect(runScript(FREEZE_INTRINSICS_SNIPPET, [], "run")).not.toContain("globalThis.bjson");
+  });
+
   it("captures the entry point, removes the globals, freezes, marks the start, then registers each module as an ASCII literal and answers in the frame", () => {
     const script = runScript(
       FREEZE_INTRINSICS_SNIPPET,
@@ -88,11 +108,13 @@ describe("the run script and the answer frame of the server hosts", () => {
     );
     const order = [
       "var entry = globalThis.__datum_run;",
+      "var bytecode = globalThis.bjson;",
       "delete globalThis[name];",
       FREEZE_INTRINSICS_SNIPPET.split("\n")[0]!,
       'print(mark("started"));',
+      `load("import-check", "import('qjs:std')")`,
       "  // rules@1.0.0",
-      "register(evaluate(",
+      "register(load(",
       "var answer = entry(input);",
       'print(mark("begin"));',
       'print(mark("end"));'
@@ -104,8 +126,10 @@ describe("the run script and the answer frame of the server hosts", () => {
     ).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     // The source's e-acute and line separator reach the script as escapes, so the registration stays one ASCII line.
-    const registration = script.split("\n").find((line) => line.includes("register(evaluate(")) ?? "";
-    expect(registration).toBe(String.raw`  register(evaluate("(\n({ validators: [] }) // \u00e9 \u2028\n)"));`);
+    const registration = script.split("\n").find((line) => line.includes("register(load(")) ?? "";
+    expect(registration).toBe(
+      String.raw`  register(load("rules@1.0.0", "(\n({ validators: [] }) // \u00e9 \u2028\n)"));`
+    );
     expect(runScript(FREEZE_INTRINSICS_SNIPPET, [], "inspect")).toContain("var entry = globalThis.__datum_inspect;");
     expect(runScript(FREEZE_INTRINSICS_SNIPPET, [], "run")).toContain("var getNames = Object.getOwnPropertyNames;");
     expect(runScript(undefined, [], "run")).not.toContain("var getNames = Object.getOwnPropertyNames;");
@@ -205,11 +229,17 @@ withWasm("the program on qjs-wasi.wasm", () => {
     const report = await runSuite({
       program: builtProgram(),
       engine: engine(),
-      only: ["CTL-01", "ISO-02", "ISO-05", "RES-04"]
+      only: ["CTL-01", "ISO-02", "ISO-05", "ISO-09", "RES-04"]
     });
     expect(report.environment.quickjs.package).toBe(`qjs-wasi.wasm (quickjs-ng) sha256:${PIN.sha256}`);
     const status = Object.fromEntries(report.results.map((result) => [result.id, result.status]));
-    expect(status).toEqual({ "CTL-01": "PASS", "ISO-02": "PASS", "ISO-05": "PASS", "RES-04": "SKIP" });
+    expect(status).toEqual({
+      "CTL-01": "PASS",
+      "ISO-02": "PASS",
+      "ISO-05": "PASS",
+      "ISO-09": "PASS",
+      "RES-04": "SKIP"
+    });
     expect(report.results.find((result) => result.id === "RES-04")?.notes).toMatch(
       /heap recycler belongs to the quickjs-emscripten host/
     );

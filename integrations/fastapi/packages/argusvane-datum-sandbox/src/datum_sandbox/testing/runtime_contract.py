@@ -48,6 +48,7 @@ from datum_sandbox.testing.runtime_support import (
     expected_prefix,
     live_threads,
     producer_script,
+    program_with_host_access,
     run_raw,
     sandbox_run,
     settle,
@@ -62,10 +63,8 @@ EXIT_CODE: Final = 3
 """The code `std.exit` is given in the exit case."""
 SPIN: Final = f"print('{STARTED}'); for (;;) {{}}"
 """A raw script that prints the started line and then loops without end."""
-SLEEPER: Final = RuleModule(
-    "probe", "1", "(import('qjs:os').then(function (m) { m.sleep(60000); }), { validators: [] })"
-)
-"""A rule module that reaches `os.sleep` through `import('qjs:os')` and sleeps a minute inside the host call."""
+SLEEPER: Final = RuleModule("probe", "1", "(hostSleep(60000), { validators: [] })")
+"""A rule module that sleeps a minute inside a host call, over `program_with_host_access`."""
 
 
 def interrupted_end() -> RunEnd:
@@ -192,7 +191,7 @@ class RuntimeContract(ContractBase):
     def test_a_rule_that_sleeps_in_a_host_call_ends_at_its_budget_and_leaves_no_stray(
         self, runtime: GuestRuntime
     ) -> None:
-        """A rule that sleeps 60 s through `qjs:os` ends BUDGET within the wall, its thread gone; the next answers.
+        """A rule given `os.sleep` that sleeps 60 s ends BUDGET within the wall, its thread gone; the next answers.
 
         The sleep is a host call the guest waits in: an engine that only checks for its stop between guest
         instructions must cut the wait itself to the run's remaining wall budget, or the run is stuck and its
@@ -202,7 +201,7 @@ class RuntimeContract(ContractBase):
         nonce = new_nonce()
         run_budget = budget(1, 32)
         began = time.monotonic()
-        result = sandbox_run(runtime, nonce, run_budget, rules=[SLEEPER])
+        result = sandbox_run(runtime, nonce, run_budget, rules=[SLEEPER], program=program_with_host_access())
         seconds = time.monotonic() - began
         assert result.end is RunEnd.BUDGET, f"{result.end}: {_err(result)}"
         assert seconds < 1 + self.wall_margin, f"ended within the wall budget, not {seconds:.2f} s"

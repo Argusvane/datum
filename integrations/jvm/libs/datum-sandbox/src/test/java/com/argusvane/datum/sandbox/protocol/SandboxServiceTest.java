@@ -93,7 +93,7 @@ class SandboxServiceTest {
         assertThat(FakeRuntime.isProbe(probe)).isTrue();
         assertThat(probe.input().get("abi").stringValue()).isEqualTo("1.0.0");
         assertThat(probe.input().get("op").stringValue()).isEqualTo("inspect");
-        assertThat(probe.script()).doesNotContain("register(evaluate(");
+        assertThat(probe.script()).doesNotContain("register(load(");
 
         FakeRuntime.Call run = runtime.calls.get(1);
         assertThat(run.program()).isEqualTo(PROGRAM);
@@ -594,7 +594,7 @@ class SandboxServiceTest {
         assertThat(request.get("formulaErrors").stringValue()).isEqualTo("warn");
         assertThat(request.get("riskyPatterns").stringValue()).isEqualTo("allow");
         assertThat(request.get("types").toString()).isEqualTo("[\"form\",\"group\",\"text\"]");
-        assertThat(runtime.work().get(0).script()).contains("register(evaluate(");
+        assertThat(runtime.work().get(0).script()).contains("register(load(");
         // Every caller decides the type list (always sent, so the program can report component.type.unknown, DEF-08):
         // none is a choice, sent as [].
         assertThatThrownBy(() -> service(runtime).check(DefinitionDepthTest.nested(3), null, List.of()))

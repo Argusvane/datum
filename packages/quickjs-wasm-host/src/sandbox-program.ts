@@ -326,6 +326,14 @@ export const INTRINSIC_ALIASES: readonly string[] = [
  * as the language does for an object whose prototype cannot change, and the setter throws; given
  * anything else, they are the originals.
  *
+ * Plugin code cannot make code from text: `eval` and `Function` are gone from the global object, and
+ * `constructor` reads as undefined on the prototypes of the four kinds of function (plain, generator,
+ * async and async generator), which is how any function leads to a constructor that compiles text. The
+ * kernel's own reference to `Function` is a local of the program. `Error.prepareStackTrace`, which
+ * quickjs-ng has, goes with them: it hands a program the functions on the call stack, a host's own
+ * loader among them. The server hosts need this to keep `import()` out of plugin code: they load each
+ * module in the form quickjs-ng refuses to import from, and code made from text would not be in it.
+ *
  * The global object itself stays extensible, so a plugin can still define globals of its own. Every
  * object reached from a global is frozen, `__datum_` globals included: the program keeps its mutable
  * state in closure locals. A host that embeds the sandbox program elsewhere (a server host's own
@@ -439,6 +447,13 @@ export const FREEZE_INTRINSICS_SNIPPET = [
   '    define(NativeProxy, "revocable", method(guardedRevocable.revocable));',
   '    define(root, "Proxy", method(new NativeProxy(NativeProxy, { construct(target, args, newTarget) { refuseRoot(args[0]); return construct(target, args, newTarget); } })));',
   "  }",
+  // No route from text to code (see the comment above the snippet).
+  "  delete root.eval;",
+  "  delete root.Function;",
+  "  delete Error.prepareStackTrace;",
+  "  [function () {}, function* () {}, async function () {}, async function* () {}].forEach(function (f) {",
+  '    define(getProto(f), "constructor", { value: undefined, writable: false, enumerable: false, configurable: true });',
+  "  });",
   "  var seen = new Set();",
   "  var queue = [];",
   "  function visit(o) {",

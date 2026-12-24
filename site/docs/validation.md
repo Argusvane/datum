@@ -51,6 +51,7 @@ Field constraints such as required, a pattern or a length come from the definiti
 `wasmPlugins` takes a list of `{ id, version, source }`. The source is an ES2020 program whose value is `{ validators: [(context) => ({ errors })] }`.
 
 - Each validator runs once per submit, in the order the modules and validators are listed, and answers at once: a promise is refused.
+- The sandbox has no `eval`, no `Function` and no `import()`, so bundle a module without libraries that need them. The same module used outside the sandbox is ordinary JavaScript and has them; do not rely on it.
 - The sandbox has no `Date`, no `Math.random` and no network, so a server that runs the same program over the same answers reaches the same verdict.
 - Return codes and the fields they belong to, never text; the page words the codes with `messages`.
 

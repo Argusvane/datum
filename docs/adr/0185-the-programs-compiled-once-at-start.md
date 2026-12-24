@@ -12,8 +12,8 @@ the PDF program. Most of what a run cost was QuickJS parsing that text. The smok
 million WebAssembly instructions, of which 91 million were left once the text was no longer parsed.
 
 QuickJS can write a compiled program as bytecode and read it back (`bjson`). It does not check bytecode it reads: bytes
-it did not write itself can corrupt the guest's memory. The run script removes the `bjson` global before any form code. A
-rule module can still import `qjs:bjson`, as it can `qjs:std`, which is one reason rule modules are host-trusted code.
+it did not write itself can corrupt the guest's memory. The run script removes the `bjson` global before any form code, and
+a rule module cannot import `qjs:bjson` or any other module (ADR 0186).
 
 ## Decision
 
@@ -32,11 +32,11 @@ rule module can still import `qjs:bjson`, as it can `qjs:std`, which is one reas
    points and removes `std` and `bjson`. The nonce, the frame, the freeze, the stack check, and the memory, time and
    output limits are unchanged.
 
-4. **A runtime that cannot compile runs the text.** An application's own runtime, or a guest module without `bjson`, ends
-   the compile run cleanly and prints nothing. Every run then loads the text. Health and the start-up report say how each
-   program is loaded (`sandboxProgram`, `pdfProgram`: `compiled`, or `text` with the reason). An application's stand-in
-   runtime tells the compile run by `ProgramCompiler.isCompile(run)` (Java) or `datum_sandbox.protocol.is_compile(run)`
-   (Python).
+4. **A runtime that cannot compile runs the text.** An application's own runtime, or a guest module without `bjson`,
+   ends the compile run cleanly and prints nothing. Every run then loads the text (and a guest module without `bjson`
+   refuses a run with a rule module, ADR 0186). Health and the start-up report say how each program is loaded
+   (`sandboxProgram`, `pdfProgram`: `compiled`, or `text` with the reason). An application's stand-in runtime tells the
+   compile run by `ProgramCompiler.isCompile(run)` (Java) or `datum_sandbox.protocol.is_compile(run)` (Python).
 
    A compile run that is refused, or stopped before its started marker, says nothing of the runtime. The host proves the
    program and compiles once more. If that ends the same way, the runs keep what they loaded before: at a recheck, the
@@ -56,12 +56,11 @@ rule module can still import `qjs:bjson`, as it can `qjs:std`, which is one reas
 - **The bytecode in a run's `/app`.** Wasmtime gives files to a guest from the host's file system, so its runtime writes
   each run's files to a new private directory (mode 0700) and removes it after the run, as it does for the text. A
   process that could change the file there could change the program's text there too. Nothing is read back from it.
-- **What form code can do with it.** A definition is data to the program and reaches no bytecode. A rule module can: it is
-  evaluated after `run.js` removed the `std` and `bjson` globals, but it can import `qjs:std` and `qjs:bjson`, read the
-  program's file and have QuickJS read any bytes as bytecode. That was so before this decision, and it is why rule modules
-  stay host-trusted. What protects the other runs is not the removal: each run has a fresh instance, its `/app` is private
-  and read-only, and nothing is read back from a run but its framed answer, so what a module does ends with its own run.
-  The hardening contracts of both hosts run such a module and check that the next run answers as before.
+- **What form code can do with it.** A definition is data to the program and reaches no bytecode. Nor does a rule module:
+  it is evaluated after `run.js` removed the `std` and `bjson` globals, and it cannot import them (ADR 0186). What protects
+  the other runs does not rest on that: each run has a fresh instance, its `/app` is private and read-only, and nothing is
+  read back from a run but its framed answer, so whatever a run does ends with it. The hardening contracts of both hosts
+  run a script that holds `std` and `bjson`, and check that the next run answers as before.
 
 ## Consequences
 

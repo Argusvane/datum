@@ -326,7 +326,7 @@ or async, decided per call (see "Hooks and the event loop").
 | `pre_checks` | sequence of `SubmissionPreCheck`, `(IncomingSubmission) -> Allow \| Reject(code, message)` | none | refuse before the sandbox runs (anti-spam, quotas); the first `Reject` stops the rest |
 | `pre_check_statuses` | `(Reject) -> int` | `PreCheckStatuses.standard()`: 403 for every code | `PreCheckStatuses.by_suffix()` answers 422 for `.invalid` and 503 for `.unavailable`; a mapping may answer 429 but with no `Retry-After` (a rate limit belongs in the throttle) |
 | `validators` | sequence of `SubmissionValidator`, `(ValidatedSubmission, SubmissionContext) -> HookFindings \| None` | none | host-side validation after the kernel's; all run, errors refuse together, warnings ride along. A check of one page hands them the answers given so far and keeps only their findings on that page (see "Submissions" below) |
-| `rules_providers` | sequence of `RulesProvider`, `(form_key, definition, context) -> Sequence[RuleModule]` | none | host rule modules for a form; `RuleModule(id, version, source)` is an ES2020 program whose completion value is `{validators, functions}` |
+| `rules_providers` | sequence of `RulesProvider`, `(form_key, definition, context) -> Sequence[RuleModule]` | none | host rule modules for a form; `RuleModule(id, version, source)` is an ES2020 program whose completion value is `{validators, functions}`; it has no `eval`, `Function` or `import()` (ADR 0186) |
 | `context_contributors` | sequence of `ContextContributor`, `(SubmissionContext) -> Mapping \| None` | none | entries added to the run's context, merged in order (a later key replaces an earlier one) |
 | `host_context` | one `HostContextProvider`, `(form_key, SubmissionContext) -> Mapping \| None` | none: every rule that reads `host.` is left unjudged | the values a form's `host.` names read, worked out from the request (see "The host context") |
 | `choice_options_provider` | one `ChoiceOptionsProvider`, `(form_key, SubmissionContext) -> ChoiceOptions \| None` | none: a run carries only the `choice_options` a direct caller passes | the options the host drew for its choices, worked out from the request, for the routes and any call that passes none (see "Options the page draws") |
@@ -1228,7 +1228,8 @@ notes), which health, `/info` and `DatumRuntimeReadyEvent` carry, and may name t
 program runs only on a runtime that serves the PDF pool and whose report answers (`pdfCapable` in health). At start the
 host compiles each program in one run of the runtime (`op=compile` in the trace) and every later run loads the result, so a
 runtime must run every guest on the same module. A runtime whose guest module cannot compile needs nothing: its runs load
-the text, more slowly, and `sandboxProgram` in health says so (ADR 0185). A stand-in runtime that answers runs itself, in a
+the text, more slowly, and `sandboxProgram` in health says so (ADR 0185). If that module has no `bjson`, it also refuses
+every run with a rule module, because it could not keep `import()` out of the rule's code (ADR 0186). A stand-in runtime that answers runs itself, in a
 test for example, sees one extra run per program at start and at each recheck. It must answer that run with nothing (a clean
 end, no output) to be given the text; any other answer fails the start or is tried again.
 `datum_sandbox.protocol.is_compile(run)` tells which run it is.
@@ -1257,7 +1258,7 @@ subclass against its `GuestRuntime`:
 |---|---|
 | `WasiHardeningContract` | the generic run alone, with an inline `run.js` and no Datum program: only the given files under a read-only `/app`, no environment, stdin as given, the output cap with every byte up to it, the time and memory budgets, the stop at close |
 | `RuntimeContract` | the private read-only `/app` and nothing reachable outside it, every way a run ends with the started marker kept, the output caps, a loop stopped at its budget and the next run answering, a host interrupt, parallel streams, many runs stopped at once, shutdown |
-| `SandboxHardeningContract` | the sandbox hardening through `SandboxService`: a stale program refused by the ABI probe, a rule module that cannot forge an outcome, rebind the kernel or write outside the frame, the output cap, the depth guard, the loop, memory and recursion stops, the smoke run |
+| `SandboxHardeningContract` | the sandbox hardening through `SandboxService`: a stale program refused by the ABI probe, a rule module that cannot forge an outcome, rebind the kernel, import, make code from text or write outside the frame, the output cap, the depth guard, the loop, memory and recursion stops, the smoke run |
 | `GoldenVerdictsContract` | the golden outcome byte for byte and the control verdicts |
 | `PdfRenderContract` | the documents rendered to their pinned hashes (for an engine that serves the PDF pool) |
 
@@ -1300,14 +1301,13 @@ The runtime under test is built with at least 16 validation slots; tests marked 
   `datum.runtime.allow_unguarded_stack` is set.
 - **One epoch clock thread** (`datum-epoch-clock`) advances the engine's epoch every `datum.runtime.tick`. A looping guest
   ends within two ticks of its wall budget; there is no timer per run.
-- **Sleeps end at the budget.** The epoch cannot interrupt a guest waiting inside a host call, and a rule module can reach
-  `os.sleep` and `os.setTimeout`. The runtime therefore replaces the one WASI import that waits, `poll_oneoff`: a clock wait
+- **Sleeps end at the budget.** The epoch cannot interrupt a guest waiting inside a host call, as `os.sleep`
+  and `os.setTimeout` do. No rule module reaches either; the limit holds without relying on that. The runtime therefore replaces the one WASI import that waits, `poll_oneoff`: a clock wait
   is cut to the run's remaining wall budget and woken by its stop, so a sleeping run ends at its budget with no stuck run
   and no stray thread.
 - **The clock and randomness are the run's.** The runtime also replaces `clock_time_get` and `random_get`. Every run's
-  clock starts at the epoch and moves only by the waits the guest completed, and `random_get` is a fixed stream, so a
-  rule module that imports `qjs:os` reads the same time and the same random bytes on every run (`Math.random` is
-  seeded from that clock). A sleep still takes its real time; the deadline is the engine's epoch, not the guest's clock.
+  clock starts at the epoch and moves only by the waits the guest completed, and `random_get` is a fixed stream, so
+  whatever a guest reads of time or chance is the same on every run (`Math.random` is seeded from that clock). A sleep still takes its real time; the deadline is the engine's epoch, not the guest's clock.
 - **How a run ended.** A plain return (or exit 0) is clean; an exit has its code; a trap is read by its code (the interrupt
   is the wall budget). The engine reports `memory` only when the guest's memory ended at the store's limit; QuickJS's own
   `InternalError: out of memory` below the limit, like the same words thrown by a rule, is an exit the sandbox reads as a
@@ -1513,7 +1513,7 @@ is expected to exit on that error.
   handed the request's headers except `Authorization`, `Proxy-Authorization` and `Cookie`: the principal is the identity.
 - **The guest is boxed.** Rule modules and the programs run in WebAssembly with no environment, a private read-only `/app`,
   bounded output, a time and memory budget, a fresh run nonce that a forged outcome cannot guess, and the guest's globals
-  removed. A run whose outcome is not the framed answer is refused. A run's text never reaches a response: a failure is a
+  removed. A rule module can import nothing and has no `eval` or `Function` (ADR 0186). A run whose outcome is not the framed answer is refused. A run's text never reaches a response: a failure is a
   code, and the engine's words go to the log only.
 - **Secrets stay out.** Passwords, tokens and keys are `SecretStr`s, hidden from `repr`, dumps and validation messages; a
   URI with credentials prints with its user-info replaced; a `ThrottleKey` keeps the address and principal out of its

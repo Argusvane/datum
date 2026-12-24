@@ -43,7 +43,7 @@ import org.jspecify.annotations.Nullable;
  * A read-only view of a run's in-memory file system: the guest's {@code /app} preopen goes through it.
  *
  * <p>Why: Jimfs keeps every directory entry and every name on the JVM heap until the file system is closed, and its
- * size cap counts file content only. A guest that may reach {@code qjs:os} (a host-trusted rule module can) could
+ * size cap counts file content only. A guest that reached {@code qjs:os} (no rule module does) could
  * otherwise create directories with names of hundreds of kilobytes for its whole budget and hold about half a GiB of
  * the application's heap per run. A wasmtime host's preopen fills
  * a temp directory on disk instead, so this is a hazard of the in-memory file system alone. A run writes nothing there:

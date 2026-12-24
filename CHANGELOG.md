@@ -88,6 +88,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   as for a runtime of your own that cannot compile. A stand-in runtime that answers runs itself, in a test for example,
   now sees one extra run per program at start and must answer it with nothing: `ProgramCompiler.isCompile(run)` (Java) and
   `datum_sandbox.protocol.is_compile(run)` (Python) tell which run it is.
+- **A rule module has no `eval`, no `Function` and no `import()`, in the page's sandbox and on every server (ADR 0186).**
+  This is a breaking change for a module that uses one, or that bundles a library that builds functions from text (some
+  template engines and schema validators): use a build of the library that does not. `instanceof Function` fails too; use
+  `typeof f === "function"`, and `f.constructor` is undefined. On FastAPI and Spring Boot a module that calls `import()`
+  and does not handle the refusal fails its run (503). An error thrown while a module loads there no longer names the
+  line, one that does not parse is now reported with the module's id and version, and a runtime of your own
+  whose guest module has no `bjson` refuses a run with a rule module.
+- `datum-security-check`: a new case, ISO-09, checks that a rule module cannot make code from text.
 
 ### Removed
 
@@ -411,6 +419,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Security
 
+- FastAPI and Spring Boot: a rule module could import the engine's own modules (`qjs:std`, `qjs:os`, `qjs:bjson`), and so
+  write to the run's output, sleep, or make QuickJS read bytecode it does not check. What it did ended with its own run.
+  It can import nothing now, and each run with a rule module checks that first. Rule modules are still trusted code:
+  review them as you review the server's.
 - Releases: the PyPI packages are built with a pinned, hash-checked build backend and checked with the pinned
   `twine`.
 - `@argusvane/datum-submissions`: a PDF signature is trusted only when the signer's own certificate is this server's or
