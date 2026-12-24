@@ -56,6 +56,13 @@
       <artifactId>datum-spring-boot-starter-test</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- The software passkey the integration test signs with; the module is never published. -->
+    <dependency>
+      <groupId>com.argusvane</groupId>
+      <artifactId>datum-webauthn-test-support</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

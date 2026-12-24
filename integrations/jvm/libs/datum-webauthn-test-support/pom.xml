@@ -11,7 +11,7 @@
   <artifactId>datum-webauthn-test-support</artifactId>
   <packaging>jar</packaging>
   <name>datum-webauthn-test-support</name>
-  <description>Test helpers of datum-webauthn that its -spring binding's tests share: the software authenticator and the WebAuthn test kit. Never published.</description>
+  <description>Test helpers of datum-webauthn that its -spring binding's and the passkeys example's tests share: the software authenticator and the WebAuthn test kit. Never published.</description>
   <properties>
     <!-- Test helpers are not part of a release: neither the deploy plugin nor Central publishing may touch this module, and the
          BOM does not list it (the root pom's central-publishing configuration also names it in excludeArtifacts). -->
