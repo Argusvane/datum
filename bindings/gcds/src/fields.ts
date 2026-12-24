@@ -156,7 +156,7 @@ export function createFields(lit: Lit): {
       reflectDescription(field, boxesIn(field, "gcds-select")[0]);
     },
     connect(field) {
-      const box = boxesIn(field, "gcds-select")[0] as HTMLSelectElement;
+      const box = boxesIn(field, "gcds-select")[0] as HTMLSelectElement | undefined;
       const stop = keepDescription(field, () => box);
       const host = field.querySelector<HTMLElement & { value?: string | null }>("gcds-select");
       if (!host || !box) {

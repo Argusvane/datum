@@ -160,7 +160,7 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
       if (
         dropdown.listbox &&
         (String(dropdown.value ?? "") !== s.value ||
-          (chosen !== undefined && dropdown.control?.textContent?.trim() !== chosen))
+          (chosen !== undefined && dropdown.control?.textContent.trim() !== chosen))
       ) {
         dropdown.value = s.value;
       }
