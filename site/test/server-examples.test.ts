@@ -87,4 +87,14 @@ describe("the server examples", () => {
     });
     expect(registered.map((module) => module.validators.length)).toEqual([1]);
   });
+
+  // A run is a thread of its own that calls back into the class, so one made while the class is still being
+  // initialized only ends at its time limit: the server starts late, and nothing is warmed up.
+  for (const example of Object.keys(REQUESTS)) {
+    it(`${example}/Application.java makes its first runs from main, not while its class is initialized`, () => {
+      const source = readFileSync(join(examples, example, "Application.java"), "utf8");
+      expect(source).not.toMatch(/^ {4}static \{/m);
+      expect(source).toMatch(/void main\(String\[\] args\) \{\n\s*warmUp\(\);/);
+    });
+  }
 });

@@ -97,9 +97,10 @@ public class Application {
         }
     }
 
-    static {
+    static void warmUp() {
         // A JVM's first runs are slow until its JIT has compiled the runner's own setup, several times
-        // over what they settle to: pay for that at start, not on the first requests.
+        // over what they settle to: pay for that at start, not on the first requests. Called from main and
+        // not from a static block: a run's thread would wait there for this class, and this class for it.
         for (int i = 0; i < 3; i++) {
             try {
                 qjs(List.of("-e", "0"), "", 30, 32 * 1024 * 1024);
@@ -200,6 +201,7 @@ public class Application {
     static final Logger log = LoggerFactory.getLogger("datum.sandbox");
 
     public static void main(String[] args) {
+        warmUp();
         var app = new SpringApplication(Application.class);
         app.setDefaultProperties(Map.of("logging.level.datum", "debug"));  // so the forwarded entries reach the console
         app.run(args);
