@@ -4,15 +4,17 @@ The start, in order: the failed-run capture opened (only while `datum.runtime.di
 that is not owner-only refuses the start), the engine (the application's runtime, or the one `settings.engine.id`
 selects from the installed engines, built for the clamped limits and closed by `stop`), the settings report logged once
 (`datum.runtime.diagnostics.report`), the sandbox service over the packaged (or overridden) program composed with the
-host's seams (a replacement, the middleware outermost, the observation innermost), the ABI proof, the smoke and warm-up
-runs, then, while `pdf` is on, the PDF kernel composed and proved beside it.
+host's seams (a replacement, the middleware outermost, the observation innermost), the program compiled once for its
+runs to load (`protocol._compile`; a runtime that cannot compile runs the text, and the status says so), the ABI proof,
+the smoke and warm-up runs, then, while `pdf` is on, the PDF kernel composed, compiled and proved beside it.
 
 A configuration the start refuses (`DatumConfigurationError`: an engine that cannot be selected, a memory below the
 module's floor, a capture directory that is not owner-only) stops it whatever `fail_fast` says. Any other failure stops
 it with `fail_fast` (the default), or leaves it DOWN with the reason, so `sandbox` answers 503 until `recheck()` brings
 it up. Either way a failed start undoes what it built: the engine is closed and no thread is left. A PDF program that
 fails its proof stops the start with `fail_fast`, else leaves PDFs unavailable (the status says why) and the sandbox up.
-`recheck()` re-proves a running sandbox (ABI and smoke) or builds a down one again, and is soft about the PDF program.
+`recheck()` compiles and re-proves a running sandbox (ABI and smoke) or builds a down one again, and is soft about the
+PDF program.
 
 The engine layer's refusals are translated here, once: an `EngineConfigurationError` becomes a `DatumConfigurationError`
 with the same words, a `MemoryFloorError` the `datum.E003` check. The class is synchronous (a run blocks the calling
@@ -248,6 +250,8 @@ class DatumSandbox:
         self._pid: int | None = None
         self._runtime: GuestRuntime | None = None
         self._sandbox: Sandbox | None = None
+        self._own: SandboxService | None = None
+        self._own_pdf: PdfKernelService | None = None
         self._pdf_kernel: PdfKernel | None = None
         self._pdf_down: str | None = None
         self._pdf_absent: str | None = None
@@ -280,8 +284,8 @@ class DatumSandbox:
 
     @property
     def pdf_kernel(self) -> PdfKernel | None:
-        """The composed PDF kernel, or `None` when PDFs are unavailable or off (`pdf_unavailable` says why)."""
-        return self._pdf_kernel if self._state is SandboxState.READY else None
+        """The composed PDF kernel, or `None` when PDFs are unavailable or off, or after a fork."""
+        return self._pdf_kernel if self.state is SandboxState.READY else None
 
     @property
     def pdf_down(self) -> str | None:
@@ -300,8 +304,11 @@ class DatumSandbox:
 
     @property
     def pdf_runnable(self) -> bool:
-        """Whether the PDF program may run on the engine in use (the `pdfCapable` health detail)."""
-        return can_run_pdf(self._runtime)
+        """Whether the PDF program may run on the engine in use (the `pdfCapable` health detail).
+
+        False in a process forked after the start, where no program runs.
+        """
+        return not self._forked() and can_run_pdf(self._runtime)
 
     @property
     def capture(self) -> FailedRunCapture | None:
@@ -317,7 +324,13 @@ class DatumSandbox:
         return EngineInfo(id=name, release="", mode="unknown")
 
     def stats(self) -> dict[str, object]:
-        """Return the slot counters of the engine in use (`slots`, `slotsInUse`, ...), empty when it reports none."""
+        """Return the slot counters of the engine in use (`slots`, `slotsInUse`, ...), empty when it reports none.
+
+        Empty too in a process forked after the start: the engine is the parent's, and so are the locks its counters are
+        read under.
+        """
+        if self._forked():
+            return {}
         return harness_details(self._runtime)
 
     def slot_limit(self) -> int:
@@ -348,6 +361,10 @@ class DatumSandbox:
             "sandboxAbi": sandbox_abi,
             "pdfAbi": pdf_abi,
         }
+        if self._own is not None:
+            details["sandboxProgram"] = self._own.code.describe()
+        if self._own_pdf is not None:
+            details["pdfProgram"] = self._own_pdf.code.describe()
         if not runnable:
             details["pdfUnavailable"] = f"the {info.id} engine cannot run the PDF program"
         elif self._pdf_down is not None:
@@ -487,7 +504,12 @@ class DatumSandbox:
 
     def _state_lines(self) -> list[str]:
         diagnostics = self.settings.diagnostics
-        lines = [f"trace: {diagnostics.trace.value}"]
+        lines = [
+            f"{own.program.kind.value} program loaded as: {own.code.describe()}, {own.code.size} bytes"
+            for own in (self._own, self._own_pdf)
+            if own is not None and self._state is SandboxState.READY
+        ]
+        lines.append(f"trace: {diagnostics.trace.value}")
         capture = self._capture
         if capture is not None:
             lines.append(
@@ -537,6 +559,8 @@ class DatumSandbox:
     def _close_runtime(self) -> None:
         resources, self._resources = self._resources, None
         self._sandbox = None
+        self._own = None
+        self._own_pdf = None
         self._pdf_kernel = None
         self._runtime = None
         self._pid = None
@@ -647,6 +671,7 @@ class DatumSandbox:
                     run_log=self._run_log,
                     recorder=self._diagnostics,
                 )
+            self._own = own
             base = own if own is not None else self._given_sandbox
             if base is None:  # pragma: no cover - one of the two branches above always gives a sandbox
                 raise DatumConfigurationError("the sandbox has neither a runtime nor a sandbox to run")
@@ -665,11 +690,14 @@ class DatumSandbox:
         its proof stops the start unless `soft`, else leaves PDFs unavailable the same way. The new kernel is built and
         proved first and swapped in only then, so a recheck leaves the running kernel serving until the new one passed.
         """
-        kernel, down, absent = self._compose_pdf(soft=soft)
+        own, down, absent = self._prove_new_pdf(soft=soft)
+        kernel: PdfKernel | None = None
+        if own is not None:
+            kernel = compose_pdf_kernel(own, middleware=self._pdf_middleware, observation=self._pdf_observation)
         self._pdf_down, self._pdf_absent = down, absent
-        self._pdf_kernel = kernel
+        self._pdf_kernel, self._own_pdf = kernel, own
 
-    def _compose_pdf(self, *, soft: bool) -> tuple[PdfKernel | None, str | None, str | None]:
+    def _prove_new_pdf(self, *, soft: bool) -> tuple[PdfKernelService | None, str | None, str | None]:
         if not self._pdf_on:
             return None, None, None
         runtime = self._runtime
@@ -686,7 +714,7 @@ class DatumSandbox:
         refusal = self._prove_pdf(own, soft=soft)
         if refusal is not None:
             return None, refusal, None
-        return compose_pdf_kernel(own, middleware=self._pdf_middleware, observation=self._pdf_observation), None, None
+        return own, None, None
 
     def _engine_id(self) -> str:
         try:
@@ -697,6 +725,7 @@ class DatumSandbox:
     def _prove_pdf(self, own: PdfKernelService, *, soft: bool) -> str | None:
         try:
             with self._unobserved():
+                own.compile(self.settings.lifecycle.startup_budget)
                 own.prove_abi()
         except (ProgramUnavailableError, SandboxError) as error:
             if not soft:
@@ -710,6 +739,8 @@ class DatumSandbox:
 
     def _prove(self, sandbox: Sandbox) -> float:
         with self._unobserved():  # the proof and the warm-ups are the start's own, not calls to observe
+            if self._own is not None:
+                self._own.compile(self.settings.lifecycle.startup_budget)
             sandbox.prove_abi()
             began = time.perf_counter()
             for _ in range(max(1, self.settings.lifecycle.warm_up_runs)):
@@ -749,7 +780,7 @@ class DatumSandbox:
         try:
             self._bring_up_pdf(soft=True)
         except Exception as error:  # the PDF program is the capability's: the sandbox stays up
-            self._pdf_kernel = None
+            self._pdf_kernel = self._own_pdf = None
             self._pdf_down = f"the PDF program could not be set up ({type(error).__name__})"
             logger.error("the PDF program failed its recheck (%s)", type(error).__name__)  # noqa: TRY400
         return None

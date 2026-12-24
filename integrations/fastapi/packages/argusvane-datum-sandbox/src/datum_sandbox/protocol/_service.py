@@ -25,6 +25,7 @@ from datum_sandbox.json import BadDocumentError, JsonValue, read
 from datum_sandbox.loggers import SANDBOX
 from datum_sandbox.protocol._abi import SANDBOX_ABI_MIN, AbiProbe, require_probe_answer, sandbox_probe_request
 from datum_sandbox.protocol._classify import read_inspect, read_outcome, sandbox_answer, stderr_text
+from datum_sandbox.protocol._compile import ProgramCode
 from datum_sandbox.protocol._depth import assert_context_shallow, assert_shallow
 from datum_sandbox.protocol._errors import (
     DefinitionTooCostlyError,
@@ -36,9 +37,9 @@ from datum_sandbox.protocol._errors import (
 )
 from datum_sandbox.protocol._frame import new_nonce, run_stdin
 from datum_sandbox.protocol._host_options import FormulaErrors, HostOptions
-from datum_sandbox.protocol._limits import ProgramLimits
+from datum_sandbox.protocol._limits import PoolKind, ProgramLimits
 from datum_sandbox.protocol._protocol import Program, ProgramKind, SandboxResult, Smoke
-from datum_sandbox.protocol._run_script import Entry, RuleModule, program_run, run_script
+from datum_sandbox.protocol._run_script import Entry, RuleModule, run_script
 from datum_sandbox.protocol._watch import REFUSED, RunRecorder, clock, note_outcome, note_run, outcome_of, watched
 from datum_sandbox.wasi import (
     EngineBusyError,
@@ -46,8 +47,8 @@ from datum_sandbox.wasi import (
     EngineForkedError,
     EngineInfo,
     EngineStrayBoundError,
+    GuestRun,
     GuestRuntime,
-    RunBudget,
     RunResult,
 )
 
@@ -127,6 +128,7 @@ class SandboxService:
     """The one `Sandbox` implementation: runs the sandbox program through the protocol."""
 
     __slots__ = (
+        "_code",
         "_freeze",
         "_host_options",
         "_limits",
@@ -160,6 +162,7 @@ class SandboxService:
         run_script(freeze_snippet)  # refuses an empty snippet now rather than at the first run
         self._runtime = runtime
         self._program = program
+        self._code = ProgramCode(program)
         self._freeze = freeze_snippet
         self._limits = limits or ProgramLimits()
         self._host_options = host_options or HostOptions()
@@ -172,6 +175,11 @@ class SandboxService:
     def program(self) -> Program:
         """The program this service runs."""
         return self._program
+
+    @property
+    def code(self) -> ProgramCode:
+        """The program as the runs load it: its text until `compile` has run."""
+        return self._code
 
     @property
     def limits(self) -> ProgramLimits:
@@ -353,6 +361,22 @@ class SandboxService:
         )
         return Smoke(ok=ok, elapsed=result.elapsed, message=message)
 
+    def compile(self, seconds: float = 0.0) -> None:
+        """Compile the program on this runtime, for the runs from here on to load; a runtime that cannot runs its text.
+
+        The run gets at least `seconds` (the start's budget). Raises `ProgramUnavailableError` when the program does not
+        compile, and as `prove_abi` when the run could not be made; the runs then go on loading what they did.
+        """
+        if self._recorder is None:
+            self._compile(seconds)
+            return
+        with self._watched("compile"):
+            self._compile(seconds)
+
+    def _compile(self, seconds: float) -> None:
+        budget = self._limits.compile_budget(PoolKind.VALIDATION, seconds)
+        self._code = ProgramCode.compile(self._program, budget, self._run, timed=self._recorder is not None)
+
     def prove_abi(self) -> None:
         """Prove the program answers for `SANDBOX_ABI_MIN`, once per program SHA-256; a refusal is never remembered.
 
@@ -405,19 +429,19 @@ class SandboxService:
         nonce = new_nonce()
         budget = self._limits.validation_budget()
         script = run_script(self._freeze, rules, entry).encode("utf-8")
-        result = self._run(script, run_stdin(nonce, input_json), budget)
+        run = self._code.run(script, run_stdin(nonce, input_json), budget, timed=self._recorder is not None)
+        result = self._run(run)
         answer = sandbox_answer(result, nonce, budget)
         return _Executed(answer, stderr_text(result), result.elapsed)
 
-    def _run(self, script: bytes, stdin: bytes, budget: RunBudget) -> RunResult:
+    def _run(self, run: GuestRun) -> RunResult:
         recorder = self._recorder
-        run = program_run(self._program.data, script, stdin, budget, timed=recorder is not None)
         began = clock() if recorder is not None else 0.0
         try:
             result = self._runtime.run(run)
         except EngineBusyError as error:
             raise SandboxError(
-                SandboxFailure.BUSY, f"Every sandbox slot stayed taken for {budget.wait:g} s ({error.reason})."
+                SandboxFailure.BUSY, f"Every sandbox slot stayed taken for {run.budget.wait:g} s ({error.reason})."
             ) from None
         except EngineClosedError:
             raise SandboxError(

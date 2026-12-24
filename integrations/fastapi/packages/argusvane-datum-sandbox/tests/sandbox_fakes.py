@@ -3,7 +3,9 @@
 It reads the nonce from stdin, tells the inspect entry from the run entry by the run script, and answers the ABI probe,
 the smoke run and a validation as the real program would, framed with the nonce. An input holding `TRAP-ME` traps
 after the started marker, `LOOP-ME` ends as the time budget, and one holding `BAD-FRAME` writes outside the frame;
-`fail_with` makes the next run raise instead of running.
+`fail_with` makes the next run raise instead of running. It compiles the program too, as a start asks of it
+(`compiles` holds those runs, `runs` the others): `cannot_compile` makes it a runtime without that, and
+`fail_compile_with` makes the next compile raise.
 """
 
 import json
@@ -12,10 +14,13 @@ from dataclasses import dataclass, field
 
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import APP_RUN_SCRIPT, marker
+from datum_sandbox.protocol._compile import COMPILE_SCRIPT
 from datum_sandbox.wasi import EngineInfo, GuestRun, RunEnd, RunResult, RunTimings
 
 SECRET: str = "ANSWER-MARKER-7f3c"
 """A value tests put in the answers to prove it never reaches a trace line."""
+COMPILED: bytes = b" the compiled program\x00\n"
+"""What `FakeRuntime` compiles any program to: bytes that begin and end as the frame's own whitespace does."""
 
 
 @dataclass
@@ -25,6 +30,9 @@ class FakeRuntime:
     pools: frozenset[str] = frozenset({"validation"})
     runs: list[GuestRun] = field(default_factory=list[GuestRun])
     fail_with: Exception | None = None
+    compiles: list[GuestRun] = field(default_factory=list[GuestRun])
+    cannot_compile: bool = False
+    fail_compile_with: Exception | None = None
     closed: int = 0
     gate: threading.Event | None = None
     """When set, a validation waits on it before it answers (holds its slot)."""
@@ -37,6 +45,8 @@ class FakeRuntime:
         self.closed += 1
 
     def run(self, job: GuestRun, /) -> RunResult:
+        if job.app_files[APP_RUN_SCRIPT] == COMPILE_SCRIPT.encode("utf-8"):
+            return self._compile(job)
         with self.lock:
             self.runs.append(job)
         if self.fail_with is not None:
@@ -66,6 +76,20 @@ class FakeRuntime:
         if "BAD-FRAME" in body:
             frame += b"stray\n"
         return RunResult(RunEnd.CLEAN, frame, b"", timings=timings, elapsed=0.01)
+
+    def _compile(self, job: GuestRun) -> RunResult:
+        self.compiles.append(job)
+        if self.fail_compile_with is not None:
+            error, self.fail_compile_with = self.fail_compile_with, None
+            raise error
+        if self.cannot_compile:
+            return RunResult(RunEnd.CLEAN, b"", b"", elapsed=0.01)
+        kinds = [marker(job.stdin[:32].decode("ascii"), kind) for kind in ("started", "begin", "end")]
+        answer = b"[" + COMPILED + b"]"
+        timings = RunTimings(0.001, 0.002, 0.003, 0.004) if job.timed else None
+        return RunResult(
+            RunEnd.CLEAN, b"\n".join([*kinds[:2], answer, kinds[2], b""]), b"", timings=timings, elapsed=0.01
+        )
 
 
 def context(name: str = "Ada", **extra: JsonValue) -> dict[str, JsonValue]:

@@ -36,11 +36,20 @@ def refusal(call):
     return None
 
 
-runtime = FakeRuntime()
-sandbox = DatumSandbox(SandboxSettings.build(report=False), runtime=runtime)
+harness = RunHarness(object(), slots=1, work_dir=Path("."))
+
+
+class Slotted(FakeRuntime):
+    def stats(self):
+        return harness.stats()
+
+
+runtime = Slotted(pools=frozenset({"validation", "pdf"}))
+sandbox = DatumSandbox(SandboxSettings.build(report=False), runtime=runtime, pdf=False)
 sandbox.start()
 held = sandbox.sandbox
-harness = RunHarness(object(), slots=1, work_dir=Path("."))
+sandbox._pdf_kernel = object()  # a composed kernel: this fake engine runs no PDF program
+reads = (sandbox.stats()["slots"], sandbox.slot_limit(), sandbox.pdf_kernel is not None, sandbox.pdf_runnable)
 job = GuestRun(app_files={}, argv=("qjs",), stdin=b"", budget=RunBudget(1.0, 1 << 20, 1024, 1024, 0.0))
 
 # Another thread holds every lock at the fork: in the child nobody ever releases them.
@@ -70,6 +79,7 @@ def in_the_child():
         "start": refusal(sandbox.start),
         "harness": refusal(lambda: harness.run(job)),
         "runs": len(runtime.runs) - runs,
+        "reads": [sandbox.stats(), sandbox.slot_limit(), sandbox.pdf_kernel, sandbox.pdf_runnable],
     }
     sandbox.stop()
     answer["closed"] = runtime.closed
@@ -98,6 +108,7 @@ holder.join()
 answer = json.loads(os.read(reader, 65536)) if answered else {"failed": "the child hangs"}
 after = sandbox.sandbox.validate(context("Ada"), real=False)
 answer["parent"] = sandbox.status().is_up and after.outcome["errors"] == []
+answer["parent reads"] = reads
 sandbox.stop()
 print(json.dumps(answer))
 """
@@ -126,6 +137,8 @@ def test_a_sandbox_started_before_a_fork_refuses_in_the_child_and_goes_on_in_the
         assert answer[refused] == ["SandboxForkedError", FORKED], refused
     assert answer["harness"][0] == "EngineForkedError"
     assert answer["runs"] == 0, "no run reaches the parent's engine"
+    assert answer["reads"] == [{}, 0, None, False], "the counters and the PDF kernel are the parent's, and unread"
+    assert answer["parent reads"] == [1, 1, True, True]
     assert answer["closed"] == 0, "a stop in the child leaves the parent's engine alone"
     assert answer["own"] == [], "on an engine a fork does not harm, a sandbox the child starts itself answers"
     assert answer["parent"] is True

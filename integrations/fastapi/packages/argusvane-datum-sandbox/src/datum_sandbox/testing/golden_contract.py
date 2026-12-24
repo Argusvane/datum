@@ -54,7 +54,9 @@ class GoldenVerdictsContract(ContractBase):
         pinned: dict[str, Any] = golden()["goldenCase"]
         nonce = new_nonce()
         run_budget = budget(30, 64)
-        result = sandbox_run(runtime, nonce, run_budget, body=stable_json(golden_case_context()))
+        result = sandbox_run(
+            runtime, nonce, run_budget, body=stable_json(golden_case_context()), compiled=self.compiled
+        )
         answer = sandbox_answer(result, nonce, run_budget)
         assert utf16_units(answer) == pinned["canonicalLength"]
         assert sha256_hex(answer) == pinned["canonicalSha256"]
@@ -63,7 +65,7 @@ class GoldenVerdictsContract(ContractBase):
         """CTL-01 to CTL-06 through the service: accepted flag, error tokens and values equal the golden file's."""
         controls: dict[str, Any] = golden()["controls"]
         definition = endpoint_form()
-        sandbox = service(runtime)
+        sandbox = service(runtime, compiled=self.compiled)
         answers = control_values()
         assert sorted(answers) == sorted(controls), (
             "the vectors this contract sends are the vectors the golden file pins"
@@ -86,7 +88,7 @@ class GoldenVerdictsContract(ContractBase):
     def test_the_warm_validation_stays_inside_its_budget(self, runtime: GuestRuntime) -> None:
         """The median of ten warm validations of CTL-01 is under the validation time limit."""
         definition = endpoint_form()
-        sandbox = service(runtime)
+        sandbox = service(runtime, compiled=self.compiled)
         context: dict[str, JsonValue] = {
             "formId": definition["id"],
             "values": valid_values(),

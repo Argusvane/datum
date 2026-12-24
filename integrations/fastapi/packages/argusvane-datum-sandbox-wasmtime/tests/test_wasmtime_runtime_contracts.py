@@ -79,3 +79,12 @@ class TestWasmtimeRuntime(
         yield make
         for runtime in made:
             runtime.close()
+
+
+class TestWasmtimeRuntimeOnTheText(SandboxHardeningContract, GoldenVerdictsContract, PdfRenderContract):
+    """The Datum programs' contracts from the programs' text, which a run loads when they are not compiled."""
+
+    capabilities = RuntimeCapabilities(registered=REGISTERED, unregistered_reason=WHY_NOT)
+    compiled = False
+    runtime = TestWasmtimeRuntime.runtime
+    new_runtime = TestWasmtimeRuntime.new_runtime
