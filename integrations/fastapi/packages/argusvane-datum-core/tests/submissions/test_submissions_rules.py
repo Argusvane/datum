@@ -30,7 +30,7 @@ from submissions_support import (
 
 from datum_core.config.models import LogLevel, ThrottleKind, UnknownFields
 from datum_core.events import DatumEvent, EventDispatcher
-from datum_core.forms import DataSourceService
+from datum_core.forms import DataSourceRequest, DataSourceService
 from datum_core.submissions import (
     Checked,
     DryRun,
@@ -434,6 +434,26 @@ def test_a_failing_option_snapshot_is_unavailable_server_unavailable_and_costs_n
     assert isinstance(outcome, Unavailable)
     assert outcome.code == "server.unavailable"
     assert parts.sandbox.validations == []
+
+
+class OwnAccounts:
+    """A list that differs by person: each has one account of their own."""
+
+    def exists(self, source_id: str) -> bool:
+        return source_id == SOURCE
+
+    def items(self, request: DataSourceRequest) -> list[dict[str, JsonValue]]:
+        return [{"value": f"{request.principal}-1"}]
+
+
+@pytest.mark.parametrize("call", ["submit", "validate", "test", "pdf_check"])
+def test_the_options_an_answer_is_held_to_are_the_senders_own(parts: Parts, call: str) -> None:
+    parts.repository.forms[FORM] = definition(sourced=True)
+    service = parts.service(data_sources=DataSourceService([OwnAccounts()]))
+    for principal in ("ada", "grace"):
+        body = envelope() if call == "pdf_check" else body_for(call, envelope())
+        getattr(service, call)(FormRef.from_document(), body, bus(principal=principal))
+        assert parts.sent["optionSnapshot"] == {SOURCE: [{"value": f"{principal}-1"}]}
 
 
 def test_a_form_with_no_data_sourced_choice_sends_no_snapshot(parts: Parts) -> None:

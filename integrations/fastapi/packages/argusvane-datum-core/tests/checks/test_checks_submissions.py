@@ -242,10 +242,10 @@ def test_a_silenced_w004_hides_both(
     assert messages(caplog, W004) == []
 
 
-def test_the_w004_hint_names_a_sql_engine_or_the_throttle_storage_setting(
+def test_the_w004_hint_names_the_throttle_storage_setting(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.WARNING, logger=CHECKS):
         start(SUBMISSIONS_ON, monkeypatch, tmp_path)
     hints = " ".join(r.getMessage() for r in caplog.records if r.getMessage().startswith("HINT:"))
-    assert "datum.web.throttle.storage" in hints or "SQL engine" in hints
+    assert "datum.web.throttle.storage" in hints

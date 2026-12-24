@@ -29,6 +29,7 @@ __all__ = [
     "SubmissionNote",
     "SubmissionReceipt",
     "ValidatedSubmission",
+    "ValidationScope",
 ]
 
 _CHANNEL: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/\-]{0,63}")
@@ -145,10 +146,27 @@ class IncomingSubmission:
 
 
 @dataclass(frozen=True, slots=True)
+class ValidationScope:
+    """What a validator is judging: a delivery, or a check of a whole journey or of one of its pages.
+
+    `kind` is `submission` (a delivery, a dry run and the PDF routes' check), `journey` or `page`; it is `journey` too
+    when a check judges a form that has no journeys. `journey_id` is `None` when there is no journey, `page_id` unless
+    one page is checked. `component_ids` are the components a page check answers for: a finding on any other is left
+    out of its answer.
+    """
+
+    kind: Literal["submission", "journey", "page"] = "submission"
+    journey_id: str | None = None
+    page_id: str | None = None
+    component_ids: tuple[str, ...] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class ValidatedSubmission:
     """What a validator is handed: the answers the sandbox kept, after a verdict with nothing blocking.
 
-    `digest` is the canonical SHA-256 of the delivered document.
+    `digest` is the canonical SHA-256 of the delivered document. A page check judges a journey nobody has finished, so
+    its `values` may lack the answers of later pages: a validator judges what is there (`scope` says which check asks).
     """
 
     form_key: str
@@ -156,6 +174,7 @@ class ValidatedSubmission:
     digest: str
     version: str | None = None
     locale: str | None = None
+    scope: ValidationScope = field(default_factory=ValidationScope)
 
 
 @dataclass(frozen=True, slots=True)

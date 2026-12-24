@@ -97,16 +97,20 @@ class TranslationCatalogStore(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class DataSourceRequest:
-    """What a provider is asked for: the source id, the form it is read for, the locale and the request's query.
+    """What a provider is asked for: the source id, the form it is read for, the locale, the query and who asks.
 
     `form_key` is the form the browser is filling (`None` when the route was not given one); `query` holds the
     query parameters the route passed on, read-only. A provider decides what to do with them; Datum interprets none.
+    `principal` is the person the items are for: the application's own (`Datum(principal=...)`) on the route, the
+    submission context's when answers are checked or printed, and `None` for an anonymous caller. A provider whose list
+    differs by person must read it: the same list then answers the page and refuses an answer from someone else's.
     """
 
     source_id: str
     form_key: str | None = None
     locale: str = "en"
     query: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    principal: object | None = None
 
 
 class DataSourceProvider(Protocol):
@@ -118,7 +122,7 @@ class DataSourceProvider(Protocol):
     """
 
     def items(self, request: DataSourceRequest) -> MaybeAwaitable[Sequence[Mapping[str, JsonValue]]]:
-        """Return the items of the source `request.source_id`, for the form, locale and query it carries."""
+        """Return the items of the source `request.source_id`, for the form, locale, query and principal it carries."""
         ...
 
     def exists(self, source_id: str) -> MaybeAwaitable[bool]:
