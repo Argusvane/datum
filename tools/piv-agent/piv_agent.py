@@ -555,22 +555,32 @@ def prompt_text(origin: str, context: dict, entry: dict, signed: SignedAttribute
     return "\n".join(lines)
 
 
+# The AppleScript takes its text as arguments (`on run argv`): `system attribute` would decode an environment variable
+# as MacRoman, garbling every character outside ASCII.
 MAC_DIALOG_SCRIPT = """
-set promptText to (system attribute "DATUM_PIN_PROMPT")
-tell me to activate
-set answer to display dialog promptText with title (system attribute "DATUM_PIN_TITLE") default answer "" with hidden answer buttons {"Cancel", "Sign"} default button "Sign" with icon caution
-return text returned of answer
+on run argv
+    set promptText to item 1 of argv
+    set titleText to item 2 of argv
+    tell me to activate
+    set answer to display dialog promptText with title titleText default answer "" with hidden answer buttons {"Cancel", "Sign"} default button "Sign" with icon caution
+    return text returned of answer
+end run
 """
 
 MAC_CONFIRM_SCRIPT = """
-set promptText to (system attribute "DATUM_PIN_PROMPT")
-tell me to activate
-display dialog promptText with title (system attribute "DATUM_PIN_TITLE") buttons {"Cancel", "Sign"} default button "Sign" cancel button "Cancel" with icon caution
-return "sign"
+on run argv
+    set promptText to item 1 of argv
+    set titleText to item 2 of argv
+    tell me to activate
+    display dialog promptText with title titleText buttons {"Cancel", "Sign"} default button "Sign" cancel button "Cancel" with icon caution
+    return "sign"
+end run
 """
 
 MAC_NOTIFY_SCRIPT = """
-display notification (system attribute "DATUM_NOTE") with title (system attribute "DATUM_NOTE_TITLE")
+on run argv
+    display notification (item 1 of argv) with title (item 2 of argv)
+end run
 """
 
 WINDOWS_DIALOG_SCRIPT = r"""
@@ -657,8 +667,9 @@ try {
 class NativePrompter:
     """
     The OS's own password dialog, so the PIN never crosses a terminal or a web page. The text is
-    handed to the dialog through environment variables or argv — never spliced into a script.
-    Without a graphical prompt the agent falls back to the terminal, after a notification.
+    handed to the dialog through arguments, environment variables or stdin — never spliced into a
+    script — and escaped for a program that would decode it. Without a graphical prompt the agent
+    falls back to the terminal, after a notification.
     """
 
     def __init__(self, terminal_only: bool = False, log: Callable[[str], None] = lambda _: None) -> None:
@@ -689,7 +700,7 @@ class NativePrompter:
     def notify(self, title: str, text: str) -> None:
         try:
             if sys.platform == "darwin":
-                self._run(["osascript", "-e", MAC_NOTIFY_SCRIPT], {"DATUM_NOTE": text, "DATUM_NOTE_TITLE": title})
+                self._osascript(MAC_NOTIFY_SCRIPT, text, title)
             elif sys.platform.startswith("win"):
                 self._run(
                     ["powershell", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_TOAST_SCRIPT],
@@ -729,13 +740,17 @@ class NativePrompter:
     def _run(self, argv: list[str], env: dict, stdin: str | None = None) -> subprocess.CompletedProcess:
         return subprocess.run(argv, input=stdin, capture_output=True, text=True, env={**os.environ, **env}, timeout=600)
 
+    def _osascript(self, script: str, *arguments: str) -> subprocess.CompletedProcess:
+        # "--" ends osascript's own options, so no text is read as one.
+        return self._run(["osascript", "-e", script, "--", *arguments], {})
+
     def _mac(self, text: str, title: str) -> str | None:
-        done = self._run(["osascript", "-e", MAC_DIALOG_SCRIPT], {"DATUM_PIN_PROMPT": text, "DATUM_PIN_TITLE": title})
+        done = self._osascript(MAC_DIALOG_SCRIPT, text, title)
         return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
     def _mac_confirm(self, text: str, title: str) -> bool:
         # osascript exits non-zero when the person cancels the dialog ("User canceled", -128).
-        done = self._run(["osascript", "-e", MAC_CONFIRM_SCRIPT], {"DATUM_PIN_PROMPT": text, "DATUM_PIN_TITLE": title})
+        done = self._osascript(MAC_CONFIRM_SCRIPT, text, title)
         return done.returncode == 0 and done.stdout.strip() == "sign"
 
     def _windows(self, text: str, title: str) -> str | None:
@@ -752,8 +767,13 @@ class NativePrompter:
         )
         return done.returncode == 0
 
+    # zenity and kdialog decode backslash escapes in the text they are given: doubling each backslash keeps a page's
+    # "\n" from drawing a line of its own.
+
     def _zenity(self, text: str, title: str) -> str | None:
-        done = self._run(["zenity", "--entry", "--hide-text", "--title", title, "--text", text], {})
+        # The entry label also takes "_" for a mnemonic mark; "__" shows one.
+        label = text.replace("\\", "\\\\").replace("_", "__")
+        done = self._run(["zenity", "--entry", "--hide-text", "--title", title, "--text", label], {})
         return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
     def _zenity_confirm(self, text: str, title: str) -> bool:
@@ -761,6 +781,8 @@ class NativePrompter:
             [
                 "zenity",
                 "--question",
+                # Plain text: otherwise "&" or "<" is read as markup. zenity then decodes no escapes either.
+                "--no-markup",
                 "--title",
                 title,
                 "--text",
@@ -775,14 +797,29 @@ class NativePrompter:
         return done.returncode == 0
 
     def _kdialog(self, text: str, title: str) -> str | None:
-        done = self._run(["kdialog", "--title", title, "--password", text], {})
+        done = self._run(["kdialog", "--title", title, "--password", self._kdialog_text(text)], {})
         return done.stdout.rstrip("\n") if done.returncode == 0 else None
 
     def _kdialog_confirm(self, text: str, title: str) -> bool:
         done = self._run(
-            ["kdialog", "--title", title, "--yes-label", "Sign", "--no-label", "Cancel", "--yesno", text], {}
+            [
+                "kdialog",
+                "--title",
+                title,
+                "--yes-label",
+                "Sign",
+                "--no-label",
+                "Cancel",
+                "--yesno",
+                self._kdialog_text(text),
+            ],
+            {},
         )
         return done.returncode == 0
+
+    @staticmethod
+    def _kdialog_text(value: str) -> str:
+        return value.replace("\\", "\\\\")
 
     @staticmethod
     def _assuan(value: str) -> str:
@@ -967,6 +1004,13 @@ class YubiKeyBackend:
 # --- a certificate file ----------------------------------------------------------------------------
 
 
+def _is_key_of(key: Any, cert: Any) -> bool:
+    """Whether the private key is the one whose public half the certificate holds."""
+    return key.public_key().public_bytes(_encoding("PEM"), _spki()) == cert.public_key().public_bytes(
+        _encoding("PEM"), _spki()
+    )
+
+
 class FileBackend:
     """
     A certificate the person keeps in a file on this computer: a PKCS#12 bundle
@@ -1051,13 +1095,8 @@ class FileBackend:
             self.encrypted = True  # "Password was not given but private key is encrypted"
         else:
             try:
-                if key.public_key().public_bytes(_encoding("PEM"), _spki()) != cert.public_key().public_bytes(
-                    _encoding("PEM"), _spki()
-                ):
-                    raise ValueError(
-                        "%s is not the key of the certificate in %s"
-                        % (self.name, os.path.basename(self.cert_path or ""))
-                    )
+                if not _is_key_of(key, cert):
+                    raise ValueError(self._not_the_key())
             finally:
                 del key
         return cert, [issuer.public_bytes(_der_encoding()) for issuer in issuers]
@@ -1090,7 +1129,14 @@ class FileBackend:
             del password
         if key is None:
             raise AgentError("device_error", "%s holds no private key" % self.name)
+        # Against the certificate the dialog named: an encrypted key is first seen here, and the file is read anew.
+        if not _is_key_of(key, self._cert):
+            raise AgentError("device_error", self._not_the_key())
         return key
+
+    def _not_the_key(self) -> str:
+        cert_name = os.path.basename(self.cert_path or self.p12_path or "")
+        return "%s is not the key of the certificate in %s" % (self.name, cert_name)
 
     # -- the Backend protocol --
 

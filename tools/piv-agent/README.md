@@ -155,8 +155,16 @@ code points, the Hangul fillers, the braille blank) become spaces, runs of space
 of combining marks on one character two at most — and each is shown in quotation marks (a
 quotation mark of the page's own, or a character drawn like one, becomes a straight `"` or `'`),
 so they cannot draw lines of their own, stack ink over the agent's, nor pad themselves onto what
-looks like one. The text reaches
-the dialog through environment variables or argv — it is never spliced into a script. For a token the prompt asks the PIN; for an
+looks like one.
+
+The text is never spliced into a script. It reaches the dialog as program arguments on macOS (`osascript`,
+`on run argv`) and Linux (`zenity`, `kdialog`, `notify-send`), through environment variables on Windows, and on standard
+input to `pinentry`. Arguments can be read from the process list by other programs on the computer while the dialog is
+open: they hold what the dialog shows (the origin, the digest, the certificate and the page's description), never the
+PIN or passphrase. `zenity` and `kdialog` decode backslash escapes, so the agent escapes for each, and `zenity`'s
+confirmation is shown as plain text (`--no-markup`), so what a page wrote appears as written.
+
+For a token the prompt asks the PIN; for an
 encrypted file, its passphrase; for a file with no passphrase it is a Sign / Cancel
 confirmation with nothing to type.
 
@@ -227,6 +235,8 @@ Python from 3.11, with `libpcsclite-dev` installed for `pyscard`.
   settings from the address bar and allow it, then detect again. With `--verbose`, a request
   the browser blocked never shows in the agent's log.
 - **`--p12` refuses to start**: a wrong or cancelled startup passphrase; run again. **`is not the
-  key of the certificate`**: the `--key` and `--cert` files are not a pair.
+  key of the certificate`**: the `--key` and `--cert` files are not a pair. A
+  passphrase-protected key is compared at each signature, when it is first readable, and so is a file replaced since the
+  agent started: restart the agent to sign with a new certificate.
 - **The dialog appears behind other windows** (macOS): click the agent's Python icon in the Dock,
   or run with `--terminal-pin`.
