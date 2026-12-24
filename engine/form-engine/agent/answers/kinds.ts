@@ -47,11 +47,12 @@ const STATIC_TYPES: ReadonlySet<string> = new Set(["html", "image"]);
  * The kind a drawn component answers as: a collection, the kind registry's kind for its type
  * (an engine type's, or the base's that the definition's `kinds` map gives a plugin or binding
  * type), a group, then a plugin type by evidence (options make a choice, or a multichoice when
- * the value is a record or an array; a file slot makes a file), else text.
+ * the value is a record or an array; a file slot makes a file), else text. `kinds` is always
+ * given, `undefined` for a definition without one: left out, a mapped type would read as text.
  */
 export function kindOfNode(
   model: RenderComponentModel,
-  kinds?: Readonly<Record<string, string>> | undefined
+  kinds: Readonly<Record<string, string>> | undefined
 ): FieldKind {
   const node = model.node;
   if (node.collection !== undefined || model.rows !== undefined) {

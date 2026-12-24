@@ -76,6 +76,8 @@ const PROBLEMS_CAP = 100;
 /** What Try it draws now, indexed by component id and by value path (row cells included). */
 export interface TriedIndex {
   runtime: TriedRuntime;
+  /** The form's `kinds` map as the builder saves it: a plugin's or a binding's type is read as its base. */
+  kinds: Readonly<Record<string, string>> | undefined;
   locale: string;
   output: RenderOutput;
   models: readonly RenderComponentModel[];
@@ -133,8 +135,13 @@ function withoutCatalog(runtime: TriedRuntime): TriedRuntime {
  * The tried form's models, drawn the way the canvas's renderer draws them ("interactive": a
  * journey's current page only). A data source slower than `budgetMs` is drawn as loading from
  * what had answered (the renderer catalogue's provisional build), so a read never waits on it.
+ * `kinds` is the form controller's: neither the canvas's preview nor a journey's carries it.
  */
-export async function indexTried(runtime: TriedRuntime, budgetMs: number = TRY_INDEX_BUDGET_MS): Promise<TriedIndex> {
+export async function indexTried(
+  runtime: TriedRuntime,
+  kinds: TriedIndex["kinds"],
+  budgetMs: number = TRY_INDEX_BUDGET_MS
+): Promise<TriedIndex> {
   const answerMemo = new Map<string, never>();
   const drawn = withoutCatalog(runtime);
   const full = buildRuntimeRenderOutput(drawn, "interactive", { answerMemo });
@@ -174,6 +181,7 @@ export async function indexTried(runtime: TriedRuntime, budgetMs: number = TRY_I
   }
   return {
     runtime,
+    kinds,
     locale: runtime.state().locale,
     output,
     models,
@@ -301,7 +309,7 @@ export function columnsOf(model: RenderComponentModel, index: TriedIndex): Field
             key,
             id: child.id,
             label: cutString(template.label, LABEL_CAP),
-            kind: kindOfNode(template),
+            kind: kindOfNode(template, index.kinds),
             required: template.accessibility.required
           });
         }
@@ -473,7 +481,7 @@ export function writabilityOfPath(resolved: ResolvedPath, index: TriedIndex): Wr
   const effective = states.effectiveState(stateId) ?? states.effectiveState(model.id);
   const cell =
     row !== undefined ? cellStateOf(states, stateId, `${row.collection}[${row.index}]`, model.id) : undefined;
-  return writabilityOfState(model, kindOfNode(model), effective, cell, placeOf(model, index.runtime));
+  return writabilityOfState(model, kindOfNode(model, index.kinds), effective, cell, placeOf(model, index.runtime));
 }
 
 // ---- Try it's words for a refused path ---------------------------------------------------------
@@ -723,7 +731,7 @@ export function listedModels(index: TriedIndex): RenderComponentModel[] {
     ) {
       continue;
     }
-    if (kindOfNode(model) === "group") {
+    if (kindOfNode(model, index.kinds) === "group") {
       continue;
     }
     out.push(model);
@@ -793,7 +801,7 @@ export function readFields(
   const listed = listedModels(index).filter((model) => options.include === "all" || shownNow(index, model));
   const page = listed.slice(options.offset, options.offset + options.limit);
   const fields = page.map((model): TriedField => {
-    const kind = kindOfNode(model);
+    const kind = kindOfNode(model, index.kinds);
     const visible = shownNow(index, model);
     const field: TriedField = {
       path: kind === "collection" ? collectionOf(model) : model.valuePath,
@@ -862,7 +870,7 @@ function locate(index: TriedIndex | undefined, componentId: string | undefined):
     return {};
   }
   return {
-    path: kindOfNode(model) === "collection" ? collectionOf(model) : model.valuePath,
+    path: kindOfNode(model, index.kinds) === "collection" ? collectionOf(model) : model.valuePath,
     label: cutString(model.label, LABEL_CAP)
   };
 }
