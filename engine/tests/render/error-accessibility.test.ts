@@ -1,27 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  buildErrorAnnouncement,
-  resolveFirstErrorFocusTarget
-} from "../../form-engine/render/core/error-accessibility.js";
+import { resolveFirstErrorFocusTarget } from "../../form-engine/render/core/error-accessibility.js";
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
-import { parseComponentPath } from "../../form-engine/core/tree/component-path.js";
 
 describe("error accessibility", () => {
-  it("builds announcement text", () => {
-    const announcement = buildErrorAnnouncement({
-      id: "e1",
-      code: "validation.required",
-      componentId: "postalCode",
-      path: parseComponentPath("addresses[1].postalCode"),
-      stage: "field",
-      source: "client"
-    });
-
-    expect(announcement.text).toContain("validation.required");
-    expect(announcement.text).toContain("addresses[1].postalCode");
-  });
-
   it("resolves first error focus with ancestor activation", () => {
     const tree = new ComponentTree({
       id: "root",

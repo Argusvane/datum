@@ -13,9 +13,9 @@ import { SubmissionModeRegistry } from "../../form-engine/core/submission/submis
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
-import { SubmissionHandlerRegistry } from "../../form-engine/registry/submission/submission-handler-registry.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
+import { platformDelivering } from "../helpers/plugin-platform.js";
 
 /*
  * The runtime's half of agent provenance: `submit(…, { agent })`
@@ -120,8 +120,7 @@ function recorded(extra: Partial<FormRuntimeDependencies> = {}) {
       return [{ signature: "sig", algorithm: "stub-256", signedAt: 0, participantId: "applicant" }];
     }
   };
-  const handlers = new SubmissionHandlerRegistry();
-  handlers.register({
+  const pluginPlatform = platformDelivering({
     id: "deliver",
     version: "1.0.0",
     handle: (submission, context) => {
@@ -141,7 +140,7 @@ function recorded(extra: Partial<FormRuntimeDependencies> = {}) {
     submissionModes: modes,
     validationPipeline: new ValidationPipeline([]),
     signingProvider: signer,
-    submissionHandlerRegistry: handlers,
+    pluginPlatform,
     draftStore: new RecordingStore(),
     versionContext: { formVersion: "2", schemaVersion: "1", rendererVersion: "1.0.0" },
     hooks: {

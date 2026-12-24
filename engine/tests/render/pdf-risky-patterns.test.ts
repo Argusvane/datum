@@ -19,7 +19,6 @@ import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { FormState } from "../../form-engine/core/state/form-state.js";
 import type { DataSourceResolver } from "../../form-engine/render/core/component-options.js";
 import {
-  evaluatePdfLayoutCondition,
   pdfLayoutConditionEvaluator,
   selectPdfLayoutForValues
 } from "../../form-engine/render/pdf/pdf-layout-selection.js";
@@ -45,7 +44,6 @@ const form: ComponentNode = {
 };
 const held = (values: Record<string, unknown>): FormState => ({
   values,
-  touched: new Set(),
   dirty: new Set(),
   validation: { valid: true },
   submission: { status: "idle", attempts: 0 },
@@ -83,7 +81,7 @@ const timed = <T>(run: () => T): { value: T; ms: number } => {
 
 describe("the PDF evaluators refuse a risky pattern at the call", () => {
   it("a layout when: a risky condition never holds and costs nothing", () => {
-    const { value, ms } = timed(() => evaluatePdfLayoutCondition(risky("matches", RISKY), { a: HOSTILE }));
+    const { value, ms } = timed(() => pdfLayoutConditionEvaluator()(risky("matches", RISKY), { a: HOSTILE }));
     expect(value).toBeUndefined();
     expect(ms).toBeLessThan(500);
     expect(
@@ -100,7 +98,7 @@ describe("the PDF evaluators refuse a risky pattern at the call", () => {
 
   it("allow keeps the pattern running; an ordinary pattern runs under the default", () => {
     expect(pdfLayoutConditionEvaluator(undefined, undefined, "allow")(risky("matches", RISKY), { a: "aa" })).toBe(true);
-    expect(evaluatePdfLayoutCondition(risky("matches", "^(a|b)+$"), { a: "abba" })).toBe(true);
+    expect(pdfLayoutConditionEvaluator()(risky("matches", "^(a|b)+$"), { a: "abba" })).toBe(true);
   });
 
   it("a text block's expression tree and a template mapping's expression print nothing for a risky pattern", async () => {

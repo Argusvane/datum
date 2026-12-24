@@ -4,7 +4,7 @@ import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import type { ComponentTree } from "../../core/tree/component-tree.js";
 import type { FormState, FormValues } from "../../core/state/form-state.js";
 import type { EffectiveNodeState, SemanticNodeState } from "../../core/state/effective-state.js";
-import type { JourneyPlacement, JourneyTrace } from "../../core/journey/journey-types.js";
+import type { JourneyTrace } from "../../core/journey/journey-types.js";
 import type { PresentationIndex } from "../../core/journey/presentation.js";
 // A running presentation's worked-out values and overlay are the journey engine's.
 import { defaultJourneyEngine, type JourneyEngine, type PresentationOverlay } from "./journey-engine.js";
@@ -113,14 +113,6 @@ function browserRule(
     : undefined;
 }
 
-/**
- * Produces the per-node {@link SemanticNodeState} the orchestrator feeds into
- * `computeEffectiveNodeState` (through the fold, `core/state/submittable-fold.ts`).
- */
-export interface SemanticStateResolver {
-  resolve(node: ComponentNode, context: SemanticResolutionContext): SemanticNodeState;
-}
-
 function ruleContext(node: ComponentNode, context: SemanticResolutionContext): RuleEvaluationContext {
   // In one entry of a section: that entry's answers under `row.`, its place, and the node's own
   // answer there — the kernel's `kernelRuleContext` with the same row.
@@ -145,12 +137,13 @@ function ruleContext(node: ComponentNode, context: SemanticResolutionContext): R
 }
 
 /**
- * Default resolver: evaluates `node.rules` (`visibleWhen` / `enabledWhen` / `readonlyWhen`)
- * against scoped contexts, falling back to configuration flags when a rule is absent. A rule
- * scoped to the server (`run: "server"` or `"server-secret"`) is absent here: the browser
- * leaves it to the kernel.
+ * Produces the per-node {@link SemanticNodeState} the orchestrator feeds into
+ * `computeEffectiveNodeState` (through the fold, `core/state/submittable-fold.ts`): evaluates
+ * `node.rules` (`visibleWhen` / `enabledWhen` / `readonlyWhen`) against scoped contexts, falling
+ * back to configuration flags when a rule is absent. A rule scoped to the server (`run: "server"`
+ * or `"server-secret"`) is absent here: the browser leaves it to the kernel.
  */
-export class RulesSemanticStateResolver implements SemanticStateResolver {
+export class RulesSemanticStateResolver {
   public resolve(node: ComponentNode, context: SemanticResolutionContext): SemanticNodeState {
     const state = kernelBaseSemanticState(node);
     const rules = node.rules;
@@ -252,7 +245,6 @@ export interface RuntimeOrchestratorDependencies {
    * `context.rowsCap`. Absent: 500.
    */
   rowsCap?: number | undefined;
-  semanticStateResolver?: SemanticStateResolver | undefined;
   hostContext?: Record<string, unknown> | undefined;
   /** Persists calculation / default-value write-backs (without marking the field dirty). */
   applyComputedValue?: ((componentId: string, value: unknown) => void) | undefined;
@@ -326,7 +318,7 @@ export interface RuntimeOrchestratorDependencies {
  * rule machinery, and keeps what the rounds settled on.
  */
 export class RuntimeOrchestrator {
-  private readonly resolver: SemanticStateResolver;
+  private readonly resolver = new RulesSemanticStateResolver();
   /** What `host.` reads; replaced whole by {@link setHostContext}, never edited in place. */
   private hostContext: Record<string, unknown>;
   /**
@@ -414,7 +406,6 @@ export class RuntimeOrchestrator {
     return defined;
   };
   private lastTrace: JourneyTrace | undefined;
-  private lastPlacements: Record<string, JourneyPlacement> | undefined;
   private lastConverged = true;
   /**
    * The overlay of the last recompute: the state of each node the running
@@ -496,7 +487,6 @@ export class RuntimeOrchestrator {
     private readonly deps: RuntimeOrchestratorDependencies
   ) {
     this.regexCache = deps.riskyPatterns === "allow" ? {} : { refuseRisky: true };
-    this.resolver = deps.semanticStateResolver ?? new RulesSemanticStateResolver();
     this.journeyEngine = deps.journeyEngine ?? defaultJourneyEngine();
     this.hostContext = deps.hostContext ?? {};
     this.hostKnown = deps.hostContext !== undefined;
@@ -740,7 +730,6 @@ export class RuntimeOrchestrator {
     this.views = views;
     this.effectiveValueView = fold.submittable;
     this.lastTrace = fold.trace;
-    this.lastPlacements = fold.placements;
     this.lastConverged = fold.converged;
     this.overlay = overlay;
     this.overlayOrder = overlay !== undefined && presentation !== undefined ? presentation.order : [];
@@ -822,11 +811,11 @@ export class RuntimeOrchestrator {
    * Whether what a field answers may show, hide or lock the field itself: a rule of its own or of a
    * container around it reads that answer, directly or through the rules of what it reads (a
    * calculation, a default, what hides an answer). Errs on yes where a rule's reads cannot all be
-   * named: a journey's path, a host's own resolver, `ancestor.`, a `row.` read of no column. How many
+   * named: a journey's path, `ancestor.`, a `row.` read of no column. How many
    * rows a section holds is not counted as one of its fields' answers.
    */
   public stateReadsItself(componentId: string): boolean {
-    if (this.deps.semanticStateResolver !== undefined || this.deps.journey?.() !== undefined) {
+    if (this.deps.journey?.() !== undefined) {
       return true;
     }
     this.stateInputs ??= this.readStateInputs();
@@ -1405,11 +1394,6 @@ export class RuntimeOrchestrator {
     return kernelOwn(this.effectiveValueView, key) !== undefined;
   }
 
-  /** The submittable view keyed by component id, as the rules read it: each section's entries as one list under its id. */
-  public effectiveValuesById(): FormValues {
-    return valuesByComponentId(this.effectiveValueView, this.componentIdsByPath, this.foldCollectionOwners);
-  }
-
   /**
    * The component whose answer is stored at a value path — the first in document order,
    * should a hand-written definition give two one place. `undefined` for a path no component
@@ -1560,11 +1544,6 @@ export class RuntimeOrchestrator {
   /** The active journey's path from the last recompute; `undefined` without a journey. */
   public lastJourneyTrace(): JourneyTrace | undefined {
     return this.lastTrace;
-  }
-
-  /** Where each component stood against that path; `undefined` without a journey. */
-  public lastJourneyPlacements(): Readonly<Record<string, JourneyPlacement>> | undefined {
-    return this.lastPlacements;
   }
 
   /**

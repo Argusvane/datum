@@ -87,7 +87,7 @@ The draft body is:
 | `runtime` | `{ schemaVersion, rendererVersion }`: the definition's `schemaVersion`, and the renderer's version |
 | `locale` | The language the form was in |
 | `values` | Every answer, keyed by value path. In a journey, a page's own fields keep their answers here too, under names that start with `@` |
-| `state` | `{ mode, currentStep?, touched, dirty, visitedSteps, completedSteps, journey? }` |
+| `state` | `{ mode, currentStep?, dirty, visitedSteps, completedSteps, journey? }` |
 | `updatedAt` | When it was saved, in milliseconds since 1970 |
 
 `state.journey` is `{ id, page, completed, written? }`: the journey, the page shown, the pages continued from, and the form's own record of what its worked-out values last wrote. A summary, which a list answers with, is `{ id, formId, formVersion, locale, updatedAt }`.
@@ -156,12 +156,7 @@ kept = parseDraftFile(await file.text());
 - `serializeDraftFile(draft)` gives the same bytes for the same draft.
 - `parseDraftFile(text)` checks that the identifiers, runtime versions, locale, values and state are present, and throws a plain error when they are not. The usual checks on `restoreDraft()` still apply to what it returns.
 
-Two more draft helpers stay in the engine package, which is not published on its own, and `datum-form.js` does not export them:
-
-- `IndexedDbDraftStore` is a store you hand a small repository (`put`, `get`, `list`, `delete`) backed by your own database. No attribute selects it.
-- `DraftError` is the error the built-in stores and a restore throw.
-
-A page that loads the bundle files uses a store like the one above and branches on `error.code`, never on `instanceof DraftError`.
+`DraftError`, the error the built-in stores and a restore throw, stays in the engine package, which is not published on its own: `datum-form.js` does not export it. A page that loads the bundle files uses a store like the one above and branches on `error.code`, never on `instanceof DraftError`.
 
 ## Methods
 
@@ -187,7 +182,7 @@ All four reject when the form has no `draft` key. A call made before the form is
 
 - Every answer, hidden ones the form kept included, and what is still being typed, which is reported before the draft is saved.
 - The language the form was in.
-- Which fields were touched and which changed, and the progress through a steps container.
+- Which fields changed, and the progress through a steps container.
 - In a journey, the journey's id, the page shown and the pages continued from, and the answers to a page's own fields.
 - The form's id and version, and the definition's `schemaVersion`.
 
@@ -197,7 +192,7 @@ It never holds what your server said about the answers in a journey check, so a 
 
 `restoreDraft()` reads the whole draft before anything changes, so a draft that cannot be restored leaves the form as it was. It then, in order:
 
-1. Replaces the answers, the touched and changed flags and the step progress.
+1. Replaces the answers, the changed flags and the step progress.
 2. Switches to the draft's language when the form declares it.
 3. Works the rules out again.
 4. Checks the answers: the whole form, or in a journey only the pages already continued from, so the page the person comes back to shows no errors before they act.
@@ -207,7 +202,7 @@ A journey is put back on its page, and reports `datum-page-change` with `resume`
 Reading is forgiving of what can be repaired:
 
 - A language the form does not declare is read as the closest it does, or left as it is now. A form that declares no languages takes any.
-- A `touched`, `dirty` or steps list that is not a list of text is dropped.
+- A `dirty` list that is not a list of text is dropped, and so is an entry of a steps list that is not text.
 - A journey block that is damaged costs the person their place in the journey, never their answers, which then resume at the start.
 - An answer the form cannot hold, such as an object in a single-valued field, is left out and the rest is restored. The element reports the left-out paths on `datum-warning` with the code `draft.dropped`, and in `dropped`.
 

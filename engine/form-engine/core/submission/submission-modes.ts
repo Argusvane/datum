@@ -2,6 +2,10 @@ export interface SubmissionMode {
   id: string;
   validate: boolean;
   sign: boolean;
+  /**
+   * Whether the version context must carry the server's manifest, or the submission is refused as
+   * `envelope.incomplete`. It asks no server and runs no check.
+   */
   serverValidation: boolean;
 }
 

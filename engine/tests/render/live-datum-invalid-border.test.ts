@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { parseCssRules, styleRules } from "../../form-engine/render/core/css-rules.js";
+import { parseCssRules, styleRules } from "../helpers/css-rules.js";
 import { DATUM_STYLES } from "../../form-engine/render/live/datum/css.js";
 import { definitionOf, quiet, settled, unmountAll } from "../live-chrome-harness.js";
 import { mountDatum } from "../live-datum-kit.js";

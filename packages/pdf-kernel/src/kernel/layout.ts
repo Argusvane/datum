@@ -1749,9 +1749,8 @@ async function layoutTable(block: PdfTableBlock, flow: Flow, region: Region, ctx
     let column = 0;
     let height = 0;
     for (const cell of row.cells) {
-      const span = Math.max(1, cell.colSpan ?? 1);
-      const width = widths.slice(column, column + span).reduce((sum, w) => sum + w, 0);
-      const x = rtl ? (columnX[column + span - 1] ?? region.x) : (columnX[column] ?? region.x);
+      const width = widths[column] ?? 0;
+      const x = columnX[column] ?? region.x;
       const isHeader = header || cell.header === true;
       // A header cell's plain runs take the theme's header weight; a run that says its own weight keeps it.
       const blocks = isHeader
@@ -1775,7 +1774,7 @@ async function layoutTable(block: PdfTableBlock, flow: Flow, region: Region, ctx
       const cellHeight = measured.height + 2 * table.cellPadding;
       height = Math.max(height, cellHeight);
       cells.push({ x, width, drawables: measured.drawables, header: isHeader });
-      column += span;
+      column += 1;
     }
     return { height: Math.max(height, table.rowMinHeight), cells };
   };

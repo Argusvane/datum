@@ -5,7 +5,7 @@ import { runtimeAgentHost, type AgentSessionUi } from "../../form-engine/agent/f
 import { createAgentRegistrar, retryableFor } from "../../form-engine/agent/registrar.js";
 import { SESSION_IDLE_TIMEOUT_MS } from "../../form-engine/agent/session-tools.js";
 import type { AgentRefusal } from "../../form-engine/agent/tool-types.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import {
   AGENT_SINGLE_FORM,
   AGENT_VERSION_CONTEXT,

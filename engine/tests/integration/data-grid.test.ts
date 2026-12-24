@@ -4,11 +4,15 @@ import type { FormDefinition, ComponentNode } from "../../form-engine/core/schem
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
+import {
+  WASM_ABI_VERSION,
+  type WasmValidationHost,
+  type WasmValidationRequest
+} from "../../form-engine/validation/wasm/wasm-validation-host.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { runKernel } from "../../form-engine/validation/wasm/portable-kernel.js";
 import { normalizeDataGrids } from "../../form-engine/core/schema/data-grid.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { ServerValidationRunner } from "../../form-engine/validation/server/server-validation.js";
 import { createEnginePreviewRuntime } from "../../form-engine/builder/journey-designer/journey-preview.js";
 import {
   checkAnswerErrors,
@@ -255,7 +259,7 @@ describe("a data grid's rows in the runtime", () => {
       runtime: { schemaVersion: "1", rendererVersion: "1" },
       locale: "en",
       values,
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 0
     });
     await rt.hydrateFromDraft(draft({ "items[0].note": "a", "items[2].note": "c" }));
@@ -366,7 +370,7 @@ describe("a data grid's rows in the runtime", () => {
       runtime: { schemaVersion: "1", rendererVersion: "1" },
       locale: "en",
       values,
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 0
     });
     await drafted.hydrateFromDraft(draft({ items: [{ note: "x" }, {}, { note: "z" }] }));
@@ -394,29 +398,29 @@ describe("a data grid's rows in the runtime", () => {
     expect(rt.rows("items")).toEqual([{ qty: 1, price: 4, total: 4 }]);
   });
 
-  it("sends the sandbox, a server check and the envelope the same rows, read once", async () => {
+  it("sends the sandbox and the envelope the same rows, an empty one included", async () => {
     const modes = new SubmissionModeRegistry();
-    modes.register({ id: "s", validate: false, sign: false, serverValidation: true });
-    const seen: Array<Record<string, unknown>> = [];
+    modes.register({ id: "s", validate: true, sign: false, serverValidation: false });
+    const seen: unknown[] = [];
     const node = grid({ initialRows: 2 }, [{ id: "note", type: "text", configuration: {} }]);
     const rt = new FormRuntime(form(node), {
       submissionModes: modes,
       validationPipeline: new ValidationPipeline([]),
-      serverValidationRunner: new ServerValidationRunner([
-        {
-          id: "capture",
-          version: "1.0.0",
-          validate: async (context) => {
-            seen.push({ ...context.values }, { ...context.validationContext.values });
-            return { errors: [] };
-          }
-        }
-      ]),
+      wasmValidationHost: {
+        run: async (request: WasmValidationRequest) => {
+          seen.push(structuredClone(request.context.values));
+          return { errors: [], values: request.context.values };
+        },
+        dispose() {},
+        abiVersion: WASM_ABI_VERSION
+      } as unknown as WasmValidationHost,
       versionContext: { formVersion: "1", schemaVersion: "1", rendererVersion: "1" }
     });
     rt.setValue("items[1].note", "second");
-    await rt.submit("s", clientCtx());
-    expect(seen).toEqual([{ items: [{}, { note: "second" }] }, { items: [{}, { note: "second" }] }]);
+    const result = await rt.submit("s", clientCtx());
+    const rows = { items: [{}, { note: "second" }] };
+    expect(seen).toEqual([rows]);
+    expect(result.canonicalSubmission?.submission.values).toEqual(rows);
   });
 
   it("works a grid's bound formulas out form-scoped, for the buttons, Add and the row count, as the kernel does", async () => {

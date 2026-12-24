@@ -8,12 +8,9 @@ import type { JourneyServerValidator } from "../../core/journey/journey-types.js
 import type { JourneyEngine } from "./journey-engine.js";
 import type { AgentProvenance, FormHooks } from "../../core/events/hooks.js";
 import type { EventBus } from "../../core/events/event-bus.js";
-import type { SemanticStateResolver } from "./runtime-orchestrator.js";
 import type { DraftStore } from "../../persistence/core/draft-store.js";
-import type { DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
 import type { CanonicalSubmission, SubmissionVersionContext } from "../../core/submission/canonical-submission.js";
 import type { SubmissionModeRegistry } from "../../core/submission/submission-modes.js";
-import type { SubmissionHandlerRegistry } from "../../registry/submission/submission-handler-registry.js";
 import type {
   SignedSubmissionDocument,
   SigningProvider,
@@ -33,8 +30,6 @@ import type {
   WasmLogLevel,
   WasmUnknownFieldsMode
 } from "../../validation/wasm/wasm-validation-host.js";
-import type { ServerValidationRunner } from "../../validation/server/server-validation.js";
-import type { PluginRegistry } from "../../registry/plugins/plugin-registry.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import type { FormulaFunctionRegistry } from "../../registry/formula-functions/formula-function-registry.js";
 import type { NonScalarAnswerError, WrongShapeAnswerError } from "./runtime-errors.js";
@@ -98,21 +93,11 @@ export interface FormRuntimeDependencies {
    * `options`.
    */
   wasmLogLevel?: WasmLogLevel;
-  serverValidationRunner?: ServerValidationRunner;
   dataSources?: DataSourceRuntime;
-  pluginRegistry?: PluginRegistry;
   pluginPlatform?: PluginPlatform;
-  /**
-   * Post-acceptance submission handlers invoked after `SUBMISSION_COMPLETED`. Handlers
-   * contributed by installed plugins (via `pluginPlatform`) are appended to these.
-   */
-  submissionHandlerRegistry?: SubmissionHandlerRegistry;
   draftStore?: DraftStore;
   versionContext?: RuntimeVersionContext;
-  semanticStateResolver?: SemanticStateResolver;
   hostContext?: Record<string, unknown>;
-  /** Supplies the service bag passed to server validation hooks (policy-guarded by the runner). */
-  serverServicesProvider?: () => Record<string, unknown>;
   /** Required for submission modes with `sign === true`: the default signer, the one a signing mode forces. */
   signingProvider?: SigningProvider;
   /**
@@ -135,8 +120,6 @@ export interface FormRuntimeDependencies {
   signing?: SubmissionSigningOptions;
   /** Used to auto-populate `client.components` manifest entries during submit. */
   componentRegistry?: ComponentRegistry;
-  /** Which of the host's form versions `hydrateFromDraft` takes a draft from; the schema version must always match. */
-  draftCompatibilityPolicy?: DraftCompatibilityPolicy;
   /**
    * The host's translations of the form's texts, sourced by the host — fetched,
    * bundled, read from a database, however it likes — and handed to the runtime ready-made, in

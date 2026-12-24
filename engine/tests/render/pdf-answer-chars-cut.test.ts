@@ -20,7 +20,6 @@ import { cutPdfAnswer } from "../../form-engine/render/pdf/pdf-values.js";
 const state = (values: Record<string, unknown>) =>
   ({
     values,
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

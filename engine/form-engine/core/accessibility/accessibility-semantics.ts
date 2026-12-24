@@ -7,9 +7,6 @@ export type TextDirection = "ltr" | "rtl";
 
 export interface AccessibilityOptions {
   labelPosition?: LabelPosition;
-  announceErrors?: boolean;
-  focusFirstError?: boolean;
-  keyboardMode?: "standard" | "wizard";
   locale?: string;
   textDirection?: TextDirection;
   /**

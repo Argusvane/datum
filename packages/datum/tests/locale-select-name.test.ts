@@ -15,6 +15,13 @@ describe("the locale select", () => {
     expect(select.getAttribute("title")).toBe("Language");
   });
 
+  it("has a plain name of its own when the page gives no label", () => {
+    const el = document.createElement("datum-locale-select") as HTMLElement & { locales: unknown };
+    el.locales = [{ code: "en", label: "English" }];
+    document.body.append(el);
+    expect(el.shadowRoot!.querySelector("select")!.getAttribute("aria-label")).toBe("Form language");
+  });
+
   it("is named by a visible label when show-label is set", () => {
     const el = document.createElement("datum-locale-select") as HTMLElement & { locales: unknown };
     el.setAttribute("label", "Show the form in");

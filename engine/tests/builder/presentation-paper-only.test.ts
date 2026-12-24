@@ -11,7 +11,6 @@ import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { buildRenderOutput } from "../../form-engine/render/core/render-orchestrator.js";
 import {
   foldPresentation,
-  presentationNodes,
   type PresentationFoldOptions,
   type PresentationNode
 } from "../../form-engine/render/core/presentation-tree.js";
@@ -23,6 +22,7 @@ import {
   type DatumFormRendererElement
 } from "../../form-engine/render/web-component/form-renderer-element.js";
 import { buildCanvasHooks } from "../../form-engine/builder/web-component/panels/canvas-hooks.js";
+import { presentationNodes } from "../helpers/presentation-nodes.js";
 
 /**
  * A component drawn on paper only (`print.on: "paper"`, plan C): a screen fold leaves out static

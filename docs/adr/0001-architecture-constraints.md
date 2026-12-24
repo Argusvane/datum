@@ -21,7 +21,7 @@ A form is a `ComponentNode` tree (`core/schema/types.ts`), held by `ComponentTre
 ### The engine is layered, and the core imports no upper layer
 The folders under `engine/form-engine` are layers, lowest first: `core` (the expression evaluator and its dependency graphs in `core/rules`), `registry`, `data`, `persistence`, `validation`, `render`, `plugins`, `runtime`, the parity harness (`validation/parity`), `verification`, the form's custom element (`render/web-component`), `builder`, `agent` and `testing`. A file imports its own layer and the layers below it, never one above. The barrels `package.json` exports are the package's entry points: they re-export from any layer, and nothing inside the engine imports them.
 
-Everything under `core` is therefore independent of React, the DOM and every layer above it. Anything the core shares with a higher layer lives in the core and the higher layer imports it; so does anything two layers share. `npm run lint:arch` (`engine/scripts/check-architecture-boundaries.mjs`) holds the order: it fails on an import up the order, on a file in a folder the order does not place, and on an icon-library import anywhere in the engine. It runs first in `npm run ci`.
+Everything under `core` is therefore independent of React, the DOM and every layer above it. Anything the core shares with a higher layer lives in the core and the higher layer imports it; so does anything two layers share. `npm run lint:arch` (`engine/scripts/check-architecture-boundaries.mjs`) holds the order: it fails on an import up the order, on a file in a folder the order does not place, on an icon-library import anywhere in the engine, and (`check-unused-exports.mjs`) on an exported function, class or constant that no shipped code names, the builder's aside. It runs first in `npm run ci`.
 
 ### Environments have explicit privileges
 Code runs in one of three places: the browser (`runtime/browser`), the WASM sandbox (`validation/wasm`) and a server (`runtime/server`, `validation/server`). Each is handed what it may use and nothing else:
@@ -40,7 +40,7 @@ A validation error is identified by its code, component, path, stage, source, se
 Reasoning: parity between client, sandbox and server is only checkable if the same input yields the same errors everywhere, so determinism is a property of the stage, declared on it, and tested with shared vectors.
 
 ### The runtime fixes the order of validation and submission
-`FormRuntime` (`runtime/browser/form-runtime.ts`) is the source of truth for values, touched and dirty state and locale. The order of its two flows is fixed, so a host or a plugin can rely on it whichever renderer is attached.
+`FormRuntime` (`runtime/browser/form-runtime.ts`) is the source of truth for values, dirty state and locale. The order of its two flows is fixed, so a host or a plugin can rely on it whichever renderer is attached.
 
 Validation (`validate`):
 
@@ -57,13 +57,12 @@ Submission (`submit`, under a `SubmissionMode` of `{ id, validate, sign, serverV
 2. The `beforeSubmit` hooks run, then the `transformValues` transforms run in order over the answers.
 3. When the mode validates, the transformed answers are validated (the flow above, marked as the submission's own). A blocking error ends the submission.
 4. When a sandbox host is configured, the sandbox judges the same transformed answers and its sanitized values become the submission from there on. A blocking error, or a sandbox that fails to run, ends the submission: the sandbox fails closed.
-5. When the mode asks for `serverValidation` and a runner is configured, the server stage runs over the same snapshot.
-6. The hidden-value policy is applied, the journey's end check runs, and `assertEnvelopeComplete` requires the version context to be whole.
-7. The payload is canonicalized.
-8. Signing runs when the mode or the call asks for it.
-9. `SUBMISSION_COMPLETED` is published, post-acceptance submission handlers run (one that throws is isolated and reported; the submission stays accepted), and then the `afterSubmit` hooks run.
+5. The hidden-value policy is applied, the journey's end check runs, and `assertEnvelopeComplete` requires the version context to be whole. With `serverValidation` it must hold the server's versions too; that is all the flag does, and no server is asked.
+6. The payload is canonicalized.
+7. Signing runs when the mode or the call asks for it.
+8. `SUBMISSION_COMPLETED` is published, post-acceptance submission handlers run (one that throws is isolated and reported; the submission stays accepted), and then the `afterSubmit` hooks run.
 
-A blocking error in any stage returns `{ accepted: false, errors }`, puts the errors in the error store for the renderer to show, and publishes `SUBMISSION_FAILED`, so a host can tell the failing stage (`client`, `wasm`, `server`, `signing`) from the errors' `stage`. Canonicalization, signing and delivery happen only after every required validation stage has passed. A hook or transform that throws settles the submission back to idle and publishes `SUBMISSION_FAILED` with the stage `host`.
+A blocking error in any stage returns `{ accepted: false, errors }`, puts the errors in the error store for the renderer to show, and publishes `SUBMISSION_FAILED`, so a host can tell the failing stage (`client`, `wasm`, `signing`) from the errors' `stage`. Canonicalization, signing and delivery happen only after every required validation stage has passed. A hook or transform that throws settles the submission back to idle and publishes `SUBMISSION_FAILED` with the stage `host`.
 
 Reasoning: one transformed snapshot flows through every stage, so the failure source is unambiguous and the canonical envelope is made only from answers that every required stage accepted.
 
@@ -77,14 +76,12 @@ The engine canonicalizes and serializes the submission and hands the text to an 
 
 The engine depends on no cryptography library; the algorithm, the keys and the trust chain are the provider's. `FormRuntimeDependencies` accepts a default `signingProvider` and several `signingProviders`; a submission names one with `SubmitOptions.signWith`. A submission that must be signed (the mode has `sign: true`, or the call names a provider) and has no usable provider is refused as `signing.providerMissing`, and a provider that fails to sign refuses it as `signing.failed`; a submission is never delivered unsigned by accident.
 
-Participants are declared in the definition through the signature capability (`core/schema/signature.ts`). ADR 0061 covers signatures on PDFs and ADR 0063 covers WebAuthn signatures and the signing format.
+Participants are listed in a signature component's `configuration.participants`. ADR 0061 covers signatures on PDFs and ADR 0063 covers WebAuthn signatures and the signing format.
 
-### Versions, release gates and telemetry
+### Versions and release gates
 Version ranges (a plugin's `engineRange`, a dependency's `versionRange`) are a small explicit subset of npm semver, implemented in `registry/version-range.ts` with no third-party dependency, with no pre-release or build metadata; the grammar is in `docs/reference/sandbox-abi.md`, "Version ranges".
 
 Cross-environment parity is a release gate, not a convention. `evaluateReleaseGates` (`verification/release-gates.ts`) names the checks (vector parity across the browser, sandbox and server adapters, the performance budgets, the sandbox isolation and plugin failure isolation checks, and PDF render determinism), a release is blocked when any fails, and CI runs it; `docs/releasing.md`, "The engine's release gates", lists them.
-
-Telemetry has a typed contract (`verification/telemetry.ts`): a closed list of metric names and a fixed set of dimensions, validated before a payload is emitted, fed from the runtime's event bus by `attachTelemetry` into a sink the host binds (`docs/reference/development.md`, "Telemetry").
 
 ### Plugins install before they initialize, and fail alone
 `PluginRegistry` holds plugins by id and version and orders them by dependency (`resolveDependencyOrder`; a cycle is an error). `PluginPlatform.installAndInitialize` (`plugins/platform/plugin-platform.ts`) goes through them in that order:
@@ -93,10 +90,10 @@ Telemetry has a typed contract (`verification/telemetry.ts`): a closed list of m
 2. Its contributions (components, with the adapters that draw them, capabilities, validators, builder and PDF themes, property editors, data-source providers and data sources, submission handlers, PDF renditions, formula functions) are registered. If any registration throws, the registries are put back to how they were before this plugin and its initialization is skipped.
 3. The plugins that installed are initialized by `PluginLifecycle`; a plugin whose `initialize` throws is recorded and the others still run.
 
-A broken plugin therefore cannot block an unrelated one. The result lists the installed, incompatible, initialized and failed plugin ids, together with the hooks, handlers, validators, formula functions and sandbox modules the installed plugins contribute. `FormRuntime` takes the platform's result at startup (`pluginPlatform`), merges the hooks after the host's own, and publishes `PLUGIN_INCOMPATIBLE`, `PLUGIN_INITIALIZE_FAILED` and `PLUGINS_INITIALIZED`. How a plugin is described and discovered is in `docs/plugins/packaging-and-discovery.md`.
+A broken plugin therefore cannot block an unrelated one. The result lists the installed, incompatible, initialized and failed plugin ids, together with the hooks, handlers, validators, formula functions and sandbox modules the installed plugins contribute. `FormRuntime` takes the platform's result at startup (`pluginPlatform`), merges the hooks after the host's own, and publishes `PLUGIN_INCOMPATIBLE` and `PLUGINS_INITIALIZED`. How a plugin is described and discovered is in `docs/plugins/packaging-and-discovery.md`.
 
 ### Data sources resolve through providers
-A component names a data source by a semantic id (`data.sourceId` by default); it never names an implementation. A `DataSourceProvider` (`core/schema/contracts.ts`) loads items and may declare the environments it can resolve in; a `DataSourceDefinition` maps a source id to a provider id and an optional `defaultQuery`; `RegisteredDataSourceRuntime` resolves the definition, then the provider, and merges the request's query over the default. The environment belongs to the runtime (`RegisteredClientDataSourceRuntime`, `RegisteredServerDataSourceRuntime`) and a request cannot set it: resolving a provider that excludes it throws, and so does resolving a provider id the registry does not hold (`DataSourceProviderRegistry`).
+A component names a data source by a semantic id (`data.sourceId` by default); it never names an implementation. A `DataSourceProvider` (`core/schema/contracts.ts`) loads items and may declare the environments it can resolve in; a `DataSourceDefinition` maps a source id to a provider id and an optional `defaultQuery`; `RegisteredDataSourceRuntime` resolves the definition, then the provider, and merges the request's query over the default. The environment belongs to the runtime (`RegisteredClientDataSourceRuntime` in a browser) and a request cannot set it: resolving a provider that excludes it throws, and so does resolving a provider id the registry does not hold (`DataSourceProviderRegistry`).
 
 `FormRuntime.resolveDataSource` is the one entry point a renderer uses. An unknown component id throws without an event, as does a component that names a source when the runtime has no data-source runtime; a component that names no source returns `undefined` (so do the nodes a running journey presentation owns, except a worked-out value, which resolves the source of the form field it copies). A source that answers nothing, or fails, throws after publishing `DATA_SOURCE_RESOLVE_FAILED`, and a load that outlasts the timeout is a failure too. The renderer reaches the runtime through a narrow `DataSourceResolver` (`render/core/component-options.ts`), so it knows no provider or registry, and `resolveComponentOptionState` gives it a component's options as a state (`not-applicable`, `loading`, `ready` or `error`; `resolveOptionStatesForTree` pre-resolves a whole tree): a failure is a state a renderer can show, never a silent partial render. `docs/data-sources.md` is the guide for authors and hosts.
 
@@ -111,8 +108,7 @@ The form is drawn by `<datum-form-renderer>` through a binding inside a shadow r
 Accessibility is computed from semantic inputs, not from renderer-local state, so every mode and nesting depth behaves alike.
 
 - `buildAccessibilitySemantics` (`core/accessibility/accessibility-semantics.ts`) gives a field a deterministic id, label id, description, count and error ids, its required, invalid, readonly and disabled state, its label position and text direction, and the ordered `aria-describedby` list (description, count, error). A repeated instance gets its path in the id.
-- `buildErrorAnnouncement` and `resolveFirstErrorFocusTarget` (`render/core/error-accessibility.ts`) give a deterministic announcement payload and the first blocking error's focus target, with the tab and step ids to activate first (`resolveErrorNavigationTarget`, `core/errors/error-navigation.ts`), so the error summary can open nested containers before moving focus.
-- `nextFocusableId` and `previousFocusableId` (`core/accessibility/keyboard-navigation.ts`) give deterministic next and previous targets, in the standard or the wizard mode.
+- `resolveFirstErrorFocusTarget` (`render/core/error-accessibility.ts`) gives the first blocking error's focus target, with the tab and step ids to activate first (`resolveErrorNavigationTarget`, `core/errors/error-navigation.ts`), so the error summary can open nested containers before moving focus.
 - A locale or text-direction change is a state change; it never resets values.
 
 The rules a binding follows for assistive technology are in ADR 0162 (what the contract demands of every binding) and ADR 0163 (what the Datum binding does).
@@ -139,11 +135,11 @@ The editor changes configuration through `ComponentEditorContext` (`get`, `set`,
 Reasoning: a component gets a useful editor by declaring what it can do, a complex component can replace it entirely, and either way the write path is the one the history already covers.
 
 ### Drafts are behavior, not only values
-A draft (`FormDraft`, `persistence/core/draft-store.ts`) holds the values, the touched and dirty sets, the locale, the navigation (step, visited and completed steps) and the journey position. `FormRuntime.hydrateFromDraft` restores all of it: it checks the draft before changing anything and throws a `DraftError` (`draft.malformed`, `draft.formMismatch` or `draft.incompatible`) rather than half restoring; it recomputes the effective state and revalidates; it runs the `afterDraftLoad` hooks and publishes `DRAFT_LOADED`.
+A draft (`FormDraft`, `persistence/core/draft-store.ts`) holds the values, the dirty set, the locale, the navigation (step, visited and completed steps) and the journey position. `FormRuntime.hydrateFromDraft` restores all of it: it checks the draft before changing anything and throws a `DraftError` (`draft.malformed`, `draft.formMismatch` or `draft.incompatible`) rather than half restoring; it recomputes the effective state and revalidates; it runs the `afterDraftLoad` hooks and publishes `DRAFT_LOADED`.
 
-`evaluateDraftCompatibility` requires the draft's schema version to be the runtime's, and its form version to be one the host's `DraftCompatibilityPolicy.allowedFormVersions` lists (any, without a policy).
+`evaluateDraftCompatibility` requires the draft's schema version to be the runtime's. A draft of any version of the form is taken.
 
-`DraftStore` (`save`, `load`, `list`, `delete`) is the only persistence the runtime sees, and `load` rejects with `draft.notFound` for an unknown id. The adapters take their storage through an injected contract, so each is tested without the environment and the core carries no storage code: `BrowserLocalDraftStore` over a `StorageLike`, `IndexedDbDraftStore` over an `IndexedDraftRepository`, `ServerDraftStore` over a `DraftServerApi`, and `InMemoryDraftStore`. A draft can also be saved to and read from a file (`persistence/file-draft/draft-file.ts`).
+`DraftStore` (`save`, `load`, `list`, `delete`) is the only persistence the runtime sees, and `load` rejects with `draft.notFound` for an unknown id. An adapter takes its storage through an injected contract, so it is tested without the environment and the core carries no storage code: `BrowserLocalDraftStore` over a `StorageLike`. The form element's `server:<url>` store (`packages/datum/src/draft-store-url.ts`) is another; a host writes its own the same way. A draft can also be saved to and read from a file (`persistence/file-draft/draft-file.ts`).
 
 ## Consequences
 - The core stays portable: the same definition and the same rules run in the browser, the sandbox and a server, and a renderer is replaceable.
@@ -151,3 +147,17 @@ A draft (`FormDraft`, `persistence/core/draft-store.ts`) holds the values, the t
 - Hosts can rely on the order of events and hooks, on a failing stage being named, and on a submission being canonical, complete and (when required) signed before it is delivered.
 - A plugin, a data source, a draft store or a sandbox failing is reported and contained; none stops the form.
 - Ordinary evolution is cheap, and a breaking change needs a named handler and shows up in the version context.
+
+## Amendment: parts nothing used are removed
+
+This record described parts of the engine that no bundle carried and no caller reached. They are removed, and the text
+above no longer names them: the telemetry contract with its bridge and sinks (a host counts from the runtime's event
+bus itself), the plugin manifest loader (the plugin object says what a manifest repeated), the IndexedDB and server
+draft stores, the client and server data runtimes that skipped the source definitions and the registered runtime
+pinned to `"server"`, the keyboard navigation helpers and `buildErrorAnnouncement`. The in-memory draft store is a
+test double (`engine/form-engine/testing/`). `FormRuntime` no longer takes what only tests passed it: a second plugin
+registry, submission handlers beside the plugins' own, a server validation stage run in the browser (server hooks run
+on the server, in `@argusvane/datum-submissions` or behind the journey checks of ADR 0112), a resolver of the host's
+own for semantic state, and an allow list of form versions for drafts. The state and a draft no longer
+hold a list of touched fields, which nothing ever filled. No decision changes: the seams they stood on (`DraftStore`,
+`DataSourceRuntime`, `EventBus`, `FormPlugin`) are as decided.

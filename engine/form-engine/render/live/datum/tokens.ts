@@ -628,26 +628,6 @@ export const FORM_TOKENS = [
 /** A token name the engine's stylesheet reads. */
 export type FormTokenName = (typeof FORM_TOKENS)[number]["name"];
 
-/** Every token name, sorted. */
-export const FORM_TOKEN_NAMES: readonly FormTokenName[] = [...FORM_TOKENS.map((spec) => spec.name)].sort();
-
-const BY_NAME: ReadonlyMap<string, FormTokenSpec> = new Map(FORM_TOKENS.map((spec) => [spec.name, spec]));
-
-/** The manifest entry for a token, or `undefined` for a name the engine does not read. */
-export function formTokenSpec(name: string): FormTokenSpec | undefined {
-  return BY_NAME.get(name.replace(/^--/, ""));
-}
-
-/** The engine's own fallback for a token — what the stylesheet reads when nothing sets it — or `undefined` for an unknown name. */
-export function formTokenFallback(name: string): string | undefined {
-  return formTokenSpec(name)?.fallback;
-}
-
-/** The names of one tier, sorted. */
-export function formTokenNamesOfTier(tier: FormTokenTier): FormTokenName[] {
-  return FORM_TOKEN_NAMES.filter((name) => BY_NAME.get(name)?.tier === tier);
-}
-
 /**
  * A token set of Datum's binding (`createDatumBinding({ tokens, dark })`) as the manifest names it:
  * every engine token is a known key (an editor completes it), and a set's private tokens — a

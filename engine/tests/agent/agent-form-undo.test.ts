@@ -433,7 +433,7 @@ describe("writers before, own @ answers, a restored draft", () => {
       runtime: { schemaVersion: "1.0.0", rendererVersion: "agent-test" },
       locale: "en",
       values: { name: "Person" },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 1
     } satisfies FormDraft);
     expect(setup.runtime.formValues().name).toBe("Person");

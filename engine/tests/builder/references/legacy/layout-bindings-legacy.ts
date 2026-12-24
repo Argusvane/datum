@@ -21,9 +21,8 @@ import { formulaFunctionSignatures } from "../../../../form-engine/core/expressi
 import { journeyLeadingSegment } from "../../../../form-engine/core/journey/journey-shared.js";
 import type { PdfConfiguration } from "../../../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../../../form-engine/core/schema/types.js";
-import { scanPlaceholders } from "../../../../form-engine/core/text/placeholders.js";
+import { isRendererPlaceholder, scanPlaceholders } from "../../../../form-engine/core/text/placeholders.js";
 import { collectionPathOf, dataKeyOf } from "../../../../form-engine/core/tree/data-scope.js";
-import { isPdfTemplateKeyword } from "../../../../form-engine/render/pdf/template-text.js";
 import { extractDependencies } from "../../../../form-engine/core/rules/dependencies/dependency-extractor.js";
 import { pdfLayoutsOf } from "../../../../form-engine/builder/pdf-designer/layout-catalog.js";
 import { isRecord } from "../../../../form-engine/core/util/values.js";
@@ -110,7 +109,7 @@ export function missingLayoutBindings(
     const checkPlaceholders = (text: unknown): void => {
       for (const value of textsOf(text)) {
         for (const piece of scanPlaceholders(value)) {
-          if ("path" in piece && !isPdfTemplateKeyword(piece.path)) {
+          if ("path" in piece && !isRendererPlaceholder(piece.path)) {
             checkPath(piece.path);
           }
         }

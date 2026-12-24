@@ -112,7 +112,7 @@ const dataSources = defineDataSources({
   products: new LookupProvider()
 });
 
-host.dataSources = dataSources;      // <datum-form-host>, forwarded to <datum-form-renderer>
+form.dataSources = dataSources;      // <datum-form>, forwarded to <datum-form-renderer>
 builder.dataSources = dataSources;   // <datum-builder>: the canvas previews them, the picker lists them
 ```
 
@@ -210,9 +210,6 @@ renderer also draws the reason under the field and dispatches `datum-error` (see
 time out, surface" below). A source that never answers fails after `dataSourceTimeoutMs`
 (15 seconds unless set, `0` for none), and a provider that answers nothing is a failure too.
 
-`RegisteredServerDataSourceRuntime` is the same runtime pinned to `"server"`, for server-side
-rendering and validation.
-
 ---
 
 ## 4. Writing a provider
@@ -228,7 +225,6 @@ type DataSourceProvider = Extract<DataSourceInputs[string], { load: unknown }>;
 class LookupProvider implements DataSourceProvider {
   readonly id = "lookup";
   readonly environments: Array<"client" | "server"> = ["client"];   // omit to allow both
-  readonly privileges = { network: true };          // advisory, for host policy review
 
   readonly load: DataSourceProvider["load"] = async (request, context) => {
     const rows = await lookup(request.sourceId, request.query, context.locale);
@@ -244,7 +240,6 @@ exports them only through `DataSourceInputs`.
 |---|---|
 | `id` | What a definition's `providerId` names. |
 | `environments` | Where it may run: `["client"]`, `["server"]`, or both (omitted). A runtime refuses a provider that excludes its own. |
-| `privileges` | Declared, not enforced: a `client` provider that needs `network` says so, for review. |
 | `load` | Returns `{ items: [{ value, label, meta? }] }`. `meta` is carried but not rendered. |
 
 Two are in the engine, internal to this repository:
@@ -388,7 +383,7 @@ sources) write this flag into the definition rather than leaving the source out 
 snapshot.
 
 **A source the host names at a property path of its own** (a data source capability's
-`sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) is not one the kernel can
+`sourcePropertyPath`, a renderer's own `sourcePathByComponentId`) is not one the kernel can
 read: it reads a choice's source at `data.sourceId` alone. A `select`, `radio` or `checkboxes`
 with no inline option and no `data.sourceId` is an open choice: without more, any answer of its
 shape is taken (a string; for checkboxes an object of booleans) and the run log says so. The host

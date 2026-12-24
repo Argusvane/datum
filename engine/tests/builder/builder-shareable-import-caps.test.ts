@@ -14,7 +14,7 @@ import {
 } from "../../form-engine/builder/drag-drop/html5-drag-drop.js";
 import { BuilderWords } from "../../form-engine/builder/logic/builder-texts.js";
 import { parseSimulatedOptions } from "../../form-engine/builder/controller/simulated-options.js";
-import { parseValidationMessageCatalog } from "../../form-engine/core/localization/validation-messages.js";
+import { readValidationMessages } from "../../form-engine/core/localization/validation-messages.js";
 import { setPathValue } from "../../form-engine/core/localization/locale-documents.js";
 import { kernelStructureLimits } from "../../form-engine/core/expressions/definition-structure.js";
 import { MAX_IMPORTED_OPTIONS } from "../../form-engine/core/schema/inline-options.js";
@@ -33,12 +33,12 @@ describe("a data-model sample is held to the schema reader's place cap", () => {
 });
 
 describe("a __proto__ code is an entry, not a prototype", () => {
-  it("parseValidationMessageCatalog keeps it as an own key and does not change the prototype", () => {
-    const catalog = parseValidationMessageCatalog(
-      JSON.parse(`{"required":"Req","__proto__":{"default":"phantom"}}`)
-    ) as Record<string, unknown>;
+  it("readValidationMessages keeps it as an own key and does not change the prototype", () => {
+    const catalog = readValidationMessages({
+      messages: JSON.parse(`{"required":"Req","__proto__":"phantom"}`)
+    }) as Record<string, unknown>;
     expect(Object.keys(catalog).sort()).toEqual(["__proto__", "required"]);
-    expect((catalog as { default?: unknown }).default).toBeUndefined();
+    expect(Object.getPrototypeOf(catalog)).toBe(Object.prototype);
   });
 });
 

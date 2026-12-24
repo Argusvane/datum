@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DATUM_DARK_TOKENS, DATUM_TOKENS } from "../../form-engine/render/live/datum/default-tokens.js";
-import { formTokenFallback } from "../../form-engine/render/live/datum/tokens.js";
+import { formTokenSpec } from "../helpers/form-tokens.js";
 
 /*
  * WCAG contrast over the Datum look's tokens (the light set and the dark set over it): every
@@ -70,7 +70,7 @@ function literal(tokens: Readonly<Record<string, string>>, name: string, seen = 
     return undefined;
   }
   seen.add(name);
-  const raw = tokens[name] ?? formTokenFallback(name);
+  const raw = tokens[name] ?? formTokenSpec(name)?.fallback;
   return raw === undefined ? undefined : follow(tokens, raw.trim(), seen);
 }
 

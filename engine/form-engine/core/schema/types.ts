@@ -30,8 +30,8 @@ export interface LocalizationConfiguration {
 export interface AccessibilityConfiguration {
   /**
    * Whether a failed check takes focus to the first field in error (the default), or `false` to
-   * keep it on the error summary. Beneath a host's own `errorPresentation.focusFirstError`; a
-   * binding that sends focus to the summary anyway (`errorFocus`) is not changed by `true`.
+   * keep it on the error summary. A binding that sends focus to the summary anyway
+   * (`errorFocus`) is not changed by `true`.
    */
   focusFirstError?: boolean;
 }
@@ -174,7 +174,6 @@ export interface SlotDefinition {
   max?: number;
   allowedTypes?: string[];
   allowReorder?: boolean;
-  allowNested?: boolean;
   /**
    * What the builder's canvas says in the slot while it is empty, in place of its "Drop
    * components here." — what goes there, for a slot that takes only some types (a journey's

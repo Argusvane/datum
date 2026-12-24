@@ -3,20 +3,17 @@ import { kernelFindCalculationCycle } from "./calculation-cycle.js";
 import { extractDependencies } from "./dependency-extractor.js";
 
 /**
- * Maps rule dependencies to the components whose rules must be recomputed when a value
- * changes, and detects calculation cycles.
+ * What each component's rules read, and which calculations read which: the order calculations
+ * run in, and the cycles among them.
  *
- * Only form-scoped, non-prefixed dependency paths participate in `affectedBy` — `row.`,
- * `ancestor.`, `component`, and `host.` references are contextual and recomputed on every
- * pass regardless.
+ * Only form-scoped, non-prefixed paths count: `row.`, `ancestor.`, `component` and `host.`
+ * references are contextual and name no component of the form.
  *
  * A rule that names a repeating section reads its entries, so it depends on every field of
  * them ({@link registerSectionMember}): a total over a column runs after the column's own
  * calculation, and a column whose total never settles is named as a cycle through it.
  */
 export class DependencyGraph {
-  /** dependency path -> component ids whose rules read it */
-  private readonly dependents = new Map<string, Set<string>>();
   /** component id -> the form-scoped paths its rules read */
   private readonly reads = new Map<string, Set<string>>();
   /** component id -> component ids it consumes as calculation inputs */
@@ -36,7 +33,6 @@ export class DependencyGraph {
         continue;
       }
       const rootId = leadingSegment(dep);
-      addTo(this.dependents, rootId, componentId);
       addTo(this.reads, componentId, rootId);
       if (isCalculation) {
         addTo(this.calcInputs, componentId, rootId);
@@ -53,28 +49,6 @@ export class DependencyGraph {
    */
   public registerCalculationInput(componentId: string, inputId: string): void {
     addTo(this.calcInputs, componentId, inputId);
-  }
-
-  /** Component ids whose rules read any of the changed paths (direct + transitive calc). */
-  public affectedBy(changedPaths: string[]): string[] {
-    const result = new Set<string>();
-    const queue = [...changedPaths.map(leadingSegment)];
-
-    while (queue.length > 0) {
-      const path = queue.shift();
-      if (path === undefined) {
-        continue;
-      }
-      for (const dependent of this.dependents.get(path) ?? []) {
-        if (!result.has(dependent)) {
-          result.add(dependent);
-          // A calculation's output can feed another rule: follow the chain.
-          queue.push(dependent);
-        }
-      }
-    }
-
-    return [...result];
   }
 
   /** The ids a component's rules read: a section named counts with every field of its entries. */

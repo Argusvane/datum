@@ -254,7 +254,6 @@ export interface PdfTableColumn {
 export interface PdfTableCell {
   id: string;
   blocks: PdfBlock[];
-  colSpan?: number;
   /** A header cell (`TH`). */
   header?: boolean;
   align?: "start" | "center" | "end";

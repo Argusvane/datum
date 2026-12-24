@@ -254,7 +254,7 @@ export interface JudgeOptions {
    * The options the host's pages drew for its choices, by component id: the sandbox context's
    * `choiceOptions`. A page that fills a select's, radio's or checkbox group's options when it
    * draws the form, from a source it names at a property path of its own (a data source
-   * capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) rather than
+   * capability's `sourcePropertyPath`, a renderer's own `sourcePathByComponentId`) rather than
    * at `data.sourceId`, gives the server the same list here, worked out by the host (never taken
    * from the browser), and that component's answer is held to exactly those values
    * (`option.notAllowed`). A labels' localized text is read in the submission's locale, as the

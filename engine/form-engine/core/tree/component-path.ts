@@ -45,23 +45,3 @@ export function stringifyComponentPath(path: ComponentPath): string {
     .map((segment) => (segment.index === undefined ? segment.key : `${segment.key}[${segment.index}]`))
     .join(".");
 }
-
-export function appendSegment(path: ComponentPath, segment: PathSegment): ComponentPath {
-  return { segments: [...path.segments, segment] };
-}
-
-export function equalsPath(a: ComponentPath, b: ComponentPath): boolean {
-  if (a.segments.length !== b.segments.length) {
-    return false;
-  }
-
-  for (let i = 0; i < a.segments.length; i += 1) {
-    const as = a.segments[i];
-    const bs = b.segments[i];
-    if (!as || !bs || as.key !== bs.key || as.index !== bs.index) {
-      return false;
-    }
-  }
-
-  return true;
-}

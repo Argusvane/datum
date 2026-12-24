@@ -6,7 +6,7 @@
  */
 import { base64ToBytes } from "../../core/schema/file-upload.js";
 import type { PdfSignatureAlgorithm, PdfSignatureSpec } from "./pdf-abi.js";
-import type { PdfSigner, PdfTimestamper } from "./pdf-provider.js";
+import type { PdfSigner } from "./pdf-provider.js";
 
 export interface WebCryptoPdfSignerOptions {
   /** The private key, PKCS#8 — base64 DER, or PEM. */
@@ -133,27 +133,6 @@ export async function verifyWithWebCrypto(
       : false;
   }
   throw new Error("The signer's key is on a curve this WebCrypto does not have; the signature was not checked");
-}
-
-/** A timestamper that POSTs the kernel's request to an RFC 3161 authority over HTTP. */
-export function createFetchTimestamper(url: string, fetchImpl?: typeof fetch): PdfTimestamper {
-  return {
-    async timestamp(request: Uint8Array): Promise<Uint8Array> {
-      const doFetch = fetchImpl ?? (globalThis as { fetch?: typeof fetch }).fetch;
-      if (!doFetch) {
-        throw new Error("fetch is not available here; give the timestamper a fetch");
-      }
-      const response = await doFetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/timestamp-query" },
-        body: request as BufferSource
-      });
-      if (!response.ok) {
-        throw new Error(`The timestamp authority answered ${response.status}`);
-      }
-      return new Uint8Array(await response.arrayBuffer());
-    }
-  };
 }
 
 /** The signature settings a layout or a host wrote, without the certificates a signer adds. */

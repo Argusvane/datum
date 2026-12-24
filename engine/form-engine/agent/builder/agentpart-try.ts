@@ -46,7 +46,7 @@ import {
 } from "../answers/index.js";
 import type { ToolBody } from "../lazy-tool.js";
 import { cutString } from "../result-caps.js";
-import { ToolRefusal, type ToolContext, type ToolData } from "../tool-types.js";
+import { ToolRefusal, type ToolContext, type ToolData, within } from "../tool-types.js";
 import {
   SENTINEL_TOOLS,
   TRY_IT_DIALOG_UP,
@@ -262,21 +262,6 @@ function notAJourney(workspace: string): ToolRefusal {
 
 function asRefusal(item: ItemRefusal): ToolRefusal {
   return new ToolRefusal(item.code, item.message, item.hint, item.details);
-}
-
-/** `work`, or `undefined` once `ms` ran out first; the timer goes when either settles. */
-async function within<T>(work: Promise<T>, ms: number): Promise<{ value: T } | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expiry = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), ms);
-  });
-  try {
-    return await Promise.race([work.then((value) => ({ value })), expiry]);
-  } finally {
-    if (timer !== undefined) {
-      clearTimeout(timer);
-    }
-  }
 }
 
 /** A promise that settles with its outcome instead of rejecting. */

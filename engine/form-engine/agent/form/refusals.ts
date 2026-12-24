@@ -70,18 +70,3 @@ export function checkSignal(ctx: Ctx, stillRunning = false): void {
     cancelled(stillRunning);
   }
 }
-
-/** Races `work` against a budget; `undefined` when the budget ran out first. */
-export async function within<T>(work: Promise<T>, ms: number): Promise<{ value: T } | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expiry = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), ms);
-  });
-  try {
-    return await Promise.race([work.then((value) => ({ value })), expiry]);
-  } finally {
-    if (timer !== undefined) {
-      clearTimeout(timer);
-    }
-  }
-}

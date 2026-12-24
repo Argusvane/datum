@@ -20,7 +20,6 @@ export interface NavigationState {
 
 export interface ValidationState {
   valid: boolean;
-  lastValidatedAt?: number;
   /**
    * The value paths an async validation stage is judging right now (`ValidationStage.paths`):
    * set as such a stage starts and cleared as it settles, or once the run it belongs to is
@@ -72,7 +71,6 @@ export interface JourneyState {
 
 export interface FormState {
   values: FormValues;
-  touched: Set<string>;
   dirty: Set<string>;
   validation: ValidationState;
   submission: SubmissionState;
@@ -93,9 +91,8 @@ function isRowFieldKeyTail(key: string, from: number): boolean {
 
 /** The state typed read-only: the values and the sets cannot be written through it. */
 export type DeepReadonlyState = Readonly<
-  Omit<FormState, "values" | "touched" | "dirty"> & {
+  Omit<FormState, "values" | "dirty"> & {
     values: Readonly<FormValues>;
-    touched: ReadonlySet<string>;
     dirty: ReadonlySet<string>;
   }
 >;
@@ -106,7 +103,6 @@ export class FormStateStore {
   constructor(initialLocale = "en") {
     this.state = {
       values: {},
-      touched: new Set(),
       dirty: new Set(),
       validation: { valid: true, pending: new Set() },
       submission: { status: "idle", attempts: 0 },
@@ -131,7 +127,6 @@ export class FormStateStore {
   public snapshot(): FormState {
     const snapshot: FormState = {
       ...this.state,
-      touched: new Set(this.state.touched),
       dirty: new Set(this.state.dirty),
       validation: { ...this.state.validation, pending: new Set(this.state.validation.pending) },
       submission: { ...this.state.submission },
@@ -198,16 +193,8 @@ export class FormStateStore {
     this.state.dirty.add(collectionPath);
   }
 
-  public markTouched(path: ComponentPath): void {
-    this.state.touched.add(stringifyComponentPath(path));
-  }
-
   public setLocale(locale: string): void {
     this.state.locale = locale;
-  }
-
-  public markValidated(timestamp: number = Date.now()): void {
-    this.state.validation.lastValidatedAt = timestamp;
   }
 
   public setValidity(valid: boolean): void {
@@ -257,11 +244,6 @@ export class FormStateStore {
   public setWizardStep(stepId: string): void {
     this.state.navigation.mode = "wizard";
     this.state.navigation.currentStepId = stepId;
-    this.state.navigation.visitedSteps.add(stepId);
-  }
-
-  /** Records a step as visited without changing the current step. */
-  public visitStep(stepId: string): void {
     this.state.navigation.visitedSteps.add(stepId);
   }
 
@@ -366,12 +348,11 @@ export class FormStateStore {
   }
 
   /**
-   * Replaces values, touched, dirty, locale and the steps container's navigation from a draft.
+   * Replaces values, dirty, locale and the steps container's navigation from a draft.
    * A journey is left as it is: {@link restoreJourney} puts back the draft's own.
    */
   public hydrate(snapshot: {
     values: FormValues;
-    touched: string[];
     dirty: string[];
     locale: string;
     navigation?: {
@@ -383,7 +364,6 @@ export class FormStateStore {
   }): void {
     // Hydration replaces runtime state from a persisted draft snapshot.
     this.state.values = { ...snapshot.values };
-    this.state.touched = new Set(snapshot.touched);
     this.state.dirty = new Set(snapshot.dirty);
     this.state.locale = snapshot.locale;
 

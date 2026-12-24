@@ -130,11 +130,6 @@ export function drawingCapability(id: DrawingCapabilityId): DrawingCapability {
   return capability;
 }
 
-/** The drawing capabilities that apply to a field kind, in registry order. */
-export function drawingCapabilitiesOf(kind: FieldKind): DrawingCapability[] {
-  return DRAWING_CAPABILITIES.filter((capability) => capability.kinds.includes(kind));
-}
-
 /** Whether `capability` is one a surface is asked about for `kind`. */
 export function appliesToKind(capability: DrawingCapabilityId, kind: FieldKind): boolean {
   return drawingCapability(capability).kinds.includes(kind);

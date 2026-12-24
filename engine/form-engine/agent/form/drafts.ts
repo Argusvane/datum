@@ -5,7 +5,7 @@
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import { isNestedCollection, kindOf } from "../answers/index.js";
 import { checkActionArgs } from "../folded-actions.js";
-import { ToolRefusal, type AgentOk, type AgentTool, type ToolData } from "../tool-types.js";
+import { ToolRefusal, type AgentOk, type AgentTool, type ToolData, within } from "../tool-types.js";
 import {
   DRAFTS_BUDGET_MS,
   HANDLE_PROPERTY,
@@ -18,7 +18,7 @@ import { fieldModels, rowAnswered, textResolver } from "./describe.js";
 import { fieldInUse, featureOff } from "./guards.js";
 import type { FormAgentDraftStoreKind, FormAgentHost } from "./host.js";
 import { storedValues, valueAt } from "./journal.js";
-import { refuse, badInput, cancelled, busySubmission, timedOut, checkSignal, within } from "./refusals.js";
+import { refuse, badInput, cancelled, busySubmission, timedOut, checkSignal } from "./refusals.js";
 
 /** `drafts`' result: where the draft is kept and what it holds, never its key, URL, values or the store's words. */
 export interface DraftsResult extends AgentOk {

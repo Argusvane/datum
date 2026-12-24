@@ -56,8 +56,8 @@ describe("icon sets", () => {
     for (const kind of ["field-text", "action-button", "container-grid", "content-heading", "component"] as const) {
       expect(drawings.has(BUILTIN_ICONS.icon(kind, { size: 16 })), kind).toBe(false);
     }
-    // They sit with the builder shell's chrome names, ahead of the form host's action row.
-    expect(DATUM_ICON_NAMES.indexOf("download-form")).toBeLessThan(DATUM_ICON_NAMES.indexOf("validate"));
+    // They sit with the builder shell's chrome names, ahead of the palette's.
+    expect(DATUM_ICON_NAMES.indexOf("download-form")).toBeLessThan(DATUM_ICON_NAMES.indexOf("field-text"));
   });
 
   it("wraps svg glyph data with the size and class asked for, escaping the class", () => {
@@ -82,18 +82,18 @@ describe("icon sets", () => {
     expect(styled.icon("redo", { size: 8 })).toContain(' stroke="red">');
     expect(styled.icon("redo", { size: 8 })).not.toContain("blue");
     // Names the set does not draw are not its to answer.
-    expect(set.icon("print", { size: 16 })).toBeUndefined();
+    expect(set.icon("binding", { size: 16 })).toBeUndefined();
     expect(set.css).toBeUndefined();
   });
 
   it("passes markup renderers through, with the set's css alongside", () => {
     const set = markupIconSet(
       "sprite",
-      { print: ({ size }) => `<svg width="${size}"><use href="#print"/></svg>` },
+      { undo: ({ size }) => `<svg width="${size}"><use href="#undo"/></svg>` },
       ".ic { fill: currentColor; }"
     );
-    expect(set.icon("print", { size: 12 })).toBe('<svg width="12"><use href="#print"/></svg>');
-    expect(set.icon("undo", { size: 12 })).toBeUndefined();
+    expect(set.icon("undo", { size: 12 })).toBe('<svg width="12"><use href="#undo"/></svg>');
+    expect(set.icon("redo", { size: 12 })).toBeUndefined();
     expect(set.css).toBe(".ic { fill: currentColor; }");
   });
 
@@ -115,18 +115,18 @@ describe("icon sets", () => {
   it("draws with the registered default when no set is given, and with the built-ins, marked, when none is registered", () => {
     expect(defaultIconSet()).toBe(BUILTIN_ICONS);
     // The engine's own drawing is marked whether it stands in for a set or is all there is.
-    expect(renderIcon(undefined, "validate")).toBe(
-      BUILTIN_ICONS.icon("validate", { size: DEFAULT_ICON_SIZE, className: ICON_FALLBACK_CLASS })
+    expect(renderIcon(undefined, "form-panel")).toBe(
+      BUILTIN_ICONS.icon("form-panel", { size: DEFAULT_ICON_SIZE, className: ICON_FALLBACK_CLASS })
     );
 
-    const registered: IconSet = svgIconSet("host", { validate: { viewBox: "0 0 1 1", body: "<!--host-->" } });
+    const registered: IconSet = svgIconSet("host", { "form-panel": { viewBox: "0 0 1 1", body: "<!--host-->" } });
     setDefaultIconSet(registered);
     expect(defaultIconSet()).toBe(registered);
-    expect(renderIcon(undefined, "validate")).toContain("<!--host-->");
-    expect(renderIcon(undefined, "validate")).not.toContain(ICON_FALLBACK_CLASS);
+    expect(renderIcon(undefined, "form-panel")).toContain("<!--host-->");
+    expect(renderIcon(undefined, "form-panel")).not.toContain(ICON_FALLBACK_CLASS);
     // A set given outright still wins over the default; the built-in one given outright is still marked.
-    expect(renderIcon(BUILTIN_ICONS, "validate")).not.toContain("<!--host-->");
-    expect(renderIcon(BUILTIN_ICONS, "validate")).toContain(ICON_FALLBACK_CLASS);
+    expect(renderIcon(BUILTIN_ICONS, "form-panel")).not.toContain("<!--host-->");
+    expect(renderIcon(BUILTIN_ICONS, "form-panel")).toContain(ICON_FALLBACK_CLASS);
 
     setDefaultIconSet(undefined);
     expect(defaultIconSet()).toBe(BUILTIN_ICONS);
@@ -144,7 +144,7 @@ describe("icon sets", () => {
     const other: IconSet = svgIconSet("other-bundle", {});
     slot[DEFAULT_ICON_SET_SLOT] = other;
     expect(defaultIconSet()).toBe(other);
-    expect(renderIcon(undefined, "validate")).toContain(ICON_FALLBACK_CLASS);
+    expect(renderIcon(undefined, "form-panel")).toContain(ICON_FALLBACK_CLASS);
 
     setDefaultIconSet(undefined);
     expect(slot[DEFAULT_ICON_SET_SLOT]).toBeUndefined();

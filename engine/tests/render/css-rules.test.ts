@@ -6,7 +6,7 @@ import {
   splitSelectorList,
   stripComments,
   styleRules
-} from "../../form-engine/render/core/css-rules.js";
+} from "../helpers/css-rules.js";
 
 describe("parseCssRules", () => {
   it("reads style rules with their selectors, raw bodies and declarations", () => {

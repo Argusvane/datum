@@ -7,10 +7,8 @@ import {
   PdfKernelError,
   buildPdfFillRequest,
   buildPdfInspectRequest,
-  buildPdfLayoutRequest,
   buildPdfRenderRequest,
   bytesToBase64,
-  DEFAULT_TEMPLATE_FILL_OPTIONS,
   type PdfDocumentRequest,
   type PdfFillArea,
   type PdfFillPlan
@@ -120,7 +118,13 @@ describe("in-process provider", () => {
     expect(head(rendered.bytes)).toBe(PDF_MAGIC);
     expect(rendered.pageCount).toBe(1);
     expect(rendered.providerId).toBe("datum-pdf-kernel");
-    const laid = await provider.layout!(buildPdfLayoutRequest(doc, await fonts(), ENV));
+    const laid = await provider.layout!({
+      abi: PDF_ABI_VERSION,
+      op: "layout",
+      document: doc,
+      fonts: await fonts(),
+      env: ENV
+    });
     expect(laid.pages[0]!.blockIds).toEqual(["p"]);
   });
 
@@ -382,7 +386,7 @@ describe("in-process provider", () => {
       areas: [area],
       fonts: [],
       env: ENV,
-      options: DEFAULT_TEMPLATE_FILL_OPTIONS
+      options: { flatten: false, readOnly: false, appearances: "regenerate" }
     });
     expect(unthemed).toMatchObject({ ok: false, error: { code: "invalid_request" } });
     const json = await handlePdfRequestJson("not json");

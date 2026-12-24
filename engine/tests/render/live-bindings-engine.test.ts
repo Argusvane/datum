@@ -26,7 +26,7 @@ import {
 import { definitionKindsFor, offeredKinds } from "../../form-engine/registry/kinds.js";
 import { resetAssetCaches } from "../../form-engine/render/live/assets.js";
 import { DATUM_STYLES } from "../../form-engine/render/live/datum/css.js";
-import { datumFile } from "../../form-engine/render/live/datum/file.js";
+import { createDatumFileAdapter } from "../../form-engine/render/live/datum/file.js";
 import {
   bindingAssetsById,
   bindingById,
@@ -533,7 +533,7 @@ describe("Datum's native file picker and image", () => {
     expect(
       wrapper(root, "doc").querySelector("input[type=file]")?.classList.contains("datum-form__control--file")
     ).toBe(true);
-    expect(datumFile.capabilities?.workedOut).toBe("drawn");
+    expect(createDatumFileAdapter().capabilities?.workedOut).toBe("drawn");
   });
 });
 

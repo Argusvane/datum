@@ -46,12 +46,6 @@ fail on drift, not on findings. In `packages/datum`, `npx vitest run tests/a11y-
 document from the current output. Datum audits no design-system binding: each reference binding owns
 its accessibility.
 
-## Telemetry
-
-The runtime's event bus can feed a typed metric stream (`engine/form-engine/verification/telemetry.ts`). The metric names are a closed list (`TELEMETRY_METRIC_NAMES`: `submission.accepted.rate`, `submission.blocked.validation.rate`, `validation.error.count.by_stage`, `runtime.data_source.resolve.error.rate`, `plugin.install.success.rate`, `plugin.initialize.success.rate`, `plugin.failure.isolated.count`, `plugin.failure.blocking.count`, the `submission.latency`, `validation.latency`, `renderer.model.build.latency` and `draft.save.latency` percentiles, and `pdf.signed.count`), and every event carries the same eight dimensions (`TelemetryDimensions`): `form_id`, `form_version`, `schema_version`, `client_runtime_version`, `server_runtime_version`, `locale`, `plugin_id` and `component_type`.
-
-`TelemetryEmitter.emit` throws when a required dimension is missing, so a payload is validated before it reaches a sink. `attachTelemetry(events, sink, { dimensions })` (`verification/telemetry-bridge.ts`) subscribes an emitter to the runtime's event bus and maps the domain events to those metrics; it fills a dimension the caller left out with `-` so an emit never throws, and returns a handle whose `detach()` removes the subscriptions. A check of single value paths (`validatePath`) is not a form-wide run and counts in none of the validation metrics. A sink implements `TelemetrySink.record`; `ConsoleTelemetrySink` and `InMemoryTelemetrySink` ship. `TelemetryEmitter.emitReleaseGateReport(report, dimensions)` turns a release-gate report into one `submission.accepted.rate` event: 1 when the report passed, 0 when it did not. The engine sends nothing anywhere: a host binds a sink of its own.
-
 ## Dev loops
 
 - **The builder and the form elements.** Build `packages/datum`, then `npm run demo` serves the

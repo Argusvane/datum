@@ -9,3 +9,11 @@ export function localCalendarDate(date: Date): string {
   const day = date.getDate();
   return `${year < 1000 ? String(year).padStart(4, "0") : year}-${month < 10 ? "0" : ""}${month}-${day < 10 ? "0" : ""}${day}`;
 }
+
+/** The parts of a stored ISO `YYYY-MM-DD` date; empty strings for anything else. */
+export function parseIsoDateParts(value: unknown): { year: string; month: string; day: string } {
+  const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+  return match
+    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
+    : { year: "", month: "", day: "" };
+}

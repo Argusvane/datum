@@ -5,7 +5,6 @@ import { buildPdfRenderModel } from "../../form-engine/render/pdf/pdf-render-mod
 
 import {
   evaluateTemplateExpression,
-  hasTemplatePlaceholders,
   renderTemplateText,
   templateSegmentsToRuns
 } from "../../form-engine/render/pdf/template-text.js";
@@ -66,8 +65,6 @@ describe("renderTemplateText", () => {
   });
 
   it("leaves text with no placeholders alone", () => {
-    expect(hasTemplatePlaceholders("plain")).toBe(false);
-    expect(hasTemplatePlaceholders("{{x}}")).toBe(true);
     expect(renderTemplateText("plain {notquite}", { values })).toEqual({
       segments: [{ kind: "text", text: "plain {notquite}" }],
       text: "plain {notquite}",
@@ -157,7 +154,6 @@ describe("template mappings from a repeating section", () => {
   const state = (v: Record<string, unknown>): FormState =>
     ({
       values: v,
-      touched: new Set(),
       dirty: new Set(),
       validation: { valid: true },
       submission: { status: "idle", attempts: 0 },
@@ -218,7 +214,6 @@ describe("template mappings from a data grid", () => {
   const state = (v: Record<string, unknown>): FormState =>
     ({
       values: v,
-      touched: new Set(),
       dirty: new Set(),
       validation: { valid: true },
       submission: { status: "idle", attempts: 0 },

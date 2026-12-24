@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   appliesToKind,
   DRAWING_CAPABILITIES,
-  drawingCapabilitiesOf,
   drawingCapability
 } from "../../form-engine/registry/capabilities/drawing-capabilities.js";
 import { standardFieldCapabilities } from "../../form-engine/registry/capabilities/field-capabilities.js";
@@ -45,9 +44,9 @@ describe("drawing capabilities", () => {
   });
 
   it("scopes the narrower ones to the kinds that can draw them", () => {
-    expect(drawingCapabilitiesOf("text").map((capability) => capability.id)).toEqual(
-      expect.arrayContaining(["characterCount", "prefix", "suffix", "placeholder"])
-    );
+    for (const id of ["characterCount", "prefix", "suffix", "placeholder"] as const) {
+      expect(appliesToKind(id, "text")).toBe(true);
+    }
     expect(appliesToKind("characterCount", "choice")).toBe(false);
     expect(appliesToKind("rowNumbers", "collection")).toBe(true);
     expect(appliesToKind("rowNumbers", "text")).toBe(false);

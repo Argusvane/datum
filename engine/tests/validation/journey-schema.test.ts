@@ -5,10 +5,7 @@ import {
   PRESENTATION_REFERENCE_TYPE,
   PRESENTATION_VALUE_TYPE,
   findJourney,
-  isPresentationEntry,
-  isPresentationReference,
   journeyEndValidation,
-  journeyHasOwnNodes,
   journeyPageFormIds,
   journeyPageKind,
   journeyPageValidation,
@@ -628,21 +625,9 @@ describe("page entries and one-page journeys", () => {
     expect(journeyPageFormIds(apply.pages[0]!)).toEqual(["name"]);
   });
 
-  it("tells a node the presentation owns from a component id, and a reference from an own node", () => {
-    const entries = publicVariant().pages[0]!.components!;
-    expect(entries.map(isPresentationEntry)).toEqual([true, true]);
-    expect(isPresentationEntry("email")).toBe(false);
-    const [contact] = entries;
-    if (contact === undefined || typeof contact === "string" || isPresentationReference(contact)) {
-      throw new Error("the fixture's first entry is an own layout");
-    }
-    expect((contact.children?.content ?? []).map(isPresentationReference)).toEqual([true, true]);
+  it("names the types of a reference and a worked-out value", () => {
     expect(PRESENTATION_REFERENCE_TYPE).toBe("journey-field");
     expect(PRESENTATION_VALUE_TYPE).toBe("journey-value");
-    expect(journeyHasOwnNodes(apply)).toBe(false);
-    expect(
-      journeyHasOwnNodes({ id: "j", pages: [{ id: "p" }, { id: "q", components: ["a", reference("a") as never] }] })
-    ).toBe(true);
   });
 
   it("keeps a journey's page heading as written: a presentation setting neither side checks", () => {

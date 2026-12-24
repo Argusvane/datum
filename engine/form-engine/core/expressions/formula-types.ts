@@ -124,9 +124,6 @@ export interface FormulaProblem {
   text?: string;
 }
 
-/** Which side evaluates a rule; a rule's `run` scope decides whether that side applies it. */
-export type EvaluationSide = "browser" | "server";
-
 /**
  * A definition with every string rule replaced by its tree, as a copy of the author's object
  * (the original is never mutated: hosts hash it), with the problems found on the way.

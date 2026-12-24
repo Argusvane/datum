@@ -179,11 +179,3 @@ export function satisfies(version: string, spec: string | VersionRange): boolean
   }
   return true;
 }
-
-/** Highest version from `versions` that satisfies `spec`, or undefined. */
-export function maxSatisfying(versions: string[], spec: string | VersionRange): string | undefined {
-  return [...versions]
-    .filter((version) => satisfies(version, spec))
-    .sort((a, b) => compareVersions(a, b))
-    .pop();
-}

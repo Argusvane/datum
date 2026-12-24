@@ -4,13 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DraftError, type DraftStore, type FormDraft } from "../../form-engine/persistence/core/draft-store.js";
 import { assertDraftCompatible } from "../../form-engine/persistence/core/draft-compatibility.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import {
   BrowserLocalDraftStore,
   type StorageLike
 } from "../../form-engine/persistence/local-storage/browser-local-draft-store.js";
-import { IndexedDbDraftStore } from "../../form-engine/persistence/indexeddb/indexeddb-draft-store.js";
-import { ServerDraftStore } from "../../form-engine/persistence/server/server-draft-store.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
@@ -58,7 +56,7 @@ function draft(overrides: Partial<FormDraft> = {}): FormDraft {
     runtime: { schemaVersion: "1", rendererVersion: "1.0.0" },
     locale: "en",
     values: { name: "Ada" },
-    state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+    state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
     updatedAt: 1,
     ...overrides
   };
@@ -133,30 +131,6 @@ describe("DraftError at every place a draft is refused", () => {
     expect(map.get("draft:__index__")).toBe("[]");
   });
 
-  it("the IndexedDB store: draft.notFound, 'Draft not found: <id>'", async () => {
-    const repository = {
-      put: async () => undefined,
-      get: async () => undefined,
-      list: async () => [],
-      delete: async () => undefined
-    };
-    const seen = await failure(new IndexedDbDraftStore(repository).load("missing"));
-    expect(seen.error).toBeInstanceOf(DraftError);
-    expect(seen).toMatchObject({ code: "draft.notFound", message: "Draft not found: missing" });
-  });
-
-  it("the server store over a host's API: draft.notFound, 'Draft not found: <id>'", async () => {
-    const api = {
-      saveDraft: async () => undefined,
-      loadDraft: async () => undefined,
-      listDrafts: async () => [],
-      deleteDraft: async () => undefined
-    };
-    const seen = await failure(new ServerDraftStore(api).load("missing"));
-    expect(seen.error).toBeInstanceOf(DraftError);
-    expect(seen).toMatchObject({ code: "draft.notFound", message: "Draft not found: missing" });
-  });
-
   it("the web components' server:<url> store on a 404: draft.notFound, 'Draft not found: <id>'", async () => {
     const fetch = vi.fn(async () => ({ ok: false, status: 404, statusText: "Not Found" }) as Response);
     vi.stubGlobal("fetch", fetch);
@@ -181,7 +155,6 @@ describe("DraftError at every place a draft is refused", () => {
     let thrown: unknown;
     try {
       assertDraftCompatible(draft({ runtime: { schemaVersion: "2", rendererVersion: "1.0.0" } }), {
-        formVersion: "1",
         schemaVersion: "1"
       });
     } catch (error) {
@@ -193,7 +166,7 @@ describe("DraftError at every place a draft is refused", () => {
       "Draft is incompatible: draft schema version 2 is incompatible with runtime schema 1"
     );
     // A compatible draft passes as before.
-    expect(() => assertDraftCompatible(draft(), { formVersion: "1", schemaVersion: "1" })).not.toThrow();
+    expect(() => assertDraftCompatible(draft(), { schemaVersion: "1" })).not.toThrow();
   });
 
   it("the runtime, for a draft of another form: draft.formMismatch, 'Draft form mismatch: <draft> != <form>', nothing restored", async () => {
@@ -205,7 +178,7 @@ describe("DraftError at every place a draft is refused", () => {
     expect(form.state().values.name).toBe("Grace");
   });
 
-  it("the runtime, for a version its policy refuses: draft.incompatible through the check, nothing restored", async () => {
+  it("the runtime, for another schema version: draft.incompatible through the check, nothing restored", async () => {
     const form = runtime(true);
     form.setValue("name", "Grace");
     const seen = await failure(

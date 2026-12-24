@@ -11,9 +11,8 @@ import { isRecord } from "../util/values.js";
  *
  * - the form's author, in the builder's Form panel, saved as `root.configuration.chrome`
  *   (read by {@link readFormChromeConfiguration}); and
- * - the host, on `<datum-form-renderer>.chrome` (forwarded by `<datum-form-host>.chrome` and
- *   `<datum-form>.chrome`), whose parts are added after the form's — see
- *   {@link resolveRegionParts} for the merge — or replace them.
+ * - the host, on `<datum-form-renderer>.chrome` (forwarded by `<datum-form>.chrome`), whose parts
+ *   are added after the form's — see {@link resolveRegionParts} for the merge — or replace them.
  *
  * The two differ in their texts. An authored part carries an `id`, unique across
  * both regions, and its texts are strings in the form's default language, translated in
@@ -192,17 +191,6 @@ export type ChromePart =
 
 export type FormChromePartType = FormChromePart["type"];
 
-export const FORM_CHROME_PART_TYPES: readonly FormChromePartType[] = [
-  LANGUAGE_SWITCHER_PART_TYPE,
-  "image",
-  "heading",
-  "text",
-  "html",
-  "form-title",
-  "form-description",
-  "group"
-];
-
 /** The text members a part may carry, by the property name its translation is stored under. */
 export type ChromeTextProperty = "label" | "src" | "alt" | "href" | "text" | "html";
 
@@ -245,8 +233,8 @@ export interface AuthoredChromeConfiguration {
 }
 
 /**
- * What a host sets on `<datum-form-renderer>.chrome` (or `<datum-form-host>.chrome`,
- * `<datum-form>.chrome`): its parts, its frame, and how they meet the form's own
+ * What a host sets on `<datum-form-renderer>.chrome` (or `<datum-form>.chrome`):
+ * its parts, its frame, and how they meet the form's own
  * ({@link AuthoredChromeConfiguration}).
  */
 export interface FormChromeConfiguration {
@@ -714,8 +702,8 @@ function withoutLanguageSwitchers(parts: readonly ChromePart[]): ChromePart[] {
  * then host data, not the author's text at `chrome › <id> › label`. Read every text
  * through {@link chromePartText}.
  *
- * So `<datum-form-host>.languageSwitcher = true` on a form with an authored header lands the
- * switcher in the author's slot when there is one, and after the authored parts when not.
+ * So a host's switcher on a form with an authored header lands in the author's slot when there
+ * is one, and after the authored parts when not.
  */
 export function resolveRegionParts(
   region: FormChromeRegion,

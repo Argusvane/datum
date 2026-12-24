@@ -21,7 +21,6 @@ import type { FormError, HostError } from "../../form-engine/core/errors/form-er
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import { stringifyComponentPath } from "../../form-engine/core/tree/component-path.js";
-import type { ErrorPresentationConfiguration } from "../../form-engine/render/core/render-contracts.js";
 import { EagerJourneyRenderKit } from "../../form-engine/render/core/journey-render-kit-eager.js";
 import type { PresentationNode } from "../../form-engine/render/core/presentation-tree.js";
 import type { LiveMode } from "../../form-engine/render/live/contract.js";
@@ -63,7 +62,6 @@ export interface LoadOptions {
    * locale's first subtag (`{ en: [...], default: [...] }`), is turned into `fieldOrder.date` here.
    */
   dateOrder?: string[] | Record<string, string[]>;
-  errorPresentation?: ErrorPresentationConfiguration;
   /** Behaviour a definition cannot hold (async checks, slow sources, warnings): by recipe name, see behaviours.ts. */
   behaviours?: BehaviourOptions;
   /** Adapters put over Datum's by name (adapters.ts): marks a design system draws and Datum does not. */
@@ -475,10 +473,6 @@ const fc = {
     };
     let mounted: Mounted;
     if (element) {
-      if (options.errorPresentation)
-        throw new Error(
-          "The element has no errorPresentation setting: a scenario that sets one runs in the live host only."
-        );
       // The element's own settings; nothing of the renderer is reached around it.
       element.runtime = runtime;
       element.binding = binding;
@@ -525,7 +519,6 @@ const fc = {
         binding,
         datum: binding,
         ...(options.mode ? { mode: options.mode } : {}),
-        ...(options.errorPresentation ? { errorPresentation: options.errorPresentation } : {}),
         ...(dataSources ? { dataSources } : {}),
         ...(behaviours.dataSourceWait ? { dataSourceWait: behaviours.dataSourceWait } : {}),
         ...(journey ? { journeyKit: EagerJourneyRenderKit } : {}),

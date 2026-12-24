@@ -139,8 +139,7 @@ holds the decisions and the reasoning behind them. The Check answers step is ADR
      offers `validate`, receive's verdict and hooks without storing a record, and receive
      refuses a body that asks for a check. Both accept a result that has only warnings; receive
      refuses on a blocking error alone (ADR 0001).
-   - The end check's errors have their own source (`journey-server`), apart from the in-process
-     `serverValidationRunner` stage. A host that configures both runs its hooks twice.
+   - The end check's errors have their own source (`journey-server`).
    - A download button skips the end check, so the person can keep their answers offline. A
      journey the builder is previewing is never checked against a server: the server knows the
      registered definition, not the draft.

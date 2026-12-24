@@ -7,14 +7,13 @@ import {
   type FormDraftJourney
 } from "../../../persistence/core/draft-store.js";
 import { isRecord } from "../../../core/util/values.js";
-import { assertDraftCompatible, type DraftCompatibilityPolicy } from "../../../persistence/core/draft-compatibility.js";
+import { assertDraftCompatible } from "../../../persistence/core/draft-compatibility.js";
 import type { RuntimeVersionContext } from "../form-runtime-types.js";
 
 /** A draft as {@link readDraft} hands it to `FormRuntime.hydrateFromDraft`: every member of the type it says it is. */
 export interface ReadDraft {
   values: FormValues;
   locale: string;
-  touched: string[];
   dirty: string[];
   mode: "normal" | "wizard";
   currentStep: string | undefined;
@@ -37,8 +36,8 @@ function strings(value: unknown): string[] | undefined {
  * a `state` without its navigation — a `mode` of `normal` or `wizard` and the `visitedSteps` and
  * `completedSteps` lists. The rest falls back rather than lose the answers: a locale the form no
  * longer offers reads as the one in force (`current`), matched as a tag is (case, `_` for `-`,
- * the primary subtag), and a form that declares no locales takes any tag; a malformed `touched`
- * or `dirty` list or journey block is dropped (the journey block read as a draft file's is), and
+ * the primary subtag), and a form that declares no locales takes any tag; a malformed `dirty`
+ * list or journey block is dropped (the journey block read as a draft file's is), and
  * so is an entry of a list that is no string.
  */
 export function readDraft(draft: FormDraft, supported: readonly string[], current: string): ReadDraft {
@@ -68,7 +67,6 @@ export function readDraft(draft: FormDraft, supported: readonly string[], curren
   return {
     values: raw.values as FormValues,
     locale,
-    touched: strings(state.touched) ?? [],
     dirty: strings(state.dirty) ?? [],
     mode,
     currentStep,
@@ -81,15 +79,14 @@ export function readDraft(draft: FormDraft, supported: readonly string[], curren
 /**
  * `draft` checked as one this form can restore, then read ({@link readDraft}): refused as
  * `draft.malformed` when it is no record, `draft.formMismatch` when it is another form's, and
- * `draft.incompatible` when the compatibility policy refuses the versions it was saved under
- * (checked only when the runtime knows its own).
+ * `draft.incompatible` when it was saved under another schema version (checked only when the
+ * runtime knows its own).
  */
 export function readDraftFor(
   draft: FormDraft,
   form: {
     id: string;
     versionContext: RuntimeVersionContext | undefined;
-    compatibility: DraftCompatibilityPolicy | undefined;
     supportedLocales: () => readonly string[];
     currentLocale: () => string;
   }
@@ -101,14 +98,7 @@ export function readDraftFor(
     throw new DraftError("draft.formMismatch", `Draft form mismatch: ${draft.formId} != ${form.id}`);
   }
   if (form.versionContext) {
-    assertDraftCompatible(
-      draft,
-      {
-        formVersion: form.versionContext.formVersion,
-        schemaVersion: form.versionContext.schemaVersion
-      },
-      form.compatibility
-    );
+    assertDraftCompatible(draft, { schemaVersion: form.versionContext.schemaVersion });
   }
   return readDraft(draft, form.supportedLocales(), form.currentLocale());
 }

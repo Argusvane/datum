@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AgentProvenance, BeforeSubmitHookContext } from "../../form-engine/core/events/hooks.js";
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import {
   AGENT_SINGLE_FORM,
   AGENT_VERSION_CONTEXT,
@@ -137,7 +137,7 @@ describe("involved is sticky", () => {
       },
       locale: "en",
       values: { traveller: "Bea" },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 1
     } satisfies FormDraft);
     await setup.ok("drafts", { action: "restore", replaceAnswers: true });

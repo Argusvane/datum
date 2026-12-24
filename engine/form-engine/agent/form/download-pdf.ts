@@ -3,7 +3,7 @@
  * names the layout and where the file went, never the bytes or a fill report.
  */
 import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
-import { ToolRefusal, type AgentOk, type AgentTool, type ToolData } from "../tool-types.js";
+import { ToolRefusal, type AgentOk, type AgentTool, type ToolData, within } from "../tool-types.js";
 import {
   CHECK_BUDGET_MS,
   PDF_BUDGET_MS,
@@ -16,7 +16,7 @@ import { ERRORS_CAP, isBlocking, localesOf } from "./describe.js";
 import { featureOff, localeProblem } from "./guards.js";
 import type { FormAgentHost } from "./host.js";
 import { wordErrors } from "./messages.js";
-import { refuse, badInput, busySubmission, timedOut, checkSignal, within } from "./refusals.js";
+import { refuse, badInput, busySubmission, timedOut, checkSignal } from "./refusals.js";
 
 /** `download_pdf`'s result: which layout printed and where the file went, never the bytes or a fill report. */
 export interface DownloadPdfToolResult extends AgentOk {

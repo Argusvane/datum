@@ -51,13 +51,14 @@ import {
   type ValidationMessageCatalog,
   type WasmAbiCheck,
   type WasmLogLevel,
-  type WasmPluginModule
+  type WasmPluginModule,
+  HTMLElementBase,
+  adoptPreUpgradeProperties,
+  canDefineCustomElements
 } from "@argusvane/datum-engine";
 
 import { createFormRuntime } from "./runtime-factory.js";
 import {
-  ElementBase,
-  canDefineCustomElements,
   MAX_DEFINITION_BYTES,
   DatumCodedError,
   absoluteModuleAttribute,
@@ -94,7 +95,6 @@ import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
 import { loadJourneyEngine, loadedJourneyEngine, type JourneyEngineBundle } from "./journey-engine-loader.js";
 import { loadJourneyReview } from "./journey-review-loader.js";
 import { createUrlDraftStore, parseDraftStoreSpec, type DraftStoreSpec } from "./draft-store-url.js";
-import { adoptPreUpgradeProperties } from "./pre-upgrade.js";
 import {
   AGENT_ACCESS_VALUES,
   DEFAULT_AGENT_ACCESS,
@@ -304,7 +304,7 @@ function openBuildGate(): BuildGate {
  * (a function) or `validate-url` (a URL the element posts the check to, as a Datum host's
  * `POST /api/submissions/validate` takes it) is how the element reaches it; `validate-timeout` bounds each check.
  */
-export class DatumFormElement extends ElementBase {
+export class DatumFormElement extends HTMLElementBase {
   static get observedAttributes(): string[] {
     return [
       "definition",
@@ -2520,7 +2520,7 @@ export class DatumFormElement extends ElementBase {
 
   /**
    * Clears the form back to how it first opened for its current definition: what the person
-   * typed, the errors and notice shown, which fields were touched and the journey's position all
+   * typed, the errors and notice shown, which fields were changed and the journey's position all
    * go, and the page's `values` seed is applied again. The language the person chose, the
    * definition and every setting stay. It is a rebuild on the same path as assigning `definition`,
    * so `datum-ready` is raised again, and then one `datum-change` (no `path`, `value` and `values`

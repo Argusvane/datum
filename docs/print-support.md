@@ -1,6 +1,6 @@
 # Print Support
 
-How a form prints from the browser. This guide covers what the Print button produces, what the
+How a form prints from the browser. This guide covers what `print()` produces, what the
 form and each component choose, the three renditions, how a print theme shapes the paper, and what
 a host can do with the document. The decisions behind it are in
 [ADR 0035](adr/0035-print-through-the-readonly-rendition.md) and
@@ -13,8 +13,8 @@ developers. Sections 3 and 6 apply to everyone.
 
 ## The big picture
 
-`print()` (and the **Print** button of `<datum-form-host>`'s toolbar) opens the browser's print
-dialog on a document built for paper. That document is not the live form:
+`print()` opens the browser's print dialog on a document built for paper. That document is not the
+live form:
 
 - **A print model.** The form's read-only render output is folded the way the live form is, and
   every answer is put into words: choice labels, dates in the locale's words, "Not answered" for
@@ -206,10 +206,9 @@ components. Where no journey kit is loaded (the no-op kit), the form prints whol
 ### Which versions a form offers
 
 `renditions` lists the versions a person may print, and `defaultRendition` the one a print without
-a choice makes. A form that offers more than one gets a menu on the Print button of
-`<datum-form-host>` (its choices are the form texts `printAnswers`, `printBlank` and
-`printFilled`); a form that offers one keeps a plain button. `print({ rendition })` is honoured
-even for a version the form does not offer, since the caller asked for it.
+a choice makes. No element draws a Print button: a page reads `printRenditions` and offers the
+versions it names, one button or a menu. `print({ rendition })` is honoured even for a version the
+form does not offer, since the caller asked for it.
 
 ### The print settings on each component
 
@@ -457,18 +456,16 @@ binding](binding-authoring.md), section 12, covers writing one.
 
 ## 5. What a host can do
 
-- **Print from script.** `<datum-form>.print()` and `<datum-form-renderer>.print()` do what the
-  button does. Without a rendition they print the form's default; `print({ rendition: "blank" })`
+- **Print from script.** `<datum-form>.print()` and `<datum-form-renderer>.print()` print the
+  form. Without a rendition they print its default; `print({ rendition: "blank" })`
   prints the paper form, `print({ rendition: "filled" })` the paper form with the answers in it, and
   `print({ locale: "fr" })` prints in another language and leaves the form's own as it is (its
   data sources are asked in that language too, so a choice's label is the one they word in it).
   `print({ page: { size, margin } })` sets the paper: `size` is `auto` (the dialog's, the
   default), `A4`, `letter`, `legal` or `A5`; `margin` is one to four CSS lengths (default
-  `16mm`). `printRenditions` on the form, the renderer and the host element gives the versions
-  the form offers and its default, for a page with a control of its own. The toolbar button can be restyled through `::part(print)` (its label through
-  `::part(print-label)`), or hidden and replaced by the host's own control. Its label is the form
-  text `printLabel`. While a print the toolbar started is still in flight, pressing Print (or a
-  choice in its menu) again starts no second one.
+  `16mm`). `printRenditions` on the form and the renderer gives the versions the form
+  offers and its default, for the page's own Print control. `print()` resolves once the print is
+  handed over, so a page can keep its control from starting a second one meanwhile.
 - **The page's own print.** The browser's Print command (Ctrl or Cmd+P, or the browser's menu)
   prints the page as it stands, not the print document: the live form as its binding draws it,
   around it whatever the host has on the page. For that print the renderer draws every tab and
@@ -478,9 +475,9 @@ binding](binding-authoring.md), section 12, covers writing one.
   binding's print sheet: Datum's hides the form's buttons, tooltips and file pickers. A print the
   form's own `print()` presents happens in its frame and does not change the live form. A host
   that mounts the live renderer itself turns this off with `browserPrint: false` on `mountLive`.
-- **Leave print out.** With the `features` attribute (ADR 0143), a form that omits `print` hides
-  the Print button, `print()` rejects, naming the feature, and the page's own print draws the form
-  as on screen.
+- **Leave print out.** With the `features` attribute (ADR 0143), on a form whose list omits
+  `print`, `print()` rejects, naming the feature, and the page's own print draws the form as on
+  screen.
 - **Build the document without printing it.** `preparePrintDocument(options)` on
   `<datum-form-renderer>` takes the options `print()` takes and returns the document with the model
   it is drawn from and the theme id (`PreparedPrint`), with no frame, no `datum-print` event and no

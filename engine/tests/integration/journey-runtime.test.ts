@@ -12,7 +12,7 @@ import {
   resolveValidationMessage
 } from "../../form-engine/core/localization/validation-messages.js";
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import {
@@ -768,7 +768,6 @@ describe("journey runtime: a deep-linked page", () => {
       values: { age: "30", "abroad.nation": "FR" },
       state: {
         mode: "normal",
-        touched: [],
         dirty: [],
         visitedSteps: [],
         completedSteps: [],
@@ -1534,7 +1533,6 @@ function presentationDraft(values: Record<string, unknown>, written?: Record<str
     values,
     state: {
       mode: "normal",
-      touched: [],
       dirty: [],
       visitedSteps: [],
       completedSteps: [],

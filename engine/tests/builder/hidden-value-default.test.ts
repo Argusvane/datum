@@ -28,7 +28,7 @@ import {
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
 import { standardFieldCapabilities } from "../../form-engine/registry/capabilities/field-capabilities.js";
 import { buildLogicModel } from "../../form-engine/builder/logic/logic-model.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 
 /**
  * A hidden field's answer is left out of the submission by default (`hiddenValueBehavior`

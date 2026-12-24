@@ -23,13 +23,13 @@ import type { RenderMode } from "../../form-engine/render/core/render-contracts.
 import { NoopJourneyRenderKit } from "../../form-engine/render/core/journey-render-kit.js";
 import {
   foldPresentation,
-  presentationNodes,
   type PresentationFoldOptions,
   type PresentationGrid,
   type PresentationGroup,
   type PresentationNode,
   type PresentationSteps
 } from "../../form-engine/render/core/presentation-tree.js";
+import { presentationNodes } from "../helpers/presentation-nodes.js";
 
 const resolver: DataSourceResolver = { resolveDataSource: async () => undefined };
 

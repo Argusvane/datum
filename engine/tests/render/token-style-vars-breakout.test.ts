@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseCssRules } from "../../form-engine/render/core/css-rules.js";
+import { parseCssRules } from "../helpers/css-rules.js";
 import { buildThemeStyleVars, responsiveTokensCss } from "../../form-engine/render/core/token-style-vars.js";
 
 /*

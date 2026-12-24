@@ -4,16 +4,15 @@ import type { FormDefinition, ComponentNode } from "../../form-engine/core/schem
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { parseDraftFile, serializeDraftFile } from "../../form-engine/persistence/file-draft/draft-file.js";
-import type { DraftStore, FormDraft } from "../../form-engine/persistence/core/draft-store.js";
+import type { DraftStore } from "../../form-engine/persistence/core/draft-store.js";
 import {
   BrowserLocalDraftStore,
   type StorageLike
 } from "../../form-engine/persistence/local-storage/browser-local-draft-store.js";
-import { ServerDraftStore, type DraftServerApi } from "../../form-engine/persistence/server/server-draft-store.js";
 import { presentationForm } from "../fixtures/presentation-form.js";
 
 function form(): FormDefinition {
@@ -97,7 +96,6 @@ describe("draft lifecycle integration", () => {
     await reader.hydrateFromDraft(draft);
 
     // Restore recomputes validation without an explicit validate() call.
-    expect(reader.state().validation.lastValidatedAt).toBeTypeOf("number");
     expect(reader.errors().some((error) => error.code === "required")).toBe(true);
   });
 
@@ -167,30 +165,14 @@ describe("draft lifecycle integration", () => {
     await expect(reader.hydrateFromDraft(draft)).rejects.toThrow(/incompatible/i);
   });
 
-  it("takes a draft of another form version only when the host's policy lists it", async () => {
+  it("takes a draft of another version of the form", async () => {
     const store = new InMemoryDraftStore();
     const writer = makeRuntime(store);
     await writer.saveDraft("earlier-form");
     const draft = await store.load("earlier-form");
     (draft as { formVersion: string }).formVersion = "0.9.0";
 
-    const readerWith = (allowedFormVersions: string[]): FormRuntime => {
-      const modes = new SubmissionModeRegistry();
-      modes.register({ id: "m", validate: false, sign: false, serverValidation: false });
-      return new FormRuntime(form(), {
-        submissionModes: modes,
-        validationPipeline: new ValidationPipeline([]),
-        draftStore: store,
-        versionContext,
-        draftCompatibilityPolicy: { allowedFormVersions }
-      });
-    };
-    await expect(readerWith([versionContext.formVersion]).hydrateFromDraft(draft)).rejects.toThrow(
-      /form version 0\.9\.0/
-    );
-    await expect(readerWith(["0.9.0", versionContext.formVersion]).hydrateFromDraft(draft)).resolves.toEqual({
-      dropped: []
-    });
+    await expect(makeRuntime(store).hydrateFromDraft(draft)).resolves.toEqual({ dropped: [] });
   });
 
   describe("journeys", () => {
@@ -381,21 +363,9 @@ describe("draft lifecycle: presentations", () => {
     };
   }
 
-  /** A server that keeps drafts as the JSON it was sent. */
-  function serverApi(): DraftServerApi {
-    const drafts = new Map<string, string>();
-    return {
-      saveDraft: async (draft) => void drafts.set(draft.id, JSON.stringify(draft)),
-      loadDraft: async (id) => (drafts.has(id) ? (JSON.parse(drafts.get(id) as string) as FormDraft) : undefined),
-      listDrafts: async () => [],
-      deleteDraft: async (id) => void drafts.delete(id)
-    };
-  }
-
   const stores: Array<[string, () => DraftStore]> = [
     ["in memory", () => new InMemoryDraftStore()],
-    ["local storage (JSON)", () => new BrowserLocalDraftStore(memoryStorage())],
-    ["a server's store (JSON)", () => new ServerDraftStore(serverApi())]
+    ["local storage (JSON)", () => new BrowserLocalDraftStore(memoryStorage())]
   ];
 
   it.each(stores)("round-trips own answers and what the worked-out values wrote: %s", async (_label, makeStore) => {

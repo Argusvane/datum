@@ -1,31 +1,3 @@
-import type { ErrorPresentationConfiguration } from "./render-contracts.js";
-
-export interface ErrorPresentationPolicy {
-  showInlineErrors: boolean;
-  showSummary: boolean;
-  summaryPosition: "top" | "bottom" | "custom";
-  focusFirstError: boolean;
-}
-
-/**
- * What the page or host asked for (`config`) over what the form's definition says
- * (`definitionFocusFirstError`, `accessibility.focusFirstError`) over the default. Focus going
- * to the first error is the default; a form whose author turned it off keeps focus on the
- * summary, unless the host set it itself.
- */
-export function resolveErrorPresentationPolicy(
-  config: ErrorPresentationConfiguration,
-  definitionFocusFirstError?: boolean
-): ErrorPresentationPolicy {
-  // Summary visibility is intentionally independent from inline error visibility.
-  return {
-    showInlineErrors: config.showComponentErrors,
-    showSummary: config.showErrorSummary,
-    summaryPosition: config.errorSummaryPosition ?? "top",
-    focusFirstError: config.focusFirstError ?? definitionFocusFirstError ?? true
-  };
-}
-
 /**
  * What stops a field from taking input, kept as separate facts (the model carries each as its
  * own flag so a drawing surface can treat them differently):

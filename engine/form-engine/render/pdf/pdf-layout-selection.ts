@@ -29,10 +29,6 @@ import { pdfRegexCache } from "./template-text.js";
 /** The functions a plugin registered for formulas: name to a pure function of its arguments. */
 export type PdfFormulaFunctions = NonNullable<RuleEvaluationContext["functions"]>;
 
-/** A layout's condition over the answers by id: the evaluator in form scope, no host context, no clock. */
-export const evaluatePdfLayoutCondition: PdfConditionEvaluate = (expression, values) =>
-  evaluateExpression(expression, { values, regexCache: pdfRegexCache() });
-
 /**
  * The evaluator a layout's `when` runs under, given the day `today()` reads and the plugin
  * functions it may call. Form scope, no host context. Without `today`, a condition that reads

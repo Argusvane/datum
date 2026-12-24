@@ -2,7 +2,6 @@ export * from "./core/render-contracts.js";
 export * from "./core/render-policy.js";
 export * from "./core/render-orchestrator.js";
 export * from "./core/error-accessibility.js";
-export * from "./core/css-rules.js";
 export * from "./core/token-style-vars.js";
 export * from "./core/runtime-render-bridge.js";
 export * from "./core/component-options.js";
@@ -66,6 +65,12 @@ export {
 export * from "./web-component/submission-download.js";
 export * from "./core/interactive-renderer.js";
 export * from "./core/readonly-renderer.js";
+// The base every Datum element extends, `packages/datum`'s two among them.
+export {
+  HTMLElementBase,
+  adoptPreUpgradeProperties,
+  canDefineCustomElements
+} from "./web-component/custom-element-base.js";
 export * from "./web-component/locale-select-element.js";
 export {
   adoptRootStyles,
@@ -76,7 +81,6 @@ export {
   type RootStyleOptions
 } from "./web-component/root-styles.js";
 export * from "./web-component/form-renderer-element.js";
-export * from "./web-component/form-host-element.js";
 export * from "./pdf/pdf-document.js";
 export * from "./pdf/pdf-theme.js";
 export * from "./pdf/pdf-values.js";

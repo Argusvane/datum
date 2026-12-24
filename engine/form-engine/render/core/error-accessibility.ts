@@ -2,12 +2,6 @@ import type { FormError } from "../../core/errors/form-error.js";
 import type { ComponentTree } from "../../core/tree/component-tree.js";
 import { resolveErrorNavigationTarget, type ErrorNavigationTabSlot } from "../../core/errors/error-navigation.js";
 
-export interface ErrorAnnouncement {
-  text: string;
-  targetComponentId?: string | undefined;
-  targetInstancePath?: string | undefined;
-}
-
 export interface ErrorFocusTarget {
   componentId: string;
   /**
@@ -28,22 +22,6 @@ export interface ErrorFocusTarget {
   /** The `tabs` containers' tabs among {@link activateTabIds}, each with its container, nearest first. */
   activateTabSlots?: ErrorNavigationTabSlot[] | undefined;
   activateStepIds: string[];
-}
-
-export function buildErrorAnnouncement(error: FormError): ErrorAnnouncement {
-  const targetInstancePath = error.path
-    ? error.path.segments
-        .map((segment) => (segment.index === undefined ? segment.key : `${segment.key}[${segment.index}]`))
-        .join(".")
-    : undefined;
-
-  const text = [error.code, targetInstancePath, error.componentId].filter(Boolean).join(" | ");
-
-  return {
-    text,
-    targetComponentId: error.componentId,
-    targetInstancePath
-  };
 }
 
 export function resolveFirstErrorFocusTarget(errors: FormError[], tree: ComponentTree): ErrorFocusTarget | undefined {

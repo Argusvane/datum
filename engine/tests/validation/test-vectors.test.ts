@@ -1,72 +1,31 @@
 import { describe, expect, it } from "vitest";
 
 import type { ValidationResult } from "../../form-engine/core/schema/contracts.js";
-import {
-  runDeterministicVectors,
-  type DeterministicValidationVector
-} from "../../form-engine/validation/core/test-vectors.js";
+import { normalizeErrors, stableErrorSignature } from "../../form-engine/validation/core/test-vectors.js";
+
+type StageError = ValidationResult["errors"][number];
+
+const required: StageError = {
+  code: "validation.required",
+  componentId: "firstName",
+  stage: "field",
+  source: "client"
+};
+const form: StageError = { code: "form.invalid", stage: "form", source: "client" };
 
 describe("deterministic validation vectors", () => {
-  it("passes when signatures match independent of order", () => {
-    const vectors: DeterministicValidationVector[] = [
-      {
-        id: "v1",
-        context: { formId: "f1", values: { firstName: "" } },
-        expectedErrors: [
-          {
-            code: "validation.required",
-            componentId: "firstName",
-            stage: "field",
-            source: "client"
-          },
-          {
-            code: "form.invalid",
-            stage: "form",
-            source: "client"
-          }
-        ]
-      }
-    ];
-
-    const report = runDeterministicVectors(vectors, () => ({
-      errors: [
-        {
-          code: "form.invalid",
-          stage: "form",
-          source: "client"
-        },
-        {
-          code: "validation.required",
-          componentId: "firstName",
-          stage: "field",
-          source: "client"
-        }
-      ]
-    }));
-
-    expect(report.failed).toBe(0);
-    expect(report.passed).toBe(1);
+  it("gives the same signatures whatever order the errors come in", () => {
+    expect(normalizeErrors([required, form])).toEqual(normalizeErrors([form, required]));
   });
 
-  it("reports mismatch details", () => {
-    const vectors: DeterministicValidationVector[] = [
-      {
-        id: "v2",
-        context: { formId: "f1", values: {} },
-        expectedErrors: [
-          {
-            code: "validation.required",
-            componentId: "email",
-            stage: "field",
-            source: "client"
-          }
-        ]
-      }
-    ];
-
-    const report = runDeterministicVectors(vectors, (): ValidationResult => ({ errors: [] }));
-
-    expect(report.failed).toBe(1);
-    expect(report.mismatches[0]?.vectorId).toBe("v2");
+  it("tells errors apart by code, component, severity and parameters", () => {
+    const signature = stableErrorSignature(required);
+    expect(stableErrorSignature({ ...required, severity: "error" })).toBe(signature);
+    expect(stableErrorSignature({ ...required, componentId: "email" })).not.toBe(signature);
+    expect(stableErrorSignature({ ...required, severity: "warning" })).not.toBe(signature);
+    expect(stableErrorSignature({ ...required, parameters: { min: 1 } })).not.toBe(signature);
+    expect(stableErrorSignature({ ...required, parameters: { min: 1, max: 2 } })).toBe(
+      stableErrorSignature({ ...required, parameters: { max: 2, min: 1 } })
+    );
   });
 });

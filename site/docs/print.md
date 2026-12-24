@@ -139,12 +139,10 @@ Anything past a limit, or anything that is not plain data, is dropped.
 
 A form says which versions it offers.
 
-- A page that puts the form in the `<datum-form-host>` toolbar gets a Print button that becomes a menu when more than one is offered: Answers, Blank form, Filled-in form. A form that offers one keeps a plain button.
 - `print()` without a rendition prints the form's default.
-- `form.printRenditions` gives `{ offered, default }` for a page that builds its own control.
+- `form.printRenditions` gives `{ offered, default }`. Offer a button for one, or a choice when there are more.
 - Name a `rendition` and it prints even when the form does not offer it.
 - `print({ locale: "fr" })` prints in another language and leaves the form's own as it is.
-- The three words of the menu are the form texts `printAnswers`, `printBlank` and `printFilled` (see [The form's own words](/form-texts)).
 
 ## What each component does on paper
 

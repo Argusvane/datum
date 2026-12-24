@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 /**
- * The engine is isomorphic (`runtime/server`, `validation/server`, `data/server`, and
- * plugins declaring `environments: ["browser", "server"]`), so its public barrels must stay
+ * The engine runs in a browser and on a server (the validation and PDF programs, the submissions
+ * service, plugins declaring `environments: ["browser", "server"]`), so its public barrels must stay
  * importable with no DOM. This suite runs under vitest's default `node` environment, where
  * a bare `class X extends HTMLElement` in any re-exported module throws at import time —
  * which is exactly how the render barrel regressed once (caught only by a downstream
@@ -20,7 +20,6 @@ describe("public barrels under Node (no DOM)", () => {
     // The classes still evaluate — they just extend an inert DOM-less base.
     expect(typeof render.DatumFormRendererElement).toBe("function");
     expect(typeof render.DatumLocaleSelectElement).toBe("function");
-    expect(typeof render.DatumFormHostElement).toBe("function");
     // The print model and document builders are pure; the frame module beside them reaches the
     // DOM only inside its functions, so the element that imports it still evaluates here.
     expect(typeof render.buildPrintModel).toBe("function");
@@ -63,11 +62,10 @@ describe("public barrels under Node (no DOM)", () => {
   });
 
   it("no-ops element registration instead of throwing when there is no registry", async () => {
-    const { defineDatumFormHostElement, defineDatumLocaleSelectElement, defineDatumFormRendererElement } =
+    const { defineDatumLocaleSelectElement, defineDatumFormRendererElement } =
       await import("../../form-engine/render/index.js");
     expect(() => defineDatumLocaleSelectElement()).not.toThrow();
     expect(() => defineDatumFormRendererElement()).not.toThrow();
-    expect(() => defineDatumFormHostElement()).not.toThrow();
 
     const { defineDatumBuilderElement } = await import("../../form-engine/builder/index.js");
     expect(() => defineDatumBuilderElement()).not.toThrow();

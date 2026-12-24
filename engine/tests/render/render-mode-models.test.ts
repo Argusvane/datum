@@ -8,7 +8,6 @@ import type { FormState } from "../../form-engine/core/state/form-state.js";
 function state(): FormState {
   return {
     values: { country: "CA", notes: "hello" },
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

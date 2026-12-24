@@ -65,7 +65,6 @@ function layout(...images: Array<{ id: string; src: string }>): PdfConfiguration
 function runtimeOf(pdf: () => PdfConfiguration | undefined): RenderableRuntime {
   const state: FormState = {
     values: { firstName: "Ada" },
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

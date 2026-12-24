@@ -24,7 +24,6 @@ import {
   createDatumBinding,
   createDatumFeatures,
   datumFieldStateBuilders,
-  datumFrameOptions,
   tabsNarrowBelowOf,
   type DatumBindingOptions,
   type DatumFeatureOptions
@@ -33,6 +32,7 @@ import { html, render } from "../../form-engine/render/live/lit.js";
 import type { LiveMountOptions } from "../../form-engine/render/live/mount.js";
 import { definitionOf, mounted, settled, unmountAll, wrapper, type Mounted } from "../live-datum-parts-kit.js";
 import { hideConstructedSheets } from "../setup/constructed-sheets.js";
+import { frameOptions } from "../../form-engine/render/live/datum/frames.js";
 
 afterEach(unmountAll);
 
@@ -239,14 +239,14 @@ describe("frame presets", () => {
 
   it("offers the built-ins then its own to a picker, a preset under a built-in id relabelling it", () => {
     const binding = createDatumBinding({ frame: { ...card, paper: { label: "Sheet" }, "bad id": { label: "X" } } });
-    expect(datumFrameOptions(binding)).toEqual([
+    expect(frameOptions(binding.frames)).toEqual([
       { id: "seamless", label: "Seamless (no frame)" },
       { id: "outlined", label: "Outlined" },
       { id: "paper", label: "Sheet" },
       { id: "card", label: "Card" }
     ]);
-    expect(datumFrameOptions(binding, "fr").at(-1)).toEqual({ id: "card", label: "Carte" });
-    expect(datumFrameOptions(createDatumBinding()).map((option) => option.id)).toEqual([
+    expect(frameOptions(binding.frames, "fr").at(-1)).toEqual({ id: "card", label: "Carte" });
+    expect(frameOptions(createDatumBinding().frames).map((option) => option.id)).toEqual([
       "seamless",
       "outlined",
       "paper"

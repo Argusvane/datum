@@ -8,7 +8,7 @@ import type { FieldKind } from "../../registry/kinds.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
 import { answerView, cellStateOf, isNestedCollection, kindOf, rowsView, writabilityOfState } from "../answers/index.js";
 import { pageOf } from "../result-caps.js";
-import { AGENT_TOOLSET_VERSION, ToolRefusal, type AgentTool, type ToolData } from "../tool-types.js";
+import { AGENT_TOOLSET_VERSION, ToolRefusal, type AgentTool, type ToolData, within } from "../tool-types.js";
 import {
   CHECK_BUDGET_MS,
   PATHS_CAP,
@@ -48,7 +48,7 @@ import { featureOff, placeOf, refProblem, resolveRef, unknownField, type Resolve
 import type { FormAgentHost } from "./host.js";
 import { storedValues } from "./journal.js";
 import { wordErrors } from "./messages.js";
-import { refuse, badInput, tooLarge, busySubmission, timedOut, checkSignal, within } from "./refusals.js";
+import { refuse, badInput, tooLarge, busySubmission, timedOut, checkSignal } from "./refusals.js";
 
 /**
  * The one guidance line of the sealed `describe_form`, by who sealed the form.

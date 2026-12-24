@@ -30,7 +30,6 @@ function filesRuntime(values: Record<string, unknown>, pdf?: PdfConfiguration): 
   };
   const state: FormState = {
     values,
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

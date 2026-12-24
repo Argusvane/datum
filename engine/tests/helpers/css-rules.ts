@@ -1,16 +1,10 @@
 /**
- * A small css rule parser shared by everything in the engine that reads a stylesheet's
- * selectors, such as the tests that read the Datum binding's sheet.
+ * A small css rule parser for the tests that read a stylesheet's selectors. It understands
+ * comments, strings, parentheses, braces and at-rule statements, so a comma inside `:is(a, b)`
+ * splits no selector and a dot inside a `url("…")` reads as no class.
  *
- * Each of those used to carry a regex of its own, and the regexes disagreed on the cases a
- * real stylesheet has: a comma inside `:is(a, b)` split a selector in two, `@charset "…";`
- * before the first rule swallowed the `:root` block, a dot inside a `url("…")` read as a class,
- * an at-rule nested in an at-rule was skipped. One tokenizer here understands comments,
- * strings, parentheses, braces and at-rule statements, and every consumer reads its output.
- *
- * It is deliberately not a css object model: a style rule keeps its body as the raw text
- * between its braces (so a consumer that rewrites the sheet emits exactly what it read), with
- * the declarations parsed beside it for the consumers that look at properties.
+ * It is not a css object model: a style rule keeps its body as the raw text between its braces,
+ * with the declarations parsed beside it.
  */
 
 export interface CssDeclaration {

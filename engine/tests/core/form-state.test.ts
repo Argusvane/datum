@@ -4,17 +4,15 @@ import { FormStateStore } from "../../form-engine/core/state/form-state.js";
 import { parseComponentPath } from "../../form-engine/core/tree/component-path.js";
 
 describe("form state store", () => {
-  it("tracks values, touched, and dirty", () => {
+  it("tracks values and dirty", () => {
     const store = new FormStateStore("en-CA");
     const path = parseComponentPath("firstName");
 
     store.setValue(path, "Ada");
-    store.markTouched(path);
 
     const state = store.snapshot();
     expect(state.values.firstName).toBe("Ada");
     expect(state.dirty.has("firstName")).toBe(true);
-    expect(state.touched.has("firstName")).toBe(true);
   });
 
   it("changes locale without resetting values", () => {

@@ -274,6 +274,6 @@ On a server the PDF program draws the same document, and the submissions service
 Only the names in [JavaScript exports](/exports) are meant to be imported, and even they are pre-release.
 
 - `FormRuntime` has many more methods than this page shows. Those that are not on this page are not described anywhere on the site and may change.
-- The engine package, `@argusvane/datum-engine`, is private and ships TypeScript source. Names that the files do not re-export, such as `mountLive` and the telemetry helpers, cannot be imported from the files you host.
+- The engine package, `@argusvane/datum-engine`, is private and ships TypeScript source. Names that the files do not re-export, such as `mountLive`, cannot be imported from the files you host.
 - `@argusvane/datum-submissions` and `@argusvane/datum-pdf-kernel` are private too. Their entry points and the service's options may change before a release.
 - `datum-engine.js` and `datum-form.js` each carry their own copy of the runtime. A runtime made by one is not an `instanceof` the other's `FormRuntime`. `renderPdf` takes a runtime from either, and the two share the page's plugin and theme registries.

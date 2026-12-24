@@ -5,8 +5,8 @@ import { capabilityAnswers } from "../../form-engine/render/live/contract.js";
 import { createButtonsFeature } from "../../form-engine/render/live/buttons.js";
 import { datumButton, createDatumButtonGroup } from "../../form-engine/render/live/datum/buttons.js";
 import { datumHtml, datumImage } from "../../form-engine/render/live/datum/content.js";
-import { createDatumFileAdapter, datumFile } from "../../form-engine/render/live/datum/file.js";
-import { datumSignature, participantsOf } from "../../form-engine/render/live/datum/signature.js";
+import { createDatumFileAdapter } from "../../form-engine/render/live/datum/file.js";
+import { createDatumSignatureAdapter, participantsOf } from "../../form-engine/render/live/datum/signature.js";
 import { createFilesFeature } from "../../form-engine/render/live/files.js";
 import { createTooltipsFeature } from "../../form-engine/render/live/tooltips.js";
 import { definitionOf, mounted, runtimeOf, settled, unmountAll, wrapper } from "../live-datum-parts-kit.js";
@@ -339,7 +339,7 @@ describe("Datum file field", () => {
   });
 
   it("answers its capabilities", () => {
-    expect(capabilityAnswers(datumFile, "file")).toEqual({
+    expect(capabilityAnswers(createDatumFileAdapter(), "file")).toEqual({
       notice: "drawn",
       workedOut: "drawn",
       pending: "degraded",
@@ -419,7 +419,7 @@ describe("Datum signature component", () => {
   });
 
   it("answers its capabilities", () => {
-    expect(capabilityAnswers(datumSignature, "signature")).toEqual({
+    expect(capabilityAnswers(createDatumSignatureAdapter(), "signature")).toEqual({
       notice: "drawn",
       workedOut: "drawn",
       pending: "degraded",

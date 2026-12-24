@@ -111,6 +111,30 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `datum-builder.js` about 3.6 KB. Import it from `@argusvane/datum/webauthn` (`datum-webauthn.js`) instead, where it is
   unchanged and synchronous: `import { verifyRegistration } from "@argusvane/datum/webauthn";`. The types `RegistrationVerdict` and
   `VerifyRegistrationOptions` come from there too (`RegistrationVerdict` is still exported by `datum-form.js`).
+- Engine: `<datum-form-host>` is gone, with its form texts (`validateLabel`, `printLabel`, `printAnswers`, `printBlank`,
+  `printFilled`, `pdfLabel`, `downloadPdfLabel`, `pdfLayoutLabel` and `pdfLayoutAutomatic`) and the `validate`,
+  `print` and `pdf` icon names. No published file ever defined the element. A page that wants a Print, Validate or PDF
+  button draws its own beside `<datum-form>` and calls `print()`, `validate()` or `downloadPdf()`. The form text
+  `localeLabel`, which nothing on a form showed, is gone too.
+- Engine: `FormRuntime` no longer takes `pluginRegistry`, `submissionHandlerRegistry`, `serverValidationRunner`,
+  `serverServicesProvider`, `semanticStateResolver` or `draftCompatibilityPolicy`. Pass plugins, with the submission
+  handlers they contribute, as `pluginPlatform`; run server hooks in `@argusvane/datum-submissions`, which keeps its own
+  `serverValidationRunner`. A submission mode's `serverValidation` now only requires the server's versions in the
+  submission's version context; it runs no check. The `PLUGIN_INITIALIZE_FAILED` event, which only the removed
+  plugin path raised, is gone too, as are the `beforeInitialize` and `afterInitialize` hooks of a plugin platform.
+- The draft format no longer has `state.touched`, a list that was always empty. A draft that still holds one restores
+  as before, without it. `FormRuntime`'s state loses `touched` and `validation.lastValidatedAt` with it.
+- Three settings nothing acted on: a slot's `allowNested`, a property editor field's `disabledWhen`, and a data-source
+  provider's `privileges`.
+- Engine: the renderer's `errorPresentation` option, which no element could set. The definition's
+  `accessibility.focusFirstError` says whether the first error takes focus, and `error-summary` on `<datum-form>` where
+  the summary goes.
+- Engine: `FormRuntime.containerErrorCounts()` and `formulaErrorPolicy()`, `PluginRegistry.initializeAll()`, and the
+  accessibility options `announceErrors`, `focusFirstError` and `keyboardMode`, which nothing read. The PDF document
+  model's table cells lose `colSpan`, which no layout wrote.
+- Engine: about 40 exports that only tests used, such as `foldPdfTableChildren`, `parseValidationMessageCatalog`,
+  `FIELD_CAPABILITIES`, `buildPdfSignRequest` and `parseCssRules`, and `createFetchTimestamper`: a `PdfTimestamper` is
+  one POST of `application/timestamp-query`, which a host writes itself.
 
 ### Fixed
 

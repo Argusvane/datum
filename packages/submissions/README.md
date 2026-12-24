@@ -249,8 +249,6 @@ const service = createSubmissionService({
   a sandbox that refuses the request before parsing it (`request_refused`: past its depth or
   length limit) is `bad_document` (400) too; a verdict too large for the sandbox's cap is
   `outcome_too_large`, a 503 like every run that gives no verdict.
-- A browser that runs the same runner in-process (`FormRuntime`'s `serverValidationRunner`)
-  and also checks the journey's end with this server runs its hooks twice.
 
 ## Data-source choices: the option snapshot
 
@@ -286,7 +284,7 @@ const service = createSubmissionService({
 ### Options the page draws: `choiceOptions`
 
 A page that fills a choice's options from a source it names at a property path of its own (a
-data source capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`)
+data source capability's `sourcePropertyPath`, a renderer's own `sourcePathByComponentId`)
 leaves the definition with no options and no `data.sourceId` for that choice, so the kernel has
 no list for it and takes any answer of its shape. Pass the same options per call, by component
 id, and the answer is held to them:

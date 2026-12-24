@@ -135,7 +135,7 @@ An item with a missing or non-text `value` or `label` makes the whole answer mal
 |---|---|
 | A list of items | A fixed list. The form copies it on every load. |
 | A function | A list the page works out: from the other answers, from a request to your API. It returns the list now or a promise of it, either as a bare list or as `{ items: [...] }`. |
-| A provider object, `{ id, load(request, context) }` | The same as a function, with the declaration of where it may run. `environments` (`["client"]` or `["server"]`) limits it to one side, and `privileges` (`{ network, storage }`) is advisory text for the person who reads the declaration. The form runs in the browser, so a provider limited to `["server"]` is refused there. `load` answers `{ items: [...] }`. |
+| A provider object, `{ id, load(request, context) }` | The same as a function, with the declaration of where it may run. `environments` (`["client"]` or `["server"]`) limits it to one side. The form runs in the browser, so a provider limited to `["server"]` is refused there. `load` answers `{ items: [...] }`. |
 
 A function and a provider's `load` receive the same two arguments, `request` and `context`. The table lists the fields of each:
 
@@ -235,7 +235,7 @@ A PDF the server makes prints the label of such an answer ("Canada", not `ca`), 
 
 ### Options the host draws
 
-A page may fill a choice's list from a source it names somewhere other than `data.sourceId`: a data source capability's `sourcePropertyPath`, or the React renderer's `sourcePathByComponentId`. The definition then carries no options and no `data.sourceId` for that choice, so the server cannot know its list.
+A page may fill a choice's list from a source it names somewhere other than `data.sourceId`: a data source capability's `sourcePropertyPath`, or a renderer's own `sourcePathByComponentId`. The definition then carries no options and no `data.sourceId` for that choice, so the server cannot know its list.
 
 - The host passes the options it drew as `choiceOptions` in the run context: an object from component id to a list of `{ value, label }` items. The answer to each component named there is held to exactly those values, and refused as `option.notAllowed` otherwise. An entry that is not a list allows nothing.
 - In the page, a form with a sandbox wired passes the options itself: at submit it loads each such source once more, with no query, and hands the lists to the sandbox by component. A source that fails gives an empty list, so a picked answer is refused.

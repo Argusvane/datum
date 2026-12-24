@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 
-import { parseCssRules, styleRules } from "../../form-engine/render/core/css-rules.js";
+import { parseCssRules, styleRules } from "../helpers/css-rules.js";
 import { DATUM_DARK_CSS, DATUM_DARK_TOKENS, DATUM_TOKENS } from "../../form-engine/render/live/datum/default-tokens.js";
 import { DATUM_STYLES } from "../../form-engine/render/live/datum/css.js";
-import { FORM_TOKENS, formTokenSpec } from "../../form-engine/render/live/datum/tokens.js";
+import { FORM_TOKENS } from "../../form-engine/render/live/datum/tokens.js";
+import { formTokenSpec } from "../helpers/form-tokens.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";

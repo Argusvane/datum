@@ -20,7 +20,6 @@ import { ENV, PLAIN_GEOMETRY, document, fonts } from "./helpers.js";
 const state = (values: Record<string, unknown>) =>
   ({
     values,
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

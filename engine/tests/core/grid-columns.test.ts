@@ -5,7 +5,6 @@ import {
   GRID_TRACK_COUNT,
   emptyGridChildren,
   foldGridChildrenIntoColumns,
-  formatGridColumnWidths,
   gridColumnSlotId,
   gridColumnSlotIds,
   parseGridColumnWidths,
@@ -79,7 +78,6 @@ describe("grid column widths", () => {
     expect(parseGridColumnWidths("6 / 4 / 2")).toEqual([6, 4, 2]);
     expect(parseGridColumnWidths(" 8, 4 ")).toEqual([8, 4]);
     expect(parseGridColumnWidths([6.9, 5.1])).toEqual([6, 5]);
-    expect(formatGridColumnWidths([6, 4, 2])).toBe("6,4,2");
   });
 
   it("treats anything that is not a list of spans as no widths at all", () => {

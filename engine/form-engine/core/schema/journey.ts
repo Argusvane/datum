@@ -680,16 +680,6 @@ export function journeyReviewSettings(page: JourneyPage | undefined): ResolvedJo
   };
 }
 
-/** Whether a page entry is an object — a node the presentation owns, or a reference — rather than a form component's id. */
-export function isPresentationEntry(entry: JourneyPageEntry): entry is PresentationNode | PresentationReference {
-  return typeof entry !== "string";
-}
-
-/** Whether a node of a presentation is a reference to a form component, not a node the presentation owns. */
-export function isPresentationReference(node: PresentationNode | PresentationReference): node is PresentationReference {
-  return node.type === PRESENTATION_REFERENCE_TYPE;
-}
-
 /**
  * The form component ids a page lists by name, in its order: its string entries alone. The
  * nodes a presentation owns are left out, and so are the form components they
@@ -705,9 +695,4 @@ export function journeyPageFormIds(page: { components?: readonly JourneyPageEntr
     }
   }
   return ids;
-}
-
-/** Whether a journey's pages hold any object entry: a node the presentation owns, or a reference. */
-export function journeyHasOwnNodes(journey: Journey): boolean {
-  return journey.pages.some((page) => (page.components ?? []).some((entry) => typeof entry !== "string"));
 }

@@ -7,8 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /*
  * The agent chunk's loader (resilient to absent code): one import per page,
  * a failed import rejected as a ChunkLoadError naming the agent tools with the import error as
- * its cause, forgotten so the next call asks again, and `loadedAgent()` answering the module once
- * it is there and `undefined` before. The REAL loader runs; what fails is the module it imports
+ * its cause, and forgotten so the next call asks again. The REAL loader runs; what fails is the module it imports
  * (the mock below makes its factory throw, which is how a missing file looks to `import()`).
  */
 const chunk = vi.hoisted(() => ({ fail: 0, asked: 0, builderFail: 0, builderAsked: 0 }));
@@ -29,7 +28,7 @@ vi.mock("../src/builder/agent.ts", async (importActual) => {
   return importActual();
 });
 
-import { loadAgent, loadBuilderAgent, loadedAgent, loadedBuilderAgent } from "../src/agent-loader.js";
+import { loadAgent, loadBuilderAgent } from "../src/agent-loader.js";
 import { ChunkLoadError } from "../src/chunk-load-error.js";
 
 const unhandled: unknown[] = [];
@@ -62,7 +61,6 @@ function causeChain(error: unknown): string {
 describe("loadAgent", () => {
   it("rejects a missing chunk as a ChunkLoadError naming the agent tools, forgets it, and answers the module the next time", async () => {
     chunk.fail = 1;
-    expect(loadedAgent()).toBeUndefined();
     const first = loadAgent();
     const error = await first.then(
       () => undefined,
@@ -73,7 +71,6 @@ describe("loadAgent", () => {
       "The agent tools (datum-form-agent-*.js / datum-builder-agent-*.js) could not be loaded"
     );
     expect(causeChain((error as ChunkLoadError).cause)).toContain("agent chunk gone");
-    expect(loadedAgent()).toBeUndefined();
     expect(chunk.asked).toBe(1);
 
     const second = loadAgent();
@@ -96,7 +93,6 @@ describe("loadAgent", () => {
     expect(module.FORM_AGENT_TOOL_NAMES).toEqual(expect.arrayContaining(["drafts", "download_pdf"]));
     expect(typeof module.createAgentRegistrar).toBe("function");
     expect(chunk.asked).toBe(2);
-    expect(loadedAgent()).toBe(module);
     // A cold import of the whole form agent chunk: about 4 s on an idle machine, past vitest's
     // default 5 s once other workers share the CPU.
   }, 30_000);
@@ -105,7 +101,7 @@ describe("loadAgent", () => {
     const asked = chunk.asked;
     const again = loadAgent();
     expect(again).toBe(loadAgent());
-    expect(await again).toBe(loadedAgent());
+    expect(typeof (await again).attachFormAgent).toBe("function");
     expect(chunk.asked).toBe(asked);
   });
 });
@@ -113,7 +109,6 @@ describe("loadAgent", () => {
 describe("loadBuilderAgent", () => {
   it("loads the builder's own chunk: the same ChunkLoadError, forget and memo, no stub catalogue and no renderer catalogue in its module", async () => {
     chunk.builderFail = 1;
-    expect(loadedBuilderAgent()).toBeUndefined();
     const error = await loadBuilderAgent().then(
       () => undefined,
       (reason: unknown) => reason
@@ -123,7 +118,6 @@ describe("loadBuilderAgent", () => {
       "The agent tools (datum-form-agent-*.js / datum-builder-agent-*.js) could not be loaded"
     );
     expect(causeChain((error as ChunkLoadError).cause)).toContain("builder agent chunk gone");
-    expect(loadedBuilderAgent()).toBeUndefined();
     expect(chunk.builderAsked).toBe(1);
 
     const module = await loadBuilderAgent();
@@ -133,7 +127,6 @@ describe("loadBuilderAgent", () => {
     expect("attachFormAgent" in module).toBe(false);
     expect("createFormAgentTools" in module).toBe(false);
     expect(chunk.builderAsked).toBe(2);
-    expect(loadedBuilderAgent()).toBe(module);
     expect(loadBuilderAgent()).toBe(loadBuilderAgent());
     // A cold import of the builder agent chunk, as above.
   }, 30_000);
@@ -191,11 +184,9 @@ describe("loadAgent in the builder bundle", () => {
       expect((error as Error).message).toBe(loader.BUILDER_BUNDLE_FORM_AGENT_MESSAGE);
     }
     expect(chunk.asked).toBe(asked);
-    expect(loader.loadedAgent()).toBeUndefined();
 
     const builder = await loader.loadBuilderAgent();
     expect(typeof builder.attachBuilderAgent).toBe("function");
-    expect(loader.loadedBuilderAgent()).toBe(builder);
     expect(chunk.builderAsked).toBeGreaterThanOrEqual(builderAsked);
     expect(chunk.asked).toBe(asked);
   });

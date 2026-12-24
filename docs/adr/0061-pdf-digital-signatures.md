@@ -136,7 +136,7 @@ The guide, with the profile, the certification rules, the report and the classif
 
 13. **The engine seam and the event.** `PdfRenderProvider` has the four signing operations.
     `PdfSigner` (certificates plus `sign(toBeSigned, algorithm)`) and `PdfTimestamper` are the
-    host's two functions, `createWebCryptoPdfSigner` and `createFetchTimestamper` ready-made.
+    host's two functions, with `createWebCryptoPdfSigner` a ready-made signer.
     `renderFormPdf(runtime, deps, { signature: { signer, settings?, timestamper? } })` does the two
     (or three) calls and publishes `PDF_SIGNED` on the runtime's event bus, carrying what was
     signed and how and never the bytes, the attributes or the value. A provider that lacks the

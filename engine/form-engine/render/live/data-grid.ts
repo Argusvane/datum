@@ -115,7 +115,7 @@ function drawGrid(node: PresentationGrid, draw: DrawContext): TemplateResult {
   // cells' labels are hidden, which each cell's field reads as it is drawn. Its `when` sees the
   // state with every cell still empty.
   const a11y = node.model.accessibility;
-  const errors = draw.output.meta.presentation.showInlineErrors ? [...node.errorMessages] : [];
+  const errors = [...node.errorMessages];
   const errorId = errors.length > 0 ? (a11y.errorId ?? `${a11y.fieldId}__error`) : undefined;
   const hintId = node.hint !== undefined ? `${a11y.fieldId}__description` : undefined;
   const columns: GridColumn[] = node.columns.map((column) => {

@@ -2,21 +2,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  affixCapability,
-  autocompleteCapability,
-  cssClassCapability,
   disabledCapability,
-  inputModeCapability,
-  hideLabelCapability,
-  lengthCapability,
-  patternCapability,
-  pdfAttachmentsCapability,
   pdfOptionsCapability,
-  placeholderCapability,
-  rowsCapability,
   standardFieldCapabilities,
-  tooltipCapability,
-  FIELD_CAPABILITIES
+  tooltipCapability
 } from "../../form-engine/registry/capabilities/field-capabilities.js";
 import { buildInspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
@@ -75,7 +64,6 @@ describe("field capabilities", () => {
     expect(validation?.fields.find((f) => f.propertyPath === "messages")?.control).toBe("messages");
     // A type with no value to check opts out.
     expect(fieldPaths(text, standardFieldCapabilities({ messages: false }))).not.toContain("messages");
-    expect(FIELD_CAPABILITIES.get("messages")?.id).toBe("messages");
   });
 
   it("offers each type the PDF renditions of its kind, under a PDF section", () => {
@@ -115,7 +103,6 @@ describe("field capabilities", () => {
     const pdf = model.sections.find((section) => section.id === "pdf");
     expect(pdf?.fields.map((field) => field.propertyPath)).toEqual(["pdf.rendition", "pdf.exclude", "pdf.attach"]);
     expect(pdf?.fields.find((field) => field.propertyPath === "pdf.attach")?.control).toBe("checkbox");
-    expect(FIELD_CAPABILITIES.get("pdf-attach")).toBe(pdfAttachmentsCapability);
   });
 
   it("offers rows only to a control that has them", () => {
@@ -170,7 +157,6 @@ describe("field capabilities", () => {
     const content = model.sections.find((section) => section.id === "content");
     expect(content?.fields.map((f) => f.propertyPath)).toContain("prefix");
     expect(content?.fields.map((f) => f.propertyPath)).toContain("suffix");
-    expect(FIELD_CAPABILITIES.get("affix")).toBe(affixCapability);
   });
 
   it("offers the browser hints only where a type asks, under Behavior after disabled", () => {
@@ -208,8 +194,6 @@ describe("field capabilities", () => {
     const dated = fieldPaths(text, standardFieldCapabilities({ autocomplete: true }));
     expect(dated).toContain("autocomplete");
     expect(dated).not.toContain("inputmode");
-    expect(FIELD_CAPABILITIES.get("autocomplete")).toBe(autocompleteCapability);
-    expect(FIELD_CAPABILITIES.get("inputMode")).toBe(inputModeCapability);
   });
 
   it("leaves out what a type has no room for", () => {
@@ -244,16 +228,6 @@ describe("field capabilities", () => {
     expect(applied.configuration).toEqual({ label: "Name", tooltip: "Your legal name" });
     // Nothing to merge leaves the node alone rather than clearing its configuration.
     expect(disabledCapability.apply(text, undefined).configuration).toEqual({ label: "Name" });
-  });
-
-  it("exposes each capability by id", () => {
-    expect(FIELD_CAPABILITIES.get("placeholder")).toBe(placeholderCapability);
-    expect(FIELD_CAPABILITIES.get("hideLabel")).toBe(hideLabelCapability);
-    expect(FIELD_CAPABILITIES.get("pattern")).toBe(patternCapability);
-    expect(FIELD_CAPABILITIES.get("length")).toBe(lengthCapability);
-    expect(FIELD_CAPABILITIES.get("cssClass")).toBe(cssClassCapability);
-    expect(FIELD_CAPABILITIES.get("rows")).toBe(rowsCapability);
-    expect(FIELD_CAPABILITIES.get("pdf")).toBe(pdfOptionsCapability);
   });
 });
 

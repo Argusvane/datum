@@ -66,7 +66,10 @@ import {
   type PdfTemplateResolver,
   type PrintTheme,
   type TranslationCatalog,
-  rootStyleMarkup
+  rootStyleMarkup,
+  HTMLElementBase,
+  adoptPreUpgradeProperties,
+  canDefineCustomElements
 } from "@argusvane/datum-engine";
 import { isDataSourceSet, type DatumFormDataSources } from "./form-element.js";
 import {
@@ -77,7 +80,6 @@ import {
 } from "./plugins.js";
 import { createFormRuntime } from "./runtime-factory.js";
 import { mergeComponentDefinitions, standardComponentTypes } from "./standard-components.js";
-import { adoptPreUpgradeProperties } from "./pre-upgrade.js";
 // The agent tools: a lazy chunk the opt-in `agent` token asks for; the entry holds only the loader and types.
 import { loadBuilderAgent as loadAgent } from "./agent-loader.js";
 import { AgentSlot } from "./agent-slot.js";
@@ -85,12 +87,10 @@ import type { BuilderAgentAttachment } from "./agent.js";
 import type { AgentTool, AgentToolResult, DesignerState } from "@argusvane/datum-engine/agent";
 import {
   DEFAULT_FORM_IDENTITY,
-  ElementBase,
   MAX_DEFINITION_BYTES,
   absoluteModuleAttribute,
   attributeOriginProblem,
   AttributeOriginGate,
-  canDefineCustomElements,
   emit,
   fetchJson,
   chromePartProblem,
@@ -275,7 +275,7 @@ const BUILDER_WRAPPER_STYLES = `
  * the inner builder's `strip` — is drawn in the builder's own look, from its tokens, which any
  * class of the page's still overrides.
  */
-export class DatumFormBuilderElement extends ElementBase {
+export class DatumFormBuilderElement extends HTMLElementBase {
   static get observedAttributes(): string[] {
     return [
       "definition",

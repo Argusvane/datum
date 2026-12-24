@@ -6,13 +6,13 @@ import {
   capabilityOf,
   extendBinding,
   fieldCapabilitiesOf,
-  lookupBaseOf,
   resolveAdapter,
   type FieldAdapter,
   type GroupAdapter,
   type LiveBinding,
   type TabsAdapter
 } from "../../form-engine/render/live/contract.js";
+import { baseTypeOf, containerBaseOf } from "../../form-engine/registry/kinds.js";
 
 /**
  * The binding contract's pure half (render/live/contract.ts): the adapter lookup
@@ -75,17 +75,14 @@ describe("the adapter lookup chain", () => {
 
   it("finds a container type mapped to a container base under that base", () => {
     const kinds = { "gcds-tabs": "tabs", "gcds-date": "date" };
-    expect(lookupBaseOf("tabs", "gcds-tabs", kinds)).toBe("tabs");
-    expect(lookupBaseOf("field", "gcds-tabs", kinds)).toBe("gcds-tabs");
-    expect(lookupBaseOf("field", "gcds-date", kinds)).toBe("date");
+    const base = containerBaseOf("gcds-tabs", kinds);
+    expect(base).toBe("tabs");
+    expect(baseTypeOf("gcds-tabs", kinds)).toBe("gcds-tabs");
+    expect(baseTypeOf("gcds-date", kinds)).toBe("date");
     const gcds: LiveBinding = { id: "gcds", label: "GCDS", components: { "gcds-tabs": tabs("gcds-tabs") } };
-    expect(nameOf(resolveAdapter(gcds, DATUM, "tabs", "gcds-tabs", lookupBaseOf("tabs", "gcds-tabs", kinds)))).toBe(
-      "binding:gcds-tabs:gcds-tabs"
-    );
+    expect(nameOf(resolveAdapter(gcds, DATUM, "tabs", "gcds-tabs", base))).toBe("binding:gcds-tabs:gcds-tabs");
     // Under another binding the tier-2 type draws its base, Datum's tabs.
-    expect(nameOf(resolveAdapter(DS, DATUM, "tabs", "gcds-tabs", lookupBaseOf("tabs", "gcds-tabs", kinds)))).toBe(
-      "datum-base:tabs:datum-tabs"
-    );
+    expect(nameOf(resolveAdapter(DS, DATUM, "tabs", "gcds-tabs", base))).toBe("datum-base:tabs:datum-tabs");
   });
 
   it("picks the first adapter whose `when` holds, else the one without `when`, else the next step", () => {

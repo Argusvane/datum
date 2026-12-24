@@ -62,7 +62,7 @@ function draftOf(values: Record<string, unknown>): FormDraft {
     runtime: { schemaVersion: "1", rendererVersion: "1" },
     locale: "en",
     values,
-    state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+    state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
     updatedAt: 1
   } as unknown as FormDraft;
 }

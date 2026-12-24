@@ -35,7 +35,7 @@ import type { ComponentDefinition } from "../../form-engine/core/schema/contract
 import type { Journey, JourneyConfiguration } from "../../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import {
-  FIELD_CAPABILITIES,
+  cssClassCapability,
   standardFieldCapabilities
 } from "../../form-engine/registry/capabilities/field-capabilities.js";
 import type { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
@@ -95,7 +95,7 @@ function formDefinitions(): ComponentDefinition[] {
       type: "html",
       version: "1.0.0",
       createDefault: () => ({ id: "html", type: "html", configuration: { tag: "p", content: "Text" } }),
-      capabilities: [FIELD_CAPABILITIES.get("cssClass")!]
+      capabilities: [cssClassCapability]
     },
     {
       type: "button",

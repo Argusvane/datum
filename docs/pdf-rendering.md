@@ -125,19 +125,19 @@ the first offending component. A `PdfKernelError` raised inside a rendition pass
 
 Set it on the request (`unknownComponents` beside `form` and `values`), on the call
 (`renderPdf({ unknownComponents: "fail" })`, `RenderFormPdfOptions`), or on the element
-(`<datum-form pdf-unknown-components="fail">`, `pdfUnknownComponents` on the host and renderer
-elements) for the toolbar's PDF button. To make a type known inside the sandboxed program,
-register a module after evaluating it — `__datum_pdf_register({ pdfRenditions: [{ componentType,
-id, render }] })`, the `modules` option of `createQuickJsPdfProvider` — and the first rendition
-contributed becomes the type's default (on a built-in or defined type a contribution is one more
-choice, never the default). In the engine the runtime says where renditions come from
-(`RenderableRuntime.pdfRenditionSources()`: its component registry and the plugin platform's
-`pdfRenditions`), so a definition-declared rendition prints on every host path with nothing
-wired, and `renderFormPdf` builds its resolver from them unless `PdfServiceDependencies.renditions`
-is given. A type the definition's `kinds` map names is read as its base engine type on every path
-alike: `renderFormPdf` passes the runtime's definition's map (`pdf.kinds`) as the program's
-`document` op passes its request's `kinds`, so a `gcds-checkbox` prints as the checkbox it is and is
-never an unknown component.
+(`<datum-form pdf-unknown-components="fail">`, `pdfUnknownComponents` on `<datum-form>` and
+`<datum-form-renderer>`) for `renderPdf()` and `downloadPdf()` calls that name no policy. To make a
+type known inside the sandboxed program, register a module after evaluating it —
+`__datum_pdf_register({ pdfRenditions: [{ componentType, id, render }] })`, the `modules` option of
+`createQuickJsPdfProvider` — and the first rendition contributed becomes the type's default (on a
+built-in or defined type a contribution is one more choice, never the default). In the engine the
+runtime says where renditions come from (`RenderableRuntime.pdfRenditionSources()`: its component
+registry and the plugin platform's `pdfRenditions`), so a definition-declared rendition prints on
+every host path with nothing wired, and `renderFormPdf` builds its resolver from them unless
+`PdfServiceDependencies.renditions` is given. A type the definition's `kinds` map names is read as
+its base engine type on every path alike: `renderFormPdf` passes the runtime's definition's map
+(`pdf.kinds`) as the program's `document` op passes its request's `kinds`, so a `gcds-checkbox`
+prints as the checkbox it is and is never an unknown component.
 
 ## Themes
 
@@ -156,7 +156,7 @@ Which theme a document renders under, from the most specific:
 1. the render call — `renderFormPdf(runtime, deps, { themeId })`, `renderPdf({ themeId })`
 2. the layout — `PdfGeneratedLayout.theme`, the PDF side's **PDF theme** property on the document
    (a select of the host's registered themes, or a free id when the host lists none)
-3. the host's default — `deps.theme`, `<datum-form-host>.pdfTheme`, `<datum-form pdf-theme>`
+3. the host's default — `deps.theme`, `<datum-form-renderer>.pdfTheme`, `<datum-form pdf-theme>`
 4. the PDF theme the form's binding suggests — `LiveBinding.pdfTheme`, an id the host's registry
    holds or a theme object. A suggestion, never a derivation: nothing about the binding's look is
    turned into paper. The GC Design System binding suggests `gcds`; the Datum binding suggests
@@ -166,7 +166,7 @@ Which theme a document renders under, from the most specific:
 5. the engine default, `datum-pdf`
 
 A theme of another target is refused at every rung (`theme.notPdf`), and nothing is derived from a
-form look. An id is looked up through `deps.themes` (`<datum-form-host>.pdfThemes`): the host's
+form look. An id is looked up through `deps.themes` (`<datum-form-renderer>.pdfThemes`): the host's
 registry, or a `(id) => theme` function; `datum-pdf` and `datum-plain` answer without one. An id
 nothing supplies is a `theme.notFound` warning and the next rung answers — a layout authored
 against one host's registry still prints on another. The result's `themeId` says which theme
@@ -306,19 +306,18 @@ layouts (`pdf: {}` and `pdf: { layouts: [] }` read back without it).
 
 ### Several layouts per form
 
-One form usually needs more than one PDF — a client-facing copy, a back-office record, a paper
-form filled in — so `layouts` is a list and every layout is named. The renderer's PDF button
-offers a picker when there are several; `defaultLayoutId` is what a plain "Download PDF"
-produces when no layout's condition holds (see the next section). The list itself is edited
-through the catalog functions in `builder/pdf-designer/layout-catalog.ts` (ADR 0044):
-`addPdfLayout`, `replacePdfLayout`, `removePdfLayout`, `duplicatePdfLayout`, `movePdfLayout`,
-`setDefaultPdfLayout`, `newGeneratedPdfLayout` (derived from the form, or blank), with ids kept
-unique (a duplicate id throws), `pdfLayoutIdFromName` / `uniquePdfLayoutId` for ids and
-`effectivePdfDefaultLayoutId` for what `findPdfLayout` would fall back to. A rename through
-`replacePdfLayout` carries the default along; `removePdfLayout` makes the first survivor the
-default when the removed layout was; `duplicatePdfLayout` deep-copies under `<id>-copy` and
-"<name> (copy)". Each function returns a new configuration and changes nothing on the runtime
-side.
+One form usually needs more than one PDF — a client-facing copy, a back-office record, a paper form
+filled in — so `layouts` is a list and every layout is named. `pdfLayouts()` lists them for a page
+that draws its own picker; `defaultLayoutId` is what a plain "Download PDF" produces when no
+layout's condition holds (see the next section). The list itself is edited through the catalog
+functions in `builder/pdf-designer/layout-catalog.ts` (ADR 0044): `addPdfLayout`,
+`replacePdfLayout`, `removePdfLayout`, `duplicatePdfLayout`, `movePdfLayout`, `setDefaultPdfLayout`,
+`newGeneratedPdfLayout` (derived from the form, or blank), with ids kept unique (a duplicate id
+throws), `pdfLayoutIdFromName` / `uniquePdfLayoutId` for ids and `effectivePdfDefaultLayoutId` for
+what `findPdfLayout` would fall back to. A rename through `replacePdfLayout` carries the default
+along; `removePdfLayout` makes the first survivor the default when the removed layout was;
+`duplicatePdfLayout` deep-copies under `<id>-copy` and "<name> (copy)". Each function returns a new
+configuration and changes nothing on the runtime side.
 
 A layout has one name. The designer seeds it onto the document root, where the inspector's
 *Layout name* box edits it; the panel refuses an id another layout holds, and a name typed over
@@ -376,15 +375,14 @@ function, `selectPdfLayout`, and reports how it chose as `layoutChoice`:
 | `fallback` | the first layout, for a form that declares no default |
 | `derived` | one derived from the form tree: the form declares no usable layout |
 
-An explicit choice always wins over the conditions: a host's `layoutId`, a layout picked in
-`<datum-form-host>`'s picker, an operator's layout in a submissions server's PDF settings (`PdfSettings.layoutId`), a
-sample's `LAYOUT_ID`. What names nothing follows them: `<datum-form>`'s `pdf` button,
-`renderPdf()` and `downloadPdf()` without options, `<datum-form-host>`'s picker on *Automatic
-(by the answers)* — its first entry whenever a layout has a `when` — and the submissions server
-when no layout is set. `renderFormPdf`'s result, the `datum-pdf` event's detail and a stored
-PDF (`StoredPdf.layoutChoice`) all say which layout printed and why, as does the submissions
-renderer's `SubmissionPdfRenderResult.layoutChoice`; the providers pass the reply's fields on
-from `document`, and the file name follows the layout.
+An explicit choice always wins over the conditions: a host's `layoutId`, a layout picked in a page's
+own list, an operator's layout in a submissions server's PDF settings (`PdfSettings.layoutId`), a
+sample's `LAYOUT_ID`. What names nothing follows them: `<datum-form>`'s `pdf` button, `renderPdf()`
+and `downloadPdf()` without options, and the submissions server when no layout is set.
+`renderFormPdf`'s result, the `datum-pdf` event's detail and a stored PDF (`StoredPdf.layoutChoice`)
+all say which layout printed and why, as does the submissions renderer's
+`SubmissionPdfRenderResult.layoutChoice`; the providers pass the reply's fields on from `document`,
+and the file name follows the layout.
 
 **What a condition reads.** The answers as they would be submitted, keyed by component id —
 the view a server holds, so the browser and every server choose alike:
@@ -1245,13 +1243,13 @@ signature; a file certified with no changes allowed refuses any further one; a f
 P=3, or with approval signatures, takes another approval signature. The server samples default to
 `noChanges`, the strongest "unaltered record" claim.
 
-**Timestamps (PAdES-B-T).** `timestamp: true` at `sign` reserves room. `timestampRequest` builds
-the RFC 3161 `TimeStampReq` over a signature value (SHA-256 imprint, certificate requested, no
-nonce: the sandbox has no randomness and a nonce is optional); the host posts it to its
-authority (`createFetchTimestamper` is the ready-made `PdfTimestamper`), and `complete` takes the
-token, or the whole response, as `signing.timestamp.token`, checks that it vouches for this very
-value and embeds it as the unsigned `signatureTimeStampToken` attribute. The samples carry the
-hook behind an empty `TSA_URL`.
+**Timestamps (PAdES-B-T).** `timestamp: true` at `sign` reserves room. `timestampRequest` builds the
+RFC 3161 `TimeStampReq` over a signature value (SHA-256 imprint, certificate requested, no nonce:
+the sandbox has no randomness and a nonce is optional); the host posts it to its authority as
+`application/timestamp-query` (a `PdfTimestamper` is that one call), and `complete` takes the token,
+or the whole response, as `signing.timestamp.token`, checks that it vouches for this very value and
+embeds it as the unsigned `signatureTimeStampToken` attribute. The samples carry the hook behind an
+empty `TSA_URL`.
 
 **Hygiene and limits.** `sign` warns, and never refuses, about a certificate that is expired
 (`signature.certificateExpired`), expires within thirty days (`signature.certificateExpiring`) or
@@ -1315,18 +1313,17 @@ const { signature } = await form.downloadPdf();   // the kernel prepares, the ag
 form.pdfSigner = undefined;                        // one signed download
 ```
 
-`listAgentCertificates` lists every slot holding a certificate, and the file — subject, the
-kernel's algorithm id, PIN and touch policies (`passphrase` / `never` for a file), `source`,
-`usable` with a reason when the kernel could not sign with it (RSA-1024, Ed25519) — and
-`agentPdfSignerFor(entry)` is the signer for one of them; `createAgentPdfSigner` without a
-`slot` takes 9c, or the one usable certificate when there is no 9c (an agent run for a file), and
-refuses with `no_certificate` when several would do.
-`pdfSigner` / `pdfSignature` (settings over the layout's `signature` block, and a timestamper) are
-properties on `<datum-form>`, `datum-form-host` and the renderer element, never attributes: a key
-does not belong in markup. Set, every PDF that names no `signature` of its own is signed (the
-toolbar button and a button's `pdf` action included) and is refused rather than delivered
-unsigned when the provider cannot complete a signature; the `datum-pdf` detail carries what was
-signed. `datum-form.js` exports the agent client, so a page with the bundle alone can use it.
+`listAgentCertificates` lists every slot holding a certificate, and the file — subject, the kernel's
+algorithm id, PIN and touch policies (`passphrase` / `never` for a file), `source`, `usable` with a
+reason when the kernel could not sign with it (RSA-1024, Ed25519) — and `agentPdfSignerFor(entry)`
+is the signer for one of them; `createAgentPdfSigner` without a `slot` takes 9c, or the one usable
+certificate when there is no 9c (an agent run for a file), and refuses with `no_certificate` when
+several would do. `pdfSigner` / `pdfSignature` (settings over the layout's `signature` block, and a
+timestamper) are properties on `<datum-form>` and the renderer element, never attributes: a key does
+not belong in markup. Set, every PDF that names no `signature` of its own is signed (a button's
+`pdf` action included) and is refused rather than delivered unsigned when the provider cannot
+complete a signature; the `datum-pdf` detail carries what was signed. `datum-form.js` exports the
+agent client, so a page with the bundle alone can use it.
 
 The agent holds the PIV session and signs; the page renders the PDF as before, only
 `toBeSigned` goes to the agent and only the value comes back, so the agent never sees the PDF and
@@ -1392,12 +1389,11 @@ Network Access prompt).
 
 **The engine's seam.** `PdfRenderProvider` has the four signing operations. A `PdfSigner`
 (certificates plus `sign(toBeSigned, algorithm)`) and a `PdfTimestamper` are the host's two
-functions; `createWebCryptoPdfSigner` and `createFetchTimestamper` are ready-made. `renderFormPdf`
-does the two (or three) calls and publishes `PDF_SIGNED` on the runtime's event bus with what was
-signed and how — the layout, the field, the algorithm, the sub-filter, the certification, the
-certificate count, the digest, whether it was timestamped, the commitment type and the byte
-length, never the bytes, the attributes or the value — which the telemetry bridge counts as
-`pdf.signed.count`. A provider that lacks the operations, or `complete`, is refused rather than
+functions; `createWebCryptoPdfSigner` is a ready-made signer. `renderFormPdf` does the two (or
+three) calls and publishes `PDF_SIGNED` on the runtime's event bus with what was signed and how —
+the layout, the field, the algorithm, the sub-filter, the certification, the certificate count, the
+digest, whether it was timestamped, the commitment type and the byte length, never the bytes, the
+attributes or the value. A provider that lacks the operations, or `complete`, is refused rather than
 let deliver an unsigned file, as is a program that returns no `signing`.
 
 **Verifying.** `verify` reads every signature back with everything but the value checked, so a
@@ -1604,19 +1600,17 @@ const french = await renderPdf(runtime, { layoutId: "record", locale: "fr" });
 // english.fileName → "intake-record-en-20260908-101112.pdf", french.fileName → "…-fr-…"
 ```
 
-Every label, option caption, layout text, the document's `/Lang` and its text direction follow
-the locale asked for, through the same translation catalog the HTML form uses. A locale the form
-does not declare is refused, as `FormRuntime.setLocale` refuses it; a form that declares none
-renders in whatever is asked. `<datum-form-renderer>.renderPdf()` / `downloadPdf()`,
-`<datum-form-host>.downloadPdf()` and `<datum-form>.renderPdf()` take the same options.
+Every label, option caption, layout text, the document's `/Lang` and its text direction follow the
+locale asked for, through the same translation catalog the HTML form uses. A locale the form does
+not declare is refused, as `FormRuntime.setLocale` refuses it; a form that declares none renders in
+whatever is asked. `<datum-form-renderer>.renderPdf()` / `downloadPdf()` and
+`<datum-form>.renderPdf()` take the same options.
 
-`<datum-form-host>` takes `pdfProvider`, `pdfFonts`, `pdfTemplates`, `pdfImages`, `pdfTheme`
-(the default theme) and `pdfThemes` (where a theme named by id is looked up — see *Themes*)
-and shows a PDF button (with a layout picker when there are several; the picker is filled when
-the runtime or the provider is set, and `refreshPdfLayouts()` re-reads it for a host whose
-layouts change while the form runs, such as a designer beside it). `<datum-form-renderer>`
-has `renderPdf()` / `downloadPdf()`; the latter dispatches a cancelable `datum-pdf` event with
-the bytes before saving. A `button` component with `action: "pdf"` asks the host for the same.
+`<datum-form-renderer>` takes `pdfProvider`, `pdfFonts`, `pdfTemplates`, `pdfImages`, `pdfTheme`
+(the default theme) and `pdfThemes` (where a theme named by id is looked up — see *Themes*).
+`pdfLayouts()` lists the form's layouts, for a page that offers a choice. `renderPdf()` returns the
+PDF, and `downloadPdf()` dispatches a cancelable `datum-pdf` event with the bytes before saving. A
+`button` component with `action: "pdf"` asks the host for the same.
 
 The embeddable `<datum-form>` carries no PDF layer by default (ADR 0045): `datum-form.js` is the
 form renderer alone, and `mode: "pdf"` in the render core is served by an adapter the pipeline

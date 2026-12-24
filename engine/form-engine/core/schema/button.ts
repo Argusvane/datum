@@ -35,19 +35,12 @@ export const BUTTON_ACTION_OPTIONS: ButtonActionOption[] = [
   { value: "pdf", label: "Download as PDF" }
 ];
 
-const KNOWN_ACTIONS: ReadonlySet<string> = new Set(BUTTON_ACTION_OPTIONS.map((option) => option.value));
-
-export function isButtonAction(value: unknown): value is ButtonAction {
-  return typeof value === "string" && KNOWN_ACTIONS.has(value);
-}
-
 /**
  * Reads `configuration.action` off a button node.
  *
  * Returns the raw string even when it is not a {@link ButtonAction} this build knows: a form
  * authored by a newer builder must still render its buttons, and it is the host's dispatcher
- * — not the renderer — that decides an unknown action is unhandled. Use {@link isButtonAction}
- * where a known action is actually required.
+ * — not the renderer — that decides an unknown action is unhandled.
  */
 export function readButtonAction(configuration: unknown): string | undefined {
   if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {

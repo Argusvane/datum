@@ -95,7 +95,6 @@ export const GCDS_TEXTS: LanguagePackTable = {
     "fileAnnounced.other": "Vous avez sélectionné {{count}} fichiers : {{names}}",
     languageSwitcher: "Langue",
     languageSelection: "Sélection de la langue",
-    localeLabel: "Langue du formulaire",
     loading: "Chargement du formulaire…",
     retry: "Réessayer",
     unknownComponent: "Composant inconnu « {{type}} »",

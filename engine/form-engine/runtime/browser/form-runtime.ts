@@ -56,7 +56,6 @@ import { rowsCapOf, normalizeDataGrids } from "../../core/schema/data-grid.js";
 import { kernelUnownedRuleReads } from "../../validation/wasm/kernel/rules.js";
 import { RuntimeOrchestrator, type AnswerStates } from "./runtime-orchestrator.js";
 import { type DraftStore, type FormDraftSummary } from "../../persistence/core/draft-store.js";
-import { type DraftCompatibilityPolicy } from "../../persistence/core/draft-compatibility.js";
 import { type CanonicalSubmission, type SubmissionVersionContext } from "../../core/submission/canonical-submission.js";
 import { SubmissionModeRegistry } from "../../core/submission/submission-modes.js";
 import type { ComponentRegistry } from "../../registry/components/component-registry.js";
@@ -72,7 +71,6 @@ import type {
 import type { FormError, HostError } from "../../core/errors/form-error.js";
 import type { ComponentNode, ComponentPath } from "../../core/schema/types.js";
 import type { FormDraft } from "../../persistence/core/draft-store.js";
-import { PluginLifecycle } from "../../plugins/lifecycle/plugin-lifecycle.js";
 import { type PluginPlatformResult } from "../../plugins/platform/plugin-platform.js";
 import { ValidationPipeline } from "../../validation/core/validation-pipeline.js";
 import { PathValidationRuns } from "./path-validation-runs.js";
@@ -93,7 +91,6 @@ import {
   type KernelOptionSnapshot,
   type KernelChoiceOptions
 } from "../../validation/wasm/portable-options.js";
-import { ServerValidationRunner } from "../../validation/server/server-validation.js";
 import type { FormulaErrorPolicy } from "../../core/expressions/expression.js";
 import type { FormulaFunctionSignature, FormulaProblem } from "../../core/expressions/formula-types.js";
 import {
@@ -259,7 +256,6 @@ export class FormRuntime {
   private readonly wasmPolicy: WasmSandboxPolicy | undefined;
   private readonly wasmUnknownFields: WasmUnknownFieldsMode | undefined;
   private readonly wasmLogLevel: WasmLogLevel | undefined;
-  private readonly serverValidationRunner: ServerValidationRunner | undefined;
   private readonly dataSources: DataSourceRuntime | undefined;
   /**
    * The source each component's options were drawn from when the renderer named it at a property
@@ -270,13 +266,11 @@ export class FormRuntime {
   private readonly draftStore: DraftStore | undefined;
   private readonly versionContext: RuntimeVersionContext | undefined;
   private readonly submissionVersionContext: SubmissionVersionContext | undefined;
-  private readonly serverServicesProvider: (() => Record<string, unknown>) | undefined;
   /** The host's signing providers and format, and what signing does to a submission. */
   private readonly signing: SubmissionSigning;
   private readonly componentRegistry: ComponentRegistry | undefined;
   /** The installed plugins' PDF renditions, from the platform's registry. */
   private readonly pluginPdfRenditions: PdfRenditionRegistry | undefined;
-  private readonly draftCompatibilityPolicy: DraftCompatibilityPolicy | undefined;
   /** The submission in flight and what it was asked, so a second call can join or be refused. */
   private submitInFlight:
     { request: readonly [string, SubmissionVersionContext, SubmitOptions]; result?: Promise<SubmitResult> } | undefined;
@@ -287,7 +281,7 @@ export class FormRuntime {
    * the handlers post is the join's very case.
    */
   private submitCallbacksRunning = 0;
-  /** Post-acceptance handlers: from `submissionHandlerRegistry` then installed plugins. */
+  /** Post-acceptance handlers, the installed plugins'. */
   private readonly submissionHandlers: SubmissionHandlers;
   /** The envelope a submission sends, under the version context the registries complete. */
   private readonly envelopes: SubmissionEnvelopes;
@@ -396,16 +390,13 @@ export class FormRuntime {
     this.wasmPolicy = deps.wasmPolicy;
     this.wasmUnknownFields = deps.wasmUnknownFields;
     this.wasmLogLevel = deps.wasmLogLevel;
-    this.serverValidationRunner = deps.serverValidationRunner;
     this.dataSources = deps.dataSources;
     this.draftStore = deps.draftStore;
     this.versionContext = deps.versionContext;
     this.submissionVersionContext = deps.submissionVersionContext;
-    this.serverServicesProvider = deps.serverServicesProvider;
     this.signing = new SubmissionSigning(deps);
     this.componentRegistry = deps.componentRegistry;
     this.pluginPdfRenditions = deps.pluginPlatform?.pdfRenditions;
-    this.draftCompatibilityPolicy = deps.draftCompatibilityPolicy;
     this.pdfConfigurationSource = deps.pdfConfiguration;
     this.journeyConfigurationSource = deps.journeyConfiguration;
     const sourceTimeout = deps.dataSourceTimeoutMs;
@@ -414,9 +405,6 @@ export class FormRuntime {
         ? sourceTimeout
         : DEFAULT_DATA_SOURCE_TIMEOUT_MS;
     this.submissionHandlers = new SubmissionHandlers(this.eventBus);
-    if (deps.submissionHandlerRegistry) {
-      this.submissionHandlers.add(deps.submissionHandlerRegistry.listLatest());
-    }
     // The host's row cap: a positive safe integer or nothing. A wrong one is refused here, not
     // read as the default, which may be higher than the host meant.
     if (deps.rowsCap !== undefined && rowsCapOf(deps.rowsCap) !== deps.rowsCap) {
@@ -490,7 +478,6 @@ export class FormRuntime {
       form,
       tree: this.tree,
       componentRegistry: this.componentRegistry,
-      pluginRegistry: deps.pluginRegistry,
       pluginPlatform: deps.pluginPlatform,
       installedPlugins: () => this.installedPluginsResult
     });
@@ -512,7 +499,6 @@ export class FormRuntime {
       formId: form.id,
       riskyPatterns: this.hostRiskyPatterns,
       ...(this.rowsCapGiven ? { rowsCap: this.rowsCapValue } : {}),
-      semanticStateResolver: deps.semanticStateResolver,
       hostContext: deps.hostContext,
       applyComputedValue: (componentId, value) => {
         this.stateStore.setComputedValue(parseComponentPath(componentId), value);
@@ -660,14 +646,13 @@ export class FormRuntime {
     this.translationCatalogValue = deps.translationCatalog;
   }
 
-  /** The plugin platform's install, or the plain registry's lifecycle: hooks, handlers, validators, events. */
+  /** The plugin platform's install: hooks, handlers, validators, events. */
   private installPlugins(deps: FormRuntimeDependencies, formId: string): void {
     if (deps.pluginPlatform) {
       const result = deps.pluginPlatform.installAndInitialize({ environment: "browser" });
       this.installedPluginsResult = result;
       // Plugin-contributed runtime hooks run after host hooks.
       this.hooks = mergeFormHooks(this.hooks, result.mergedHooks);
-      // Plugin-contributed submission handlers run after any host-registered ones.
       this.submissionHandlers.add(result.mergedSubmissionHandlers);
       // Plugin-contributed validators run after the host's stages (deterministic ones first,
       // as the pipeline orders them).
@@ -682,31 +667,6 @@ export class FormRuntime {
           data: incompatible
         });
       }
-      this.eventBus.publish({
-        id: "plugins_initialized",
-        type: FormEventType.PLUGINS_INITIALIZED,
-        timestamp: Date.now(),
-        source: "plugin",
-        formId,
-        data: result
-      });
-    } else if (deps.pluginRegistry) {
-      const lifecycle = new PluginLifecycle(deps.pluginRegistry.listLatest(), {
-        onError: (error) => {
-          this.eventBus.publish({
-            id: "plugin_initialize_failed",
-            type: FormEventType.PLUGIN_INITIALIZE_FAILED,
-            timestamp: Date.now(),
-            source: "plugin",
-            formId,
-            data: {
-              error: error instanceof Error ? error.message : String(error)
-            }
-          });
-        }
-      });
-
-      const result = lifecycle.initialize({ environment: "browser" });
       this.eventBus.publish({
         id: "plugins_initialized",
         type: FormEventType.PLUGINS_INITIALIZED,
@@ -789,11 +749,6 @@ export class FormRuntime {
   /** The problems the definition's compile found, in document order; empty under a clean definition. */
   public formulaProblems(): readonly FormulaProblem[] {
     return this.problems;
-  }
-
-  /** The policy the definition's formulas were judged by (`FormRuntimeDependencies.formulaErrors`, else the form's, else `"fail"`). */
-  public formulaErrorPolicy(): FormulaErrorPolicy {
-    return this.formulaPolicy;
   }
 
   /** The host-supplied translation catalog (`deps.translationCatalog`), if any. */
@@ -937,11 +892,6 @@ export class FormRuntime {
 
   public errors() {
     return this.errorStore.listAll();
-  }
-
-  /** Per-container `{ own, descendants }` error counts from the last validation. */
-  public containerErrorCounts() {
-    return this.errorStore.aggregateByContainer();
   }
 
   /** Error summary (count + component ids) for a wizard step / tab subtree. */
@@ -2064,7 +2014,7 @@ export class FormRuntime {
   /**
    * Puts a stored draft's answers, place and journey back into the form. Before anything
    * changes it throws a {@link DraftError}: `draft.formMismatch` for a draft of another form,
-   * `draft.incompatible` for a version the compatibility policy refuses, `draft.malformed` for
+   * `draft.incompatible` for a schema version that is not this form's, `draft.malformed` for
    * one with no answers to give (a caller branches on the code, never on the
    * message).
    *
@@ -2085,7 +2035,6 @@ export class FormRuntime {
     const read = readDraftFor(draft, {
       id: this.form.id,
       versionContext: this.versionContext,
-      compatibility: this.draftCompatibilityPolicy,
       supportedLocales: () => supportedLocaleCodes(this.form.localization),
       currentLocale: () => this.stateStore.snapshot().locale
     });
@@ -2105,7 +2054,6 @@ export class FormRuntime {
     this.inputStates.clear();
     this.stateStore.hydrate({
       values,
-      touched: read.touched,
       dirty: read.dirty,
       locale: read.locale,
       navigation: {
@@ -2973,9 +2921,9 @@ export class FormRuntime {
    * and no event but the recompute's (the fold worked out over the answers as stored, as
    * `validate` and `submit` start). So the answers are judged as stored, not as a transform
    * would change them.
-   * The host's own checks are not asked either — `serverValidation` and the journey's checks
-   * against the host's server — only what runs in the browser and its sandbox; the external
-   * data provider and the data sources are read as a submit reads them.
+   * The journey's checks against the host's server are not asked either, only what runs in the
+   * browser and its sandbox; the external data provider and the data sources are read as a submit
+   * reads them.
    *
    * With `page`, only that journey page's errors are kept (see {@link CheckValuesOptions.page})
    * and the exit path is not checked: what Continue on the page would refuse for.
@@ -3423,43 +3371,6 @@ export class FormRuntime {
         if (sanitizedValues !== undefined) {
           transformedValues = sanitizedValues;
         }
-      }
-    }
-
-    if (mode.serverValidation && this.serverValidationRunner) {
-      // The rows as the envelope will post them, an empty one included.
-      const serverValues = this.collectionRows.withRowsWhole(transformedValues, drawn());
-      const serverResult = await this.serverValidationRunner.run({
-        values: serverValues,
-        formId: this.form.id,
-        validationContext: {
-          formId: this.form.id,
-          values: serverValues,
-          locale: this.stateStore.snapshot().locale
-        },
-        services: this.serverServicesProvider ? this.serverServicesProvider() : {},
-        environment: "server"
-      });
-
-      const serverErrors = serverResult.errors.map((error, index) => toFormError(error, `server_${index}`));
-
-      if (serverErrors.some(isBlocking)) {
-        // Same contract-to-renderer handoff as the wasm stage: without this, server errors
-        // were returned but never displayed.
-        this.rejectSubmission(serverErrors, "validation");
-        this.eventBus.publish({
-          id: "submission_failed",
-          type: FormEventType.SUBMISSION_FAILED,
-          timestamp: Date.now(),
-          source: "runtime",
-          formId: this.form.id,
-          data: { modeId, blockingErrorCount: serverErrors.length, source: "server" }
-        });
-
-        return {
-          accepted: false,
-          errors: serverErrors
-        };
       }
     }
 

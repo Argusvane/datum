@@ -12,7 +12,6 @@ import { EagerJourneyRenderKit } from "../../form-engine/render/core/journey-ren
 import {
   buildPrintDocument,
   buildPrintModel,
-  localPrintDay,
   printPageCss,
   resolvePrintSlot,
   type PrintModel,
@@ -121,13 +120,6 @@ describe("resolvePrintSlot", () => {
     expect(resolvePrintSlot("{{name}}", scope({ values: { name: "{{$host.office}}" } }))).toEqual([
       { text: "{{$host.office}}" }
     ]);
-  });
-});
-
-describe("localPrintDay", () => {
-  it("names the local calendar day", () => {
-    expect(localPrintDay(new Date(2026, 2, 5, 23, 59))).toBe("2026-03-05");
-    expect(localPrintDay(new Date(2026, 11, 31, 0, 1))).toBe("2026-12-31");
   });
 });
 

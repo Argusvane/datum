@@ -13,26 +13,6 @@ import { defaultAfterRemoval, withLanguageRemoved } from "../../builder/controll
 export { stableJsonOrEmpty as canonicalJson } from "../../core/util/values.js";
 
 /**
- * `work`'s value, or `undefined` when `ms` pass first (the caller words its own timeout). A
- * rejection passes through. The timer goes when either settles.
- */
-export function within<T>(work: Promise<T>, ms: number): Promise<{ value: T } | undefined> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => resolve(undefined), ms);
-    work.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve({ value });
-      },
-      (error: unknown) => {
-        clearTimeout(timer);
-        reject(error);
-      }
-    );
-  });
-}
-
-/**
  * The localization without `code`: the language leaves the list, and a default that goes follows to
  * the first language left (or goes when none is left). The controller's own arithmetic, so the
  * tool states what the removal will leave.

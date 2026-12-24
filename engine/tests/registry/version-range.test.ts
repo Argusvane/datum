@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseVersionRange, satisfies, maxSatisfying } from "../../form-engine/registry/version-range.js";
+import { parseVersionRange, satisfies } from "../../form-engine/registry/version-range.js";
 
 describe("parseVersionRange", () => {
   it("parses caret ranges (with the 0.x special cases)", () => {
@@ -79,12 +79,5 @@ describe("satisfies", () => {
     ["1.2.3", "1.2.3 >1.2.3", false]
   ])("satisfies(%s, %s) === %s", (version, range, expected) => {
     expect(satisfies(version, range)).toBe(expected);
-  });
-});
-
-describe("maxSatisfying", () => {
-  it("returns the highest matching version", () => {
-    expect(maxSatisfying(["1.0.0", "1.2.0", "1.9.0", "2.0.0"], "^1.1.0")).toBe("1.9.0");
-    expect(maxSatisfying(["1.0.0", "2.0.0"], "^3.0.0")).toBeUndefined();
   });
 });

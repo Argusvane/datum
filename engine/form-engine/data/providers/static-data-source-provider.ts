@@ -16,12 +16,10 @@ export interface StaticDataSourceItem {
 
 export interface DataSourceProviderOptions {
   environments?: NonNullable<DataSourceProvider["environments"]>;
-  privileges?: NonNullable<DataSourceProvider["privileges"]>;
 }
 
 export class StaticDataSourceProvider implements DataSourceProvider {
   public readonly environments?: NonNullable<DataSourceProvider["environments"]>;
-  public readonly privileges?: NonNullable<DataSourceProvider["privileges"]>;
 
   constructor(
     public readonly id: string,
@@ -30,9 +28,6 @@ export class StaticDataSourceProvider implements DataSourceProvider {
   ) {
     if (options.environments) {
       this.environments = options.environments;
-    }
-    if (options.privileges) {
-      this.privileges = options.privileges;
     }
   }
 

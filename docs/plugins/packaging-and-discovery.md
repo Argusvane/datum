@@ -1,25 +1,10 @@
 # Plugin Packaging and Discovery
 
-The manifest describes a plugin; the loader reads and validates the descriptor and nothing else.
-The sections after "Loading" cover how a page registers plugins, where each contribution lands and
-how a plugin package builds its bundles.
+A plugin is an object (`FormPlugin`, `engine/form-engine/core/schema/contracts.ts`): there is no
+descriptor file beside it. What it says about itself comes first here; the sections after cover how
+a page registers plugins, where each contribution lands and how a plugin package builds its bundles.
 
-## `plugin.manifest.json`
-
-<!-- datum:release-version 0.5.0: the example's engineRange names the current engine -->
-
-```jsonc
-{
-  "id": "acme-address-plugin",
-  "version": "1.4.0",
-  "engineRange": "^0.5.0",
-  "environments": ["browser", "server"],
-  "contributions": ["components", "validators", "hooks", "submissionHandlers"],
-  "dependencies": [
-    { "id": "acme-core", "versionRange": ">=1.0.0 <2.0.0" }
-  ]
-}
-```
+## What a plugin says about itself
 
 | Field | Required | Meaning |
 |---|---|---|
@@ -27,17 +12,12 @@ how a plugin package builds its bundles.
 | `version` | yes | `major.minor.patch`. |
 | `engineRange` | no | Engine versions the plugin supports (range grammar: [Sandbox ABI](../reference/sandbox-abi.md), "Version ranges"). Checked by `PluginPlatform` at install against `PluginCompatibilityPolicy.engineVersion`, or the engine's own version when the policy gives none. |
 | `environments` | no | Subset of `browser` / `server` / `wasm`. Install is rejected in any other environment. |
-| `contributions` | no | Declared contribution kinds: `components`, `validators`, `wasmPlugin`, `formulaFunctions`, `pdfRenditions`, `builderThemes`, `pdfThemes`, `dataSourceProviders`, `dataSources`, `hooks`, `submissionHandlers`. How a component type is drawn is the `adapter` of its `ComponentDefinition` (or the active binding's), not a manifest kind. Advisory — the actual `FormPlugin` object is the source of truth. |
-| `dependencies` | no | `{ id, versionRange? }[]`. `versionRange` uses the same grammar as `engineRange` ([Sandbox ABI](../reference/sandbox-abi.md), "Version ranges"); both are parsed with `parseVersionRange` when the manifest loads, and a malformed range is an error. It feeds `PluginRegistry.resolveDependencyOrder`. |
-| `signature` | no | Kept on the parsed manifest. Not read by the loader. |
+| `dependencies` | no | `{ id, versionRange? }[]`. `versionRange` uses the same grammar as `engineRange`. It feeds `PluginRegistry.resolveDependencyOrder`. |
 
-## Loading
-
-`plugins/manifest/load-plugin-manifest.ts#parsePluginManifest(input)` accepts a JSON string
-or an object, validates the shape (including that every `*Range` parses), and returns a
-typed `PluginManifest`. It performs no I/O — the host is responsible for locating manifest
-files (e.g. globbing an in-repo `plugins/` directory) and pairing each with its `FormPlugin`
-implementation.
+The other fields are its contributions: `components`, `validators`, `wasmPlugin`,
+`formulaFunctions`, `pdfRenditions`, `builderThemes`, `pdfThemes`, `dataSourceProviders`,
+`dataSources`, `hooks`, `submissionHandlers`. How a component type is drawn is the `adapter` of its
+`ComponentDefinition` (or the active binding's), not a contribution of its own.
 
 ## Install-time compatibility (`PluginPlatform`)
 

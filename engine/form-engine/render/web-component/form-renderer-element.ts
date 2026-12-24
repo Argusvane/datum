@@ -1434,8 +1434,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
 
   /**
    * What a PDF does with a bound component whose type offers no rendition: `ignore`,
-   * `warn` (the default) or `fail`. The default for `renderPdf` and `downloadPdf` — the
-   * toolbar's PDF button among them — when the call names no policy of its own.
+   * `warn` (the default) or `fail`. The default for `renderPdf` and `downloadPdf` when
+   * the call names no policy of its own.
    */
   public set pdfUnknownComponents(value: PdfUnknownComponentPolicy | undefined) {
     this.pdfUnknownComponentsValue = value;
@@ -1476,8 +1476,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * Who signs the PDFs this element renders: a `PdfSigner` over the
    * host's key, a cloud KMS, or the person's own hardware token through a local agent
    * (`createAgentPdfSigner`). Set, every `renderPdf` and `downloadPdf` that names no
-   * `signature` of its own — the toolbar's PDF button among them — is signed, never silently
-   * unsigned: a provider that cannot complete a signature rejects. Unset, PDFs are plain.
+   * `signature` of its own is signed, never silently unsigned: a provider that cannot complete a
+   * signature rejects. Unset, PDFs are plain.
    */
   public set pdfSigner(value: PdfSigner | undefined) {
     this.pdfSignerValue = value;
@@ -1640,8 +1640,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
 
   /**
    * Runs validation and moves focus to the first error, the same as submitting the inner form.
-   * Public so a wrapper that draws its own Validate control (see `<datum-form-host>`) drives
-   * validation *through* the renderer and keeps that focus behaviour, rather than calling
+   * Public so a wrapper that draws its own Validate control drives validation *through*
+   * the renderer and keeps that focus behaviour, rather than calling
    * `runtime.validate()` behind its back. `focus: false` shows the errors without moving focus
    * (or scrolling): a page validating a form it is only showing, as a review page does at load.
    */

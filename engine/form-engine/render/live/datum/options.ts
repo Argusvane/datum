@@ -75,7 +75,7 @@ import {
   type DatumDateOptions
 } from "./date.js";
 import { resolveFieldOptions, type DatumFieldControls, type DatumFieldOptionsInput } from "./field-scaffold.js";
-import { frameClassName, frameOptions, type FormFrameDefinition, type FrameOption } from "./frames.js";
+import { frameClassName, type FormFrameDefinition } from "./frames.js";
 import { datumPage } from "./page.js";
 import { drawPart, normalizeParts, type DatumParts } from "./parts.js";
 import { datumTextComponents } from "./text-fields.js";
@@ -509,16 +509,6 @@ export function composeDatumOptions(
     },
     { ...base }
   );
-}
-
-// ── Frames for a picker ────────────────────────────────────────────────────────────────────
-
-/**
- * The frames a picker offers under the binding, labelled for `locale`: the built-ins in their
- * order (a preset under a built-in id relabels it), then the binding's own.
- */
-export function datumFrameOptions(binding: Pick<DatumBinding, "frames"> | undefined, locale = "en"): FrameOption[] {
-  return frameOptions(binding?.frames, locale);
 }
 
 export { frameClassName };

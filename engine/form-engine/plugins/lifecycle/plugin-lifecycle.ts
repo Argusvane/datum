@@ -17,9 +17,7 @@ export class PluginLifecycle {
 
     for (const plugin of this.plugins) {
       try {
-        this.hooks.beforeInitialize?.(context);
         plugin.initialize?.(context);
-        this.hooks.afterInitialize?.(context);
         initializedPluginIds.push(plugin.id);
       } catch (error) {
         failedPluginIds.push(plugin.id);

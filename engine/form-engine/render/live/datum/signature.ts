@@ -79,6 +79,3 @@ export function createDatumSignatureAdapter(input?: DatumFieldOptionsInput): Fie
     }
   };
 }
-
-/** Datum's signature component with the default options. */
-export const datumSignature: FieldAdapter = createDatumSignatureAdapter();

@@ -19,6 +19,7 @@
  * lacks, in the order drawn.
  */
 import { kernelAnswerBounds } from "../../../core/schema/answer-kinds.js";
+import { parseIsoDateParts } from "../../../core/util/calendar-date.js";
 import type { DateFieldState, DateParts, FieldAdapter, FieldEvents } from "../contract.js";
 import type { FieldStateBuilder } from "../fields.js";
 import { html, ifDefined, live, nothing, type TemplateResult } from "../lit.js";
@@ -72,14 +73,6 @@ export const DEFAULT_DATE_PART_ORDER: readonly DatePartName[] = ["day", "month",
 /** A declared order validated as a field's parts are: every part once, unknown names dropped, an incomplete one falls back. */
 export function normalizeDatePartOrder(order: readonly string[] | undefined): readonly DatePartName[] {
   return normalizePartOrder(order, DEFAULT_DATE_PART_ORDER);
-}
-
-/** The parts of an ISO `YYYY-MM-DD` value; empty strings for anything else. */
-export function parseIsoDateParts(value: unknown): DateParts {
-  const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
-  return match
-    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
-    : { year: "", month: "", day: "" };
 }
 
 const TEXT_KEYS = { day: "dateDay", month: "dateMonth", year: "dateYear" } as const;
@@ -375,6 +368,3 @@ export function datePartsFocusTarget(wrapper: HTMLElement): HTMLElement | null {
     null
   );
 }
-
-/** Datum's date with the engine's own choices: day, month, year; the month a two-digit box. */
-export const datumDateAdapter: FieldAdapter<DateFieldState> = createDatumDateAdapter();

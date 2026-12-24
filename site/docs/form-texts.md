@@ -188,7 +188,6 @@ A category with no key reads `base.other`, so a page that words only `summaryHea
 |---|---|---|---|
 | `languageSwitcher` | `Language` | none | The label of the form's own language switcher. |
 | `languageSelection` | `Language selection` | none | The hidden heading over language links. |
-| `localeLabel` | `Form locale` | none | The title of the locale select of the engine's form host element, which `datum-form.js` does not include. |
 
 ### Help and images
 
@@ -206,20 +205,6 @@ A category with no key reads `base.other`, so a page that words only `summaryHea
 | `printPageNumber` | `Page {{$page}} of {{$pages}}` | `{{$page}}`, `{{$pages}}` | The page number line at the end of the printed footer, until the form's own footer text replaces it. |
 | `printChosen` | `Chosen` | none | The word a chosen option carries in print. |
 | `printRowNumber` | `#` | none | The heading of a printed data grid's row number column. |
-
-### Toolbar labels of the engine's form host element
-
-| Key | Default English | Slots | Where it appears |
-|---|---|---|---|
-| `validateLabel` | `Validate` | none | The Validate button. `datum-form.js` does not include this element; the keys exist for hosts that build with the engine's host element. |
-| `printLabel` | `Print` | none | The Print button. |
-| `printAnswers` | `Answers` | none | The Print menu's choice for a record of the answers. The menu shows when the form offers more than one version. |
-| `printBlank` | `Blank form` | none | The Print menu's choice for a blank paper form. |
-| `printFilled` | `Filled-in form` | none | The Print menu's choice for the paper form with the answers written in. |
-| `pdfLabel` | `PDF` | none | The PDF button. |
-| `downloadPdfLabel` | `Download PDF` | none | The Download PDF button. |
-| `pdfLayoutLabel` | `PDF layout` | none | The label of its PDF layout picker. |
-| `pdfLayoutAutomatic` | `Automatic (by the answers)` | none | The picker's first choice once a layout has a `when`: it names no layout, and the answers choose. |
 
 ### Browser assistants
 

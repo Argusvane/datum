@@ -94,7 +94,6 @@ async function layouts(pdf: PdfConfiguration = LAYOUTS): Promise<{ set: Document
   let mode: PdfBuilderMode | undefined = undefined;
   const state: FormState = {
     values: {},
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

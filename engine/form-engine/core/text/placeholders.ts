@@ -16,32 +16,34 @@ export type PlaceholderPiece = { text: string } | { path: string };
 
 const PLACEHOLDER = /\{\{\s*([^{}]+?)\s*\}\}/g;
 
+/** Adds `text` to the end of `pieces`, joined to a literal run already there; an empty one adds nothing. */
+export function appendText<T extends object>(pieces: Array<T | { text: string }>, text: string): void {
+  if (text.length === 0) {
+    return;
+  }
+  const last = pieces[pieces.length - 1];
+  if (last && "text" in last) {
+    last.text += text;
+  } else {
+    pieces.push({ text });
+  }
+}
+
 /**
  * `template` as literal runs and placeholders, in order. Adjacent literal text is one run and an
  * empty run is left out, so `""` is `[]`.
  */
 export function scanPlaceholders(template: string): PlaceholderPiece[] {
   const pieces: PlaceholderPiece[] = [];
-  const pushText = (text: string): void => {
-    if (text.length === 0) {
-      return;
-    }
-    const last = pieces[pieces.length - 1];
-    if (last && "text" in last) {
-      last.text += text;
-    } else {
-      pieces.push({ text });
-    }
-  };
   let cursor = 0;
   PLACEHOLDER.lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = PLACEHOLDER.exec(template)) !== null) {
-    pushText(template.slice(cursor, match.index));
+    appendText(pieces, template.slice(cursor, match.index));
     cursor = match.index + match[0].length;
     pieces.push({ path: match[1]!.trim() });
   }
-  pushText(template.slice(cursor));
+  appendText(pieces, template.slice(cursor));
   return pieces;
 }
 

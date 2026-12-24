@@ -36,7 +36,6 @@ export const SHELL_GLYPHS: ReadonlyArray<DatumIconName> = [
   "outline-panel",
   "variables-panel",
   "tests-panel",
-  "validate",
   "view-panel",
   "settings-panel",
   "document-menu",

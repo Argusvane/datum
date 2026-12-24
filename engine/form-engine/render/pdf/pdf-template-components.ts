@@ -616,9 +616,3 @@ export function pdfTemplateComponentDefinitions(
 ): ComponentDefinition[] {
   return [templateRootDefinition(options), widgetDefinition(options), areaDefinition(options)];
 }
-
-/** A fresh template root with no widgets or areas. */
-export function createEmptyPdfTemplateRoot(id = "template"): ComponentNode {
-  const root = templateRootDefinition({}).createDefault();
-  return { ...root, id };
-}

@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  createDatumDateAdapter,
-  normalizeDatePartOrder,
-  parseIsoDateParts
-} from "../../form-engine/render/live/datum/date.js";
+import { parseIsoDateParts } from "../../form-engine/core/util/calendar-date.js";
+import { createDatumDateAdapter, normalizeDatePartOrder } from "../../form-engine/render/live/datum/date.js";
 import { createNumberAdapter, createTextAdapter } from "../../form-engine/render/live/datum/text-fields.js";
 import { resolveFieldOptions } from "../../form-engine/render/live/datum/field-scaffold.js";
 import { createBinding, definitionOf, runtimeOf, settled, quiet, unmountAll, wrapper } from "../live-chrome-harness.js";

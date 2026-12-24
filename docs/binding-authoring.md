@@ -275,7 +275,7 @@ adds `guard(field)`, which returns its cleanup.
 Focus is the renderer's. After a check that finds errors, where focus goes is the binding's call,
 `errorFocus`. `"summary"` (the default) focuses the summary, with the tab or step holding the first
 error opened first. `"field"` focuses the first field in error, or the summary when no field can
-take it. A form whose `focusFirstError` is `false` (its `errorPresentation`, or the definition's
+take it. A form whose `focusFirstError` is `false` (the definition's
 `accessibility` block) sends focus to the summary and opens nothing. With no summary drawn the first
 field takes it. `validate({ focus: false })` on `<datum-form>` and `<datum-form-renderer>` validates and shows the
 errors without moving focus or scrolling, for a page that shows an error without asking anyone to

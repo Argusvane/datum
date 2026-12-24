@@ -105,27 +105,4 @@ describe("submission handler delivery integration", () => {
     expect(result.handlerErrors).toEqual([{ id: "flaky-webhook", message: "503 from delivery endpoint" }]);
     expect(failures).toEqual([{ modeId: "m", handlerId: "flaky-webhook", message: "503 from delivery endpoint" }]);
   });
-
-  it("runs handlers registered directly via submissionHandlerRegistry", async () => {
-    const registry = new SubmissionHandlerRegistry();
-    let calls = 0;
-    registry.register({
-      id: "host-handler",
-      version: "1.0.0",
-      handle: () => {
-        calls += 1;
-      }
-    });
-
-    const runtime = new FormRuntime(form, {
-      submissionModes: modes(),
-      validationPipeline: new ValidationPipeline([]),
-      submissionHandlerRegistry: registry
-    });
-
-    const result = await runtime.submit("m", clientCtx());
-
-    expect(result.accepted).toBe(true);
-    expect(calls).toBe(1);
-  });
 });

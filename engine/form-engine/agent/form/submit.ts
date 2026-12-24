@@ -5,12 +5,12 @@
 import type { FormEvent } from "../../core/events/event-bus.js";
 import { FormEventType } from "../../core/events/event-types.js";
 import { resolveLocalizedText } from "../../core/localization/localized-text.js";
-import { ToolRefusal, type AgentTool, type ToolData } from "../tool-types.js";
+import { ToolRefusal, type AgentTool, type ToolData, within } from "../tool-types.js";
 import { READ_BUDGET_MS, SUBMIT_BUDGET_MS, HANDLE_PROPERTY, type Input, type FormToolsShared } from "./context.js";
 import { ERRORS_CAP, ensureMemo, pageContext, submitInfo } from "./describe.js";
 import type { FormAgentHost } from "./host.js";
 import { wordErrors } from "./messages.js";
-import { cancelled, busySubmission, timedOut, checkSignal, within } from "./refusals.js";
+import { cancelled, busySubmission, timedOut, checkSignal } from "./refusals.js";
 
 function refusedByOf(events: readonly FormEvent[]): "validation" | "journey" | "wasm" | "envelope" | "host" {
   for (const event of events) {

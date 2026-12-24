@@ -25,10 +25,10 @@ npm test                     # rebuilds the program, then runs every suite
 ```ts
 import { createInProcessPdfProvider, createDefaultFontProvider } from "@argusvane/datum-pdf-kernel";
 
-// On <datum-form-host> / <datum-form-renderer>:
-host.pdfProvider = createInProcessPdfProvider();
-host.pdfFonts = createDefaultFontProvider();          // DejaVu Sans from the package
-// The toolbar now has a PDF button; the renderer's renderPdf() / downloadPdf() work too.
+// On <datum-form-renderer>:
+form.pdfProvider = createInProcessPdfProvider();
+form.pdfFonts = createDefaultFontProvider();          // DejaVu Sans from the package
+// form.renderPdf() and form.downloadPdf() now make the PDF.
 
 // Or, without a running form — from a definition and the answers:
 const provider = createInProcessPdfProvider();

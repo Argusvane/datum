@@ -84,7 +84,6 @@ function pdfSeed(): PdfConfiguration {
 function sampleRuntime(): RenderableRuntime {
   const state: FormState = {
     values: { fullName: "Ada" },
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

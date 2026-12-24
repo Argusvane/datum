@@ -69,11 +69,10 @@ describe("the summary", () => {
     expect(box(m.root)).toBeNull();
   });
 
-  it("is drawn at the bottom when the form says so, and not at all when the author turned it off or in a review", async () => {
+  it("is drawn at the bottom when the host says so, at the top otherwise, and not at all in a review", async () => {
     quiet();
     const bottom = await mounted(twoFields(), {
-      features: [createSummaryFeature()],
-      errorPresentation: { showComponentErrors: true, showErrorSummary: true, errorSummaryPosition: "bottom" }
+      features: [createSummaryFeature({ placement: () => ["bottom"] })]
     });
     await bottom.runtime.validate();
     await settled(bottom.form);
@@ -88,14 +87,6 @@ describe("the summary", () => {
     expect(
       wrapper(top.root, "name").compareDocumentPosition(box(top.root) as HTMLElement) & Node.DOCUMENT_POSITION_PRECEDING
     ).toBeTruthy();
-
-    const off = await mounted(twoFields(), {
-      features: [createSummaryFeature()],
-      errorPresentation: { showComponentErrors: true, showErrorSummary: false }
-    });
-    await off.runtime.validate();
-    await settled(off.form);
-    expect(box(off.root)).toBeNull();
 
     const review = await mounted(twoFields(), { features: [createSummaryFeature()], mode: "readonly" });
     await review.runtime.validate();
@@ -243,17 +234,6 @@ describe("error focus", () => {
     expect(byDefinition.live().focusErrors()).toBe(true);
     expect(byDefinition.root.activeElement).toBe(box(byDefinition.root)?.querySelector("[role=alert]"));
 
-    // A host that sets it itself wins: the first field takes focus, whatever the definition says.
-    const byHost = await mounted(off, {
-      binding,
-      features: [createSummaryFeature()],
-      errorPresentation: { showComponentErrors: true, showErrorSummary: true, focusFirstError: true }
-    });
-    await byHost.runtime.validate();
-    await settled(byHost.form);
-    expect(byHost.live().focusErrors()).toBe(true);
-    expect(byHost.root.activeElement).toBe(inputOf(byHost.root, "name"));
-
     // The definition saying true changes nothing: the binding's own choice stands.
     const on = definitionOf([{ id: "name", type: "text", configuration: { label: "Name", required: true } }], {
       accessibility: { focusFirstError: true }
@@ -267,26 +247,28 @@ describe("error focus", () => {
 
   it("goes to the summary under errorFocus 'field' when the author turned focusFirstError off, and opens no tab then", async () => {
     quiet();
-    const tabbed = definitionOf([
-      {
-        id: "t",
-        type: "tabs",
-        configuration: {
-          tabs: [
-            { id: "one", label: "One" },
-            { id: "two", label: "Two" }
-          ]
-        },
-        children: {
-          one: [{ id: "a", type: "text", configuration: { label: "A" } }],
-          two: [{ id: "b", type: "text", configuration: { label: "B", required: true } }]
+    const tabbed = definitionOf(
+      [
+        {
+          id: "t",
+          type: "tabs",
+          configuration: {
+            tabs: [
+              { id: "one", label: "One" },
+              { id: "two", label: "Two" }
+            ]
+          },
+          children: {
+            one: [{ id: "a", type: "text", configuration: { label: "A" } }],
+            two: [{ id: "b", type: "text", configuration: { label: "B", required: true } }]
+          }
         }
-      }
-    ]);
+      ],
+      { accessibility: { focusFirstError: false } }
+    );
     const m = await mounted(tabbed, {
       binding: createBinding(lit, { errorFocus: "field" }),
-      features: [createSummaryFeature(), createTabsFeature()],
-      errorPresentation: { showComponentErrors: true, showErrorSummary: true, focusFirstError: false }
+      features: [createSummaryFeature(), createTabsFeature()]
     });
     await m.runtime.validate();
     await settled(m.form);
