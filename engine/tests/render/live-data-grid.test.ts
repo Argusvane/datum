@@ -323,17 +323,6 @@ describe("data grid: the layout and the state", () => {
     await settled(m.form);
     expect(state?.errors.length).toBeGreaterThan(0);
     expect(state?.errorId).toBe("items__error");
-
-    const hidden = await mounted(gridForm({ minRows: 1 }), {
-      binding,
-      features: [createDataGridFeature()],
-      errorPresentation: { showComponentErrors: false, showErrorSummary: true }
-    });
-    hidden.runtime.setValues({ items: [] });
-    await hidden.runtime.validate();
-    await settled(hidden.form);
-    expect(state?.errors).toEqual([]);
-    expect(state?.errorId).toBeUndefined();
   });
 
   it("falls back to Datum's grid when the binding's template throws", async () => {

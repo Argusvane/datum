@@ -30,7 +30,7 @@ export interface LocalizationConfiguration {
 export interface AccessibilityConfiguration {
   /**
    * Whether a failed check takes focus to the first field in error (the default), or `false` to
-   * keep it on the error summary. Beneath a host's own `errorPresentation.focusFirstError`; a
+   * keep it on the error summary. A
    * binding that sends focus to the summary anyway (`errorFocus`) is not changed by `true`.
    */
   focusFirstError?: boolean;

@@ -6,10 +6,9 @@ import type { ComponentTree } from "../../core/tree/component-tree.js";
 import type { StepsNavigationState } from "../../core/schema/steps.js";
 import type { AccessibilityOptions, TextDirection } from "../../core/accessibility/accessibility-semantics.js";
 import type { DataSourceResolver } from "./component-options.js";
-import type { RenderMode, ErrorPresentationConfiguration } from "./render-contracts.js";
+import type { RenderMode } from "./render-contracts.js";
 import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import type { FormTranslations } from "../../core/localization/translations.js";
-import { resolveErrorPresentationPolicy, type ErrorPresentationPolicy } from "./render-policy.js";
 import { resolveFirstErrorFocusTarget, type ErrorFocusTarget } from "./error-accessibility.js";
 import { isRtlLocale } from "../../core/localization/localized-text.js";
 import { buildContainerLayouts, type ContainerDescriptor, type RenderModelContext } from "./component-model.js";
@@ -47,7 +46,11 @@ export interface RenderErrorSummary {
 }
 
 export interface RenderOutputMeta {
-  presentation: ErrorPresentationPolicy;
+  /**
+   * Whether the first field in error may take focus after a failed check: `false` only when the
+   * definition's `accessibility.focusFirstError` is, which keeps focus on the summary.
+   */
+  focusFirstError: boolean;
   errorSummary: RenderErrorSummary;
   firstErrorFocus: ErrorFocusTarget | undefined;
   /** `"rtl"` when `state.locale` is a right-to-left locale, else `"ltr"`. */
@@ -87,12 +90,8 @@ export interface RenderOrchestratorRequest {
   rowRequiredOf?: RenderModelContext["rowRequiredOf"];
   /** Needed for first-error focus target resolution (tab/step activation ids). */
   componentTree?: ComponentTree;
-  errorPresentation?: ErrorPresentationConfiguration;
-  /**
-   * The definition's `accessibility.focusFirstError`: stands under an `errorPresentation` that
-   * sets it and over the engine's default (focus goes to the first error).
-   */
-  definitionFocusFirstError?: boolean;
+  /** The definition's `accessibility.focusFirstError`; the first error may take focus when left out. */
+  focusFirstError?: boolean;
   accessibilityOptions?: AccessibilityOptions;
   /**
    * The page's message catalog and form texts, beneath which the definition's own `messages`
@@ -171,11 +170,6 @@ export function hasRenderModeAdapter(mode: RenderMode): boolean {
   return modeAdapters.has(mode);
 }
 
-const DEFAULT_ERROR_PRESENTATION: ErrorPresentationConfiguration = {
-  showComponentErrors: true,
-  showErrorSummary: true
-};
-
 function groupErrorsByComponent(errors: FormError[]): Map<string, FormError[]> {
   const grouped = new Map<string, FormError[]>();
   for (const error of errors) {
@@ -235,10 +229,7 @@ function buildMeta(
   }
 
   const meta: RenderOutputMeta = {
-    presentation: resolveErrorPresentationPolicy(
-      request.errorPresentation ?? DEFAULT_ERROR_PRESENTATION,
-      request.definitionFocusFirstError
-    ),
+    focusFirstError: request.focusFirstError ?? true,
     errorSummary: { total: errors.length, byComponent, formErrors, heading: "", formEntries: [], entries: [] },
     firstErrorFocus: request.componentTree
       ? resolveFirstErrorFocusTarget(onPage ? fieldErrors : errors, request.componentTree)

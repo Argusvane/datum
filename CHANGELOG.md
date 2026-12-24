@@ -124,6 +124,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   as before, without it. `FormRuntime`'s state loses `touched` and `validation.lastValidatedAt` with it.
 - Three settings nothing acted on: a slot's `allowNested`, a property editor field's `disabledWhen`, and a data-source
   provider's `privileges`.
+- Engine: the renderer's `errorPresentation` option, which no element could set. The definition's
+  `accessibility.focusFirstError` says whether the first error takes focus, and `error-summary` on `<datum-form>` where
+  the summary goes.
 
 ### Fixed
 

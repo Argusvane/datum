@@ -68,23 +68,17 @@ describe("buildRuntimeRenderOutput — locale", () => {
     expect(arabic.meta.textDirection).toBe("rtl");
   });
 
-  it("reads focusFirstError from the runtime's accessibility block, beneath the host's own errorPresentation", async () => {
+  it("reads focusFirstError from the runtime's accessibility block", async () => {
     const { runtime } = fixture("en");
     const without = await buildRuntimeRenderOutput(runtime, "interactive");
-    expect(without.meta.presentation.focusFirstError).toBe(true);
+    expect(without.meta.focusFirstError).toBe(true);
 
     const off = { ...runtime, accessibility: () => ({ focusFirstError: false }) };
-    expect((await buildRuntimeRenderOutput(off, "interactive")).meta.presentation.focusFirstError).toBe(false);
-
-    const host = { showComponentErrors: true, showErrorSummary: true, focusFirstError: true };
-    expect(
-      (await buildRuntimeRenderOutput(off, "interactive", { errorPresentation: host })).meta.presentation
-        .focusFirstError
-    ).toBe(true);
+    expect((await buildRuntimeRenderOutput(off, "interactive")).meta.focusFirstError).toBe(false);
 
     // Anything but a boolean is not a setting.
     const odd = { ...runtime, accessibility: () => ({ focusFirstError: "false" as unknown as boolean }) };
-    expect((await buildRuntimeRenderOutput(odd, "interactive")).meta.presentation.focusFirstError).toBe(true);
+    expect((await buildRuntimeRenderOutput(odd, "interactive")).meta.focusFirstError).toBe(true);
   });
 
   it("asking for the locale the form is already in changes nothing", async () => {

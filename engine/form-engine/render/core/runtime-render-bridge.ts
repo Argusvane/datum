@@ -7,7 +7,7 @@ import type { ComponentTree } from "../../core/tree/component-tree.js";
 import { firstNodesById } from "../../core/tree/walk.js";
 import type { AccessibilityOptions } from "../../core/accessibility/accessibility-semantics.js";
 import { DataSourcePending, type DataSourceResolver } from "./component-options.js";
-import type { RenderMode, ErrorPresentationConfiguration } from "./render-contracts.js";
+import type { RenderMode } from "./render-contracts.js";
 import type { DataSourceResult, DataSourceSet, TranslationCatalog } from "../../core/schema/contracts.js";
 import type { FormTranslations } from "../../core/localization/translations.js";
 import type { PdfConfiguration } from "../../core/schema/pdf-layout.js";
@@ -184,7 +184,6 @@ export interface RuntimeRenderOptions {
   dataSources?: DataSourceSet | undefined;
   /** The `kinds` map the form is drawn with, the binding's own types included (`drawingKindsOf`); absent, the definition's. */
   kinds?: Readonly<Record<string, string>> | undefined;
-  errorPresentation?: ErrorPresentationConfiguration;
   accessibilityOptions?: AccessibilityOptions;
   /**
    * The page's message catalog and form texts the render model's errors are worded from (see
@@ -279,8 +278,7 @@ export function buildRuntimeRenderOutput(
 ): Promise<RenderOutput> {
   const translationCatalog = runtime.translationCatalog?.();
   const translations = runtime.translations?.();
-  const declared = runtime.accessibility?.()?.focusFirstError;
-  const definitionFocusFirstError = typeof declared === "boolean" ? declared : undefined;
+  const focusFirstError = runtime.accessibility?.()?.focusFirstError;
   // A journey draws its current page in a live form only: a review, a printed copy and a PDF
   // show every answer the form holds, whatever page the person is on.
   const journey = mode === "interactive" ? runtime.journeyView?.() : undefined;
@@ -357,9 +355,7 @@ export function buildRuntimeRenderOutput(
     ...(translations ? { translations } : {}),
     ...(journey ? { journey } : {}),
     ...(options.journeyKit ? { journeyKit: options.journeyKit } : {}),
-    ...(options.errorPresentation ? { errorPresentation: options.errorPresentation } : {}),
-    // Beneath a host's own setting: the form's say on whether the first error takes focus.
-    ...(definitionFocusFirstError !== undefined ? { definitionFocusFirstError } : {}),
+    ...(typeof focusFirstError === "boolean" ? { focusFirstError } : {}),
     ...(options.accessibilityOptions ? { accessibilityOptions: options.accessibilityOptions } : {}),
     ...(options.wording ? { wording: options.wording } : {}),
     ...(options.interactiveQueryByComponentId

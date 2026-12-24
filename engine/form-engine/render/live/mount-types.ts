@@ -8,7 +8,6 @@ import type { EventBus } from "../../core/events/event-bus.js";
 import type { FormTextCatalog } from "../../core/localization/form-texts.js";
 import type { ValidationMessageCatalog } from "../../core/localization/validation-messages.js";
 import type { DataSourceSet } from "../../core/schema/contracts.js";
-import type { ErrorPresentationConfiguration } from "../core/render-contracts.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import type { JourneyRenderKit } from "../core/journey-render-kit.js";
 import type {
@@ -360,8 +359,6 @@ export interface LiveMountOptions {
    * loading, and drawn again once they land. A later change never waits.
    */
   dataSourceWait?: "none" | "all" | undefined;
-  /** Whether errors show on fields and in a summary, where the summary sits and whether the first error takes focus; the engine's defaults when left out. */
-  errorPresentation?: ErrorPresentationConfiguration | undefined;
   /**
    * How a collection-bound container draws its rows: one per entry with its
    * buttons (`"entries"`, the default), or its template's children at their own ids as its one row

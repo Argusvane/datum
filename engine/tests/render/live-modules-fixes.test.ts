@@ -325,14 +325,11 @@ describe("the summary's placement", () => {
   const drawn = (root: ShadowRoot): HTMLElement[] =>
     Array.from(root.querySelectorAll<HTMLElement>(".datum-live-summary"));
 
-  async function failed(placement: Array<"top" | "bottom"> | undefined, author?: "top" | "bottom") {
+  async function failed(placement: Array<"top" | "bottom"> | undefined) {
     const runtime = runtimeOf(required());
     const m = await mounted(required(), {
       runtime,
-      features: [createSummaryFeature({ placement: () => placement })],
-      ...(author
-        ? { errorPresentation: { showComponentErrors: true, showErrorSummary: true, errorSummaryPosition: author } }
-        : {})
+      features: [createSummaryFeature({ placement: () => placement })]
     });
     await runtime.validate();
     await settled(m.form);
@@ -374,18 +371,6 @@ describe("the summary's placement", () => {
     expect(drawn(m.root)).toHaveLength(0);
     expect(m.live().focusErrors()).toBe(true);
     expect(m.root.activeElement).toBe(inputOf(m.root, "a"));
-  });
-
-  it("without a host setting, the form's own summary position stands", async () => {
-    quiet();
-    const m = await failed(undefined, "bottom");
-    expect(m.root.querySelector("form")?.lastElementChild?.classList.contains("datum-live-summary")).toBe(true);
-  });
-
-  it("the host's setting wins over the form's own position", async () => {
-    quiet();
-    const m = await failed(["top"], "bottom");
-    expect(m.root.querySelector("form")?.firstElementChild?.classList.contains("datum-live-summary")).toBe(true);
   });
 });
 

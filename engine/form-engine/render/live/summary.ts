@@ -87,8 +87,8 @@ function summaryHookOf(live: LiveContext): NonNullable<LiveBinding["summary"]> {
 /** Whether this draw shows a summary, and the entries it lists. */
 function wording(draw: DrawContext): ErrorSummaryWording | undefined {
   const meta = draw.output.meta;
-  // A review shows no summary (nothing to fix on it), nor does a form whose author turned it off.
-  if (draw.live.mode === "readonly" || !meta.presentation.showSummary || meta.errorSummary.total === 0) {
+  // A review shows no summary (nothing to fix on it).
+  if (draw.live.mode === "readonly" || meta.errorSummary.total === 0) {
     return undefined;
   }
   const { entries, formEntries, heading } = meta.errorSummary;
@@ -290,9 +290,8 @@ export interface SummaryOptions {
   /**
    * The ends of the form the summary goes at, as the host's `error-summary-placement` names them:
    * the top, the bottom, both (the bottom copy a non-alert echo), or none (`[]`: a page that
-   * draws its own summary, or a design showing the inline messages alone). The host's setting
-   * wins over the form's `presentation.summaryPosition`; absent, the author's position stands
-   * (top by default).
+   * draws its own summary, or a design showing the inline messages alone). The top when left
+   * out.
    */
   placement?: () => readonly FormNoticePlacement[] | undefined;
   /** The form's own heading level, its place in the page's outline (the host's `headingLevel`); 1 when left out. The summary heads a level under it. */
@@ -300,12 +299,12 @@ export interface SummaryOptions {
 }
 
 /** The ends the summary is drawn at this draw. */
-function placesOf(options: SummaryOptions, draw: DrawContext): readonly FormNoticePlacement[] {
+function placesOf(options: SummaryOptions): readonly FormNoticePlacement[] {
   const host = options.placement?.();
   if (host !== undefined) {
     return Array.isArray(host) ? host.filter((place) => place === "top" || place === "bottom") : [];
   }
-  return [draw.output.meta.presentation.summaryPosition === "bottom" ? "bottom" : "top"];
+  return ["top"];
 }
 
 /** The error summary and error focus as a renderer module. */
@@ -326,7 +325,7 @@ export function createSummaryFeature(options: SummaryOptions = {}): LiveFeature 
       if (region !== "summary-top" && region !== "summary-bottom") {
         return undefined;
       }
-      const places = placesOf(options, draw);
+      const places = placesOf(options);
       const position: FormNoticePlacement = region === "summary-bottom" ? "bottom" : "top";
       if (!places.includes(position)) {
         return undefined;
@@ -365,7 +364,7 @@ export function createSummaryFeature(options: SummaryOptions = {}): LiveFeature 
         return false;
       }
       const bindingFirst = (live.binding.errorFocus ?? "summary") === "summary";
-      const allowed = output.meta.presentation.focusFirstError !== false;
+      const allowed = output.meta.focusFirstError;
       const box = summaryBox(live.root);
       if (bindingFirst || !allowed) {
         if (box === null) {

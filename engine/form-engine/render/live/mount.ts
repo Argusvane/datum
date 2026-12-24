@@ -644,7 +644,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       kinds: drawingKindsOf(binding, runtime.definition?.().kinds),
       ...(options.journeyKit ? { journeyKit: options.journeyKit } : {}),
       ...(options.dataSources ? { dataSources: options.dataSources } : {}),
-      ...(options.errorPresentation ? { errorPresentation: options.errorPresentation } : {}),
       // Notices are drawn under their own id, so the controls may be described by it.
       accessibilityOptions: { describeNotices: true },
       wording: {
@@ -966,8 +965,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   function baseFieldState(node: PresentationField, d: DrawContext): FieldState {
     const model = node.model;
     const a11y = model.accessibility;
-    const showErrors = d.output.meta.presentation.showInlineErrors;
-    const errors = showErrors ? [...(model.errorMessages ?? [])] : [];
+    const errors = [...(model.errorMessages ?? [])];
     const notices = (model.notices ?? []).map((notice) => ({
       code: notice.code,
       severity: notice.severity,
