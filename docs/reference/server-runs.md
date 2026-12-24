@@ -105,9 +105,9 @@ def qjs(argv, stdin_path, seconds, memory):            # one run: this dir read-
         if exit.code: raise
     return b"".join(out).decode()
 
-RULES = open("rules/intake-rules.js").read()           # context.json: {formId, form, values, locale, externalData, logLevel}
+RULES = open("rules/intake-rules.js").read()           # context.json: {formId, form, kinds, values, locale, externalData, logLevel}
 outcome = json.loads(qjs(["-I", "/app/datum-sandbox-program.js", "-e",
-                          "__datum_register(" + RULES + "); print(__datum_run(std.in.readAsString()));"],
+                          "__datum_register(eval(" + json.dumps(RULES) + ")); print(__datum_run(std.in.readAsString()));"],
                          "context.json", 0.25, 32 * 1024 * 1024))
 # outcome["errors"]: [{ code, componentId, ... }] — 422 with { field, code } per entry;
 # outcome["values"]: the sanitized submission, keys the form does not define stripped;
@@ -231,6 +231,7 @@ def render(request_path):                              # the document profile: 1
                            "__datum_pdf(std.in.readAsString()).then((json) => print(json));"],
                           request_path, 15, 256 * 1024 * 1024))
 response = render("request.json")  # {"abi": "1.0.0", "op": "document", "form": form["root"], "pdf": form.get("pdf"),
+                                   #  "kinds": form["kinds"] when the form has one (the context above takes it the same way),
                                    #  "values": outcome["values"], "locale": "en", "optionSnapshot": {"country": COUNTRIES},
                                    #  "fonts": FONTS, "env": {"createdAt": "2026-09-09T12:00:00.000Z", "documentId": "abc-123"}}
 # response["bytes"] is the PDF as base64: answer it as application/pdf; the page shows the blob.

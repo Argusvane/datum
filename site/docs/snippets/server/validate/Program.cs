@@ -14,6 +14,17 @@ using Wasmtime;
 
 var form = JsonNode.Parse(File.ReadAllText("forms/customer-intake.json"))!;
 
+// Adds the form's map of which standard type a design system's or a plugin's component type is read
+// as (gcds-date: date): without it such a field is not checked. A form that has none sends no key.
+Dictionary<string, object?> WithKinds(Dictionary<string, object?> request)
+{
+    if (form["kinds"] is JsonNode kinds)
+    {
+        request["kinds"] = kinds;
+    }
+    return request;
+}
+
 // The journey the answers were given through, from this server's own copy of the form: the
 // envelope names it (submission.journey.id) and nothing more. Handed to the sandbox, it has the
 // kernel work the path out again from the values, as the browser did: an answer on a page the
@@ -30,8 +41,10 @@ var sandbox = new Sandbox("datum-sandbox-program.js");
 
 // What one run evaluates: the program, the page's rules registered into it, then the call — the
 // context from stdin, the outcome to stdout. The program itself disables Date and Math.random.
+// The rules go in as text the engine evaluates, as the browser's sandbox does, so the file may end
+// in a semicolon or a comment.
 var rules = File.ReadAllText("rules/intake-rules.js");
-string[] validate = ["-I", "/app/datum-sandbox-program.js", "-e", "__datum_register(" + rules + "); print(__datum_run(std.in.readAsString()));"];
+string[] validate = ["-I", "/app/datum-sandbox-program.js", "-e", "__datum_register(eval(" + JsonSerializer.Serialize(rules) + ")); print(__datum_run(std.in.readAsString()));"];
 
 // What the rules read beside the values. The page injected a copy of its own; the server has the say.
 string[] phoneCountries = ["CA", "US"];
@@ -53,17 +66,17 @@ var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("datum.
 app.MapPost("/api/submissions", (JsonNode body) =>
 {
     var submission = body["document"]!["submission"]!;  // the delivery is { document }; an older page's submissionKey is ignored
-    var context = JsonSerializer.Serialize(new
+    var context = JsonSerializer.Serialize(WithKinds(new Dictionary<string, object?>
     {
-        formId = form["id"],
-        form = form["root"],  // the schema: field constraints and sanitization come from it
-        values = submission["values"],
-        locale = (string?)submission["locale"] ?? "en",
-        externalData = new { phoneCountries },
-        optionSnapshot = new { countries },  // the lists a choice's data source holds, by source id
-        journey = JourneyOf(submission),  // the path, worked out again from the values (see JourneyOf)
-        logLevel
-    });
+        ["formId"] = form["id"],
+        ["form"] = form["root"],  // the schema: field constraints and sanitization come from it
+        ["values"] = submission["values"],
+        ["locale"] = (string?)submission["locale"] ?? "en",
+        ["externalData"] = new { phoneCountries },
+        ["optionSnapshot"] = new { countries },  // the lists a choice's data source holds, by source id
+        ["journey"] = JourneyOf(submission),  // the path, worked out again from the values (see JourneyOf)
+        ["logLevel"] = logLevel
+    }));
     JsonNode outcome;
     try
     {

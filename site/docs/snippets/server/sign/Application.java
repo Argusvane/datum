@@ -73,6 +73,15 @@ public class Application {
     static final JsonMapper JSON = JsonMapper.shared();
     static final JsonNode FORM = JSON.readTree(text("forms/customer-intake.json"));
 
+    // Adds the form's map of which standard type a design system's or a plugin's component type is read
+    // as (gcds-date: date): without it such a field is not checked. A form that has none sends no key.
+    static ObjectNode withKinds(ObjectNode request) {
+        if (FORM.has("kinds")) {
+            request.set("kinds", FORM.get("kinds"));
+        }
+        return request;
+    }
+
     // The journey the answers were given through, from this server's own copy of the form: the
     // envelope names it (submission.journey.id) and nothing more. Handed to the sandbox, it has the
     // kernel work the path out again from the values, as the browser did: an answer on a page the
@@ -236,7 +245,7 @@ public class Application {
     public ResponseEntity<?> submit(@RequestBody JsonNode envelope) throws Exception {
         var submission = envelope.path("submission");
         var locale = submission.path("locale").asString("en");
-        var context = JSON.createObjectNode()
+        var context = withKinds(JSON.createObjectNode())
                 .put("formId", FORM.path("id").asString())
                 .set("form", FORM.path("root"))
                 .set("values", submission.path("values"))
@@ -258,7 +267,7 @@ public class Application {
         if (CERTIFY != null) {
             signature.put("certify", CERTIFY);
         }
-        var prepared = render(JSON.createObjectNode()
+        var prepared = render(withKinds(JSON.createObjectNode())
                 .put("abi", "1.0.0")
                 .put("op", "document")
                 .set("form", FORM.path("root"))

@@ -84,6 +84,9 @@ try (DatumSandbox datum = DatumSandbox.builder().build()) {
 
     ObjectNode context = json.createObjectNode();
     context.set("form", definition.get("root"));
+    if (definition.has("kinds")) {  // which standard type a plugin's or a design system's type is read as
+        context.set("kinds", definition.get("kinds"));
+    }
     context.set("values", json.readTree("{\"fullName\":\"\",\"contactMethod\":\"email\"}"));
     context.put("locale", "en");
 
@@ -98,7 +101,7 @@ try (DatumSandbox datum = DatumSandbox.builder().build()) {
 
 The context and the outcome are the ones on [Your own server](/server-programs#the-sandbox-run):
 
-- **The context.** It takes the form's root, the answers and the locale, plus the optional keys listed there.
+- **The context.** It takes the form's root, its `kinds` map when it has one, the answers and the locale, plus the optional keys listed there. Without the map, a field of a plugin's or a design system's type is not checked.
 - **The outcome.** It lists the errors by code. When no error blocks, it also carries the cleaned-up `values`, which is what you store.
 - **The last argument.** Pass `true` for a real submission, whose run log is passed to the library's run log, and `false` for a check.
 

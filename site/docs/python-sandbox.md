@@ -37,10 +37,13 @@ from pathlib import Path
 from datum_sandbox import DatumSandbox
 
 definition = json.loads(Path("customer-intake.json").read_text())
+# Which standard type a plugin's or a design system's type is read as, when the form has such a map.
+kinds = {"kinds": definition["kinds"]} if "kinds" in definition else {}
 
 with DatumSandbox() as datum:
     context = {
         "form": definition["root"],
+        **kinds,
         "values": {"fullName": "", "contactMethod": "email"},
         "locale": "en",
     }
@@ -54,7 +57,7 @@ with DatumSandbox() as datum:
 
 The context and the outcome are the ones on [Your own server](/server-programs#the-sandbox-run):
 
-- **The context.** It takes the form's root, the answers and the locale, plus the optional keys listed there.
+- **The context.** It takes the form's root, its `kinds` map when it has one, the answers and the locale, plus the optional keys listed there. Without the map, a field of a plugin's or a design system's type is not checked.
 - **The outcome.** It lists the errors by code. When no error blocks, it also carries the cleaned-up `values`, which is what you store.
 - **`real`.** Pass `True` for a real submission, whose run log is passed on, and `False` for a check.
 
@@ -150,6 +153,7 @@ with DatumSandbox() as datum:
     accepted = datum.sandbox.validate(context, real=True).outcome["values"]
     file = datum.pdf_kernel.document({
         "form": definition["root"],
+        **kinds,
         "values": accepted,
         "locale": "en",
         "fonts": [{

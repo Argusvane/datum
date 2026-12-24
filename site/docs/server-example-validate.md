@@ -70,7 +70,7 @@ Each file is complete. Its first lines say what to install and how to fetch the 
 
 ## What to notice
 
-- **One program, one verdict.** The endpoint does not port the rules. It hands the program the form's root, the submitted values, the locale and what only the server knows, and reads back the outcome. The same input gives the same codes in the browser and on every host.
+- **One program, one verdict.** The endpoint does not port the rules. It hands the program the form's root, its `kinds` map when it has one (the standard type each design-system or plugin type is read as), the submitted values, the locale and what only the server knows, and reads back the outcome. The same input gives the same codes in the browser and on every host.
 - **The server's copies decide.** The form, the rules, the list of countries behind the select and the countries phone contact is offered in are the server's own. The page sends its copy of the phone countries to its own sandbox, but the server has the say.
 - **Codes, not text.** A 422 carries `{ errors: [{ field, code }] }`. The page's `messages` word each code per language, so the server never sends wording.
 - **A new record per delivery.** The page posts `{ document }`. The endpoint stores every accepted delivery as a new record, so a proxy's retry may make two. A `submissionKey` an older page still sends beside the document is ignored.

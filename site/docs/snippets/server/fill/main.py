@@ -26,6 +26,9 @@ from fastapi.responses import JSONResponse, Response
 from wasmtime import Config, Engine, ExitTrap, Linker, Module, Store, Trap, WasiConfig
 
 FORM = json.loads(Path("forms/customer-intake.json").read_text())
+# Which standard type a design system's or a plugin's component type is read as (gcds-date: date), for
+# every run below: without it such a field is not checked. Empty for a form that has none.
+KINDS = {"kinds": FORM["kinds"]} if "kinds" in FORM else {}
 
 
 # The journey the answers were given through, from this server's own copy of the form: the
@@ -162,6 +165,7 @@ def submit(envelope: dict):
     context = {
         "formId": FORM["id"],
         "form": FORM["root"],
+        **KINDS,
         "values": submission["values"],
         "locale": locale,
         "journey": journey_of(submission),
@@ -176,6 +180,7 @@ def submit(envelope: dict):
             "abi": "1.0.0",
             "op": "document",
             "form": FORM["root"],
+            **KINDS,
             # The template layout, inline, with this server's fill options: this server's choice, so no
             # layout's "when" is tried, and the bytes below are that layout's.
             "layout": {

@@ -24,6 +24,9 @@ from fastapi.responses import JSONResponse
 from wasmtime import Config, Engine, ExitTrap, Linker, Module, Store, Trap, WasiConfig
 
 FORM = json.loads(Path("forms/customer-intake.json").read_text())
+# Which standard type a design system's or a plugin's component type is read as (gcds-date: date), for
+# every run below: without it such a field is not checked. Empty for a form that has none.
+KINDS = {"kinds": FORM["kinds"]} if "kinds" in FORM else {}
 
 
 # The journey the answers were given through, from this server's own copy of the form: the
@@ -109,12 +112,14 @@ def qjs(argv: list, request: str, seconds: float, memory: int) -> str:
 
 # What one run evaluates: the program, the page's rules registered into it, then the call — the
 # context from stdin, the outcome to stdout. The program itself disables Date and Math.random.
+# The rules go in as text the engine evaluates, as the browser's sandbox does, so the file may end
+# in a semicolon or a comment.
 RULES = Path("rules/intake-rules.js").read_text()
 VALIDATE = [
     "-I",
     "/app/datum-sandbox-program.js",
     "-e",
-    "__datum_register(" + RULES + "); print(__datum_run(std.in.readAsString()));",
+    "__datum_register(eval(" + json.dumps(RULES) + ")); print(__datum_run(std.in.readAsString()));",
 ]
 
 # What the rules read beside the values. The page injected a copy of its own; the server has the say.
@@ -145,6 +150,7 @@ def submit(body: dict):
     context = {
         "formId": FORM["id"],
         "form": FORM["root"],  # the schema: field constraints and sanitization come from it
+        **KINDS,
         "values": submission["values"],
         "locale": submission.get("locale", "en"),
         "externalData": {"phoneCountries": PHONE_COUNTRIES},
