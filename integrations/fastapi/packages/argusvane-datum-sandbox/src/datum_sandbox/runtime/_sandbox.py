@@ -647,7 +647,7 @@ class DatumSandbox:
             if runtime is not None:
                 resources.callback(runtime.close)
             self._runtime = runtime
-            own: Sandbox | None = None
+            own: SandboxService | None = None
             programs: list[Program] = []
             program: Program | None = None
             if self._given_sandbox is None and runtime is not None:
@@ -672,7 +672,7 @@ class DatumSandbox:
                     recorder=self._diagnostics,
                 )
             self._own = own
-            base = own if own is not None else self._given_sandbox
+            base: Sandbox | None = own if own is not None else self._given_sandbox
             if base is None:  # pragma: no cover - one of the two branches above always gives a sandbox
                 raise DatumConfigurationError("the sandbox has neither a runtime nor a sandbox to run")
             self._sandbox = compose_sandbox(
