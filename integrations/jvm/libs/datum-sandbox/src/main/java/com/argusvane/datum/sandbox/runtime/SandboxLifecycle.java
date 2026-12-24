@@ -270,6 +270,8 @@ final class SandboxLifecycle {
                             now.warmUpMillis(),
                             now.stuckRuns(),
                             now.strayRuns(),
+                            now.sandboxForm(),
+                            now.pdfForm(),
                             now.capture());
                 }
                 markDown(e);
@@ -390,6 +392,8 @@ final class SandboxLifecycle {
                 warmUpMillis,
                 runner.stuck(),
                 DatumSandbox.strayRunsOf(delegate),
+                up && loaded != null ? loaded.sandbox().form() : null,
+                up && loaded != null && pdf != null ? loaded.pdf().form() : null,
                 capture == null ? null : capture.counts());
     }
 }

@@ -70,7 +70,7 @@ final class GuardedRunner implements ProgramRunner {
     private volatile ThreadPoolExecutor pool;
 
     private final Set<Future<RunOutput>> inFlight = ConcurrentHashMap.newKeySet();
-    /** Runs cancelled past the backstop whose threads have not ended yet. */
+    /** Runs cancelled (past the backstop, at a stop, or for an interrupted caller) whose threads have not ended yet. */
     private final AtomicInteger stuck = new AtomicInteger();
     /**
      * The proof runs of this thread get the startup budget: a proof runs on the starting (or rechecking) thread and
@@ -164,7 +164,7 @@ final class GuardedRunner implements ProgramRunner {
         return inFlight.size();
     }
 
-    /** The runs cancelled past the backstop whose threads are still going. */
+    /** The runs cancelled (past the backstop, at a stop, or for an interrupted caller) whose threads are still going. */
     int stuck() {
         return stuck.get();
     }
@@ -377,7 +377,7 @@ final class GuardedRunner implements ProgramRunner {
                     phase.set(ENDED);
                     int left = stuck.decrementAndGet();
                     LOG.warn(
-                            "Datum runtime: a run cancelled past its budget has ended after all ({} still stuck).",
+                            "Datum runtime: a cancelled run counted as stuck has ended after all ({} still stuck).",
                             left);
                 }
                 ended.countDown();

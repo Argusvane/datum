@@ -50,10 +50,11 @@ public interface PdfRenderContract extends RuntimeUnderTest {
         // proved by the sandbox budget tests; the printed times stay as information.
         PdfProgram pdf = new PdfProgram(
                 ProgramRunner.on(runtime()),
-                RuntimeTckAssets.pdfProgram(),
+                loaded(RuntimeTckAssets.pdfProgram()),
                 ProgramLimits.builder().pdfSeconds(60).build(),
                 new AbiProbe(),
                 null);
+        assertThat(pdf.program().compiled()).as(pdf.program().form()).isEqualTo(compiled());
         assertThat(pdf.capabilities().kernelVersion())
                 .as("the capabilities answer names the kernel's version")
                 .isNotEmpty();

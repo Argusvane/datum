@@ -68,7 +68,10 @@ class PlainJavaSandboxIT {
                     .containsExactly("required@name");
 
             assertThat(sandbox.status().isUp()).isTrue();
-            assertThat(sandbox.status().details()).containsEntry("state", "UP").containsEntry("engine", "endive");
+            assertThat(sandbox.status().details())
+                    .containsEntry("state", "UP")
+                    .containsEntry("engine", "endive")
+                    .containsEntry("sandboxProgram", "compiled");
             assertThat(sandbox.explain().toString())
                     .startsWith("Datum sandbox settings:")
                     .contains("datum.runtime.engine = endive (default)");
@@ -81,6 +84,10 @@ class PlainJavaSandboxIT {
                     .containsExactly("required@name");
         }
 
+        // A pool counts as terminated an instant before its last thread is gone.
+        for (int i = 0; i < 100 && !before.containsAll(liveDatumThreads()); i++) {
+            Thread.sleep(20);
+        }
         assertThat(liveDatumThreads())
                 .as("the sandbox left no thread of its own")
                 .isSubsetOf(before);

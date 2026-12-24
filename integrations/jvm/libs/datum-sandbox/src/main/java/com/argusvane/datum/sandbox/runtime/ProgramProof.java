@@ -6,6 +6,8 @@ import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfKernel;
 import com.argusvane.datum.sandbox.protocol.PdfKernelDecorator;
 import com.argusvane.datum.sandbox.protocol.PdfProgram;
+import com.argusvane.datum.sandbox.protocol.Program;
+import com.argusvane.datum.sandbox.protocol.ProgramCompiler;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.RunLog;
 import com.argusvane.datum.sandbox.protocol.RunScript;
@@ -23,7 +25,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * One proof of the programs, on the starting or rechecking thread: the programs read (or the
- * ones the start already read), a fresh ABI gate, the sandbox service built over the {@link GuardedRunner} and handed to
+ * ones the start already read) and compiled for their runs to load ({@link ProgramCompiler}), a fresh ABI gate, the
+ * sandbox service built over the {@link GuardedRunner} and handed to
  * the decorators, its ABI proved, the PDF program proved likewise when the engine can run it, then the warm-up runs, each
  * of which must give the expected verdict. It throws on the first failure and changes nothing of the sandbox's state:
  * what it proved is {@link Proved}, for the lifecycle to put in place.
@@ -131,9 +134,11 @@ final class ProgramProof {
         // Built here over this runtime's guarded engine, then handed to the decorators (Datum's observation first), so
         // a decorator
         // sees the proof, the warm-ups and every run, and no decorator can build its sandbox over other parts.
+        Program sandbox = ProgramCompiler.compile(runner, loaded.sandbox(), limits, recorder);
+        Program pdf = null;
         Sandbox service = sandboxes.decorate(new SandboxService(
                 runner,
-                loaded.sandbox(),
+                sandbox,
                 new RunScript(loaded.freezeSnippet()),
                 limits,
                 hostOptions,
@@ -157,7 +162,8 @@ final class ProgramProof {
                 // Built over the guarded engine and decorated as the sandbox is: a decorator sees the PDF program's ABI
                 // proof
                 // (its capabilities run) and every PDF run after it.
-                pdfProgram = pdfKernels.decorate(new PdfProgram(runner, loaded.pdf(), limits, probe, recorder));
+                pdf = ProgramCompiler.compile(runner, loaded.pdf(), limits, recorder);
+                pdfProgram = pdfKernels.decorate(new PdfProgram(runner, pdf, limits, probe, recorder));
                 pdfProgram.capabilities();
             }
         }
@@ -171,6 +177,6 @@ final class ProgramProof {
             }
         }
         long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
-        return new Proved(loaded, service, pdfProgram, pdfReason, millis);
+        return new Proved(loaded.loadedAs(sandbox, pdf), service, pdfProgram, pdfReason, millis);
     }
 }

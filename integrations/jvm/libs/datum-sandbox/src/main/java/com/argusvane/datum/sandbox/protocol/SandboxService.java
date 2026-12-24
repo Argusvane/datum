@@ -520,7 +520,7 @@ public final class SandboxService implements Sandbox {
         long started = System.nanoTime();
         RunOutput output;
         try {
-            output = runtime.run(program, script, RunScript.argv(Program.Kind.SANDBOX), stdin, budget);
+            output = runtime.run(program, script, RunScript.argv(program), stdin, budget);
         } catch (OutputCapExceededException e) {
             // A runtime that let the cap's exception out: still a stopped run, never an answer.
             output = new RunOutput(Termination.OUTPUT_CAP, -1, null, null, null);

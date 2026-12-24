@@ -4,6 +4,7 @@ import com.argusvane.datum.core.canonical.CanonicalJson;
 import com.argusvane.datum.sandbox.protocol.Frame;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.Program;
+import com.argusvane.datum.sandbox.protocol.ProgramCompiler;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.RunScript;
@@ -54,7 +55,17 @@ public final class TestRuntime implements GuestRuntime {
     private final AtomicInteger pdfProbes = new AtomicInteger();
     private final AtomicInteger sandboxProbes = new AtomicInteger();
 
-    /** The budget of every run so far, in order (probes, smokes and validations alike). */
+    /** What this runtime compiles any program to: bytes that begin and end as the frame's own whitespace does. */
+    public static final String COMPILED = " the compiled program\n";
+
+    /** The compile runs so far, in order. */
+    public final List<GuestRun> compiles = Collections.synchronizedList(new ArrayList<>());
+    /** Every other run so far, in order. */
+    public final List<GuestRun> runs = Collections.synchronizedList(new ArrayList<>());
+    /** When set, answers the compile runs; null compiles every program to {@link #COMPILED}. */
+    public volatile Function<GuestRun, RunOutput> compiler;
+
+    /** The budget of every run so far but the compiles, in order (probes, smokes and validations alike). */
     public final List<Budget> budgets = Collections.synchronizedList(new ArrayList<>());
     /** When above zero, a run whose budget is shorter than this many seconds ends BUDGET: a slow, enforcing engine. */
     public volatile int costSeconds;
@@ -145,6 +156,10 @@ public final class TestRuntime implements GuestRuntime {
 
     @Override
     public RunOutput run(GuestRun run) {
+        if (ProgramCompiler.isCompile(run)) {
+            return compile(run);
+        }
+        runs.add(run);
         Budget budget = run.budget();
         byte[] stdin = run.stdinBytes();
         budgets.add(budget);
@@ -203,6 +218,20 @@ public final class TestRuntime implements GuestRuntime {
             answer = StrictJson.encode(outcome.apply(body));
         }
         String framed = Frame.marker(nonce, "started") + "\n" + Frame.marker(nonce, "begin") + "\n" + answer + "\n"
+                + Frame.marker(nonce, "end") + "\n";
+        return RunOutput.exited(0, framed.getBytes(StandardCharsets.UTF_8), null);
+    }
+
+    private RunOutput compile(GuestRun run) {
+        compiles.add(run);
+        Function<GuestRun, RunOutput> scripted = compiler;
+        return scripted != null ? scripted.apply(run) : compiled(run, COMPILED);
+    }
+
+    /** A compile run's answer: {@code bytecode} between the brackets of its frame. */
+    public static RunOutput compiled(GuestRun run, String bytecode) {
+        String nonce = new String(run.stdinBytes(), StandardCharsets.US_ASCII).substring(0, 32);
+        String framed = Frame.marker(nonce, "started") + "\n" + Frame.marker(nonce, "begin") + "\n[" + bytecode + "]\n"
                 + Frame.marker(nonce, "end") + "\n";
         return RunOutput.exited(0, framed.getBytes(StandardCharsets.UTF_8), null);
     }

@@ -1,5 +1,9 @@
 package com.argusvane.datum.sandbox.tck;
 
+import com.argusvane.datum.sandbox.protocol.Program;
+import com.argusvane.datum.sandbox.protocol.ProgramCompiler;
+import com.argusvane.datum.sandbox.protocol.ProgramLimits;
+import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
 import com.argusvane.datum.sandbox.wasi.GuestRuntime;
 import java.time.Duration;
@@ -24,6 +28,21 @@ public interface RuntimeUnderTest {
      */
     default Duration stopGrace() {
         return EngineSettings.DEFAULT_STOP_GRACE;
+    }
+
+    /**
+     * Whether the Datum programs are compiled first, as a start does. A second implementation with false holds the engine to
+     * the same answers from the programs' text, which a host falls back to.
+     */
+    default boolean compiled() {
+        return true;
+    }
+
+    /** {@code program} as this contract's runs load it: compiled on the runtime under test, or its text. */
+    default Program loaded(Program program) {
+        ProgramLimits limits =
+                ProgramLimits.builder().validationSeconds(60).pdfSeconds(60).build();
+        return compiled() ? ProgramCompiler.compile(ProgramRunner.on(runtime()), program, limits, null) : program;
     }
 
     /**

@@ -9,7 +9,6 @@ import com.argusvane.datum.sandbox.wasi.GuestUnavailableException;
 import com.argusvane.datum.sandbox.wasi.RunOutput;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,7 +32,7 @@ public interface ProgramRunner {
      *
      * @param program the program evaluated with {@code -I}
      * @param runScript the {@code run.js} text ({@link RunScript})
-     * @param argv the guest's arguments, {@code argv[0]} included ({@link RunScript#argv(Program.Kind)})
+     * @param argv the guest's arguments, {@code argv[0]} included ({@link RunScript#argv(Program)})
      * @param stdin everything the guest may read, handed over: not copied, so the caller does not change it afterwards
      * @param budget the run's limits
      * @return how the run ended and what it wrote
@@ -75,8 +74,9 @@ public interface ProgramRunner {
 
     /**
      * The guest run of one program: under {@code /app}, the program's bytes as {@link Program.Kind#fileName()} (a read-only
-     * view of exactly the bytes that were hashed and proved, never a copy that could drift) and then {@code run.js}
-     * ({@link #RUN_SCRIPT}, the script's UTF-8), and nothing else; the arguments, stdin and budget as given.
+     * view of exactly the bytes that were hashed and proved, never a copy that could drift), or its compiled form and the
+     * script that loads it ({@link ProgramCompiler}), and then {@code run.js} ({@link #RUN_SCRIPT}, the script's UTF-8), and
+     * nothing else; the arguments, stdin and budget as given.
      */
     static GuestRun guestRun(Program program, String runScript, List<String> argv, byte[] stdin, Budget budget) {
         return guestRun(program, runScript, argv, stdin, budget, false);
@@ -90,8 +90,7 @@ public interface ProgramRunner {
         Objects.requireNonNull(argv, "argv");
         Objects.requireNonNull(stdin, "stdin");
         Objects.requireNonNull(budget, "budget");
-        Map<String, ByteBuffer> files = new LinkedHashMap<>();
-        files.put(program.kind().fileName(), program.buffer());
+        Map<String, ByteBuffer> files = program.appFiles();
         files.put(RUN_SCRIPT, ByteBuffer.wrap(runScript.getBytes(StandardCharsets.UTF_8)));
         return new GuestRun(files, argv, ByteBuffer.wrap(stdin), budget, timed);
     }

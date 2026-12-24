@@ -19,6 +19,7 @@ import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.PdfKernel;
 import com.argusvane.datum.sandbox.protocol.PdfKernelDecorator;
 import com.argusvane.datum.sandbox.protocol.Program;
+import com.argusvane.datum.sandbox.protocol.ProgramCompiler;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.protocol.ProgramRunner;
 import com.argusvane.datum.sandbox.protocol.RunLog;
@@ -51,7 +52,8 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Start ({@link #start()}): first, an engine that runs the programs as JVM bytecode ({@link EngineInfo#isBytecode()})
  * stops the start with {@code EngineBytecodeException} unless {@code datum.runtime.allow-bytecode} is true, whatever
- * {@code datum.runtime.fail-fast} says; then the programs are read ({@link ProgramStore}); the sandbox program is proved for
+ * {@code datum.runtime.fail-fast} says; then the programs are read ({@link ProgramStore}) and compiled once for every run to load ({@link ProgramCompiler}; a
+ * runtime that cannot compile runs their text, and the status says so); the sandbox program is proved for
  * {@code SandboxAbi.MIN} and the PDF program for {@code PdfAbi.MIN} (the ABI gates), so
  * a stale program file is refused before any submission is judged by it; the runtime
  * is warmed up with {@code datum.runtime.warm-up-runs} smoke runs, each of which must give the expected verdict
@@ -76,8 +78,8 @@ import org.slf4j.LoggerFactory;
  * runtime's own {@code strayRuns()} are on health and the {@code datum} endpoint.
  *
  * <p>Stop ({@link #stop()}): no new run starts (it answers 503 {@code server.unavailable}), runs in flight get
- * {@code datum.runtime.shutdown-grace} to finish, the rest are cancelled (their requests answer 503), the
- * pool is shut down (waited for up to 5 s), and the failed-run capture drains in what is left of the same grace, then drops
+ * {@code datum.runtime.shutdown-grace} to finish, the rest are cancelled (their requests answer 503, and one
+ * whose thread does not end within {@link #STOP_GRACE} counts as stuck too), the pool is shut down (waited for up to 5 s), and the failed-run capture drains in what is left of the same grace, then drops
  * the rest (counted): one deadline, so a stop never takes longer than the grace plus the pool's 5 s. The pool belongs to
  * a start: the next one makes its own, reads the programs again and proves them. {@link #close()} is final.
  *
@@ -694,7 +696,7 @@ public final class DatumSandbox implements AutoCloseable {
         runner.observer(observer);
     }
 
-    /** The runs cancelled past the backstop whose threads are still going. */
+    /** The runs cancelled (past the backstop, at a stop, or for an interrupted caller) whose threads are still going. */
     public int stuckRuns() {
         return runner.stuck();
     }

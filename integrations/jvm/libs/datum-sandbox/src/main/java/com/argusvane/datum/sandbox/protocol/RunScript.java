@@ -193,6 +193,13 @@ public final class RunScript {
         return List.of("qjs", "--std", "-I", kind.guestPath(), "/app/run.js");
     }
 
+    /** The arguments of a run of {@code program}: {@link #argv(Program.Kind)}, or with {@code -I} on the compiled form's loader. */
+    public static List<String> argv(Program program) {
+        return program.compiled()
+                ? List.of("qjs", "--std", "-I", "/app/" + ProgramCompiler.LOADER, "/app/run.js")
+                : argv(program.kind());
+    }
+
     /**
      * A rule's label in its comment line: ASCII letters, digits, underscore, {@code .}, {@code @} and {@code -}
      * only, so nothing in an id or a version can end the line comment or the script's line (a line terminator,
