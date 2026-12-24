@@ -165,9 +165,9 @@ describe("the Journeys mode's own words", () => {
     let words: BuilderTextOptions = { catalog: CATALOG };
     const { mode } = await open("en", () => words, JOURNEY);
     expect(mode.inspector!.settingsLabel).toBe("Journey");
-    expect(mode.formSettings.title).toBe("Journeys");
+    expect(mode.formSettings!.title).toBe("Journeys");
     const told = vi.fn();
-    mode.formSettings.subscribe(told);
+    mode.formSettings!.subscribe(told);
     const { "journey.mode.settings.label": label, "journey.mode.settings.title": title } = CATALOG.fr!;
     words = {
       locale: "fr",
@@ -175,7 +175,7 @@ describe("the Journeys mode's own words", () => {
     };
     mode.wordsChanged!();
     expect(mode.inspector!.settingsLabel).toBe("Parcours");
-    expect(mode.formSettings.title).toBe("Les parcours");
+    expect(mode.formSettings!.title).toBe("Les parcours");
     expect(told).toHaveBeenCalledTimes(1);
   });
 
