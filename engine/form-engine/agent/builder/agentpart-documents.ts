@@ -32,7 +32,7 @@ import { supportedLocaleEntries, supportedLocaleOptions } from "../../core/local
 import type { Journey, JourneyConfiguration } from "../../core/schema/journey.js";
 import type { PdfConfiguration, PdfLayoutDocument } from "../../core/schema/pdf-layout.js";
 import type { FormDefinition } from "../../core/schema/types.js";
-import { ToolRefusal, type ToolContext, type ToolData } from "../tool-types.js";
+import { ToolRefusal, type ToolContext, type ToolData, within } from "../tool-types.js";
 import type { ToolBody } from "../lazy-tool.js";
 import {
   draftRefusal,
@@ -56,7 +56,7 @@ import type {
   UndoInfo
 } from "./types.js";
 import { clampIndex, copyOf, declaredDefaults, withDefaults, type DocumentSide } from "./catalog-defaults.js";
-import { canonicalJson, defaultAfterRemoving, localizationWithout, within } from "./documents-support.js";
+import { canonicalJson, defaultAfterRemoving, localizationWithout } from "./documents-support.js";
 import { badInput, featureOff } from "./refusals.js";
 import { triedSplit } from "./tried-split.js";
 

@@ -11,7 +11,7 @@ import { defaultJourneyRenderKit } from "../core/journey-render-kit-default.js";
 import { hasConfiguredLabel } from "../core/presentation-tree.js";
 import { buildRuntimeRenderOutput } from "../core/runtime-render-bridge.js";
 import { formatPrintDate } from "./field-answer.js";
-import { localPrintDay } from "./slot-text.js";
+import { localCalendarDate } from "../../core/util/calendar-date.js";
 import type { PrintableRuntime, PrintSource, PrintSourceOptions, PrintSourcePage } from "./model-types.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
 
@@ -163,7 +163,8 @@ export async function readPrintSource(
   const footerEnd = print.footer.end;
   const resolvedTitle = title !== undefined && title.trim() !== "" ? title : undefined;
   const fromRuntime = runtime.today?.();
-  const day = options.today ?? (fromRuntime !== undefined && fromRuntime !== "" ? fromRuntime : localPrintDay());
+  const day =
+    options.today ?? (fromRuntime !== undefined && fromRuntime !== "" ? fromRuntime : localCalendarDate(new Date()));
   const hostContext = runtime.hostContext?.();
   const receipt = options.notice?.data;
   // The answers as a printed copy reads them (after the hidden-value policy); a blank form holds none.

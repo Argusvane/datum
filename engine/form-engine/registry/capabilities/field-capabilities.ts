@@ -3,7 +3,7 @@ import type {
   PropertyEditorContribution,
   PropertyEditorField
 } from "../../core/schema/contracts.js";
-import type { ComponentNode } from "../../core/schema/types.js";
+import { mergeConfiguration } from "../../core/schema/merge-configuration.js";
 import { pdfRenditionCatalogFor } from "../../core/schema/pdf-renditions.js";
 
 /**
@@ -22,24 +22,6 @@ import { pdfRenditionCatalogFor } from "../../core/schema/pdf-renditions.js";
  * These are *editor* capabilities. What a drawing surface can put on screen (notices, pending,
  * the character count, …) is a separate set, in `drawing-capabilities.ts`.
  */
-
-/**
- * Writes the capability's configuration onto a component. Every field capability is a plain
- * configuration key, so this is a merge — there is no derived structure to build.
- */
-function mergeConfiguration(component: ComponentNode, configuration: unknown): ComponentNode {
-  if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {
-    return component;
-  }
-  const base =
-    component.configuration && typeof component.configuration === "object" && !Array.isArray(component.configuration)
-      ? (component.configuration as Record<string, unknown>)
-      : {};
-  return {
-    ...component,
-    configuration: { ...base, ...(configuration as Record<string, unknown>) }
-  };
-}
 
 function fieldsCapability(id: string, fields: PropertyEditorField[]): CapabilityDefinition {
   return {

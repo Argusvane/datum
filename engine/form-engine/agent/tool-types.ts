@@ -426,3 +426,18 @@ export interface RegisteredToolEntry {
  * input, a result field or a code is not a bump.
  */
 export const AGENT_TOOLSET_VERSION = { form: "datum-form/1", builder: "datum-builder/1" } as const;
+
+/** Races `work` against a budget; `undefined` when the budget ran out first. A rejection passes through. */
+export async function within<T>(work: Promise<T>, ms: number): Promise<{ value: T } | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expiry = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([work.then((value) => ({ value })), expiry]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}

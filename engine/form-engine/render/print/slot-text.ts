@@ -15,7 +15,7 @@
  * - a bare name, always: a field's value path in the form scope (`{{page}}` reads a field at
  *   `page`, `{{host.x}}` one at `host.x`).
  */
-import { isRendererPlaceholder, scanPlaceholders } from "../../core/text/placeholders.js";
+import { appendText, isRendererPlaceholder, scanPlaceholders } from "../../core/text/placeholders.js";
 import { kernelExprReadNested } from "../../core/rules/evaluator/evaluator.js";
 
 /** What a margin box draws: literal text, or one of the page counters. */
@@ -97,23 +97,12 @@ function valueAt(path: string, scope: PrintSlotScope): unknown {
  */
 export function resolvePrintSlot(template: string, scope: PrintSlotScope): PrintSlotPiece[] | undefined {
   const pieces: PrintSlotPiece[] = [];
-  const pushText = (text: string): void => {
-    if (text.length === 0) {
-      return;
-    }
-    const last = pieces[pieces.length - 1];
-    if (last && "text" in last) {
-      last.text += text;
-    } else {
-      pieces.push({ text });
-    }
-  };
   let placeholders = 0;
   let counters = 0;
   let valued = 0;
   for (const piece of scanPlaceholders(typeof template === "string" ? template : "")) {
     if ("text" in piece) {
-      pushText(piece.text);
+      appendText(pieces, piece.text);
       continue;
     }
     placeholders += 1;
@@ -127,19 +116,11 @@ export function resolvePrintSlot(template: string, scope: PrintSlotScope): Print
     if (text.trim() !== "") {
       valued += 1;
     }
-    pushText(text);
+    appendText(pieces, text);
   }
   const prints =
     placeholders === 0
       ? pieces.some((piece) => "text" in piece && piece.text.trim() !== "")
       : counters > 0 || valued > 0;
   return prints ? pieces : undefined;
-}
-
-/** The calendar day where the code runs, `YYYY-MM-DD` (never the UTC day `toISOString` names). */
-export function localPrintDay(date: Date = new Date()): string {
-  const year = date.getFullYear();
-  const month = date.getMonth() + 1;
-  const day = date.getDate();
-  return `${year < 1000 ? String(year).padStart(4, "0") : year}-${month < 10 ? "0" : ""}${month}-${day < 10 ? "0" : ""}${day}`;
 }

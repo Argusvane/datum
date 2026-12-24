@@ -56,4 +56,4 @@ export {
   type PreparedPrint
 } from "./document.js";
 export { printAnswerText } from "./answer-text.js";
-export { localPrintDay, resolvePrintSlot, type PrintSlotPiece, type PrintSlotScope } from "./slot-text.js";
+export { resolvePrintSlot, type PrintSlotPiece, type PrintSlotScope } from "./slot-text.js";

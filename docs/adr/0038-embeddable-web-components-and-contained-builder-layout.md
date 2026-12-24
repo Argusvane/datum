@@ -46,4 +46,4 @@ Two more things stand in the way of embedding. The builder's page layout pins it
 - A page embeds a form or the builder with a `<script>` and a tag, and configures it with JSON. The engine's contracts are unchanged; the wrappers are a composition over them.
 - CI has a `datum` job for `packages/datum` (typecheck, tests, build). Bundle size is the number to watch: `packages/datum/scripts/check-bundles.mjs` holds each bundle to a budget.
 - `layout` defaults to `"page"`. A page that embeds the builder among other content uses `"contained"` and sizes the element.
-- The engine's `HTMLElementBase` pattern is repeated in the package (`ElementBase`): the entries are imported under Node by tests and tooling, so the classes must be evaluable there.
+- Both elements extend the engine's `HTMLElementBase`: the entries are imported under Node by tests and tooling, so the classes must be evaluable there.

@@ -65,6 +65,12 @@ export {
 export * from "./web-component/submission-download.js";
 export * from "./core/interactive-renderer.js";
 export * from "./core/readonly-renderer.js";
+// The base every Datum element extends, `packages/datum`'s two among them.
+export {
+  HTMLElementBase,
+  adoptPreUpgradeProperties,
+  canDefineCustomElements
+} from "./web-component/custom-element-base.js";
 export * from "./web-component/locale-select-element.js";
 export {
   adoptRootStyles,

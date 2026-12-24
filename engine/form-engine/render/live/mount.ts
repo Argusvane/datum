@@ -99,6 +99,7 @@ import { errorFieldOf } from "./error-target.js";
 import { installReadOnlyGuard, markReadOnly } from "./guards.js";
 import { html, ifDefined, nothing, render, repeat, type TemplateResult } from "./lit.js";
 import { messageOf } from "../core/thrown.js";
+import { parseIsoDateParts } from "../../core/util/calendar-date.js";
 import { hold, holds, newest } from "../../core/util/held.js";
 import { adoptOwnSheets, ownSheetsCss } from "./mount-sheets.js";
 import type {
@@ -119,14 +120,6 @@ import type {
 export * from "./mount-types.js";
 
 // ── Constants ──────────────────────────────────────────────────────────────────────────────
-
-/** The parts of a stored ISO `YYYY-MM-DD` date; empty strings for anything else. */
-function isoDateParts(value: unknown): DateParts {
-  const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
-  return match
-    ? { year: match[1] as string, month: match[2] as string, day: match[3] as string }
-    : { year: "", month: "", day: "" };
-}
 
 /** The runtime changes that change what is drawn. */
 const REDRAW_EVENTS: readonly string[] = [
@@ -1188,8 +1181,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (own !== undefined ? own.composed === stored : stored === drawn.value) {
       return reported;
     }
-    const drawnParts = (drawn as Partial<DateFieldState>).parts ?? isoDateParts(drawn.value);
-    const current = isoDateParts(stored);
+    const drawnParts = (drawn as Partial<DateFieldState>).parts ?? parseIsoDateParts(drawn.value);
+    const current = parseIsoDateParts(stored);
     const pick = (part: keyof DateParts): string =>
       reported[part] !== drawnParts[part] ? reported[part] : current[part];
     return { year: pick("year"), month: pick("month"), day: pick("day") };

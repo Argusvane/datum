@@ -20,19 +20,6 @@ import {
 import type { DatumThemeRegistry, PdfThemeInput } from "./themes.js";
 
 /**
- * DOM-optional base for this package's elements, for the same reason the engine has one:
- * `class X extends HTMLElement` is evaluated on import, and the entries here are imported by
- * Node tests and by tooling. In a non-DOM environment the classes are inert placeholders.
- */
-const NoopElementBase = class {} as unknown as typeof HTMLElement;
-
-export const ElementBase: typeof HTMLElement = typeof HTMLElement === "undefined" ? NoopElementBase : HTMLElement;
-
-export function canDefineCustomElements(): boolean {
-  return typeof customElements !== "undefined";
-}
-
-/**
  * Detail of the `datum-error` event either element dispatches when configuration it was given
  * cannot be used. `code` is the stable name of the cause (`definition.too-large`,
  * `sandbox.unavailable`): a page matches on it, and

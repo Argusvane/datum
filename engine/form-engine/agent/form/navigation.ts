@@ -7,7 +7,7 @@ import { readJourneys } from "../../core/schema/journey.js";
 import { stepNodesOf, stepStatus } from "../../core/schema/steps.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
-import { ToolRefusal, type AgentTool, type ToolData } from "../tool-types.js";
+import { ToolRefusal, type AgentTool, type ToolData, within } from "../tool-types.js";
 import {
   READ_BUDGET_MS,
   NAVIGATE_BUDGET_MS,
@@ -38,7 +38,7 @@ import {
 import { featureOff, localeProblem, refProblem, resolveRef, unknownField } from "./guards.js";
 import type { FormAgentHost } from "./host.js";
 import { wordErrors } from "./messages.js";
-import { refuse, badInput, cancelled, timedOut, checkSignal, within } from "./refusals.js";
+import { refuse, badInput, cancelled, timedOut, checkSignal } from "./refusals.js";
 
 function outlineOfPage(reading: Reading): Field[] {
   const models = scopeModels(reading, "page");
