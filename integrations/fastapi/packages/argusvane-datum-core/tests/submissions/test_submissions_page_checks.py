@@ -37,6 +37,7 @@ def text(component: str) -> dict[str, Any]:
     return {"id": component, "type": "text", "configuration": {"label": component, "required": True}}
 
 
+AGE: dict[str, Any] = {"id": "age", "type": "number", "configuration": {"label": "age"}}
 FORM: dict[str, Any] = {
     "id": FORM_ID,
     "version": "1",
@@ -45,7 +46,7 @@ FORM: dict[str, Any] = {
         "id": "form",
         "type": "form",
         "configuration": {},
-        "children": {"content": [text("reg"), text("city")]},
+        "children": {"content": [text("reg"), text("city"), AGE]},
     },
     "journey": {
         "journeys": [
@@ -53,7 +54,7 @@ FORM: dict[str, Any] = {
                 "id": "main",
                 "pages": [
                     {"id": "p1", "components": ["reg"]},
-                    {"id": "p2", "components": ["city"]},
+                    {"id": "p2", "components": ["city", "age"]},
                 ],
             }
         ]
@@ -186,6 +187,18 @@ def test_a_bad_answer_does_not_pass_because_a_later_required_page_is_empty(real:
         registry.needs_city = True
     assert not outcome.accepted
     assert codes(outcome.errors) == [("reg", "reg.unknown")]
+
+
+@pytest.mark.runtime
+def test_a_page_check_hands_over_another_pages_refused_answer_as_it_is(real: Datum, registry: Registry) -> None:
+    refused = page_check(real.submission_service, "p2", {"reg": "R1", "city": "Oslo", "age": "abc"})
+    assert [field for field, _ in codes(refused.errors)] == ["age"]
+    registry.seen.clear()
+    outcome = page_check(real.submission_service, "p1", {"reg": "R1", "age": "abc"})
+    (seen,) = registry.seen
+    assert dict(seen.values) == {"reg": "R1", "age": "abc"}
+    assert seen.scope.component_ids == ("reg",)  # the only answers a validator may trust here
+    assert (outcome.accepted, outcome.errors, outcome.notes) == (True, (), ())
 
 
 @pytest.mark.runtime

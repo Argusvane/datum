@@ -163,10 +163,13 @@ class ValidationScope:
 
 @dataclass(frozen=True, slots=True)
 class ValidatedSubmission:
-    """What a validator is handed: the answers the sandbox kept, after a verdict with nothing blocking.
+    """What a validator is handed: the answers, after a verdict with nothing blocking in what is being judged.
 
-    `digest` is the canonical SHA-256 of the delivered document. A page check judges a journey nobody has finished, so
-    its `values` may lack the answers of later pages: a validator judges what is there (`scope` says which check asks).
+    `digest` is the canonical SHA-256 of the delivered document. For a delivery or a whole journey, `values` are the
+    answers the sandbox kept. On a page check (`scope.kind` is `page`) only the checked page has nothing blocking: an
+    answer of another page may be missing, or be one the sandbox refused (a wrong type, out of range, an option the
+    person may not pick). There a validator trusts only the answers of `scope.component_ids`, and checks the type of
+    any other before using it.
     """
 
     form_key: str

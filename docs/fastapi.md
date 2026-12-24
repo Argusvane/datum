@@ -666,8 +666,11 @@ entries only (`{field?, code, message?}`), plus `notes` (`{field?, code, severit
 the member is absent, never `[]`. A page check usually blocks on a page the person has not reached, so its validators are
 handed the answers given so far, and only their errors and warnings on that page's components, or on no field, are
 answered. They read which check it is from `ValidatedSubmission.scope` (`kind`: `submission`, `journey` or `page`; the
-journey's and page's ids; the page's `component_ids`) and should judge only the answers that are there: a later page's may
-be missing. When a run gives no answers at all, they are not asked, and an `info` note `server.skipped` says so. A delivery
+journey's and page's ids; the page's `component_ids`). On a page check only the answers of those components have passed
+the sandbox. An answer of any other page may be missing, or may be one the sandbox refused: a wrong type, out of range,
+or an option the person may not pick. So a validator should trust only the answers of `scope.component_ids`, and check
+the type of any other before using it. When a run gives no answers at all, they are not asked, and an `info` note
+`server.skipped` says so. A delivery
 and a dry run answer every finding. An error entry (a 422 of submit, the 200 of validate) carries the
 `message` the sandbox gave the item when it is non-empty text, and none otherwise; a hook's finding is its own entry with
 its own message, so the two never merge. A run that gives no verdict is no verdict on all three routes, on the PDF routes

@@ -263,7 +263,7 @@ Everything you plug in is a keyword of `Datum(...)`. A hook is a plain callable,
 | `error_translators`, `run_log`, `listeners`, `now`, `withheld_assets` | Extra error answers, the guest's run log, event listeners, the clock, assets the page glue must not serve |
 
 - **Customizers** run in order, each over what the one before left, and the first refusal stops the rest.
-- **Validators** all run, so every error is reported at once. On a check of one page they get the answers given so far, and only their findings on that page are answered.
+- **Validators** all run, so every error is reported at once. On a check of one page they get the answers given so far, and only their findings on that page are answered. Answers of other pages may be missing, or may be ones the sandbox refused, such as text where a number belongs. Trust only the answers of `scope.component_ids`, and check the type of any other before using it.
 - **A refusal** is `HookRefusedError`: `forbidden` answers 403, `conflict` 409 and `invalid` 422, with a body of `errors`.
 
 ### Events
