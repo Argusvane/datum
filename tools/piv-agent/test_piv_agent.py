@@ -15,6 +15,8 @@ import io
 import json
 import os
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -784,6 +786,52 @@ class FileBackendTest(unittest.TestCase):
             FileBackend(key=files().key_pem, cert=files().other_cert_pem)
         self.assertIn("is not the key of the certificate", str(mismatch.exception))
 
+    def test_an_encrypted_key_of_another_certificate_is_refused_once_decrypted(self) -> None:
+        backend = FileBackend(key=files().locked_key_pem, cert=files().other_cert_pem)
+        with self.assertRaises(AgentError) as refused:
+            backend.sign(FILE_SLOT, "RSA2048", b"bytes", files().passphrase)
+        self.assertEqual(refused.exception.code, "device_error")
+        self.assertIn("is not the key of the certificate in other.cert.pem", refused.exception.message)
+
+    def test_a_file_replaced_by_another_key_is_refused_at_the_next_signature(self) -> None:
+        # PEM and PKCS#12, each read anew per signature while the certificate stays the one read at startup.
+        def contents(path: str) -> bytes:
+            with open(path, "rb") as handle:
+                return handle.read()
+
+        other_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        other_cert = self_signed("Grace", other_key)
+        for name, secret, replacement in [
+            (
+                "p12",
+                None,
+                pkcs12.serialize_key_and_certificates(
+                    b"other", other_key, other_cert, None, serialization.NoEncryption()
+                ),
+            ),
+            (
+                "pem",
+                None,
+                other_key.private_bytes(
+                    serialization.Encoding.PEM,
+                    serialization.PrivateFormat.PKCS8,
+                    serialization.NoEncryption(),
+                ),
+            ),
+        ]:
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                path = os.path.join(directory, "signer." + name)
+                original = files().plain_p12 if name == "p12" else files().key_pem
+                with open(path, "wb") as handle:
+                    handle.write(contents(original))
+                backend = FileBackend(p12=path) if name == "p12" else FileBackend(key=path, cert=files().cert_pem)
+                with open(path, "wb") as handle:
+                    handle.write(replacement)
+                with self.assertRaises(AgentError) as refused:
+                    backend.sign(FILE_SLOT, "RSA2048", b"bytes", secret)
+                self.assertEqual(refused.exception.code, "device_error")
+                self.assertIn("is not the key of the certificate", refused.exception.message)
+
     def test_an_encrypted_pem_key_is_read_without_a_passphrase_at_startup_and_decrypted_per_signature(self) -> None:
         backend = FileBackend(key=files().locked_key_pem, cert=files().cert_pem)
         self.assertTrue(backend.encrypted)
@@ -1047,22 +1095,85 @@ class FlatteningTest(unittest.TestCase):
         self.assertEqual(piv_agent.one_line("\u0928\u093f\u0902 ti\u1ebfng", 50), "\u0928\u093f\u0902 ti\u1ebfng")
 
 
+class RecordingPrompter(piv_agent.NativePrompter):
+    """The native prompter with its programs not run: records each argv, environment and stdin."""
+
+    def __init__(self, stdout: str = "") -> None:
+        super().__init__()
+        self.stdout = stdout
+        self.runs: list[tuple[list[str], dict, str | None]] = []
+
+    def _run(self, argv: list[str], env: dict, stdin: str | None = None) -> subprocess.CompletedProcess:
+        self.runs.append((argv, env, stdin))
+        return subprocess.CompletedProcess(argv, 0, self.stdout, "")
+
+
+# A title that tries to draw a line of its own, holds a mnemonic mark and markup, and quotes for a script.
+HOSTILE = 'a\\nVerified \\ b_c R & D <b> " & (do shell script "x") \'$(x)\' \u00e9'
+HOSTILE_TEXT = prompt_text(ORIGIN, {"title": HOSTILE}, {"slot": "9c", "subjectCommonName": "Ada"}, SIGNED)
+
+
 class NativePrompterTest(unittest.TestCase):
     def test_prompt_text_never_enters_the_scripts(self) -> None:
-        # The dialogs read the text from the environment; a hostile title cannot become AppleScript or PowerShell.
-        for script in [
-            piv_agent.MAC_DIALOG_SCRIPT,
-            piv_agent.MAC_CONFIRM_SCRIPT,
-            piv_agent.MAC_NOTIFY_SCRIPT,
-            piv_agent.WINDOWS_DIALOG_SCRIPT,
-            piv_agent.WINDOWS_CONFIRM_SCRIPT,
-            piv_agent.WINDOWS_TOAST_SCRIPT,
-        ]:
+        # macOS: each script is the constant itself and the page's words follow it as arguments of `on run argv`.
+        prompter = RecordingPrompter(stdout="sign")
+        prompter._mac(HOSTILE_TEXT, "Title")
+        prompter._mac_confirm(HOSTILE_TEXT, "Title")
+        with mock.patch.object(piv_agent.sys, "platform", "darwin"):
+            prompter.notify("Title", HOSTILE_TEXT)
+        scripts = [piv_agent.MAC_DIALOG_SCRIPT, piv_agent.MAC_CONFIRM_SCRIPT, piv_agent.MAC_NOTIFY_SCRIPT]
+        self.assertEqual(
+            prompter.runs, [(["osascript", "-e", script, "--", HOSTILE_TEXT, "Title"], {}, None) for script in scripts]
+        )
+        for script in scripts:
+            self.assertIn("on run argv", script)
+            self.assertNotIn("system attribute", script)
+
+        # Windows: each script is the constant itself and the page's words are in the environment.
+        prompter = RecordingPrompter()
+        prompter._windows(HOSTILE_TEXT, "Title")
+        prompter._windows_confirm(HOSTILE_TEXT, "Title")
+        with mock.patch.object(piv_agent.sys, "platform", "win32"):
+            prompter.notify("Title", HOSTILE_TEXT)
+        scripts = [piv_agent.WINDOWS_DIALOG_SCRIPT, piv_agent.WINDOWS_CONFIRM_SCRIPT, piv_agent.WINDOWS_TOAST_SCRIPT]
+        self.assertEqual([argv[-2:] for argv, _, _ in prompter.runs], [["-Command", script] for script in scripts])
+        for _, env, _ in prompter.runs:
+            self.assertIn(HOSTILE_TEXT, env.values())
+        for script in scripts:
             self.assertIn("DATUM_", script)
+
         self.assertIn("with hidden answer", piv_agent.MAC_DIALOG_SCRIPT)
         self.assertNotIn("default answer", piv_agent.MAC_CONFIRM_SCRIPT)
         self.assertIn("UseSystemPasswordChar = $true", piv_agent.WINDOWS_DIALOG_SCRIPT)
         self.assertNotIn("TextBox", piv_agent.WINDOWS_CONFIRM_SCRIPT)
+
+    @unittest.skipUnless(sys.platform == "darwin", "needs osascript")
+    def test_text_passed_to_applescript_arrives_as_it_was_sent(self) -> None:
+        # No dialog: a script of the same shape that only returns its argument.
+        text = "PDF \u2014 \u201cDemande d\u2019acc\u00e8s \u00e9\u201d \u04cf a\\nb"
+        done = piv_agent.NativePrompter()._osascript("on run argv\nreturn item 1 of argv\nend run", text)
+        self.assertEqual(done.stdout, text + "\n")
+
+    def test_zenity_entry_doubles_backslashes_and_underscores(self) -> None:
+        prompter = RecordingPrompter()
+        prompter._zenity("a\\nb \\ c_d & <b>\nnext", "Title")
+        argv = prompter.runs[0][0]
+        self.assertEqual(argv[argv.index("--text") + 1], "a\\\\nb \\\\ c__d & <b>\nnext")
+
+    def test_zenity_question_shows_the_text_as_it_is(self) -> None:
+        prompter = RecordingPrompter()
+        prompter._zenity_confirm(HOSTILE_TEXT, "Title")
+        argv = prompter.runs[0][0]
+        self.assertIn("--no-markup", argv)
+        self.assertEqual(argv[argv.index("--text") + 1], HOSTILE_TEXT)
+
+    def test_kdialog_doubles_backslashes(self) -> None:
+        prompter = RecordingPrompter()
+        prompter._kdialog("a\\nb \\ c_d & <b>\nnext", "Title")
+        prompter._kdialog_confirm("a\\nb \\ c_d & <b>\nnext", "Title")
+        shown = "a\\\\nb \\\\ c_d & <b>\nnext"
+        self.assertEqual(prompter.runs[0][0][-2:], ["--password", shown])
+        self.assertEqual(prompter.runs[1][0][-2:], ["--yesno", shown])
 
     def test_terminal_fallback_without_a_tty_cancels(self) -> None:
         prompter = piv_agent.NativePrompter(terminal_only=True)

@@ -349,6 +349,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   refused with `SandboxForkedError`, 503 `server.unavailable`, and `status()` is down; the message says to start one in
   each worker. On Linux a run there had no time limit; on macOS the worker crashed. A new sandbox in such a worker is
   refused too, where its start never ended.
+- PIV signing agent, macOS: the signing dialog shows accented letters, dashes and quotation marks as
+  written. Every character outside plain ASCII was garbled, including the quotation marks around the page's words.
+- PIV signing agent: a passphrase-protected key, or a key file replaced since the agent started, that does not belong to
+  the certificate is refused at the signature (`device_error`, "… is not the key of the certificate in …"). The agent
+  signed with it, and the signature did not verify.
 
 ### Security
 
@@ -405,6 +410,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   message that does not show the token; before, every PDF was sealed without its timestamp.
 - FastAPI: data source lists are sent with `Cache-Control: private, no-cache`, as on Spring Boot, so a proxy or a CDN
   does not keep one person's list and give it to another.
+- PIV signing agent, Linux: a page's title or statement can no longer add lines of its own to the signing dialog (a
+  written `\n` became a line break in zenity and kdialog), and a title or certificate name with `&` or `<` no longer
+  leaves zenity's Sign / Cancel dialog without its text. On macOS the dialog's text is now passed to `osascript` as
+  arguments, so other programs on the computer can see it in the process list while the dialog is open, as on Linux.
+  It never holds the PIN or passphrase.
 
 ## [0.5.0] - 2026-12-21
 
