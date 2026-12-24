@@ -48,6 +48,9 @@ final class SandboxLifecycle {
     private final DatumEventPublisher events;
     private final Object lock = new Object();
 
+    /** Set by {@link #close()}, under the lock: no start after it. */
+    private boolean closed;
+
     private volatile boolean running;
     private volatile SandboxStatus.State state = SandboxStatus.State.STARTING;
     private volatile String reason = "The Datum runtime has not started yet.";
@@ -91,6 +94,11 @@ final class SandboxLifecycle {
     /** {@link DatumSandbox#start()}. */
     void start() {
         synchronized (lock) {
+            if (closed) {
+                throw new IllegalStateException(
+                        "The Datum runtime cannot start: it was closed. Build a new DatumSandbox, or call stop() instead of "
+                                + "close() on one you mean to start again.");
+            }
             if (running) {
                 return;
             }
@@ -219,6 +227,15 @@ final class SandboxLifecycle {
             runner.shutdown();
             stopCapture(Duration.ofNanos(Math.max(0, deadline - System.nanoTime())));
             running = false;
+        }
+    }
+
+    /** The end of it: a stop, and no start after it. */
+    void close() {
+        synchronized (lock) {
+            stop();
+            closed = true;
+            runner.shutdownNow();
         }
     }
 

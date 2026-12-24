@@ -65,7 +65,10 @@ final class GuardedRunner implements ProgramRunner {
     /** As many stuck runs as there are slots refuse new runs: the slots' bound on live guests holds. */
     private final int stuckLimit;
 
-    private final ThreadPoolExecutor pool;
+    private final ThreadFactory threads;
+    /** The pool of the start in force: a stop, or a start that fails, shuts it down, and the next start makes another. */
+    private volatile ThreadPoolExecutor pool;
+
     private final Set<Future<RunOutput>> inFlight = ConcurrentHashMap.newKeySet();
     /** Runs cancelled past the backstop whose threads have not ended yet. */
     private final AtomicInteger stuck = new AtomicInteger();
@@ -91,24 +94,34 @@ final class GuardedRunner implements ProgramRunner {
         this.engineId = engineId;
         this.stuckLimit = stuckLimit;
         int id = POOLS.incrementAndGet();
-        AtomicInteger threads = new AtomicInteger();
-        ThreadFactory factory = runnable -> {
-            Thread thread = new Thread(runnable, "datum-sandbox-" + id + "-" + threads.incrementAndGet());
+        AtomicInteger started = new AtomicInteger();
+        this.threads = runnable -> {
+            Thread thread = new Thread(runnable, "datum-sandbox-" + id + "-" + started.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         };
-        // One platform thread per run in flight, none kept idle long: the slots bound how many sandbox runs
-        // (validations
-        // and the inspect ops alike; SandboxService) and PDF runs there are, so the pool needs no bound of its own.
-        this.pool =
-                new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), factory);
+        this.pool = newPool();
+    }
+
+    /**
+     * One platform thread per run in flight, none kept idle long: the slots bound how many sandbox runs (validations and the
+     * inspect ops alike; SandboxService) and PDF runs there are, so the pool needs no bound of its own.
+     */
+    private ThreadPoolExecutor newPool() {
+        return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), threads);
     }
 
     // ---------------------------------------------------------------------------------------------- what the sandbox
     // sets
 
-    /** Whether new runs start; off, a run answers {@link Termination#INTERRUPTED} (503). */
+    /**
+     * Whether new runs start; off, a run answers {@link Termination#INTERRUPTED} (503). Turned on after a shutdown, it
+     * makes the new start's pool first. Only {@link SandboxLifecycle} calls it, under its lock.
+     */
     void accepting(boolean value) {
+        if (value && pool.isShutdown()) {
+            pool = newPool();
+        }
         this.accepting = value;
     }
 
@@ -242,6 +255,9 @@ final class GuardedRunner implements ProgramRunner {
 
     private RunOutput guardedRun(Program program, String runScript, List<String> argv, byte[] stdin, Budget budget) {
         ProgramRunner runner = engineRunner;
+        // Read before the check: a run that a stop overtakes here holds the pool that stop shut down, which refuses it,
+        // and never slips into the pool of the start after it.
+        ThreadPoolExecutor current = pool;
         if (!accepting || runner == null) {
             return interrupted();
         }
@@ -258,7 +274,7 @@ final class GuardedRunner implements ProgramRunner {
         FutureTask<RunOutput> run = new FutureTask<>(task);
         inFlight.add(run);
         try {
-            pool.execute(run);
+            current.execute(run);
         } catch (RejectedExecutionException e) {
             inFlight.remove(run);
             return interrupted();
@@ -281,7 +297,10 @@ final class GuardedRunner implements ProgramRunner {
             }
             throw new ProgramUnavailableException("The runtime failed: " + cause, cause);
         } catch (CancellationException e) {
-            // Cancelled at shutdown: nothing was judged.
+            // Cancelled at shutdown: nothing was judged. The caller's slot is held until the guest ends, or it counts
+            // as
+            // stuck, so a start after the stop never runs more guests than there are slots.
+            task.abandon(stopGrace);
             return interrupted();
         } catch (InterruptedException e) {
             run.cancel(true);
