@@ -408,7 +408,7 @@ describe("RuntimeOrchestrator: worked-out values", () => {
 
     const resume = (written: Record<string, unknown> | undefined): PresentationHarness => {
       const store = new FormStateStore("en");
-      store.hydrate({ values: saved.values, touched: [], dirty: [], locale: "en" });
+      store.hydrate({ values: saved.values, dirty: [], locale: "en" });
       store.restoreJourney({ journeyId: "apply", pageId: "income", completedPages: ["details"], written });
       const harness = presentationHarness({ store });
       harness.recompute();
@@ -424,7 +424,7 @@ describe("RuntimeOrchestrator: worked-out values", () => {
 
     // A draft from before the sources were answered: the value is somebody's answer.
     const store = new FormStateStore("en");
-    store.hydrate({ values: { annual_income: 1200 }, touched: [], dirty: [], locale: "en" });
+    store.hydrate({ values: { annual_income: 1200 }, dirty: [], locale: "en" });
     store.restoreJourney({ journeyId: "apply", pageId: "income", completedPages: ["details"] });
     const foreign = presentationHarness({ store });
     foreign.recompute();

@@ -160,7 +160,7 @@ describe("a check whose answer was replaced some other way writes nothing", () =
       runtime: { schemaVersion: "1", rendererVersion: "0.1.0" },
       locale: "en",
       values: { email: "free@x.ca" },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 0
     };
     const loading = runtime.hydrateFromDraft(draft);
@@ -373,7 +373,7 @@ describe("go-on attempts belong to the answers they were made on", () => {
       runtime: { schemaVersion: "1", rendererVersion: "0.1.0" },
       locale: "en",
       values: { name: "Ada" },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 0
     });
     const before = calls;
@@ -403,7 +403,6 @@ describe("go-on attempts belong to the answers they were made on", () => {
       values: { a: "1" },
       state: {
         mode: "normal",
-        touched: [],
         dirty: [],
         visitedSteps: [],
         completedSteps: [],

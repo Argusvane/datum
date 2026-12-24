@@ -10,7 +10,6 @@ import { pdfFieldNamePart } from "../../form-engine/render/pdf/standard-renditio
 function state(values: Record<string, unknown>): FormState {
   return {
     values,
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

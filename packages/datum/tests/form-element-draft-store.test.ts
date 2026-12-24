@@ -122,7 +122,7 @@ describe("createUrlDraftStore", () => {
     runtime: { schemaVersion: "1", rendererVersion: "1" },
     locale: "en",
     values: {},
-    state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+    state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
     updatedAt
   });
 
@@ -217,7 +217,7 @@ describe("<datum-form draft-store>", () => {
       runtime: { schemaVersion: "1", rendererVersion: "1.0.0" },
       locale: "en",
       values: { fullName: "Ada" },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 1
     });
     const again = mount({ draft: "k2", "draft-store": "server:/api/drafts" });

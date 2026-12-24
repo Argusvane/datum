@@ -15,7 +15,7 @@ function draft(): FormDraft {
     runtime: { schemaVersion: "1", rendererVersion: "1.0.0" },
     locale: "en",
     values: { name: "Ada", age: 36 },
-    state: { mode: "embed", touched: {}, dirty: {}, visitedSteps: [], completedSteps: [] },
+    state: { mode: "embed", dirty: {}, visitedSteps: [], completedSteps: [] },
     updatedAt: "2026-01-01T00:00:00.000Z"
   } as unknown as FormDraft;
 }

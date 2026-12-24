@@ -37,7 +37,6 @@ function state(values: Record<string, unknown> = {}): FormState {
       "items[1].qty": 5,
       ...values
     },
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

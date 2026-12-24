@@ -66,7 +66,7 @@ describe("a server:<url> draft store", () => {
     runtime: { schemaVersion: "1", rendererVersion: "1" },
     locale: "en",
     values: { name: "Ada" },
-    state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+    state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
     updatedAt: 1
   };
 

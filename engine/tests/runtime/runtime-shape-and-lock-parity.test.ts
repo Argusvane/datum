@@ -54,7 +54,7 @@ const draftOf = (values: Record<string, unknown>): FormDraft =>
     id: "d",
     formId: "f",
     values,
-    state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] }
+    state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] }
   }) as unknown as FormDraft;
 
 const codesOf = (runtime: FormRuntime): string[] =>

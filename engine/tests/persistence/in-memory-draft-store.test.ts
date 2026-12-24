@@ -17,7 +17,6 @@ describe("in-memory draft store", () => {
       state: {
         mode: "wizard",
         currentStep: "address",
-        touched: ["firstName"],
         dirty: ["firstName"],
         visitedSteps: ["address"],
         completedSteps: []
@@ -35,7 +34,6 @@ describe("in-memory draft store", () => {
       state: {
         mode: "wizard",
         currentStep: "address",
-        touched: [],
         dirty: [],
         visitedSteps: ["address"],
         completedSteps: []

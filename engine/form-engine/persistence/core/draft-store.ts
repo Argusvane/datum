@@ -14,7 +14,6 @@ export interface FormDraft {
     mode: "normal" | "wizard";
     /** The wizard step shown; absent outside a wizard. */
     currentStep?: string;
-    touched: string[];
     dirty: string[];
     /** The wizard's progress: the steps visited and those completed, empty outside a wizard. */
     visitedSteps: string[];

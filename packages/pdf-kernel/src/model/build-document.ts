@@ -42,7 +42,6 @@ import {
 function stateFrom(inputs: PdfDocumentInputs): FormState {
   return {
     values: { ...inputs.values },
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

@@ -14,7 +14,6 @@ import type { RuntimeVersionContext } from "../form-runtime-types.js";
 export interface ReadDraft {
   values: FormValues;
   locale: string;
-  touched: string[];
   dirty: string[];
   mode: "normal" | "wizard";
   currentStep: string | undefined;
@@ -37,8 +36,8 @@ function strings(value: unknown): string[] | undefined {
  * a `state` without its navigation — a `mode` of `normal` or `wizard` and the `visitedSteps` and
  * `completedSteps` lists. The rest falls back rather than lose the answers: a locale the form no
  * longer offers reads as the one in force (`current`), matched as a tag is (case, `_` for `-`,
- * the primary subtag), and a form that declares no locales takes any tag; a malformed `touched`
- * or `dirty` list or journey block is dropped (the journey block read as a draft file's is), and
+ * the primary subtag), and a form that declares no locales takes any tag; a malformed `dirty`
+ * list or journey block is dropped (the journey block read as a draft file's is), and
  * so is an entry of a list that is no string.
  */
 export function readDraft(draft: FormDraft, supported: readonly string[], current: string): ReadDraft {
@@ -68,7 +67,6 @@ export function readDraft(draft: FormDraft, supported: readonly string[], curren
   return {
     values: raw.values as FormValues,
     locale,
-    touched: strings(state.touched) ?? [],
     dirty: strings(state.dirty) ?? [],
     mode,
     currentStep,

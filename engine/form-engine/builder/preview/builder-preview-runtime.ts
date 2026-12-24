@@ -590,7 +590,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
    * worked out again over none, the errors Try it put on the form go, and the form is drawn afresh.
    */
   public clearValues(): void {
-    this.store.hydrate({ values: {}, touched: [], dirty: [], locale: this.store.snapshot().locale });
+    this.store.hydrate({ values: {}, dirty: [], locale: this.store.snapshot().locale });
     this.errorList = [];
     // Answers cleared, the form opens as it first did: each data grid with its starting rows.
     this.seedStartingRows();
@@ -608,7 +608,7 @@ export class BuilderPreviewRuntime implements RenderHostRuntime {
     const state = this.store.snapshot();
     const kept = Object.fromEntries(Object.entries(state.values).filter(([key]) => key.startsWith("@")));
     const next = { ...kept, ...Object.fromEntries(Object.entries(values).filter(([key]) => !key.startsWith("@"))) };
-    this.store.hydrate({ values: next, touched: [...state.touched], dirty: [...dirty], locale: state.locale });
+    this.store.hydrate({ values: next, dirty: [...dirty], locale: state.locale });
     this.recompute();
     this.publish(FormEventType.FORM_INITIALIZED);
   }

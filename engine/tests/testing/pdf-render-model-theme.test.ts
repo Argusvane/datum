@@ -16,7 +16,6 @@ import { FIXTURE_FORM } from "../../form-engine/testing/fixture-form.js";
 function state(values: Record<string, unknown>, locale = "en"): FormState {
   return {
     values,
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

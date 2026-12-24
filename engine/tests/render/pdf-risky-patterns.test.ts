@@ -45,7 +45,6 @@ const form: ComponentNode = {
 };
 const held = (values: Record<string, unknown>): FormState => ({
   values,
-  touched: new Set(),
   dirty: new Set(),
   validation: { valid: true },
   submission: { status: "idle", attempts: 0 },

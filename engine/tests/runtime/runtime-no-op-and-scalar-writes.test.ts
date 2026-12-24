@@ -269,7 +269,7 @@ describe("a non-scalar answer for a field that holds one value is refused when w
         "items[1].sku": "B",
         extra: { kept: true }
       },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 1
     } as unknown as FormDraft;
 
@@ -296,7 +296,7 @@ describe("a non-scalar answer for a field that holds one value is refused when w
       runtime: { schemaVersion: "1", rendererVersion: "1" },
       locale: "en",
       values: { name: "Ada" },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 1
     } as unknown as FormDraft);
     expect(restored).toEqual({ dropped: [] });

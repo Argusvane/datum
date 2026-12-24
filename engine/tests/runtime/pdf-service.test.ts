@@ -76,7 +76,6 @@ function runtime(
   const form = options.root ?? root();
   const state: FormState = {
     values: { name: "Ada" },
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

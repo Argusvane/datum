@@ -96,7 +96,6 @@ describe("draft lifecycle integration", () => {
     await reader.hydrateFromDraft(draft);
 
     // Restore recomputes validation without an explicit validate() call.
-    expect(reader.state().validation.lastValidatedAt).toBeTypeOf("number");
     expect(reader.errors().some((error) => error.code === "required")).toBe(true);
   });
 

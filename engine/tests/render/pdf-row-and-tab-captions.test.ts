@@ -10,7 +10,6 @@ import { runsText, walkPdfBlocks, type PdfBlock, type PdfDocument } from "../../
 function state(values: Record<string, unknown>, locale = "en"): FormState {
   return {
     values,
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

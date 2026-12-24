@@ -127,7 +127,6 @@ describe("an upload is fetched only from the storage its field names", () => {
   function runtimeWith(form: ComponentNode, values: Record<string, unknown>): RenderableRuntime {
     const state: FormState = {
       values,
-      touched: new Set(),
       dirty: new Set(),
       validation: { valid: true },
       submission: { status: "idle", attempts: 0 },

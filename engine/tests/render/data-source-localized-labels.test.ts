@@ -88,7 +88,6 @@ describe("the provisional answer memo is kept per locale", () => {
     const asked: string[] = [];
     const state: FormState = {
       values: {},
-      touched: new Set(),
       dirty: new Set(),
       validation: { valid: true },
       submission: { status: "idle", attempts: 0 },

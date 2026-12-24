@@ -2520,7 +2520,7 @@ export class DatumFormElement extends ElementBase {
 
   /**
    * Clears the form back to how it first opened for its current definition: what the person
-   * typed, the errors and notice shown, which fields were touched and the journey's position all
+   * typed, the errors and notice shown, which fields were changed and the journey's position all
    * go, and the page's `values` seed is applied again. The language the person chose, the
    * definition and every setting stay. It is a rebuild on the same path as assigning `definition`,
    * so `datum-ready` is raised again, and then one `datum-change` (no `path`, `value` and `values`

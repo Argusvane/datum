@@ -228,7 +228,6 @@ export class FormValidation {
     }
     const all = this.host.errorStore.listAll();
     this.host.stateStore.setValidity(!all.some(isBlocking));
-    this.host.stateStore.markValidated();
 
     await this.host.hostCallback(options.forSubmit === true, this.host.hooks().afterValidation, () =>
       runHookSeries(this.host.hooks().afterValidation ?? [], {

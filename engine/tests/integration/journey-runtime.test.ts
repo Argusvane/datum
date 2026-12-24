@@ -768,7 +768,6 @@ describe("journey runtime: a deep-linked page", () => {
       values: { age: "30", "abroad.nation": "FR" },
       state: {
         mode: "normal",
-        touched: [],
         dirty: [],
         visitedSteps: [],
         completedSteps: [],
@@ -1534,7 +1533,6 @@ function presentationDraft(values: Record<string, unknown>, written?: Record<str
     values,
     state: {
       mode: "normal",
-      touched: [],
       dirty: [],
       visitedSteps: [],
       completedSteps: [],

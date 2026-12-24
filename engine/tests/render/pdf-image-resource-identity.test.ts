@@ -10,7 +10,6 @@ import type { PdfBlock } from "../../form-engine/render/pdf/pdf-document.js";
 function state(): FormState {
   return {
     values: {},
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

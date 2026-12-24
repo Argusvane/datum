@@ -120,6 +120,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   handlers they contribute, as `pluginPlatform`; run server hooks in `@argusvane/datum-submissions`, which keeps its own
   `serverValidationRunner`. The `PLUGIN_INITIALIZE_FAILED` event, which only the removed plugin path raised, is gone
   too, as are the `beforeInitialize` and `afterInitialize` hooks of a plugin platform.
+- The draft format no longer has `state.touched`, a list that was always empty. A draft that still holds one restores
+  as before, without it. `FormRuntime`'s state loses `touched` and `validation.lastValidatedAt` with it.
 
 ### Fixed
 

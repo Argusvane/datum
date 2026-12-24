@@ -157,7 +157,6 @@ describe("template mappings from a repeating section", () => {
   const state = (v: Record<string, unknown>): FormState =>
     ({
       values: v,
-      touched: new Set(),
       dirty: new Set(),
       validation: { valid: true },
       submission: { status: "idle", attempts: 0 },
@@ -218,7 +217,6 @@ describe("template mappings from a data grid", () => {
   const state = (v: Record<string, unknown>): FormState =>
     ({
       values: v,
-      touched: new Set(),
       dirty: new Set(),
       validation: { valid: true },
       submission: { status: "idle", attempts: 0 },

@@ -826,7 +826,6 @@ function templateLayout(): PdfTemplateLayout {
 function modeRuntime(pdf: () => PdfConfiguration | undefined): RenderableRuntime {
   const state: FormState = {
     values: { firstName: "Ada" },
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

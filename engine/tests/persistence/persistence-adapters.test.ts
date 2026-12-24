@@ -16,7 +16,6 @@ function draft(id: string, updatedAt: number): FormDraft {
     values: { firstName: "Ada" },
     state: {
       mode: "normal",
-      touched: ["firstName"],
       dirty: ["firstName"],
       visitedSteps: [],
       completedSteps: []

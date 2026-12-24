@@ -93,7 +93,7 @@ function draftOf(values: Row, overrides: Partial<FormDraft> = {}): FormDraft {
     },
     locale: "en",
     values,
-    state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+    state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
     updatedAt: 1_792_530_000_000,
     ...overrides
   };

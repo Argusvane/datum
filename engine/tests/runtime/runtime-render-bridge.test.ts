@@ -27,7 +27,6 @@ function fixture(locale: string): { runtime: RenderableRuntime; state: FormState
   };
   const state: FormState = {
     values: { name: "Ada" },
-    touched: new Set(),
     dirty: new Set(),
     validation: { valid: true },
     submission: { status: "idle", attempts: 0 },

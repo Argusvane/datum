@@ -2064,7 +2064,6 @@ export class FormRuntime {
     this.inputStates.clear();
     this.stateStore.hydrate({
       values,
-      touched: read.touched,
       dirty: read.dirty,
       locale: read.locale,
       navigation: {

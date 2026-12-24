@@ -137,7 +137,7 @@ describe("involved is sticky", () => {
       },
       locale: "en",
       values: { traveller: "Bea" },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 1
     } satisfies FormDraft);
     await setup.ok("drafts", { action: "restore", replaceAnswers: true });

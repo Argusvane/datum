@@ -30,7 +30,6 @@ export function draftOf(input: {
     state: {
       mode: state.navigation.mode,
       ...(state.navigation.currentStepId !== undefined ? { currentStep: state.navigation.currentStepId } : {}),
-      touched: [...state.touched],
       dirty: [...state.dirty],
       visitedSteps: [...state.navigation.visitedSteps],
       completedSteps: [...state.navigation.completedSteps],

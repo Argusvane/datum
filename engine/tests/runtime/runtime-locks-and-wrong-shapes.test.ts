@@ -58,7 +58,7 @@ const draftOf = (values: Record<string, unknown>): FormDraft =>
     locale: "en",
     updatedAt: 0,
     values,
-    state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] }
+    state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] }
   }) as unknown as FormDraft;
 
 const lockedPlan = (defaultValue: string): FormDefinition =>

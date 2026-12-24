@@ -40,7 +40,7 @@ A validation error is identified by its code, component, path, stage, source, se
 Reasoning: parity between client, sandbox and server is only checkable if the same input yields the same errors everywhere, so determinism is a property of the stage, declared on it, and tested with shared vectors.
 
 ### The runtime fixes the order of validation and submission
-`FormRuntime` (`runtime/browser/form-runtime.ts`) is the source of truth for values, touched and dirty state and locale. The order of its two flows is fixed, so a host or a plugin can rely on it whichever renderer is attached.
+`FormRuntime` (`runtime/browser/form-runtime.ts`) is the source of truth for values, dirty state and locale. The order of its two flows is fixed, so a host or a plugin can rely on it whichever renderer is attached.
 
 Validation (`validate`):
 
@@ -135,7 +135,7 @@ The editor changes configuration through `ComponentEditorContext` (`get`, `set`,
 Reasoning: a component gets a useful editor by declaring what it can do, a complex component can replace it entirely, and either way the write path is the one the history already covers.
 
 ### Drafts are behavior, not only values
-A draft (`FormDraft`, `persistence/core/draft-store.ts`) holds the values, the touched and dirty sets, the locale, the navigation (step, visited and completed steps) and the journey position. `FormRuntime.hydrateFromDraft` restores all of it: it checks the draft before changing anything and throws a `DraftError` (`draft.malformed`, `draft.formMismatch` or `draft.incompatible`) rather than half restoring; it recomputes the effective state and revalidates; it runs the `afterDraftLoad` hooks and publishes `DRAFT_LOADED`.
+A draft (`FormDraft`, `persistence/core/draft-store.ts`) holds the values, the dirty set, the locale, the navigation (step, visited and completed steps) and the journey position. `FormRuntime.hydrateFromDraft` restores all of it: it checks the draft before changing anything and throws a `DraftError` (`draft.malformed`, `draft.formMismatch` or `draft.incompatible`) rather than half restoring; it recomputes the effective state and revalidates; it runs the `afterDraftLoad` hooks and publishes `DRAFT_LOADED`.
 
 `evaluateDraftCompatibility` requires the draft's schema version to be the runtime's. A draft of any version of the form is taken.
 
@@ -158,5 +158,6 @@ pinned to `"server"`, the keyboard navigation helpers and `buildErrorAnnouncemen
 test double (`engine/form-engine/testing/`). `FormRuntime` no longer takes what only tests passed it: a second plugin
 registry, submission handlers beside the plugins' own, a server validation stage run in the browser (server hooks run
 on the server, in `@argusvane/datum-submissions` or behind the journey checks of ADR 0112), a resolver of the host's
-own for semantic state, and an allow list of form versions for drafts. No decision changes: the seams they stood on (`DraftStore`,
+own for semantic state, and an allow list of form versions for drafts. The state and a draft no longer
+hold a list of touched fields, which nothing ever filled. No decision changes: the seams they stood on (`DraftStore`,
 `DataSourceRuntime`, `EventBus`, `FormPlugin`) are as decided.

@@ -437,7 +437,6 @@ describe("form runtime", () => {
       state: {
         mode: "wizard",
         currentStep: "step1",
-        touched: ["firstName"],
         dirty: ["firstName"],
         visitedSteps: ["step1"],
         completedSteps: []
@@ -448,7 +447,6 @@ describe("form runtime", () => {
     const state = runtime.state();
     expect(state.values.firstName).toBe("Ada");
     expect(state.locale).toBe("fr-CA");
-    expect(state.touched.has("firstName")).toBe(true);
     expect(state.navigation.currentStepId).toBe("step1");
     expect(observed).toEqual(["hook:d1", "event:draft"]);
   });
@@ -2618,23 +2616,17 @@ describe("recompute reads the live store without copying", () => {
     const trap = (): never => {
       throw new Error("recompute wrote the store");
     };
-    for (const set of [
-      live.touched,
-      live.dirty,
-      live.navigation.visitedSteps,
-      live.navigation.completedSteps
-    ] as Set<string>[]) {
+    for (const set of [live.dirty, live.navigation.visitedSteps, live.navigation.completedSteps] as Set<string>[]) {
       set.add = trap;
       set.delete = trap;
       set.clear = trap;
     }
     Object.freeze(live.values);
-    Object.freeze(live.touched);
     Object.freeze(live.dirty);
     Object.freeze(live.navigation.visitedSteps);
-    const before = JSON.stringify([live.values, [...live.dirty], [...live.touched]]);
+    const before = JSON.stringify([live.values, [...live.dirty]]);
     expect(() => (runtime as unknown as { recompute(paths?: string[]): void }).recompute(["firstName"])).not.toThrow();
-    expect(JSON.stringify([live.values, [...live.dirty], [...live.touched]])).toBe(before);
+    expect(JSON.stringify([live.values, [...live.dirty]])).toBe(before);
   });
 
   it("hands out an independent snapshot", () => {

@@ -246,7 +246,7 @@ Assigning `definition`, or a `src` that loads, starts the form afresh, even when
 
 `reset()` takes the form back to how it first opened for its current definition.
 
-- It clears what the person typed, the errors and notice on show, which fields were touched, and a journey's place.
+- It clears what the person typed, the errors and notice on show, which fields were changed, and a journey's place.
 - It applies the `values` the page assigned again.
 - The language the person chose, the definition and every other setting stay.
 - The form is built again, so `datum-ready` is raised again, and then one `datum-change` tells the page the answers are cleared: it has no `path`, and `values` holds the form's answers now.

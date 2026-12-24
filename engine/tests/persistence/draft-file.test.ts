@@ -14,7 +14,6 @@ describe("draft file serialization", () => {
       state: {
         mode: "wizard" as const,
         currentStep: "s1",
-        touched: ["a"],
         dirty: ["a"],
         visitedSteps: ["s1"],
         completedSteps: []
@@ -35,7 +34,7 @@ describe("draft file serialization", () => {
       runtime: { schemaVersion: "1", rendererVersion: "1.0.0" },
       locale: "fr-CA",
       values: {},
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 1
     });
 
@@ -59,7 +58,7 @@ describe("draft file serialization", () => {
       runtime: { schemaVersion: "1", rendererVersion: "1.0.0" },
       locale: "en",
       values: { b: 1, B: 2, a: 3, _x: 4, "\u00e9": 5, z: { y: 1, Y: 2 } },
-      state: { mode: "normal", touched: [], dirty: [], visitedSteps: [], completedSteps: [] },
+      state: { mode: "normal", dirty: [], visitedSteps: [], completedSteps: [] },
       updatedAt: 1
     });
 
@@ -88,7 +87,6 @@ describe("draft file serialization", () => {
 
     const parsed = parseDraftFile(written);
     expect(parsed.values).toEqual({ B: 2, _x: 4, a: 3, b: 1 });
-    expect(parsed.state.touched).toEqual(["a"]);
     expect(parseDraftFile(serializeDraftFile(parsed))).toEqual(parsed);
   });
 });
