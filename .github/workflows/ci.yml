@@ -286,10 +286,6 @@ jobs:
         run: npm test
         working-directory: engine
 
-      - name: Evaluate release gates
-        run: npm run gates
-        working-directory: engine
-
   # The plugin packages are standalone (plugins/<package>); the job below runs once per folder,
   # read from the tree, so a new package needs no entry here.
   packages:

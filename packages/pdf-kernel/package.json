@@ -47,7 +47,6 @@
   ],
   "scripts": {
     "build:program": "node ./scripts/build-program.mjs",
-    "build": "tsc -p tsconfig.build.json && npm run build:program",
     "typecheck": "tsc --noEmit",
     "test": "npm run build:program && vitest run",
     "probe:quickjs": "node ./scripts/probe-quickjs-globals.mjs"

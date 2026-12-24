@@ -22,20 +22,20 @@ tested. The deployment then waits in the Central portal until the maintainer pub
 
 ## The engine's release gates
 
-Apart from the registries, the engine carries release gates that CI evaluates on every run (the `Evaluate release gates` step of `ci.yml`). `evaluateReleaseGates` (`engine/form-engine/verification/release-gates.ts`) turns a `ReleaseGateInput` into a `ReleaseGateReport` of named checks, and a release is blocked when any of them fails:
+Apart from the registries, the engine carries release gates that CI evaluates whenever the engine changes, as tests (`engine/tests/verification/release-gates-real-inputs.test.ts`, in the `engine` job). `evaluateReleaseGates` (`engine/form-engine/verification/release-gates.ts`) turns a `ReleaseGateInput` into a `ReleaseGateReport` of named checks, and a release is blocked when any of them fails:
 
 | Check | Passes when |
 |---|---|
 | `deterministic-vector-parity` | the same validation vectors give the same error signatures through the browser, sandbox and server adapters (`runParity`) |
 | `runtime-kernel-parity` | real forms filled through the browser runtime and posted through `submit()` are judged the same by the validation program: the same errors, and the stored values equal to what was posted (`runRuntimeKernelParity` over `runtimeKernelCases`, one case per rule the two sides have been found to read differently) |
-| `performance:<name>` | each observed time is within its budget (`render-model-build-50-fields`, 50 ms by default) |
+| `performance:<name>` | each observed time is within its budget (`render-model-build-50-fields`: 50 ms by default, 250 ms in the engine's own test, which runs beside the whole suite) |
 | `security:wasm-sandbox-isolation` | the sandbox host throws before a run when handed a policy that allows the network |
 | `security:plugin-failure-isolation` | a plugin whose `initialize` throws is recorded as failed and a healthy plugin still initializes |
 | `pdf-render-determinism` | one request rendered twice through the PDF provider gives one byte sequence; passed as not applicable when no PDF provider is wired |
 
-`collectReleaseGateInputs` (`verification/gate-inputs.ts`) produces the input by running those checks. `npm run gates` in `engine/` builds, collects (`gates:collect` writes `gate-inputs.json`) and evaluates (`gates:evaluate` writes `gate-report.json`, prints one PASS or FAIL line per check and exits 1 on a failure, 2 when the input file is missing).
+`collectReleaseGateInputs` (`verification/gate-inputs.ts`) produces the input by running those checks. To run them alone: `npx vitest run tests/verification` in `engine/`.
 
-The engine's gates run against the in-process sandbox adapter, because a dependency from the engine on the QuickJS package would be a cycle. `GateInputOptions.wasmValidationHost` and `pdfProvider` let a host inject the real sandbox and PDF provider, and `packages/quickjs-wasm-host/tests/quickjs-release-gates.test.ts` proves every gate, parity and sandbox isolation included, passes with the real QuickJS engine.
+The engine's gates run against the in-process sandbox adapter, because a dependency from the engine on the QuickJS package would be a cycle. `GateInputOptions.wasmValidationHost` and `pdfProvider` let a host inject the real sandbox and PDF provider, and `packages/quickjs-wasm-host/tests/quickjs-release-gates.test.ts` proves every gate, parity and sandbox isolation included, passes with the real QuickJS engine and the default 50 ms budget. `packages/pdf-kernel/tests/pdf-release-gates.test.ts` does the same for `pdf-render-determinism` with the real PDF kernel.
 
 ## Once, before the first release
 

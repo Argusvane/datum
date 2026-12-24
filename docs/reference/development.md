@@ -16,8 +16,7 @@ Run each from the repository root.
 ```
 npm run setup                                  # npm ci in every unit; `-- engine packages/datum` installs just those
 npm run ci                                     # setup, then every unit's checks and builds, the bindings, the site build and its tests; slow
-npm run setup -- engine && npm run engine:ci   # engine: lint + traceability + typecheck + tests
-(cd engine && npm run gates)                   # engine: release-gate evaluation (builds the engine first)
+npm run setup -- engine && npm run engine:ci   # engine: lint + traceability + typecheck + tests (the release gates among them)
 npm run setup -- engine packages/quickjs-wasm-host packages/pdf-kernel packages/datum
 npm run datum:build && npm run datum:demo      # embeddable bundles in packages/datum/dist, then the demo pages on http://localhost:4173
 npm run site:setup && npm run site:dev         # the marketing site; its live demo needs the builds below

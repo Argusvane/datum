@@ -98,7 +98,7 @@ unless a directory is named, and assumes the installs above are done.
 | `process-references` | tracked text names no records of how the code came to be | `cd packages/datum && npx vitest run --root . tests/process-references.test.ts` |
 | `style` | the JavaScript and TypeScript are formatted by Prettier; the Python is formatted and linted by Ruff; the Java is formatted by palantir-java-format | `npm run format:check`; `uvx ruff@0.17.6 format --check . && uvx ruff@0.17.6 check .`; `cd integrations/jvm && ./mvnw spotless:check` |
 | `lint` | ESLint over the JavaScript and TypeScript, with type information, against its baseline | `npm run setup`, then `npm run lint` |
-| `engine` | architecture lint, feature matrix, agent-tools reference, typecheck, tests, release gates | `cd engine && npm run ci && npm run gates` |
+| `engine` | architecture lint, feature matrix, agent-tools reference, typecheck, tests (the integration suites and the release gates among them) | `cd engine && npm run ci` |
 | `feature-coverage` | the feature scenarios on both hosts, in a browser | `cd engine && node feature-coverage/selfcheck.mjs && npm run test:features` |
 | `plugin-<id>` | one plugin: typecheck, tests, bundle | `cd plugins/<id> && npm run typecheck && npm test && npm run build` |
 | `quickjs-wasm-host` | typecheck and tests | `cd packages/quickjs-wasm-host && npm run typecheck && npm test` |
