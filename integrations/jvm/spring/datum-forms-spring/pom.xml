@@ -136,6 +136,14 @@
       <artifactId>h2</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- The binding-boundary rule every binding's tests run (BindingBoundaryRules); datum-core-test-support is never
+         published. -->
+    <dependency>
+      <groupId>com.argusvane</groupId>
+      <artifactId>datum-core-test-support</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
     <!-- The library's test helpers (fixtures, fake runtimes) for the binding's tests. -->
     <dependency>
       <groupId>com.argusvane</groupId>
