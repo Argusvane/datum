@@ -217,6 +217,87 @@ def(
     c.eq(checked, ["post"], "checked boxes");
   }
 );
+const WORDS = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Premier", "Deuxième", "Troisième"];
+const choice = (c, id) => c.ev(`bc.choice(${JSON.stringify(id)}, ${JSON.stringify(WORDS)})`);
+const writeAnswer = async (c, id, value) => {
+  await c.ev(`bc.setValue(${JSON.stringify(id)}, ${JSON.stringify(value) ?? "undefined"})`);
+  await c.settle();
+};
+/** Picks a value in the field's native select the way a person does. */
+const pickInSelect = async (c, id, value) => {
+  const which = (await c.ev(`bc.controlInfo(${JSON.stringify(id)})`)).findIndex((i) => i.tag === "select");
+  if (which < 0) return false;
+  const select = await c.page.evaluateHandle(`bc.control(${JSON.stringify(id)}, 0, ${which})`);
+  await select.asElement().selectOption(value);
+  await c.settle();
+  return true;
+};
+def("VAL-08", "select: a value written after a person's pick is selected", { needs: ["select"] }, async (c) => {
+  await c.mount("choices");
+  if (!(await pickInSelect(c, "pick", "b")))
+    c.skip("no native <select> under the field: a custom listbox the generic driver cannot operate");
+  c.eq((await c.values()).pick, "b", "stored pick");
+  await writeAnswer(c, "pick", undefined);
+  c.eq((await choice(c, "pick")).shown, null, "shown once the answer is cleared");
+  await writeAnswer(c, "pick", "b");
+  c.eq((await choice(c, "pick")).shown, "Beta", "shown for the picked value, cleared and written again");
+  await pickInSelect(c, "pick", "c");
+  await writeAnswer(c, "pick", "b");
+  c.eq((await choice(c, "pick")).shown, "Beta", "shown for a value written over another pick");
+});
+def("VAL-09", "radio: a value written after a person's pick is checked", { needs: ["radio"] }, async (c) => {
+  await c.mount("choices");
+  const pick = async (value) => {
+    await c.clickEl(`bc.optionControl("choose", ${JSON.stringify(value)})`, `radio "${value}"`);
+    await c.settle();
+    c.eq((await c.values()).choose, value, "stored choose");
+  };
+  await pick("b");
+  await writeAnswer(c, "choose", undefined);
+  c.eq((await choice(c, "choose")).shown, null, "shown once the answer is cleared");
+  await writeAnswer(c, "choose", "b");
+  c.eq((await choice(c, "choose")).shown, "Beta", "shown for the picked value, cleared and written again");
+  await pick("c");
+  await writeAnswer(c, "choose", "b");
+  c.eq((await choice(c, "choose")).shown, "Beta", "shown for a value written over another pick");
+});
+def("VAL-10", "radio: focus on a group with no answer chooses nothing", { needs: ["text", "radio"] }, async (c) => {
+  await c.mount("choices");
+  await c.focus("choose");
+  await c.settle();
+  c.eq((await choice(c, "choose")).shown, null, "shown as chosen on focus");
+  await c.focus("before");
+  await c.settle();
+  c.eq((await choice(c, "choose")).shown, null, "shown as chosen once focus left");
+  c.eq((await c.values()).choose, undefined, "stored choose");
+  await c.focus("choose");
+  await c.key(" ");
+  await c.settle();
+  c.eq((await c.values()).choose, "a", "stored choose after Space on the first radio");
+  c.eq((await choice(c, "choose")).shown, "Alpha", "shown as chosen after Space on the first radio");
+});
+for (const [id, type, field] of [
+  ["VAL-11", "select", "lead"],
+  ["VAL-12", "radio", "backup"]
+])
+  def(id, `${type}: options that arrive late or change show the stored answer`, { needs: [type] }, async (c) => {
+    await c.mount("sources");
+    const drawn = async (offered, shown, when) => {
+      await c.settle(700);
+      const at = await choice(c, field);
+      if (at.offered) c.eq(at.offered, offered, `offered ${when}`);
+      c.eq(at.shown, shown, `shown ${when}`);
+    };
+    await drawn(["Alpha", "Beta", "Gamma"], "Beta", "once the list arrives");
+    await c.ev(`bc.setValue("area", "south")`);
+    await drawn(["Delta", "Epsilon", "Beta"], "Beta", "after the list changes");
+    await writeAnswer(c, field, "d");
+    await drawn(["Delta", "Epsilon", "Beta"], "Delta", "for a value written from the new list");
+    await writeAnswer(c, field, "b");
+    await c.ev(`bc.setValue("area", "west")`);
+    await drawn(["Alpha", "Beta", "Gamma"], "Gamma", "after the words come over other values");
+    c.eq((await c.values())[field], "b", `stored ${field}`);
+  });
 
 // ── ERR ───────────────────────────────────────────────────────────────────────────────────
 const errorCase = (id, type, fieldId, label) =>
@@ -549,6 +630,17 @@ def("RO-05", "disabled: every control is disabled and nothing can be written", {
   await c.settle();
   c.eq((await c.values()).name, "rule", "a rule can still write");
 });
+def("RO-06", "disabled: a select and radios show the stored answer", { needs: ["select", "radio"] }, async (c) => {
+  await c.mount("sources", { mode: "disabled" });
+  for (const [value, label] of [
+    ["b", "Beta"],
+    ["c", "Gamma"]
+  ]) {
+    await c.ev(`bc.setValue("lead", "${value}"), bc.setValue("backup", "${value}")`);
+    await c.settle(700);
+    for (const id of ["lead", "backup"]) c.eq((await choice(c, id)).shown, label, `shown in "${id}" for "${value}"`);
+  }
+});
 
 // ── DAT ───────────────────────────────────────────────────────────────────────────────────
 def("DAT-01", "a written date shows in the control(s)", { needs: ["date"] }, async (c) => {
@@ -613,6 +705,24 @@ def("DAT-03", "an incomplete date is reported when the form is validated", { nee
   await c.validate();
   const fresh = added(await c.ev(`bc.fieldTextNodes("start", 0, true)`), before);
   c.assert(fresh.length > 0, "no error is drawn for a date with only a year");
+});
+def("DAT-04", "a date written after a person picks its month shows that month", { needs: ["date"] }, async (c) => {
+  await c.mount("choices");
+  const month = `bc.controlsOf("day").find((e) => e.localName === "select")`;
+  if (!(await c.ev(`!!(${month})`))) c.skip("no month select under the field");
+  const shown = () => c.ev(`Number((${month}).value)`);
+  const november = await c.ev(`[...(${month}).options].find((o) => Number(o.value) === 11)?.value`);
+  const march = await c.ev(`[...(${month}).options].find((o) => Number(o.value) === 3)?.value`);
+  await writeAnswer(c, "day", "2023-01-12");
+  await pickInSelect(c, "day", november);
+  c.eq((await c.values()).day, "2023-11-12", "stored day");
+  await writeAnswer(c, "day", undefined);
+  c.eq(await shown(), 0, "month shown once the answer is cleared");
+  await writeAnswer(c, "day", "2023-11-12");
+  c.eq(await shown(), 11, "month shown for the picked month, cleared and written again");
+  await pickInSelect(c, "day", march);
+  await writeAnswer(c, "day", "2023-11-12");
+  c.eq(await shown(), 11, "month shown for a date written over another pick");
 });
 
 // ── GRD ───────────────────────────────────────────────────────────────────────────────────
@@ -928,6 +1038,25 @@ def("I18N-04", "a French form on an English page marks its language", { needs: [
     "no element carries lang=fr: assistive technology reads French text with the English page's voice"
   );
 });
+def(
+  "I18N-05",
+  "switching to French re-words the options and month names, and keeps the chosen ones",
+  { needs: ["select", "radio", "date"] },
+  async (c) => {
+    await c.mount("choices", { preset: { pick: "b", choose: "b", day: "2024-02-05" } });
+    await c.ev(`bc.runtimeCall("setLocale", "fr-CA")`);
+    await c.settle(400);
+    for (const id of ["pick", "choose"]) {
+      const at = await choice(c, id);
+      if (at.offered) c.eq(at.offered, ["Premier", "Deuxième", "Troisième"], `options of "${id}" in French`);
+      c.eq(at.shown, "Deuxième", `shown in "${id}" in French`);
+    }
+    const month = await c.ev(
+      `bc.controlsOf("day").find((e) => e.localName === "select")?.selectedOptions[0]?.textContent.trim() ?? null`
+    );
+    if (month !== null) c.assert(/^février$/i.test(month), `the month reads "${month}" in French`);
+  }
+);
 
 // ── HK ────────────────────────────────────────────────────────────────────────────────────
 const wrapperAttrs = (id, index = 0) =>

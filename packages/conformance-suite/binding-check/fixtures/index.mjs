@@ -17,6 +17,8 @@ import kinds from "./kinds.mjs";
 import advice from "./advice.mjs";
 import pending from "./pending.mjs";
 import canvas from "./canvas.mjs";
+import choices from "./choices.mjs";
+import sources from "./sources.mjs";
 export const FIXTURES = Object.fromEntries(
   [
     text,
@@ -37,6 +39,8 @@ export const FIXTURES = Object.fromEntries(
     kinds,
     advice,
     pending,
-    canvas
+    canvas,
+    choices,
+    sources
   ].map((fixture) => [fixture.id, fixture])
 );

@@ -146,7 +146,8 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
         locale: options.locale,
         assets: options.assets,
         expectFailure: options.expectFailure,
-        stages: options.stages ?? fixture.stages
+        stages: options.stages ?? fixture.stages,
+        sources: fixture.sources
       };
       let outcome;
       try {
