@@ -43,8 +43,10 @@ import {
   formItem,
   keepDescription,
   noticesOf,
+  keepChoice,
   readyWhen,
   reflectDescription,
+  showChoice,
   type Lit
 } from "./shared.js";
 
@@ -115,7 +117,7 @@ const standsFor = (typed: string, stored: string): boolean =>
   typed === "" || stored === "" ? typed === stored : Number(typed) === Number(stored);
 
 export function createFields(lit: Lit) {
-  const { html, nothing, ifDefined, live } = lit;
+  const { html, nothing, ifDefined, live, repeat } = lit;
 
   /** The text a native `input` event of the box inside a goa-input / goa-textarea carries (an autofill sends that and no key). */
   const nativeText = (event: Event): string => {
@@ -325,7 +327,15 @@ export function createFields(lit: Lit) {
             on.input(String(detailOf(event).value ?? ""));
             on.commit();
           }}
-          >${native ? html`<goa-dropdown-item value="" label=${s.emptyLabel}></goa-dropdown-item>` : nothing}${s.options.map((option) => html`<goa-dropdown-item value=${option.value} label=${option.label}></goa-dropdown-item>`)}</goa-dropdown
+          >${native ? html`<goa-dropdown-item value="" label=${s.emptyLabel}></goa-dropdown-item>` : nothing}${repeat(
+            // A goa-dropdown-item says its value and label once, when it is made, and the component lists items in the order they were made: another list is other items.
+            [JSON.stringify(s.options.map((option) => [option.value, option.label]))],
+            (key) => key,
+            () =>
+              s.options.map(
+                (option) => html`<goa-dropdown-item value=${option.value} label=${option.label}></goa-dropdown-item>`
+              )
+          )}</goa-dropdown
         >`,
         noticesOf(lit, s)
       ),
@@ -333,6 +343,7 @@ export function createFields(lit: Lit) {
     focusTarget: (field) => boxIn(field, "goa-dropdown"),
     after(field, s) {
       const box = boxIn(field, "goa-dropdown");
+      showChoice(box, s.value);
       reflectDescription(field, box);
       describeText(box, s);
       if (box) {
@@ -352,7 +363,9 @@ export function createFields(lit: Lit) {
         host.__datumOn?.commit();
       };
       box.addEventListener("change", heard);
+      const stopChoice = keepChoice(box);
       return () => {
+        stopChoice();
         box.removeEventListener("change", heard);
         stop();
       };
@@ -396,7 +409,12 @@ export function createFields(lit: Lit) {
             on.commit();
           }}
           @_blur=${() => on.commit()}
-          >${s.options.map((option) => html`<goa-radio-item value=${option.value} label=${option.label} description=${ifDefined(option.hint)}></goa-radio-item>`)}</goa-radio-group
+          >${repeat(
+            s.options,
+            (option, index) => `${index} ${option.value}`,
+            (option) =>
+              html`<goa-radio-item value=${option.value} label=${option.label} description=${ifDefined(option.hint)}></goa-radio-item>`
+          )}</goa-radio-group
         >`,
         noticesOf(lit, s)
       ),

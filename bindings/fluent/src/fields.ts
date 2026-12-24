@@ -155,7 +155,13 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
         return;
       }
       // `selected` on an option is the initial state: a pick the renderer refused, or a rule that wrote the answer, is drawn back here.
-      if (dropdown.listbox && String(dropdown.value ?? "") !== s.value) {
+      // Its button takes the chosen option's words only when an option is chosen: a list reworded under the choice chooses it again.
+      const chosen = s.options.find((option) => option.checked)?.label;
+      if (
+        dropdown.listbox &&
+        (String(dropdown.value ?? "") !== s.value ||
+          (chosen !== undefined && dropdown.control?.textContent?.trim() !== chosen))
+      ) {
         dropdown.value = s.value;
       }
       const control = dropdown.control;
@@ -182,10 +188,19 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
   const groupOf = (field: HTMLElement): RadioGroup | null => field.querySelector<RadioGroup>("fluent-radio-group");
   /** The state each radio field was last drawn with, by its wrapper: what a deferred draw-back reads. */
   const drawn = new WeakMap<HTMLElement, RadioFieldState>();
-  /** `checked` on a radio is the initial state and the group decides after that: the stored answer is written back to the group. */
+  /**
+   * The group's `value` attribute and a radio's `checked` are what the group starts from each time its radios change
+   * (it reads them a moment after the draw) and the group decides after that: the stored answer is written back to it.
+   */
   const restore = (group: RadioGroup, s: RadioFieldState): void => {
     if (String(group.value ?? "") !== s.value) {
       group.value = s.value;
+    }
+    // The group's own value reaches only radios that can be chosen: a disabled group's are marked one by one.
+    if (s.disabled) {
+      for (const radio of group.querySelectorAll<Checkbox>("fluent-radio")) {
+        radio.checked = radio.value === s.value;
+      }
     }
   };
 
@@ -199,6 +214,7 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
         slot="input"
         id=${s.id}
         name=${s.name}
+        value=${s.value}
         orientation="vertical"
         role="radiogroup"
         aria-describedby=${ifDefined(describedByOf(s.describedBy))}
@@ -232,7 +248,7 @@ export function createFields(lit: Lit, datum: LiveBinding): Record<string, Adapt
         ${s.options.map(
           (option) => html`<fluent-field label-position="after">
             <label slot="label" for=${option.id}>${option.label}</label>
-            <fluent-radio slot="input" id=${option.id} value=${option.value} aria-describedby=${ifDefined(option.hint ? option.hintId : undefined)}></fluent-radio>
+            <fluent-radio slot="input" id=${option.id} value=${option.value} ?checked=${option.checked} aria-describedby=${ifDefined(option.hint ? option.hintId : undefined)}></fluent-radio>
             ${optionHint(option)}
           </fluent-field>`
         )}

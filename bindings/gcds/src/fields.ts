@@ -50,7 +50,7 @@ export function createFields(lit: Lit): {
   checkboxes: FieldAdapter<CheckboxesFieldState>;
   checkbox: FieldAdapter<CheckboxFieldState>;
 } {
-  const { html, ifDefined, live } = lit;
+  const { html, ifDefined, live, repeat } = lit;
 
   // ── Textarea ────────────────────────────────────────────────────────────────────────────
   const textarea: FieldAdapter<TextareaFieldState> = {
@@ -109,6 +109,11 @@ export function createFields(lit: Lit): {
   };
 
   // ── Select ──────────────────────────────────────────────────────────────────────────────
+  /**
+   * The answer each select was last drawn with, by its field. gcds-select drops a value its options do not hold and
+   * draws a changed list a moment after the draw, so the answer is written again once its box has the options.
+   */
+  const stored = new WeakMap<HTMLElement, string>();
   const select: FieldAdapter<SelectFieldState> = {
     kind: "field",
     name: "gcds-select",
@@ -138,11 +143,36 @@ export function createFields(lit: Lit): {
           on.input(valueOf(event));
           on.commit();
         }}
-      >${s.options.map((option) => html`<option value=${option.value}>${option.label}</option>`)}</gcds-select>${noticesOf(lit, s)}`,
+      >${repeat(
+        s.options,
+        // gcds-select reads its options again when one is added, removed or reworded, not when only its value changes: a new value is a new element.
+        (option, index) => `${index} ${option.value}`,
+        (option) => html`<option value=${option.value}>${option.label}</option>`
+      )}</gcds-select>${noticesOf(lit, s)}`,
     // A select has no read-only in HTML at all: the renderer's guard refuses its choices while read-only and
     // marks the select inside the component aria-readonly.
-    after: (field) => reflectDescription(field, boxesIn(field, "gcds-select")[0]),
-    connect: (field) => keepDescription(field, () => boxesIn(field, "gcds-select")[0]),
+    after(field, s) {
+      stored.set(field, s.value);
+      reflectDescription(field, boxesIn(field, "gcds-select")[0]);
+    },
+    connect(field) {
+      const box = boxesIn(field, "gcds-select")[0] as HTMLSelectElement;
+      const stop = keepDescription(field, () => box);
+      const host = field.querySelector<HTMLElement & { value?: string | null }>("gcds-select");
+      if (!host || !box) {
+        return stop;
+      }
+      const observer = new MutationObserver(() => {
+        // Null when the list does not hold the value: the box then shows its caption.
+        host.value = stored.get(field) ?? "";
+        box.value = host.value ?? "";
+      });
+      observer.observe(box, { childList: true, subtree: true, attributeFilter: ["value"] });
+      return () => {
+        observer.disconnect();
+        stop();
+      };
+    },
     ready: readyOf("gcds-select"),
     focusTarget: (field) => field.querySelector<HTMLElement>("gcds-select")
   };

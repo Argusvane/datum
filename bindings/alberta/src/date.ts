@@ -19,7 +19,18 @@
  */
 import type { DateFieldState, DateParts, FieldAdapter } from "../../../engine/form-engine/render/live/contract.js";
 import { monthNamesFor } from "../../../engine/form-engine/render/live/index.js";
-import { bool, detailOf, formItem, noticesOf, readyWhen, requirementOf, type Goa, type Lit } from "./shared.js";
+import {
+  bool,
+  detailOf,
+  formItem,
+  keepChoice,
+  noticesOf,
+  readyWhen,
+  requirementOf,
+  showChoice,
+  type Goa,
+  type Lit
+} from "./shared.js";
 import { choiceGuard } from "./fields.js";
 
 type PartName = "day" | "month" | "year";
@@ -63,7 +74,7 @@ const same = (a: string, b: string): boolean =>
   a === b || (/^\d+$/.test(a) && /^\d+$/.test(b) && Number(a) === Number(b));
 
 export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; datePicker: FieldAdapter<DateFieldState> } {
-  const { html, nothing, ifDefined, live } = lit;
+  const { html, nothing, ifDefined, live, repeat } = lit;
 
   // ── Tier 2: Datum's date in Alberta's pieces ───────────────────────────────────────────────
   const date: FieldAdapter<DateFieldState> = {
@@ -127,7 +138,16 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
           error=${bool(invalid)}
           disabled=${bool(s.disabled)}
           @_change=${report(false)}
-          ><goa-dropdown-item value="" label=${s.words("dateSelectMonth")}></goa-dropdown-item>${monthNamesFor(s.locale).map((name, index) => html`<goa-dropdown-item value=${String(index + 1).padStart(2, "0")} label=${name}></goa-dropdown-item>`)}</goa-dropdown
+          ><goa-dropdown-item value="" label=${s.words("dateSelectMonth")}></goa-dropdown-item>${repeat(
+            // An item says its label once, when it is made: another language's months are other items.
+            [s.locale],
+            (locale) => locale,
+            (locale) =>
+              monthNamesFor(locale).map(
+                (name, index) =>
+                  html`<goa-dropdown-item value=${String(index + 1).padStart(2, "0")} label=${name}></goa-dropdown-item>`
+              )
+          )}</goa-dropdown
         ></goa-form-item
       >`;
       return html`<fieldset class=${invalid ? "datum-goa-group datum-goa-date datum-goa-date--invalid" : "datum-goa-group datum-goa-date"} aria-describedby=${ifDefined(s.describedBy.length > 0 ? s.describedBy.join(" ") : undefined)}>
@@ -140,6 +160,9 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
       </fieldset>`;
     },
     guard: choiceGuard("goa-dropdown"),
+    after: (field, s) =>
+      showChoice(controlOf(field, "month"), /^\d$/.test(s.parts.month) ? `0${s.parts.month}` : s.parts.month),
+    connect: (field) => keepChoice(controlOf(field, "month")),
     ready: async (field) => {
       await readyWhen("goa-input", "input")(field);
       await readyWhen("goa-dropdown", "select, input")(field);

@@ -186,6 +186,37 @@ export function describeText(element: HTMLElement | null | undefined, s: Pick<Fi
   }
 }
 
+const choices = new WeakMap<HTMLSelectElement, string>();
+
+/**
+ * Shows `value` in the native `<select>` a `goa-dropdown` draws. The component marks its option with
+ * the `selected` attribute, which a browser ignores on an option a person has already picked, so the
+ * select's own value is written. The empty caption shows while no option holds the value.
+ */
+export function showChoice(box: Element | null | undefined, value: string): void {
+  if (!(box instanceof HTMLSelectElement)) {
+    return;
+  }
+  choices.set(box, value);
+  if (box.value !== value) {
+    box.value = value;
+    if (box.selectedIndex < 0) {
+      box.value = "";
+    }
+  }
+}
+
+/** Shows the choice last given again whenever the component draws the select's options, a moment after the field's draw; returns the cleanup. */
+export function keepChoice(box: Element | null | undefined): () => void {
+  if (!(box instanceof HTMLSelectElement)) {
+    return () => undefined;
+  }
+  const observer = new MutationObserver(() => showChoice(box, choices.get(box) ?? ""));
+  // The options alone: a pick marks its own `selected`, and is the person's until it is stored.
+  observer.observe(box, { childList: true, subtree: true, attributeFilter: ["value"] });
+  return () => observer.disconnect();
+}
+
 /** Keeps `reflectDescription` true after the component rewrites the control's attribute; returns the cleanup. */
 export function keepDescription(field: HTMLElement, box: () => HTMLElement | null | undefined): () => void {
   const target = box();
