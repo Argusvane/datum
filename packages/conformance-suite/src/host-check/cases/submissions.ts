@@ -13,17 +13,17 @@ import {
   wrapped,
   type Control
 } from "../fixtures.js";
-import { asBoolean, asString, has, isRecord, path, type JsonValue } from "../json.js";
+import { asBoolean, asString, has, isRecord, path } from "../json.js";
 import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } from "../preflight.js";
 import type { Reply } from "../http.js";
 
 /**
  * SUB: story one, the receiving routes, over the kit's fixture form with the host's real kernel
- * (the Java kit's SubmissionsContract, @Order 1101-1108). The golden control documents (CTL-01
+ * (the Java kit's SubmissionsContract, @Order 1101-1109). The golden control documents (CTL-01
  * accepted, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, the refusals that
  * come before the kernel is asked (409 stale version, 415, 413, 400, 404), and every delivery a new
- * record: the same document twice is two receipts, and a `submissionKey` an older page still sends
- * beside the document is ignored. A journey check has the one verdict shape (errors blocking only, notes for the
+ * record: the same document twice is two receipts. The body is `{document}`: any other member beside the
+ * document is a 400. A journey check has the one verdict shape (errors blocking only, notes for the
  * rest, no null field) and a strict request (400 for a bare document, a missing scope, a page beside
  * a journey scope, a page check with no page). The fixture's `born` is a type only the definition's `kinds`
  * map gives a base, so a host that leaves the map out of the run accepts any text there. The host serves the fixture form at version 1 and
@@ -211,9 +211,8 @@ export const SUBMISSIONS: CapabilityModule = {
       id: "SUB-06",
       capability: "submissions",
       order: 1106,
-      oracle: "SubmissionsContract#everyDeliveryIsANewSubmissionAndASubmissionKeyFromACachedPageIsIgnored",
-      expects:
-        "one document no other case sends, posted twice -> 200 both, another id each time and the same digest; {document, submissionKey} as a page cached before keys were removed sends it, twice with one key -> 200 both with another id each time; a submissionKey that is a number -> 200",
+      oracle: "SubmissionsContract#everyDeliveryIsANewSubmission",
+      expects: "one document no other case sends, posted twice -> 200 both, another id each time and the same digest",
       async run(context) {
         // A document no other case sends: the name differs from every golden control and from earlier runs
         // (Long.toString(System.nanoTime() % 100000, 36), as the Java kit makes it).
@@ -232,20 +231,6 @@ export const SUBMISSIONS: CapabilityModule = {
           "the second delivery was answered with the first record"
         );
         expectEqual(textAt(againBody, "digest"), textAt(firstBody, "digest"), "digest");
-
-        // A page cached before the submission key was removed still sends one beside the document: it is
-        // ignored, so the same key twice is two records, and a key that was never a valid one is no refusal.
-        const legacy = (submissionKey: JsonValue): string =>
-          JSON.stringify({ document: envelopeOf(VERSION, values), submissionKey });
-        const keyed = await submit(context, legacy("attempt-1"));
-        const keyedAgain = await submit(context, legacy("attempt-1"));
-        expectStatus(keyed, 200, "a delivery with an older page's key");
-        expectStatus(keyedAgain, 200, "the same key again");
-        check(
-          textAt(keyedAgain.json(), "id") !== textAt(keyed.json(), "id"),
-          "the same key again was answered with the first record"
-        );
-        expectStatus(await submit(context, legacy(7)), 200, "a key that is a number");
       }
     }),
     hostCase({
@@ -298,6 +283,26 @@ export const SUBMISSIONS: CapabilityModule = {
         expectStatus(refused, 422, "an answer that is no date");
         expectSet(codes(path(refused.json(), "errors")), ["date@born"], "an answer that is no date");
         expectStatus(await submit(context, born("1990-05-01")), 200, "a date");
+      }
+    }),
+    hostCase({
+      id: "SUB-09",
+      capability: "submissions",
+      order: 1109,
+      oracle: "SubmissionsContract#aMemberBesideTheDocumentIsRefused",
+      expects:
+        "POST <api>/submissions {document: CTL-01, other: 1} -> 400 bad_document; POST <api>/submissions/validate {document: CTL-01, scope: journey, other: 1} -> 400 bad_document",
+      async run(context) {
+        const document = envelope("CTL-01");
+        const submitted = await submit(context, JSON.stringify({ document, other: 1 }));
+        expectStatus(submitted, 400, "a delivery with another member");
+        expectCode(submitted, "bad_document", "a delivery with another member");
+        const answered = await context.http.postJson(
+          context.api("/submissions/validate"),
+          JSON.stringify({ document, scope: "journey", other: 1 })
+        );
+        expectStatus(answered, 400, "a check with another member");
+        expectCode(answered, "bad_document", "a check with another member");
       }
     })
   ]

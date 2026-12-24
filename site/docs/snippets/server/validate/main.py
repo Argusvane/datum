@@ -145,7 +145,7 @@ app = FastAPI()
 
 @app.post("/api/submissions")
 def submit(body: dict):
-    # The delivery is { document }; an older page's submissionKey is ignored.
+    # The delivery is { document }.
     submission = body["document"]["submission"]
     context = {
         "formId": FORM["id"],

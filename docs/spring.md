@@ -384,9 +384,7 @@ fragment, and can be sent and shown.
 
 Plain-SQL scripts for the JDBC stores ship under `META-INF/datum/db/migration/{h2,postgresql,mysql}/` and are Flyway and
 Liquibase compatible; their versions are unique across modules so one location can hold them all: `V100__datum_forms.sql`
-(definition snapshots), `V200__datum_submissions.sql` and `V201__datum_submissions.sql` (the submissions module keeps no
-table: V200 made one for an earlier release, V201 drops it; run both, and never edit a script that shipped),
-`V300__datum_timestamp.sql` (the TSA log and clients), `V400__datum_webauthn.sql` (passkeys, uses, challenge claims).
+(definition snapshots), `V300__datum_timestamp.sql` (the TSA log and clients), `V400__datum_webauthn.sql` (passkeys, uses, challenge claims).
 With Flyway:
 
 ```yaml
@@ -754,9 +752,9 @@ admission (415) -> address limit (429) -> body (413, 400) -> throttle -> pre-che
 A delivery's body is `{document}`, the document or its signed wrapper (what the shared glue posts), or the bare
 document; the size cap is measured first (413). Every delivery is judged and handed to the `SubmissionHandler` as a new
 submission: the same document posted twice (a double click, a proxy's retry) is two submissions. An application that
-must store one only once does it in its handler, with a unique key of its own in its table. A page cached by an earlier
-release may still send a `submissionKey` beside the document; it is ignored, never refused. The test route takes the
-same body; its 200 report holds four lists of component ids from the run's outcome (`visibilitySkipped`,
+must store one only once does it in its handler, with a unique key of its own in its table. Any other
+member beside the document is 400 `bad_document`, on every route. The test route takes the
+same body, and a `logLevel` beside the document if wanted; its 200 report holds four lists of component ids from the run's outcome (`visibilitySkipped`,
 `clientDerived`, `clockDependent`, `serverRules`), each always present as an array and empty when none apply. A journey check (`/submissions/validate`) is `{document, scope, pageId?}`: the wrapper and `scope`
 (`journey` or `page`) are required, `pageId` is required with `page` and refused with `journey`, each a 400 `bad_document`.
 

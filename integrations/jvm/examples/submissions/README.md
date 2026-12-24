@@ -77,8 +77,8 @@ curl -i -X POST localhost:8080/api/submissions -H 'Content-Type: application/jso
 
 Send the same body again: 200, a second submission with its own `id` and `reference` and the same `digest`. Every
 delivery is judged and handed to the handler as a new submission, so a double click or a proxy's retry is two; an
-application that must store a document once keeps a unique key of its own in its handler's table. A `submissionKey`
-beside the document, which a page cached by an earlier release may still send, is ignored.
+application that must store a document once keeps a unique key of its own in its handler's table. Any other
+member beside the document is 400 `bad_document`.
 
 ```
 curl -s -X POST localhost:8080/api/submissions -H 'Content-Type: application/json' -d "{\"document\":$DOC}"

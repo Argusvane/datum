@@ -176,20 +176,18 @@ class ChoiceOptionsRealProgramTest {
         return new SubmissionRequest("application/json", Map.of(), "203.0.113.9", null);
     }
 
-    /** A delivery's body, with {@code choiceOptions} forged in the document and beside it. */
+    /** A delivery's body, with {@code choiceOptions} forged in the document. */
     private static byte[] delivery(String province) {
         ObjectNode document = forged(answer(province));
         ObjectNode body = Fixtures.json("{}");
         body.set("document", document);
-        body.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
         return Fixtures.bytes(body);
     }
 
-    /** A whole-journey check's body, with {@code choiceOptions} forged in the document and beside it. */
+    /** A whole-journey check's body, with {@code choiceOptions} forged in the document. */
     private static byte[] check(String province) {
         ObjectNode body = Fixtures.json("{\"scope\":\"journey\"}");
         body.set("document", forged(answer(province)));
-        body.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
         return Fixtures.bytes(body);
     }
 
@@ -201,7 +199,7 @@ class ChoiceOptionsRealProgramTest {
     }
 
     @Test
-    void overTheRoutesTheProvidersOptionsHoldTheAnswerAndTheBodysChangeNothing() {
+    void overTheRoutesTheProvidersOptionsHoldTheAnswerAndTheDocumentsChangeNothing() {
         AtomicInteger asked = new AtomicInteger();
         SubmissionReceiver receiver = receiver(service(request -> {
             asked.incrementAndGet();

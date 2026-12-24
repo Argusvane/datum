@@ -93,23 +93,18 @@ public abstract class SubmissionsWebContract {
         assertThat(probe().handled).hasSize(2);
     }
 
-    /**
-     * A page cached before the submission key was removed still posts {@code {document, submissionKey}}: the key is
-     * ignored, whatever it holds, and each such delivery is a new submission. The bare document is a delivery too.
-     */
     @Test
-    void aSubmissionKeyFromACachedPageIsIgnoredAndTheBareDocumentIsADelivery() {
+    void theBareDocumentIsADeliveryAndAMemberBesideTheDocumentIs400() {
         String envelope =
                 Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}").toString();
-        for (String key : List.of("\"attempt-1\"", "\"attempt-1\"", "7", "\"has space\"")) {
-            Reply reply = post(
-                    "/submissions", Fixtures.bytes("{\"document\":" + envelope + ",\"submissionKey\":" + key + "}"));
-            assertThat(reply.status()).as(reply.text()).isEqualTo(200);
-            assertThat(reply.json().path("status").asString()).isEqualTo("accepted");
-        }
-        Reply bare = post("/submissions", Fixtures.bytes(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}")));
+        Reply bare = post("/submissions", Fixtures.bytes(envelope));
         assertThat(bare.status()).as(bare.text()).isEqualTo(200);
-        assertThat(probe().handled).hasSize(5);
+        assertThat(probe().handled).hasSize(1);
+
+        Reply more = post("/submissions", Fixtures.bytes("{\"document\":" + envelope + ",\"other\":1}"));
+        assertThat(more.status()).as(more.text()).isEqualTo(400);
+        assertThat(more.code()).isEqualTo("bad_document");
+        assertThat(probe().handled).hasSize(1);
     }
 
     @Test
@@ -518,19 +513,16 @@ public abstract class SubmissionsWebContract {
 
     /**
      * The host context is the application's: its one HostContextProvider bean derives it from the Spring
-     * Security principal, the run carries it on a delivery and a check, and nothing the body or the document carries is
+     * Security principal, the run carries it on a delivery and a check, and nothing the document carries is
      * read for it. With the provider supplying none the key is left out; a provider that throws is 503
      * server.unavailable, never a more lenient verdict.
      */
     @Test
-    void theHostContextIsTheApplicationsFromThePrincipalNeverTheBodys() {
+    void theHostContextIsTheApplicationsFromThePrincipalNeverTheDocuments() {
         probe().hostContext = "principal";
         ObjectNode forged = Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}");
         forged.putObject("hostContext").put("role", "admin");
-        ObjectNode body = Fixtures.json("{}");
-        body.set("document", forged);
-        body.putObject("hostContext").put("role", "admin");
-        Reply delivered = post("/submissions", Fixtures.bytes(body), "X-User", "editor");
+        Reply delivered = post("/submissions", Fixtures.delivered(forged), "X-User", "editor");
         assertThat(delivered.status()).as(delivered.text()).isEqualTo(200);
         assertThat(lastRunContext().get("hostContext").toString()).isEqualTo("{\"role\":\"editor\"}");
 
@@ -569,28 +561,25 @@ public abstract class SubmissionsWebContract {
 
     /**
      * The choice options are the application's too: its one ChoiceOptionsProvider bean answers them for the request,
-     * the run carries them on a delivery and a check, and options the body or the document carries are never read (the
+     * the run carries them on a delivery and a check, and options the document carries are never read (the
      * browser would then choose which answers count). With the provider supplying none the key is left out; a provider
      * that throws is 503 server.unavailable and nothing runs.
      */
     @Test
-    void theChoiceOptionsAreTheApplicationsProvidersNeverTheBodys() {
+    void theChoiceOptionsAreTheApplicationsProvidersNeverTheDocuments() {
         probe().choiceOptions = "drawn";
         String drawn = "{\"province\":[{\"value\":\"ON\"},{\"value\":\"QC\"}]}";
         ObjectNode forged = Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}");
         forged.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
         ((ObjectNode) forged.get("submission"))
                 .set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
-        ObjectNode body = Fixtures.json("{}");
-        body.set("document", forged);
-        body.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
-        Reply delivered = post("/submissions", Fixtures.bytes(body));
+        Reply delivered = post("/submissions", Fixtures.delivered(forged));
         assertThat(delivered.status()).as(delivered.text()).isEqualTo(200);
         assertThat(lastRunContext().get("choiceOptions").toString()).isEqualTo(drawn);
 
         ObjectNode check = Fixtures.json(new String(
                 tripCheck("2", "{\"name\":\"Ada\"}", "journey", null), java.nio.charset.StandardCharsets.UTF_8));
-        check.set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
+        ((ObjectNode) check.get("document")).set("choiceOptions", Fixtures.json("{\"province\":[{\"value\":\"ZZ\"}]}"));
         Reply checked = post("/submissions/validate", Fixtures.bytes(check));
         assertThat(checked.status()).as(checked.text()).isEqualTo(200);
         assertThat(lastRunContext().get("choiceOptions").toString()).isEqualTo(drawn);

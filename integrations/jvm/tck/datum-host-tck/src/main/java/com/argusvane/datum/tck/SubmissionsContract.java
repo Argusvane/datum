@@ -16,7 +16,7 @@ import tools.jackson.databind.node.ObjectNode;
  * Story one, the receiving routes, over the kit's fixture form with the REAL kernel: the golden control documents
  * (CTL-01 accepted, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, the refusals that come
  * before the kernel is asked (409 stale version, 415, 413, 400, 404), and every delivery a new submission: the same
- * document twice is two receipts, and a {@code submissionKey} an older page still sends beside the document is ignored.
+ * document twice is two receipts. The body is {@code {document}}: any other member beside the document is a 400.
  * A journey check has the one verdict shape
  * ({@code errors} blocking only, {@code notes} for the rest, no null {@code field}) and a strict request (400 for a bare
  * document, a missing scope, a page beside a journey scope, a page check with no page). The fixture's {@code born} is
@@ -210,7 +210,7 @@ public interface SubmissionsContract extends HostContract {
 
     @Test
     @Order(1106)
-    default void everyDeliveryIsANewSubmissionAndASubmissionKeyFromACachedPageIsIgnored() {
+    default void everyDeliveryIsANewSubmission() {
         // A document no other test sends: the name differs from every golden control and from earlier runs.
         ObjectNode values = TckFixtures.controlValues("CTL-01");
         values.put("name", "Grace Hopper " + Long.toString(System.nanoTime() % 100000, 36));
@@ -226,20 +226,23 @@ public interface SubmissionsContract extends HostContract {
                 .isNotEqualTo(first.json().path("id").asString());
         assertThat(again.json().path("digest").asString())
                 .isEqualTo(first.json().path("digest").asString());
+    }
 
-        // A page cached before the submission key was removed still sends one beside the document: it is ignored, so
-        // the same key twice is two records, and a key that was never a valid one is no refusal.
-        ObjectNode legacy = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
-        legacy.set("document", TckFixtures.envelope(TckFixtures.VERSION, values));
-        legacy.put("submissionKey", "attempt-1");
-        Reply keyed = submit(legacy.toString());
-        Reply keyedAgain = submit(legacy.toString());
-        assertThat(keyed.status()).as(keyed.toString()).isEqualTo(200);
-        assertThat(keyedAgain.status()).as(keyedAgain.toString()).isEqualTo(200);
-        assertThat(keyedAgain.json().path("id").asString())
-                .isNotEqualTo(keyed.json().path("id").asString());
-        legacy.put("submissionKey", 7);
-        Reply odd = submit(legacy.toString());
-        assertThat(odd.status()).as(odd.toString()).isEqualTo(200);
+    /** The wrapper holds the document and, on a check, its scope and page: anything else is refused, never ignored. */
+    @Test
+    @Order(1109)
+    default void aMemberBesideTheDocumentIsRefused() {
+        ObjectNode delivery = TckFixtures.JSON.createObjectNode();
+        delivery.set("document", envelope("CTL-01"));
+        delivery.put("other", 1);
+        Reply submitted = submit(delivery.toString());
+        assertThat(submitted.status()).as(submitted.toString()).isEqualTo(400);
+        assertThat(submitted.code()).isEqualTo("bad_document");
+
+        ObjectNode check = delivery.deepCopy();
+        check.put("scope", "journey");
+        Reply checked = http().postJson(target().api("/submissions/validate"), check.toString());
+        assertThat(checked.status()).as(checked.toString()).isEqualTo(400);
+        assertThat(checked.code()).isEqualTo("bad_document");
     }
 }

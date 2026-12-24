@@ -28,7 +28,7 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
     path: "/api/submissions",
     operation: "receive",
     summary:
-      "A form delivers its envelope (`{ document }`); validated in the sandbox, stored as a new record, answered with a receipt or the errors. Every delivery is a new record, a repeat of the same document too; a `submissionKey` an older page sends beside the document is ignored.",
+      "A form delivers its envelope (`{ document }`); validated in the sandbox, stored as a new record, answered with a receipt or the errors. Every delivery is a new record, a repeat of the same document too; any other member beside `document` is a 400.",
     responds:
       '200 { id, status, digest, receipt } | 400 | 404 | 409 { code: "version_superseded" } | 413 | 422 { errors: [{ field, code }] } | 503'
   },
@@ -323,9 +323,12 @@ export function parseValidateRequest(body: unknown): ValidateInput {
   if (body === null || typeof body !== "object" || Array.isArray(body)) {
     return refuse("A check is a JSON object: { document, scope, pageId? }.");
   }
-  const { document, scope, pageId } = body as Record<string, unknown>;
+  const { document, scope, pageId, ...others } = body as Record<string, unknown>;
   if (document === null || typeof document !== "object" || Array.isArray(document)) {
     return refuse("A check wraps the submission envelope as { document }.");
+  }
+  if (Object.keys(others).length > 0) {
+    return refuse("The body holds a member that does not go beside the document.");
   }
   if (scope === "journey") {
     if (pageId !== undefined) {

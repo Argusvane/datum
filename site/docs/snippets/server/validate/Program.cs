@@ -65,7 +65,7 @@ var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("datum.
 
 app.MapPost("/api/submissions", (JsonNode body) =>
 {
-    var submission = body["document"]!["submission"]!;  // the delivery is { document }; an older page's submissionKey is ignored
+    var submission = body["document"]!["submission"]!;  // the delivery is { document }
     var context = JsonSerializer.Serialize(WithKinds(new Dictionary<string, object?>
     {
         ["formId"] = form["id"],

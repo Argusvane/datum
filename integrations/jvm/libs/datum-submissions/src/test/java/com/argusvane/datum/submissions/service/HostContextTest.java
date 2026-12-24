@@ -176,7 +176,7 @@ class HostContextTest {
                 .isEqualTo("{}");
     }
 
-    /** HCX-04's lib half: what a client writes, in the body or in the document, never reaches hostContext. */
+    /** HCX-04's lib half: what a client writes in the document never reaches hostContext. */
     @Test
     void nothingTheClientWritesIsReadForTheContext() {
         provider = request -> Optional.of(Map.of("role", "user"));
@@ -193,7 +193,6 @@ class HostContextTest {
         document.putObject("hostContext").put("role", "admin");
         ObjectNode body = Fixtures.json("{}");
         body.set("document", document);
-        body.putObject("hostContext").put("role", "admin");
         receiver.submit(SubmissionRequest.json(), Fixtures.bytes(body));
         assertThat(lastHostContext().toString()).isEqualTo("{\"role\":\"user\"}");
 
@@ -206,7 +205,7 @@ class HostContextTest {
                 .build();
         receiver.submit(SubmissionRequest.json(), Fixtures.bytes(body));
         assertThat(lastHostContext())
-                .as("no provider: no context, whatever the body says")
+                .as("no provider: no context, whatever the document says")
                 .isNull();
     }
 
