@@ -73,6 +73,15 @@ public class Application {
     static final JsonMapper JSON = JsonMapper.shared();
     static final JsonNode FORM = JSON.readTree(text("forms/customer-intake.json"));
 
+    // Adds the form's map of which standard type a design system's or a plugin's component type is read
+    // as (gcds-date: date): without it such a field is not checked. A form that has none sends no key.
+    static ObjectNode withKinds(ObjectNode request) {
+        if (FORM.has("kinds")) {
+            request.set("kinds", FORM.get("kinds"));
+        }
+        return request;
+    }
+
     // The journey the answers were given through, from this server's own copy of the form: the
     // envelope names it (submission.journey.id) and nothing more. Handed to the sandbox, it has the
     // kernel work the path out again from the values, as the browser did: an answer on a page the
@@ -110,9 +119,10 @@ public class Application {
         }
     }
 
-    static {
+    static void warmUp() {
         // A JVM's first runs are slow until its JIT has compiled the runner's own setup, several times
-        // over what they settle to: pay for that at start, not on the first requests.
+        // over what they settle to: pay for that at start, not on the first requests. Called from main and
+        // not from a static block: a run's thread would wait there for this class, and this class for it.
         for (int i = 0; i < 3; i++) {
             try {
                 qjs(List.of("-e", "0"), "", 30, 32 * 1024 * 1024);
@@ -227,6 +237,7 @@ public class Application {
     static final String TSA_URL = "";
 
     public static void main(String[] args) {
+        warmUp();
         SpringApplication.run(Application.class, args);
     }
 
@@ -236,7 +247,7 @@ public class Application {
     public ResponseEntity<?> submit(@RequestBody JsonNode envelope) throws Exception {
         var submission = envelope.path("submission");
         var locale = submission.path("locale").asString("en");
-        var context = JSON.createObjectNode()
+        var context = withKinds(JSON.createObjectNode())
                 .put("formId", FORM.path("id").asString())
                 .set("form", FORM.path("root"))
                 .set("values", submission.path("values"))
@@ -258,7 +269,7 @@ public class Application {
         if (CERTIFY != null) {
             signature.put("certify", CERTIFY);
         }
-        var prepared = render(JSON.createObjectNode()
+        var prepared = render(withKinds(JSON.createObjectNode())
                 .put("abi", "1.0.0")
                 .put("op", "document")
                 .set("form", FORM.path("root"))

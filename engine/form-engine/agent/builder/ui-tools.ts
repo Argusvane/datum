@@ -18,7 +18,14 @@ import type { BuilderWorkspace } from "../../builder/web-component/default-build
 import { ToolRefusal, type AgentTool, type ToolContext } from "../tool-types.js";
 import { cutString } from "../result-caps.js";
 import { readAgentToolsSetting } from "../../core/schema/agent-tools-setting.js";
-import { TRY_IT_DIALOG_UP, draftRefusal, historyStepper, promptRefusal, type BuilderToolsShared } from "./context.js";
+import {
+  PANEL_DIALOG_UP,
+  TRY_IT_DIALOG_UP,
+  draftRefusal,
+  historyStepper,
+  promptRefusal,
+  type BuilderToolsShared
+} from "./context.js";
 import type { BuilderToolHost } from "./host.js";
 import { builderHandleProperty } from "./reads.js";
 import { triedSplit } from "./tried-split.js";
@@ -269,6 +276,9 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
           // A panel the workspace on the page does not own moves the workspace, behind the same
           // guard as a workspace move: the person's prompt is never raised for the assistant.
           refuseRaised();
+          if (ui.panel() !== panel && ui.dialogUp?.() === true) {
+            notDone.push({ what: "panel", reason: "not-available", message: PANEL_DIALOG_UP });
+          }
         }
       }
 

@@ -20,6 +20,17 @@ using System.Security.Cryptography.X509Certificates;
 
 var form = JsonNode.Parse(File.ReadAllText("forms/customer-intake.json"))!;
 
+// Adds the form's map of which standard type a design system's or a plugin's component type is read
+// as (gcds-date: date): without it such a field is not checked. A form that has none sends no key.
+Dictionary<string, object?> WithKinds(Dictionary<string, object?> request)
+{
+    if (form["kinds"] is JsonNode kinds)
+    {
+        request["kinds"] = kinds;
+    }
+    return request;
+}
+
 // The journey the answers were given through, from this server's own copy of the form: the
 // envelope names it (submission.journey.id) and nothing more. Handed to the sandbox, it has the
 // kernel work the path out again from the values, as the browser did: an answer on a page the
@@ -72,7 +83,15 @@ app.MapPost("/api/submissions/sign", async (JsonNode envelope, HttpContext http)
     var submission = envelope["submission"]!;
     var locale = (string?)submission["locale"] ?? "en";
     // The journey, if the answers came through one: the path is worked out again from the values (see JourneyOf).
-    var context = JsonSerializer.Serialize(new { formId = form["id"], form = form["root"], values = submission["values"], locale, journey = JourneyOf(submission), optionSnapshot = new { countries } });
+    var context = JsonSerializer.Serialize(WithKinds(new Dictionary<string, object?>
+    {
+        ["formId"] = form["id"],
+        ["form"] = form["root"],
+        ["values"] = submission["values"],
+        ["locale"] = locale,
+        ["journey"] = JourneyOf(submission),
+        ["optionSnapshot"] = new { countries }
+    }));
     var outcome = JsonNode.Parse(sandbox.Run(validate, context, 0.25, 32 * 1024 * 1024))!;
     if (outcome["errors"]!.AsArray().Count > 0)  // 422 with codes and fields, never text; the page's messages word them
     {
@@ -86,7 +105,7 @@ app.MapPost("/api/submissions/sign", async (JsonNode envelope, HttpContext http)
     {
         signature["certify"] = certify;
     }
-    var prepared = Render(new Dictionary<string, object?>
+    var prepared = Render(WithKinds(new Dictionary<string, object?>
     {
         ["abi"] = "1.0.0",
         ["op"] = "document",
@@ -99,7 +118,7 @@ app.MapPost("/api/submissions/sign", async (JsonNode envelope, HttpContext http)
         ["signature"] = signature,
         // The only time and identity the program ever sees; the signature's /M is this instant.
         ["env"] = new { createdAt = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'.000Z'"), documentId = Guid.NewGuid().ToString() }
-    });
+    }));
     if (!(bool)prepared["ok"]!)  // {"code": "signature" | "font" | "layout" | "internal", "message": ...}
     {
         return Results.Json(new { error = prepared["error"] }, statusCode: 500);

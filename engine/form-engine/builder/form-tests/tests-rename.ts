@@ -317,7 +317,8 @@ export function renameInTests(
  * `items[].code`) following the move, or `undefined` when no entry changed. A read inside
  * `expect <formula>` names a component by id, which a move of the data leaves as it was, so it
  * stays. Any other `path` or `collection` ref follows by the move of the data (`moveValuePath`: an entry index in
- * the ref stands for `[]` and is kept); a `rowKey` ref (the `sku` of `add row to items with
+ * the ref stands for `[]` and is kept), except into rows it names no entry of (`rate` to
+ * `items[].rate`), where it stays as written; a `rowKey` ref (the `sku` of `add row to items with
  * sku = 1`) follows when its statement's collection, as written, is the one whose row key moved
  * (the grid's own key may have moved in the same edit, `items` to `lines`), and so does the key
  * of a `pluck(<section>, "<key>")` inside `expect <formula>` (`pluckKeys`, the same moves read
@@ -365,6 +366,11 @@ function moveInSource(
       case "test-collection":
         // All of one edit's moves as one map: a path moves once, so two keys swapped stay swapped.
         next = moveValuePath(current, moves);
+        if (next.includes("[]")) {
+          // The data went into rows and the line names none, which no statement can say: the path stays
+          // as written, for the run to name, and is right again once the data is moved back.
+          next = current;
+        }
         break;
       case "test-row-key": {
         // The line names the collection as it was written, before the move.

@@ -158,7 +158,7 @@ The engine module is a command. A run is one start of it, with arguments, one mo
 The script is yours. The shortest one that validates registers a rule module and prints the outcome:
 
 ```js
-__datum_register(/* the text of one rule module */);
+__datum_register(eval(/* the text of one rule module, as a JSON string */));
 print(__datum_run(std.in.readAsString()));
 ```
 

@@ -150,6 +150,7 @@ app.post("/api/submissions/pdf", async (req, res) => {
   const context = {
     formId: FORM.id,
     form: FORM.root,
+    kinds: FORM.kinds, // the standard type a design system's or a plugin's type is read as; without it such a field is not checked
     values: submission.values,
     locale,
     journey: journeyOf(submission),
@@ -165,6 +166,7 @@ app.post("/api/submissions/pdf", async (req, res) => {
     abi: "1.0.0",
     op: "document",
     form: FORM.root,
+    kinds: FORM.kinds,
     pdf: FORM.pdf, // the form's PDF layouts, as designed in the builder's PDF mode
     values: outcome.values,
     locale: LOCALE ?? locale,

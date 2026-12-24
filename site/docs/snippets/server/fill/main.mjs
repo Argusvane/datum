@@ -139,6 +139,7 @@ app.post("/api/submissions/fill", async (req, res) => {
   const context = {
     formId: FORM.id,
     form: FORM.root,
+    kinds: FORM.kinds, // the standard type a design system's or a plugin's type is read as; without it such a field is not checked
     values: submission.values,
     locale,
     journey: journeyOf(submission),
@@ -154,6 +155,7 @@ app.post("/api/submissions/fill", async (req, res) => {
     abi: "1.0.0",
     op: "document",
     form: FORM.root,
+    kinds: FORM.kinds,
     // The template layout, inline, with this server's fill options: this server's choice, so no
     // layout's "when" is tried, and the bytes below are that layout's.
     layout: {

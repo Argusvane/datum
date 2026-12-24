@@ -18,7 +18,8 @@ there needs `discardTriedAnswers: true` (tell them first); without it that part 
 without the flag (`triedAnswersCleared` counts them). `binding` previews the form in a design-system binding from
 `describe_builder.bindings` (`""` for the default look) by the same path as the View panel, so
 the host hears `datum-builder-binding-change`; only the builder's preview changes, an unknown id
-is `notDone` `not-available`, with the `binding-picker` feature off it is `feature-off`, and it is not journaled. Journeys and PDF layouts are opened with
+is `notDone` `not-available`, with the `binding-picker` feature off it is `feature-off`, and it is not journaled. A panel that would take
+the inspector's place while a dialog is open there does not open, and is `notDone` `not-available`. Journeys and PDF layouts are opened with
 `documents`, and the tried form is filled with `try_it`. Under the engine's test host, with no page, it answers `no-ui`.
 
 Failure modes: `bad-input` (nothing asked), `unknown-component`, `no-ui`, `unsaved-draft`, `builder-required`, `builder-unknown`, `builder-not-ready`, `cancelled`, `internal`.

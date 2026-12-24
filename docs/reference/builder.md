@@ -222,7 +222,10 @@ A page's own launcher goes in the `strip` slot and its panel in the `panel` slot
 `data-panel`; the shell shows and hides them together, ArrowUp and ArrowDown walk the page's
 items after the shell's own (skipping hidden and disabled ones), and a click inside a page's
 panel is not a click on its item. A page's panel is never remembered. `panel` and
-`builder-panel-change` name the open panel.
+`builder-panel-change` name the open panel. Setting `panel` opens that panel. In a builder narrower
+than 1280px a side panel takes the inspector's place, so while a dialog of the inspector is up (the
+unsaved changes question, the options editor) setting it does nothing and fires no event: read
+`panel` back to know, and set it again once the dialog is answered.
 
 ### Form settings panel
 

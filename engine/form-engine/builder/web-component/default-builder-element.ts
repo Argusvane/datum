@@ -144,7 +144,7 @@ import { type PhoneSheet, syncSaveCue, disposeSheetWatches } from "./shell/phone
 import { renderMenu, onMenuGo } from "./shell/phone-menu-drawer.js";
 import { buildDom, drawnParts } from "./shell/shell-dom.js";
 import { unbindBar, pickBinding } from "./shell/bar-controls.js";
-import { setPanel, settlePalette, restorePanels, savePanels } from "./shell/strip-panel-state.js";
+import { inspectorHoldsPlace, setPanel, settlePalette, restorePanels, savePanels } from "./shell/strip-panel-state.js";
 import {
   recordingCanvas,
   feedTestsPins,
@@ -1198,7 +1198,11 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
   }
 
-  /** The panel the activity strip has open beside the canvas; `undefined` while the side column is put away. */
+  /**
+   * The panel the activity strip has open beside the canvas; `undefined` while the side column is
+   * put away. Setting it opens that panel, except while a dialog of the inspector is up in a
+   * builder too narrow to show both (under 1280px): the panel then stays as it was.
+   */
   public get panel(): DatumBuilderPanel | undefined {
     return this.activePanel;
   }
@@ -1223,6 +1227,9 @@ export class DatumBuilderElement extends HTMLElementBase {
           open();
         })
       );
+      return;
+    }
+    if (value !== undefined && inspectorHoldsPlace(this.internals)) {
       return;
     }
     open();

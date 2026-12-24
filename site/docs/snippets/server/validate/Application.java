@@ -44,6 +44,7 @@ import run.endive.wasi.WasiPreview1;
 import run.endive.wasm.types.MemoryLimits;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @SpringBootApplication
 @RestController
@@ -51,6 +52,15 @@ public class Application {
 
     static final JsonMapper JSON = JsonMapper.shared();
     static final JsonNode FORM = JSON.readTree(text("forms/customer-intake.json"));
+
+    // Adds the form's map of which standard type a design system's or a plugin's component type is read
+    // as (gcds-date: date): without it such a field is not checked. A form that has none sends no key.
+    static ObjectNode withKinds(ObjectNode request) {
+        if (FORM.has("kinds")) {
+            request.set("kinds", FORM.get("kinds"));
+        }
+        return request;
+    }
 
     // The journey the answers were given through, from this server's own copy of the form: the
     // envelope names it (submission.journey.id) and nothing more. Handed to the sandbox, it has the
@@ -87,9 +97,10 @@ public class Application {
         }
     }
 
-    static {
+    static void warmUp() {
         // A JVM's first runs are slow until its JIT has compiled the runner's own setup, several times
-        // over what they settle to: pay for that at start, not on the first requests.
+        // over what they settle to: pay for that at start, not on the first requests. Called from main and
+        // not from a static block: a run's thread would wait there for this class, and this class for it.
         for (int i = 0; i < 3; i++) {
             try {
                 qjs(List.of("-e", "0"), "", 30, 32 * 1024 * 1024);
@@ -170,8 +181,10 @@ public class Application {
 
     // What one run evaluates: the program, the page's rules registered into it, then the call — the
     // context from stdin, the outcome to stdout. The program itself disables Date and Math.random.
+    // The rules go in as text the engine evaluates, as the browser's sandbox does, so the file may end
+    // in a semicolon or a comment.
     static final String RULES = text("rules/intake-rules.js");
-    static final List<String> VALIDATE = List.of("-I", "/app/datum-sandbox-program.js", "-e", "__datum_register(" + RULES + "); print(__datum_run(std.in.readAsString()));");
+    static final List<String> VALIDATE = List.of("-I", "/app/datum-sandbox-program.js", "-e", "__datum_register(eval(" + JSON.writeValueAsString(RULES) + ")); print(__datum_run(std.in.readAsString()));");
 
     // What the rules read beside the values. The page injected a copy of its own; the server has the say.
     static final List<String> PHONE_COUNTRIES = List.of("CA", "US");
@@ -188,6 +201,7 @@ public class Application {
     static final Logger log = LoggerFactory.getLogger("datum.sandbox");
 
     public static void main(String[] args) {
+        warmUp();
         var app = new SpringApplication(Application.class);
         app.setDefaultProperties(Map.of("logging.level.datum", "debug"));  // so the forwarded entries reach the console
         app.run(args);
@@ -198,7 +212,7 @@ public class Application {
     @PostMapping("/api/submissions")
     public ResponseEntity<?> submit(@RequestBody JsonNode body) {
         var submission = body.path("document").path("submission");  // the delivery is { document }; an older page's submissionKey is ignored
-        var context = JSON.createObjectNode()
+        var context = withKinds(JSON.createObjectNode())
                 .put("formId", FORM.path("id").asString())
                 .set("form", FORM.path("root"))  // the schema: field constraints and sanitization come from it
                 .set("values", submission.path("values"))

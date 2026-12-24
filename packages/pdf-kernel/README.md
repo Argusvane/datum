@@ -34,7 +34,7 @@ host.pdfFonts = createDefaultFontProvider();          // DejaVu Sans from the pa
 const provider = createInProcessPdfProvider();
 const result = await provider.document({
   abi: PDF_ABI_VERSION, op: "document",
-  form: definition.root, pdf: definition.pdf, layoutId: "applicant-copy",
+  form: definition.root, kinds: definition.kinds, pdf: definition.pdf, layoutId: "applicant-copy",
   values: submission.submission.values, locale: "en",
   optionSnapshot: { country: [{ value: "CA", label: "Canada" }] },
   fonts: await loadFontPack(), env: { createdAt: new Date().toISOString(), documentId: crypto.randomUUID() }

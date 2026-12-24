@@ -88,12 +88,14 @@ function qjs(argv, request, seconds, memory) {
 
 // What one run evaluates: the program, the page's rules registered into it, then the call — the
 // context from stdin, the outcome to stdout. The program itself disables Date and Math.random.
+// The rules go in as text the engine evaluates, as the browser's sandbox does, so the file may end
+// in a semicolon or a comment.
 const RULES = readFileSync("rules/intake-rules.js", "utf8");
 const VALIDATE = [
   "-I",
   "/app/datum-sandbox-program.js",
   "-e",
-  "__datum_register(" + RULES + "); print(__datum_run(std.in.readAsString()));"
+  "__datum_register(eval(" + JSON.stringify(RULES) + ")); print(__datum_run(std.in.readAsString()));"
 ];
 
 // What the rules read beside the values. The page injected a copy of its own; the server has the say.
@@ -122,6 +124,7 @@ app.post("/api/submissions", async (req, res) => {
   const context = {
     formId: FORM.id,
     form: FORM.root, // the schema: field constraints and sanitization come from it
+    kinds: FORM.kinds, // the standard type a design system's or a plugin's type is read as; without it such a field is not checked
     values: submission.values,
     locale: submission.locale ?? "en",
     externalData: { phoneCountries: PHONE_COUNTRIES },
