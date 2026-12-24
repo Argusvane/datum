@@ -27,6 +27,12 @@ export default tseslint.config(
       "site/docs/.vitepress/dist/",
       "integrations/jvm/**/target/",
       "integrations/fastapi/**/.venv/",
+      // What integrations/fastapi/scripts/build-assets.mjs writes (git-ignored).
+      "integrations/fastapi/build/",
+      "integrations/fastapi/packages/*/src/datum_programs/resources/",
+      "integrations/fastapi/packages/*/src/datum_assets_ui/assets/",
+      "integrations/fastapi/packages/*/src/datum_assets_pdf/assets/",
+      "integrations/fastapi/packages/*/src/datum_fastapi/web/resources/",
       // Program fixtures that hosts load as text: their bytes are the fixture.
       "packages/conformance-suite/src/host-check/fixtures/",
       "packages/form-test/tests/vitest-helper-project/fixtures/",
