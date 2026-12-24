@@ -263,7 +263,7 @@ Everything you plug in is a keyword of `Datum(...)`. A hook is a plain callable,
 | `error_translators`, `run_log`, `listeners`, `now`, `withheld_assets` | Extra error answers, the guest's run log, event listeners, the clock, assets the page glue must not serve |
 
 - **Customizers** run in order, each over what the one before left, and the first refusal stops the rest.
-- **Validators** all run, so every error is reported at once.
+- **Validators** all run, so every error is reported at once. On a check of one page they get the answers given so far, and only their findings on that page are answered.
 - **A refusal** is `HookRefusedError`: `forbidden` answers 403, `conflict` 409 and `invalid` 422, with a body of `errors`.
 
 ### Events
@@ -383,7 +383,7 @@ app.include_router(routers.management(datum, dependencies=[Depends(require_opera
 ```
 
 - **403 body.** `FastAPI(exception_handlers=access_errors(datum))` gives your 403 the catalog's `access.denied` body.
-- **Caller and language.** `Datum(principal=..., locale=...)` take dependencies that name the caller and the language for the hooks.
+- **Caller and language.** `Datum(principal=..., locale=...)` take dependencies that name the caller and the language for the hooks. A data source reads the caller from `request.principal`, so a list can differ by person. The list route runs your `principal` dependency: one that refuses anonymous callers refuses them there too.
 - **Proxy.** Behind a proxy let the ASGI server decide `request.client` (uvicorn's `--proxy-headers`), because the throttle never reads `X-Forwarded-For` itself.
 - **CSRF.** FastAPI has no CSRF protection of its own and Datum adds none, but the JSON endpoints accept `application/json` only.
 - **Server-secret rules.** The definition with its server-secret rules is reachable only through `routers.builder`.

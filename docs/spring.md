@@ -370,6 +370,11 @@ For a host that is not Spring, `JdkTsaTransport` takes the JDK's own knobs: `new
 .proxy(...).sslContext(...).executor(...).authenticator(...).followRedirects(Redirect.NEVER).build())` (a client that follows
 redirects is refused), passed to `new TimestampClient(url, timeout, credentials, transport)`.
 
+Credentials go over plain `http` only to this machine (`localhost`, `127.0.0.0/8`, `::1`). With an `http` URL to any other
+host and a bearer token or a Basic user set, the application does not start: use an `https` URL, or remove the credentials.
+It does not start either when the bearer token holds a line break or another character that is not printable ASCII (a
+secret file's trailing newline, say). Both are `datum.pdf.signing.tsa` configuration errors, and neither shows the token.
+
 Give the server's credentials as `tsa.bearer-token` or `tsa.basic-user` and `tsa.basic-password`. User-info written into the
 URL (`https://user:password@host/`) is not sent, and no message, log line or warning shows it. This needs a
 `/`, `?` or `#` in it to be percent-encoded: a bare one ends the host there, so the rest is read as the URL's path, query or

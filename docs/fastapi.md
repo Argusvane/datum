@@ -322,10 +322,10 @@ or async, decided per call (see "Hooks and the event loop").
 | `form_repository` | `FormDefinitionRepository` (`current`); `WritableFormDefinitionRepository` adds `create`, `replace` | read-only `FileFormDefinitionRepository` over `datum.forms.locations` | implement it to store forms in a database; the builder needs the writable form |
 | `snapshot_store` | `DefinitionSnapshotStore` (`record`, `find`) | bounded in memory | the versions a submission is judged against, by hash |
 | `translation_store` | `TranslationCatalogStore` (`read`, `write` against an ETag) | bounded in memory | the builder's translation grid |
-| `data_sources` | sequence of `DataSourceProvider` (`items`, `exists`) | none (404) | option lists and values a form loads (`GET /api/data-sources/{id}`). Providers are asked in order and the first whose `exists(id)` is true answers; each implements both methods (`exists` says which ids it serves), and a provider without its own `exists` stops the start |
+| `data_sources` | sequence of `DataSourceProvider` (`items`, `exists`) | none (404) | option lists and values a form loads (`GET /api/data-sources/{id}`). Providers are asked in order and the first whose `exists(id)` is true answers; each implements both methods (`exists` says which ids it serves), and a provider without its own `exists` stops the start. A list that differs by person reads `request.principal` (see "The request seams") |
 | `pre_checks` | sequence of `SubmissionPreCheck`, `(IncomingSubmission) -> Allow \| Reject(code, message)` | none | refuse before the sandbox runs (anti-spam, quotas); the first `Reject` stops the rest |
 | `pre_check_statuses` | `(Reject) -> int` | `PreCheckStatuses.standard()`: 403 for every code | `PreCheckStatuses.by_suffix()` answers 422 for `.invalid` and 503 for `.unavailable`; a mapping may answer 429 but with no `Retry-After` (a rate limit belongs in the throttle) |
-| `validators` | sequence of `SubmissionValidator`, `(ValidatedSubmission, SubmissionContext) -> HookFindings \| None` | none | host-side validation after the kernel's; all run, errors refuse together, warnings ride along |
+| `validators` | sequence of `SubmissionValidator`, `(ValidatedSubmission, SubmissionContext) -> HookFindings \| None` | none | host-side validation after the kernel's; all run, errors refuse together, warnings ride along. A check of one page hands them the answers given so far and keeps only their findings on that page (see "Submissions" below) |
 | `rules_providers` | sequence of `RulesProvider`, `(form_key, definition, context) -> Sequence[RuleModule]` | none | host rule modules for a form; `RuleModule(id, version, source)` is an ES2020 program whose completion value is `{validators, functions}` |
 | `context_contributors` | sequence of `ContextContributor`, `(SubmissionContext) -> Mapping \| None` | none | entries added to the run's context, merged in order (a later key replaces an earlier one) |
 | `host_context` | one `HostContextProvider`, `(form_key, SubmissionContext) -> Mapping \| None` | none: every rule that reads `host.` is left unjudged | the values a form's `host.` names read, worked out from the request (see "The host context") |
@@ -382,6 +382,26 @@ authentication dependency (`HTTPBearer(auto_error=False)`, ...): a user, or `Non
 attribute. `locale` (default `accept_language`, the request's preferred `Accept-Language` language, else the process
 locale, else `en`) reaches the definition customizers and the data-source provider.
 
+A data-source provider reads the person from `DataSourceRequest.principal`: who asks for the list
+(`GET /api/data-sources/{id}`), who sent the answers when they are checked, and whose answers a PDF prints. A list that
+differs by person (their accounts, their tenant's sites) must read it. The page then shows each person their own list,
+and an answer picked from someone else's is refused:
+
+```python
+class Accounts:
+    def exists(self, source_id: str) -> bool:
+        return source_id == "accounts"
+
+    def items(self, request: DataSourceRequest) -> list[dict[str, str]]:
+        if request.principal is None:
+            return []
+        return [{"value": a.id, "label": a.name} for a in accounts_of(request.principal)]
+```
+
+The list route runs your `principal` dependency, so one that refuses an anonymous caller refuses the list too: to give
+lists to people who are not signed in, answer `None` instead. A list is sent with `Cache-Control: private, no-cache`, so
+no shared cache keeps it for someone else.
+
 ### Stores and the memory-store policy
 
 The development stores are in memory: the snapshot and translation stores, the form repository you may seed
@@ -394,7 +414,7 @@ and what that costs:
 |---|---|
 | `datum.W004` (warning) | the snapshot or translation store, or the throttle's counters, are per-process memory in a deployment that serves them: a second worker or a restart does not see them |
 | `datum.E002` (error) | the builder is on with in-memory stores and `datum.workers_expected` (or `WEB_CONCURRENCY`) is above 1: a save on one worker is invisible on the others |
-| `datum.E001` (error) | the timestamp server would keep its serial allocator or issue log in memory: serials could repeat across instances or after a restart. The three ways out: your own `tsa_serial_allocator` and `tsa_log`, or `datum.tsa.allow_memory_stores=true` to acknowledge a single instance |
+| `datum.E001` (error) | the timestamp server would keep its serial allocator or issue log in memory: serials could repeat across instances or after a restart. The two ways out: your own `tsa_serial_allocator` and `tsa_log`, or `datum.tsa.allow_memory_stores=true` to acknowledge a single instance |
 | `datum.W009` (warning) | the memory trust-state stores that `allow_memory_stores` acknowledged |
 
 Health says the same (`stores.*` components, `tsa`).
@@ -643,7 +663,12 @@ holds, and kept nowhere; any other member beside the document is 400 `bad_docume
 no `scope`, or the bare envelope, is 400 `bad_document`. Its 200 is `{accepted, errors}`, `errors` holding the blocking
 entries only (`{field?, code, message?}`), plus `notes` (`{field?, code, severity, message?}`, `warning` or `info`,
 `message` only when the sandbox or a validator gave one, as on an error; a validator's warnings are notes too) only when there are any:
-the member is absent, never `[]`. An error entry (a 422 of submit, the 200 of validate) carries the
+the member is absent, never `[]`. A page check usually blocks on a page the person has not reached, so its validators are
+handed the answers given so far, and only their errors and warnings on that page's components, or on no field, are
+answered. They read which check it is from `ValidatedSubmission.scope` (`kind`: `submission`, `journey` or `page`; the
+journey's and page's ids; the page's `component_ids`) and should judge only the answers that are there: a later page's may
+be missing. When a run gives no answers at all, they are not asked, and an `info` note `server.skipped` says so. A delivery
+and a dry run answer every finding. An error entry (a 422 of submit, the 200 of validate) carries the
 `message` the sandbox gave the item when it is non-empty text, and none otherwise; a hook's finding is its own entry with
 its own message, so the two never merge. A run that gives no verdict is no verdict on all three routes, on the PDF routes
 and on inspect: 503 with the run's code (`wasm.execution_error`, `outcome_too_large`, `definition.tooDeep` of the
