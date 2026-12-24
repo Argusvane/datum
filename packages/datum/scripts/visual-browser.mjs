@@ -7,8 +7,11 @@
 // committed; CI keeps them as artefacts). With --check the run compares against the
 // baseline and fails on drift: a size that moved, a hash that differs beyond the threshold,
 // a cell of the grid whose luma moved further than antialiasing can — the Chrome-only
-// regressions that no jsdom test sees. Needs `npm run build` first (the page loads
-// dist/datum-form.js) and Playwright's Chromium (`npx playwright install chromium`).
+// regressions that no jsdom test sees. One measure is not a capture: a select with a long option,
+// a box with a prefix and suffix, and the language switcher stay inside a narrow column, and long
+// affixes leave the box room to type. Needs
+// `npm run build` first (the page loads dist/datum-form.js) and Playwright's Chromium
+// (`npx playwright install chromium`).
 //
 //   npm run visual                       write the baseline and the PNGs
 //   npm run visual -- --check            compare with the baseline (CI)
@@ -108,6 +111,63 @@ try {
       }
     }
     console.log(`${variant.id.padEnd(24)} ${Object.keys(results[variant.id]).length} captures`);
+  }
+  // Not a capture: in a 220 px column on a 360 px page, a select with a long option, a box with a
+  // prefix and suffix, and the language switcher with a long language name (alone in the footer,
+  // and in a header group) must each stay inside the column, not widen their grid track past it.
+  // A box between long affixes keeps 48 px or more to type in.
+  await page.pw.setViewportSize({ width: 360, height: 900 });
+  const fit = await page.evaluate(`(async () => {
+    const stage = document.getElementById("stage");
+    stage.innerHTML = "";
+    stage.style.width = "220px";
+    const element = document.createElement("datum-form");
+    const long = "A very long option label that has to stop before the arrow at the end of the box";
+    element.definition = {
+      id: "fit",
+      version: "1",
+      schemaVersion: "1.0.0",
+      localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }, { code: "fr", label: long }] },
+      root: { id: "root", type: "form", configuration: { chrome: {
+        header: [{ type: "group", parts: [{ type: "language-switcher" }] }],
+        footer: [{ type: "language-switcher" }]
+      } }, children: { content: [
+        { id: "pick", type: "select", configuration: { label: "Pick", options: [{ value: "a", label: "Short" }, { value: "b", label: long }] } },
+        { id: "amount", type: "number", configuration: { label: "Amount", prefix: "$", suffix: "CAD" } },
+        { id: "site", type: "text", configuration: { label: "Site", prefix: "https://www.example.gov.ca/", suffix: "/index.html" } }
+      ] } }
+    };
+    stage.append(element);
+    const parts = {
+      ".datum-form__field select": 1,
+      ".datum-form__control-group": 2,
+      ".datum-form__chrome-group": 1,
+      ".datum-form__language-switcher": 2
+    };
+    const all = (part) => [...(element.renderer?.shadowRoot?.querySelectorAll(part) ?? [])];
+    for (let i = 0; i < 100 && !Object.entries(parts).every(([part, count]) => all(part).length === count); i += 1) {
+      await new Promise((done) => setTimeout(done, 50));
+    }
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    const right = stage.getBoundingClientRect().left + 220;
+    const over = Object.entries(parts).map(([part, count]) => {
+      const found = all(part);
+      if (found.length !== count) return part + " was drawn " + found.length + " times, not " + count;
+      // A group's suffix can overflow a group that itself fits, so its children are measured too.
+      const edges = found.flatMap((node) => [node, ...node.children]).map((node) => node.getBoundingClientRect().right);
+      const past = Math.round(Math.max(...edges) - right);
+      return past > 0 ? part + " runs " + past + " px past its 220 px column" : "";
+    }).filter(Boolean);
+    const site = all(".datum-form__control-group > input[type=text]").pop();
+    const room = Math.round(site?.getBoundingClientRect().width ?? 0);
+    if (room < 48) over.push("the box between long affixes is " + room + " px wide");
+    stage.innerHTML = "";
+    stage.style.width = "";
+    return over;
+  })()`);
+  for (const problem of fit) {
+    console.error(`\nvisual-browser: ${problem}`);
+    exitCode = 1;
   }
   if (page.console.length > 0) {
     console.log("\npage console:\n" + page.console.map((line) => `  ${line}`).join("\n"));
