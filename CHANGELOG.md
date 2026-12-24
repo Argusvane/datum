@@ -28,6 +28,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   held an uploaded file.
 - Engine: `FormRuntime.trialStates(values)` answers each field's state (shown, disabled, read-only), per row too, as it
   would be with those answers, and writes nothing.
+- `datum-binding-check`: eleven new cases (VAL-08 to VAL-15, RO-06, DAT-04, I18N-05) check that a select, radios,
+  checkboxes and a date's month show the stored answer after code writes one over a person's pick, on focus, when a list
+  arrives late or changes, on a disabled field and after a change of language, and that radios and checkboxes keep focus
+  when their list changes.
 
 ### Changed
 
@@ -306,6 +310,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - The language switcher, alone or in a header or footer group, and a text or number box with a prefix or suffix no
   longer run past a narrow form either. A long prefix or suffix now wraps onto more lines, leaving room to type;
   inside a data grid cell it stays on one line, as before.
+- Ontario binding: reaching a radio group with Tab no longer shows its first option as chosen while nothing is stored, and
+  that option can be chosen by Space or a click afterwards. A click on a read-only group no longer moves the mark.
+- GC Design System and Alberta bindings: a date's month, and Alberta's select, show the stored answer when a rule, a draft
+  or the page sets it after a person picked another. They could show January for November, or nothing, and the next edit
+  of the day then stored the wrong month or no date.
+- Alberta, GC Design System and Fluent bindings: a select and radios show the stored answer and the current options when
+  the list comes late from a data source or changes, and so do Alberta's checkboxes, which could tick other options than
+  the stored ones. Alberta's options and month names, and the choice shown in Fluent's closed dropdown, follow a change
+  of language.
+- Fluent binding: a disabled radio group shows its stored answer.
+- Form: a field whose design system loads after the 3 second limit is finished once it has loaded, so a disabled or
+  read-only one is so on screen too and its help is read out. The line "Part of this form did not finish loading" goes
+  once every part has loaded.
 
 ### Security
 
