@@ -120,6 +120,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - FastAPI: a form with exactly 10,000 components below its root can be saved, as on Spring Boot; the root was counted.
   A form with more than 50,000 options in all is refused with `option.total.tooMany`, as on Spring Boot, not
   `option.tooMany`.
+- Builder: the headings "Journey" (a journey's settings) and "Journeys" (its rows in Form settings) can be translated:
+  `journey.mode.settings.label` and `journey.mode.settings.title`. They stayed in English.
+- Builder: the title of the Languages workspace's unsaved changes question has the size the other questions' have.
 - Releases: the Maven Central release no longer refuses the repository's own checkout because GitHub writes its name
   `Argusvane/datum`.
 - Releases: a PyPI release that failed part way can be finished with **Re-run failed jobs**. The files the index

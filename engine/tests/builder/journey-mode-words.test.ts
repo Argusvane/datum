@@ -23,6 +23,8 @@ const CATALOG: BuilderTextCatalog = {
     "journey.designer.palette.page": "Étape",
     "journey.designer.ui.page-id": "Identifiant de l'étape",
     "journey.mode.view.map": "Carte",
+    "journey.mode.settings.label": "Parcours",
+    "journey.mode.settings.title": "Les parcours",
     "journey.mode.opensAs.label": "Le formulaire s'ouvre en",
     "journey.designer.new.label": "Nouveau parcours",
     "journey.designer.add.name": "Nom",
@@ -157,6 +159,24 @@ describe("the Journeys mode's own words", () => {
     expect(pageIdBox(mode)).toBe("Identifiant de l'étape");
     expect(root.querySelector('[data-journey-view="map"]')?.textContent).toBe("Carte");
     expect(mode.controller.canUndo()).toBe(true);
+  });
+
+  it("name its settings in the builder's language, and tell the Form panel when only their heading moved", async () => {
+    let words: BuilderTextOptions = { catalog: CATALOG };
+    const { mode } = await open("en", () => words, JOURNEY);
+    expect(mode.inspector!.settingsLabel).toBe("Journey");
+    expect(mode.formSettings.title).toBe("Journeys");
+    const told = vi.fn();
+    mode.formSettings.subscribe(told);
+    const { "journey.mode.settings.label": label, "journey.mode.settings.title": title } = CATALOG.fr!;
+    words = {
+      locale: "fr",
+      catalog: { fr: { "journey.mode.settings.label": label!, "journey.mode.settings.title": title! } }
+    };
+    mode.wordsChanged!();
+    expect(mode.inspector!.settingsLabel).toBe("Parcours");
+    expect(mode.formSettings.title).toBe("Les parcours");
+    expect(told).toHaveBeenCalledTimes(1);
   });
 
   it("word the open map's own buttons again when the host adds keys to the catalog it set", async () => {

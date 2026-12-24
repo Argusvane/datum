@@ -1508,7 +1508,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       ? this.t(`confirm.unsaved.action.${held!.action}` as BuilderTextKey)
       : this.t("languages.leave.action.import");
     return `<dialog class="db-confirm" role="alertdialog" aria-label="${esc(title)}" data-prompt data-unsaved-prompt>
-      <h3>${esc(title)}</h3>
+      <h4>${esc(title)}</h4>
       <p>${esc(this.words.plural("languages.leave.body", Math.max(1, this.pendingCount), { action }))}</p>
       <div class="db-confirm-actions">
         <button type="button" class="btn" data-unsaved-stay>${esc(this.t("confirm.unsaved.keep"))}</button>
