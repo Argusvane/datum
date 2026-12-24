@@ -354,6 +354,23 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - PIV signing agent: a passphrase-protected key, or a key file replaced since the agent started, that does not belong to
   the certificate is refused at the signature (`device_error`, "… is not the key of the certificate in …"). The agent
   signed with it, and the signature did not verify.
+- Docs: the server examples (validate, fill, PDF and sign, in Python, Node, Java and C#) send the form's `kinds` map to
+  the program with the form, and so do the sandbox examples. Without it a design system's or a plugin's field
+  (`gcds-date`, `gcds-checkbox`) was not checked: a wrong date or an unanswered required box was accepted. If you
+  copied one of them and your form has such fields, add the map to your request.
+- Docs: the validate server example runs. Its rules file ends in a semicolon, which the endpoints did not allow for, so
+  they answered every submission with 503 `wasm.execution_error`.
+- Docs: the Java server examples start about 90 seconds sooner. Their three first runs were made while the class was still
+  being set up, so each waited out its 30 seconds and warmed nothing up. If you copied one, call the first runs from
+  `main`.
+- Builder: a form test keeps its lines when a field it names is moved into a data grid or a repeating section. They were
+  rewritten with empty brackets (`items[].rate`), which no test can hold, and stayed broken when the field was moved
+  back.
+- Builder: Write a test answers a field inside its own limits (smallest and largest value, text length, dates), so the
+  test shows what the rule does. Where it finds no such value, as with a pattern, it leaves the line for you to fill in.
+- Builder: setting `builder.panel` from code no longer hides a question or an editor open in the properties panel and
+  leaves the page unresponsive. In a builder narrower than 1,280 px, where the two share one place, the panel stays as
+  it was until the dialog is answered. A browser assistant is told so in `notDone`.
 
 ### Security
 
