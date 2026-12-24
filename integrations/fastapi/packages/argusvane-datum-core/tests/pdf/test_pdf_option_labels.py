@@ -142,6 +142,7 @@ def test_an_accepted_submission_prints_when_a_source_fails_whatever_it_raises_an
             caplog.at_level(logging.WARNING, logger="datum.forms"),
             started_pdf(NO_SEAL, form=FORM, data_sources=[Lists({"countries": error})]) as rig,
         ):
+            caplog.clear()  # what the start logged
             assert isinstance(rig.render_submission(), Printed)
             (request,) = rig.runtime.requests("document")
         assert request["optionSnapshot"] == {"size": ITEMS["sizes"]}
@@ -276,6 +277,7 @@ def test_items_no_snapshot_can_be_made_from_never_stop_the_print(caplog: pytest.
             return {"countries": [Odd()]}
 
     with started_pdf(NO_SEAL, form=FORM) as rig, caplog.at_level(logging.WARNING, logger="datum.pdf"):
+        caplog.clear()  # what the start logged
         rig.service._data_sources = OddRows()
         assert isinstance(rig.render_submission(), Printed)
         assert "optionSnapshot" not in rig.runtime.requests("document")[0]
