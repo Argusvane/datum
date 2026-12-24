@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   AddComponentCommand,
   CompositeCommand,
+  EditComponentCommand,
   MoveComponentCommand,
   RemoveComponentCommand,
   RegistryBackedTreeEditor,
@@ -271,22 +272,11 @@ describe("tree editor history holds copies", () => {
     expect(aOf(e)).toBe(applied);
   });
 
-  it("replaceConfiguration: the caller mutating its object after, redo applies what was applied", () => {
-    const e = make();
-    const cfg: Record<string, unknown> = { label: "Z", deep: { n: 1 } };
-    e.replaceConfiguration("a", cfg);
-    const applied = aOf(e);
-    (cfg.deep as { n: number }).n = 999;
-    e.undo();
-    e.redo();
-    expect(aOf(e)).toBe(applied);
-  });
-
-  it("editComponent: the caller mutating configuration and rules after, redo applies what was applied", () => {
+  it("EditComponentCommand: the caller mutating configuration and rules after, redo applies what was applied", () => {
     const e = make();
     const cfg: Record<string, unknown> = { label: "Q" };
     const rules: Record<string, unknown> = { value: "1" };
-    e.editComponent("a", cfg, rules as ComponentRules);
+    e.execute(new EditComponentCommand(e.componentTree(), "a", cfg, rules as ComponentRules));
     const applied = aOf(e);
     cfg.label = "MUTATED";
     rules.value = "MUTATED";
@@ -296,7 +286,7 @@ describe("tree editor history holds copies", () => {
   });
 });
 
-describe("tree editor remove-property undo keeps key order", () => {
+describe("tree editor set-property undo keeps key order", () => {
   const root = (): ComponentNode => ({
     id: "root",
     type: "form",
@@ -311,19 +301,6 @@ describe("tree editor remove-property undo keeps key order", () => {
       ]
     }
   });
-
-  for (const path of ["label", "help", "nested.x", "nested.y"]) {
-    it(`removeProperty ${path}, undo: same JSON text`, () => {
-      const editor = new RegistryBackedTreeEditor(root(), new ComponentRegistry());
-      const before = JSON.stringify(editor.snapshot());
-      editor.removeProperty("a", path);
-      editor.undo();
-      expect(JSON.stringify(editor.snapshot())).toBe(before);
-      editor.redo();
-      editor.undo();
-      expect(JSON.stringify(editor.snapshot())).toBe(before);
-    });
-  }
 
   it("setProperty to an existing key then undo keeps order", () => {
     const editor = new RegistryBackedTreeEditor(root(), new ComponentRegistry());

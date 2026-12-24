@@ -11,14 +11,7 @@ describe("property editor composer", () => {
       apply: (component) => component,
       configureEditor: () => ({
         fields: [{ id: `${id}-field`, type: "text", propertyPath: `${id}.value` }],
-        sections: [{ id: `${id}-section`, fieldIds: [`${id}-field`] }],
-        features: [
-          {
-            id: `${id}-feature`,
-            label: `${id}-feature`,
-            isAvailable: () => true
-          }
-        ]
+        sections: [{ id: `${id}-section`, fieldIds: [`${id}-field`] }]
       })
     };
   }
@@ -37,14 +30,7 @@ describe("property editor composer", () => {
     const composed = composePropertyEditor([cap("required")], capabilityContext, {
       mode: "extend",
       fields: [{ id: "component-field", type: "text", propertyPath: "label" }],
-      sections: [{ id: "component-section", fieldIds: ["component-field"] }],
-      features: [
-        {
-          id: "component-feature",
-          label: "component-feature",
-          isAvailable: () => true
-        }
-      ]
+      sections: [{ id: "component-section", fieldIds: ["component-field"] }]
     });
 
     expect(composed?.fields.map((f) => f.id)).toEqual(["required-field", "component-field"]);

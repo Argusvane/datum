@@ -340,107 +340,6 @@ export class SetPropertyCommand extends ComponentCommand implements BuilderComma
   }
 }
 
-export class RemovePropertyCommand extends ComponentCommand implements BuilderCommand {
-  public readonly id = "REMOVE_PROPERTY";
-
-  private previousValue: unknown;
-  private existed = false;
-  /** The keys of the object the property sat in, in order: an undo puts the key back in its place. */
-  private siblingKeys: string[] | undefined;
-
-  constructor(
-    tree: ComponentTree,
-    componentId: string,
-    private readonly propertyPath: string
-  ) {
-    super(tree, componentId);
-  }
-
-  public execute(): void {
-    // A copy, not the tree's own value: an in-place edit later never reaches what an undo restores.
-    const live = this.tree.getConfigurationValue(this.componentId, this.propertyPath);
-    this.previousValue = structuredClone(live);
-    this.existed = live !== undefined;
-    const parent = this.tree.getConfigurationValue(this.componentId, parentPathOf(this.propertyPath));
-    this.siblingKeys = isRecord(parent) ? Object.keys(parent) : undefined;
-    this.tree.removeConfigurationValue(this.componentId, this.propertyPath);
-  }
-
-  public undo(): void {
-    if (!this.existed) {
-      return;
-    }
-
-    this.tree.setConfigurationValue(this.componentId, this.propertyPath, structuredClone(this.previousValue));
-    if (this.siblingKeys) {
-      const parent = this.tree.getConfigurationValue(this.componentId, parentPathOf(this.propertyPath));
-      if (isRecord(parent)) {
-        restoreKeyOrder(parent, this.siblingKeys);
-      }
-    }
-  }
-}
-
-/** The path of the object `path` sits in (`""`: the configuration itself). */
-function parentPathOf(path: string): string {
-  return path.split(".").filter(Boolean).slice(0, -1).join(".");
-}
-
-/** Puts `target`'s keys in `order` (keys not named follow, as they were), in place. */
-function restoreKeyOrder(target: Record<string, unknown>, order: readonly string[]): void {
-  const present = new Set(Object.keys(target));
-  const wanted = order.filter((key) => present.has(key));
-  const named = new Set(wanted);
-  const keys = [...wanted, ...Object.keys(target).filter((key) => !named.has(key))];
-  const current = Object.keys(target);
-  if (keys.every((key, index) => key === current[index])) {
-    return;
-  }
-  const entries = keys.map((key) => [key, target[key]] as const);
-  for (const key of current) {
-    delete target[key];
-  }
-  for (const [key, value] of entries) {
-    Object.defineProperty(target, key, { value, writable: true, enumerable: true, configurable: true });
-  }
-}
-
-/**
- * Replaces a component's whole configuration. Undo and Redo set back only the paths the
- * replacement changed (see `stepOver`), so a value written since with no undo entry of its own
- * is not taken back with it.
- */
-export class ReplaceConfigurationCommand extends ComponentCommand implements BuilderCommand {
-  public readonly id = "REPLACE_CONFIGURATION";
-
-  /** The configuration as the first run found it; a Redo starts from it, not from what it finds then. */
-  private previousValue: unknown;
-  private ran = false;
-  private readonly nextConfiguration: unknown;
-
-  constructor(tree: ComponentTree, componentId: string, nextConfiguration: unknown) {
-    super(tree, componentId);
-    // Its own copy: a caller editing the object it passed never changes what a redo applies.
-    this.nextConfiguration = structuredClone(nextConfiguration);
-  }
-
-  public execute(): void {
-    const current = this.tree.getConfiguration(this.componentId);
-    if (!this.ran) {
-      this.previousValue = current;
-      this.ran = true;
-    }
-    this.tree.replaceConfiguration(this.componentId, stepOver(current, this.previousValue, this.nextConfiguration));
-  }
-
-  public undo(): void {
-    this.tree.replaceConfiguration(
-      this.componentId,
-      stepOver(this.tree.getConfiguration(this.componentId), this.nextConfiguration, this.previousValue)
-    );
-  }
-}
-
 export class SetRulesCommand extends ComponentCommand implements BuilderCommand {
   public readonly id = "SET_RULES";
 
@@ -466,7 +365,8 @@ export class SetRulesCommand extends ComponentCommand implements BuilderCommand 
  * Configuration and rules written together as one history entry. The properties panel edits
  * into a draft and commits on Save, so a session of typing has to undo as the single edit the
  * author perceives it to be — not one entry per keystroke. Undo and Redo set back only the
- * paths the edit changed, as {@link ReplaceConfigurationCommand} does.
+ * paths the edit changed (see `stepOver`), so a value written since with no undo entry of its
+ * own is not taken back with it.
  */
 export class EditComponentCommand extends ComponentCommand implements BuilderCommand {
   public readonly id = "EDIT_COMPONENT";
@@ -707,21 +607,8 @@ export class TreeEditor {
     this.execute(new SetPropertyCommand(this.componentTree(), componentId, propertyPath, value));
   }
 
-  public removeProperty(componentId: string, propertyPath: string): void {
-    this.execute(new RemovePropertyCommand(this.componentTree(), componentId, propertyPath));
-  }
-
-  public replaceConfiguration(componentId: string, configuration: unknown): void {
-    this.execute(new ReplaceConfigurationCommand(this.componentTree(), componentId, configuration));
-  }
-
   public setRules(componentId: string, rules: ComponentRules | undefined): void {
     this.execute(new SetRulesCommand(this.componentTree(), componentId, rules));
-  }
-
-  /** Configuration + rules in one undoable step. See {@link EditComponentCommand}. */
-  public editComponent(componentId: string, configuration: unknown, rules: ComponentRules | undefined): void {
-    this.execute(new EditComponentCommand(this.componentTree(), componentId, configuration, rules));
   }
 }
 

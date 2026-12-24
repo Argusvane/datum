@@ -66,7 +66,6 @@ import {
   type InspectorModel,
   type InspectorModelOptions
 } from "../property-editor/inspector-model.js";
-import { createComponentEditorContext } from "../property-editor/component-editor-context.js";
 import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
 import type { UnownedRead } from "../logic/unowned-reads.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
@@ -2438,7 +2437,11 @@ export class BuilderController {
 
   /** Reads a component's committed configuration value at `propertyPath` (dot notation). */
   public getProperty(componentId: string, propertyPath: string): unknown {
-    return createComponentEditorContext(this.editor, componentId).get(propertyPath);
+    const tree = this.editor.componentTree();
+    if (!tree.find(componentId)) {
+      throw new Error(`Component not found: ${componentId}`);
+    }
+    return tree.getConfigurationValue(componentId, propertyPath);
   }
 
   // --- draft editing -------------------------------------------------------

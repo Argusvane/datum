@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { SetPropertyCommand, TreeEditor } from "../../form-engine/builder/tree-editor/tree-editor.js";
+import {
+  EditComponentCommand,
+  SetPropertyCommand,
+  TreeEditor
+} from "../../form-engine/builder/tree-editor/tree-editor.js";
 import { contactRequestController, contactRequestRoot } from "../fixtures/agent-builder.js";
 
 /**
@@ -43,7 +47,9 @@ describe("an unrecorded write made after a whole-configuration step", () => {
   it("survives the Undo of a replaced configuration", () => {
     const editor = new TreeEditor(contactRequestRoot());
     const tree = editor.componentTree();
-    editor.replaceConfiguration("email", { label: "Email address", required: true });
+    editor.execute(
+      new EditComponentCommand(tree, "email", { label: "Email address", required: true }, tree.getRules("email"))
+    );
     editor.executeUnrecorded(new SetPropertyCommand(tree, "email", "hint", "We never share it"));
     editor.undo();
     expect(tree.getConfiguration("email")).toEqual({ label: "Email", required: true, hint: "We never share it" });
@@ -74,7 +80,14 @@ describe("an unrecorded write made after a whole-configuration step", () => {
   it("survives the Undo of a step that added a block an unrecorded write has since added to", () => {
     const editor = new TreeEditor(contactRequestRoot());
     const tree = editor.componentTree();
-    editor.replaceConfiguration("email", { label: "Email", required: true, chrome: { frame: "card" } });
+    editor.execute(
+      new EditComponentCommand(
+        tree,
+        "email",
+        { label: "Email", required: true, chrome: { frame: "card" } },
+        tree.getRules("email")
+      )
+    );
     editor.executeUnrecorded(new SetPropertyCommand(tree, "email", "chrome.name", "Kept"));
     editor.undo();
     expect(tree.getConfiguration("email")).toEqual({ label: "Email", required: true, chrome: { name: "Kept" } });
