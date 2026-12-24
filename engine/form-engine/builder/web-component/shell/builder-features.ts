@@ -16,11 +16,15 @@
  *
  * One token is opt-in: `agent`, the WebMCP agent tools over the builder. It is not
  * in `all` and an absent list does not include it, so a page that says nothing never registers
- * tools; `features="all agent"` turns it on. {@link optInFeatureOn} is the test for it, and
- * {@link featureOn} answers false for it under an absent list.
+ * tools; `features="all agent"` turns it on. {@link featureOn} answers false for it under an absent list.
  */
 
-/** The optional parts of the builder a `features` list names. */
+/**
+ * The optional parts of the builder a `features` list names. `translations` is the pointer line under a
+ * component's texts (not the Languages workspace); `json` the JSON view and editor (the CodeMirror
+ * chunk); `binding-picker` the canvas's binding picker (the `binding` property still sets the binding
+ * itself); `advanced-fields` the inspector's component id and data key.
+ */
 export const BUILDER_FEATURES = [
   "logic",
   "data",
@@ -46,47 +50,13 @@ export type BuilderFeature = (typeof BUILDER_FEATURES)[number];
 /** The tokens a page must name to have: never part of `all`, never implied by an absent list. */
 export const BUILDER_OPT_IN_FEATURES = ["agent"] as const;
 
-export type BuilderOptInFeature = (typeof BUILDER_OPT_IN_FEATURES)[number];
-
 const OPT_IN: ReadonlySet<string> = new Set(BUILDER_OPT_IN_FEATURES);
-
-/** Whether a token is one of {@link BUILDER_OPT_IN_FEATURES}. */
-export function isOptInBuilderFeature(feature: string): feature is BuilderOptInFeature {
-  return OPT_IN.has(feature);
-}
 
 /** What `all` names: every part but the opt-in ones, in the table's order. */
 const ALL_FEATURES: readonly BuilderFeature[] = BUILDER_FEATURES.filter((feature) => !OPT_IN.has(feature));
 
 /** The presets a list may lead with or combine: every part but the opt-in ones, or none of the optional ones. */
 export const BUILDER_FEATURE_PRESETS = ["all", "minimal"] as const;
-
-/**
- * What each token is, for the reference and the warnings: the part it gates, in a line.
- * `translations` is the pointer line under a component's texts (not the Languages workspace); `json` the
- * JSON view and editor (the CodeMirror chunk); `binding-picker` the canvas's binding picker (the
- * `binding` property still sets the binding itself); `advanced-fields` the inspector's component
- * id and data key.
- */
-export const BUILDER_FEATURE_SUMMARY: Readonly<Record<BuilderFeature, string>> = {
-  logic: "the Logic workspace, the inspector's Rules tab and the canvas's Add logic",
-  data: "the Data workspace",
-  languages: "the Languages workspace",
-  translations: "the pointer to Languages under each component's texts",
-  journeys: "the Journeys workspace and mode",
-  pdf: "the PDF workspace and mode",
-  print: "the Print workspace",
-  variables: "the Variables panel",
-  "header-footer": "the Header & footer panel",
-  "data-model": "the Data workspace's data-model import",
-  palette: "the command palette (Ctrl+K)",
-  "try-it": "Try it on the canvas",
-  tests: "the Tests panel",
-  json: "the JSON view and editor",
-  "binding-picker": "the binding picker",
-  "advanced-fields": "the inspector's component id and data key",
-  agent: "the agent tools (WebMCP) over the builder, a lazy chunk; opt-in, not part of all"
-};
 
 /** The workspaces a feature owns; the Form workspace has no feature (it is always there). */
 const WORKSPACE_FEATURES = {
@@ -209,11 +179,6 @@ export function normalizeBuilderFeatures(value: string | readonly string[] | nul
  */
 export function featureOn(set: BuilderFeatureSet, feature: BuilderFeature): boolean {
   return set === undefined ? !OPT_IN.has(feature) : set.has(feature);
-}
-
-/** Whether an opt-in part exists: only when a list names it; never for an absent list. */
-export function optInFeatureOn(set: BuilderFeatureSet, feature: BuilderOptInFeature): boolean {
-  return set?.has(feature) === true;
 }
 
 /** The feature a workspace needs; none for the Form workspace. */

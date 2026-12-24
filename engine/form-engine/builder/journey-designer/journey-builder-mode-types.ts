@@ -267,12 +267,6 @@ export interface JourneyBuilderMode extends BuilderMode {
    */
   addUnassigned(): Promise<boolean>;
   /**
-   * Not on the bar (each such question's finding offers "Remove"); kept as the mode's API. Takes the questions whose form component the form no longer has off the journey on the
-   * page — one undo entry, through the unsaved-edits prompt. Whether anything was removed now
-   * (`false` too when the prompt holds it).
-   */
-  removeMissing(): Promise<boolean>;
-  /**
    * Every journey's texts for the Languages workspace (`BuilderMode.translatableTexts`): names,
    * wording and page titles, then each page's own nodes' texts, written or not, each with its
    * default-language string and the address its translations live at in the definition's map

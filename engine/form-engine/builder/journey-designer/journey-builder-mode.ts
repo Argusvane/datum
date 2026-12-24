@@ -1516,24 +1516,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return placed;
   }
 
-  public async removeMissing(): Promise<boolean> {
-    const designer = await this.ensureDesigner();
-    const selected = this.model.selected();
-    const entry = selected ? this.entries.get(selected.id) : undefined;
-    if (!entry?.built) {
-      return false;
-    }
-    const controller = entry.controller;
-    let removed = false;
-    // Decided when the removal runs: after a draft the prompt held it for is saved or discarded.
-    controller.requestRemoveComponents(() => designer.missingQuestions(controller.snapshot()), {
-      onResult: (ids) => {
-        removed = ids.length > 0;
-      }
-    });
-    return removed;
-  }
-
   /**
    * Every journey's texts as committed, whether or not its designer was ever opened: listing
    * needs no designer, so a host's catalog has them before the Journeys tab is.

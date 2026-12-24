@@ -498,10 +498,10 @@ While the form is `dirty`, or an edit is held in a panel, `<datum-form-builder>`
 
 ADR 0124, ADR 0157. The shell is drawn from `--db-*`
 custom properties printed from one token list (`studio-tokens.ts`), measured against HDR floors
-and WCAG 2.2 AA. Seven are the public tier, which a host or a registered builder theme may set and
+and WCAG 2.2 AA. Seven are the contract, which a host or a registered builder theme may set and
 rely on across versions: `--db-accent`, `--db-accent-hover`, `--db-accent-ink`, `--db-accent-text`,
-`--db-accent-soft`, `--db-font` and `--db-font-mono`. Every other token is the `theme` tier, which
-a theme may set but which can change between versions. The shell's layout values (among them
+`--db-accent-soft`, `--db-font` and `--db-font-mono`. A theme may set every
+other token too, but those can change between versions. The shell's layout values (among them
 `--db-gap`, `--db-strip-w`, `--db-side-w`, `--db-props-w`, `--db-shell-top`, `--db-sheet-w`,
 `--db-sheet-bg`, `--db-canvas-gap` and `--db-density-control-h`) are set by the shell or the page's
 layout, never by a theme. Border width (`--db-border-w`, 1px), the radius steps, `--db-radius-pill`

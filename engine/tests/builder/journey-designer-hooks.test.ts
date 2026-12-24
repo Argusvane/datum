@@ -14,6 +14,7 @@ import {
   type JourneyDesignerContext,
   type JourneyEntryDesign
 } from "../../form-engine/builder/journey-designer/journey-designer.js";
+import { journeyMissingQuestions } from "../../form-engine/builder/journey-designer/journey-components.js";
 import { JOURNEY_EN } from "../../form-engine/builder/journey-designer/journey-texts-en.js";
 import {
   JOURNEY_CONTENT_SLOT,
@@ -466,7 +467,7 @@ describe("the Journeys designer's inspector", () => {
           .flatMap((page) => page.children?.[JOURNEY_CONTENT_SLOT] ?? [])
           .find((node) => node.id === id)?.configuration as { componentId: string }
       ).componentId;
-    const missing = designer.missingQuestions(controller.snapshot());
+    const missing = journeyMissingQuestions(designer.form(), controller.snapshot());
     expect(missing.map(componentIdOf)).toEqual(["gone", "ghost"]);
   });
 

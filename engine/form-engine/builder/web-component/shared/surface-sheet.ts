@@ -56,11 +56,6 @@ export class SurfaceSheet {
 
   public constructor(private readonly o: SurfaceSheetOptions) {}
 
-  /** Whether the sheet is up as a phone sheet now. */
-  public get isActive(): boolean {
-    return this.active;
-  }
-
   /**
    * Runs after each paint; `open` says whether the surface has an editor to show. A change of
    * `open` is told first, whatever the tier: the shell decides what a phone does with it.

@@ -520,7 +520,6 @@ describe("inspector JSON editing", () => {
       root,
       JSON.stringify({ id: "newsletter", type: "checkbox", configuration: { label: "Send me the newsletter" } })
     );
-    expect(controller(element).draftId("subscribe")).toBe("newsletter");
     expect(controller(element).draftProperty("subscribe", "label")).toBe("Send me the newsletter");
     root.querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
     expect(
@@ -576,6 +575,6 @@ describe("inspector JSON editing", () => {
     // The root's id stays: the form's id is its identity's, not this node's to change.
     typeJson(form(), JSON.stringify({ ...renamed, id: "other" }));
     await until(() => form().querySelector('[data-problem="json"]')?.textContent.includes("The ID cannot change here"));
-    expect(controller(element).draftId("root")).toBe("root");
+    expect(controller(element).editedNode("root")?.id).toBe("root");
   });
 });

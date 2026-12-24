@@ -1,24 +1,10 @@
 /**
  * The designer's template mode: an existing PDF, its fields as the kernel's
  * `inspect` op lists them, and what fills each one — and, where the PDF has no field, the
- * areas drawn on its pages that answers land in. This is the model behind the
- * mapping table — pure, so a host draws the table however it likes — plus a schematic of the pages with one box per field, for a host
- * without a PDF viewer to hand.
+ * areas drawn on its pages that answers land in. Pure: which component a field's name suggests, the
+ * form fields a template's own make, and one box per field for the page viewer.
  */
-import type {
-  PdfAccessibilityConfiguration,
-  PdfConformanceConfiguration,
-  PdfSignatureConfiguration,
-  PdfFieldMapping,
-  PdfFieldMappingSource,
-  PdfTemplateArea,
-  PdfTemplateAreaDraw,
-  PdfTemplateAreaField,
-  PdfTemplateFillOptions,
-  PdfTemplateLayout,
-  PdfTemplateSource,
-  PdfValueFormat
-} from "../../core/schema/pdf-layout.js";
+import type { PdfFieldMapping, PdfTemplateArea } from "../../core/schema/pdf-layout.js";
 import type { PdfTemplateFieldInfo, PdfTemplateInfo } from "../../render/pdf/pdf-abi.js";
 import type { PdfBindableComponent } from "../../render/pdf/pdf-components.js";
 import type { ComponentNode } from "../../core/schema/types.js";
@@ -29,107 +15,7 @@ import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./pdf-texts-en.js";
 import { walkNodes } from "../../core/tree/walk.js";
 
-export interface TemplateMappingEditorOptions {
-  layoutId: string;
-  name?: string | undefined;
-  template: PdfTemplateSource;
-  /** What the kernel's `inspect` op said about the template. */
-  inspection: PdfTemplateInfo;
-  /** Mappings to start from (an existing layout's). */
-  fields?: readonly PdfFieldMapping[] | undefined;
-  /** Areas to start from (an existing layout's). */
-  areas?: readonly PdfTemplateArea[] | undefined;
-  options?: PdfTemplateFillOptions | undefined;
-  accessibility?: PdfAccessibilityConfiguration | undefined;
-  /** The archival profile to keep through the fill. */
-  conformance?: PdfConformanceConfiguration | undefined;
-  /** How the filled document is sealed: which of the template's signature fields the server signs into. */
-  signature?: PdfSignatureConfiguration | undefined;
-}
-
-/** One row of the mapping table: a template field and what fills it, if anything. */
-export interface TemplateFieldRow {
-  field: PdfTemplateFieldInfo;
-  mapping: PdfFieldMapping | undefined;
-}
-
 export type PdfAreaRect = PdfTemplateArea["rect"];
-
-/** What a new area starts with; the rest takes the defaults. */
-export interface TemplateAreaInit {
-  page: number;
-  rect: PdfAreaRect;
-  source?: PdfFieldMappingSource | undefined;
-  label?: string | undefined;
-  draw?: PdfTemplateAreaDraw | undefined;
-}
-
-/** A change to an area's drawing choices: a key set to `undefined` goes back to its default. */
-export type TemplateAreaDrawPatch = { [K in keyof PdfTemplateAreaDraw]?: PdfTemplateAreaDraw[K] | undefined };
-
-/** A change to an area's field choices: a key set to `undefined` drops it (its default applies). */
-export type TemplateAreaFieldPatch = { [K in keyof PdfTemplateAreaField]?: PdfTemplateAreaField[K] | undefined };
-
-/**
- * A change to an area: `rect`, `draw` and `field` patches merge into what is there. `field: null`
- * makes the area page content again; `field: {}` makes it a fillable field with every default.
- */
-export interface TemplateAreaPatch {
-  label?: string | undefined;
-  page?: number | undefined;
-  rect?: Partial<PdfAreaRect> | undefined;
-  draw?: TemplateAreaDrawPatch | undefined;
-  field?: TemplateAreaFieldPatch | null | undefined;
-  format?: PdfValueFormat | undefined;
-}
-
-export interface TemplateMappingEditor {
-  /** The template's fields in the order the template declares them, each with its mapping. */
-  rows(): TemplateFieldRow[];
-  mapping(pdfField: string): PdfFieldMapping | undefined;
-  /** Sets what fills a field; `undefined` clears the mapping. */
-  setSource(pdfField: string, source: PdfFieldMappingSource | undefined): void;
-  setCheckedValue(pdfField: string, value: string | undefined): void;
-  setFormat(pdfField: string, format: PdfValueFormat | undefined): void;
-  setOptions(options: PdfTemplateFillOptions | undefined): void;
-  options(): PdfTemplateFillOptions | undefined;
-  setConformance(conformance: PdfConformanceConfiguration | undefined): void;
-  conformance(): PdfConformanceConfiguration | undefined;
-  setSignature(signature: PdfSignatureConfiguration | undefined): void;
-  signature(): PdfSignatureConfiguration | undefined;
-  /** Names the template signature field the server seals; `undefined` for none (the rest of the block is kept). */
-  setSignatureField(pdfField: string | undefined): void;
-  /** Template fields nothing fills. */
-  unmapped(): PdfTemplateFieldInfo[];
-  /** Mappings naming a field the template no longer has (kept in the layout until cleared). */
-  stale(): PdfFieldMapping[];
-  /** Maps every unmapped field whose name matches a component's id or label; returns how many. */
-  suggest(components: readonly PdfBindableComponent[]): number;
-  /** The areas in the order they were added (copies: edit through the methods). */
-  areas(): PdfTemplateArea[];
-  area(id: string): PdfTemplateArea | undefined;
-  /** Adds an area under a fresh id (`area_1`, `area_2`, …) and returns it. Nothing fills it until a source is set. */
-  addArea(init: TemplateAreaInit): PdfTemplateArea;
-  updateArea(id: string, patch: TemplateAreaPatch): void;
-  removeArea(id: string): void;
-  /** Sets what fills an area; `undefined` leaves it empty (a `null` literal), the area itself stays. */
-  setAreaSource(id: string, source: PdfFieldMappingSource | undefined): void;
-  setAreaCheckedValue(id: string, value: string | undefined): void;
-  /** Areas on a page the template does not have (kept: the kernel reports them missing). */
-  unplacedAreas(): PdfTemplateArea[];
-  /** The layout as it stands. Stale mappings are dropped; `areas` is present only when there are any. */
-  layout(): PdfTemplateLayout;
-}
-
-/** The first `area_N` not among `taken`. */
-export function newAreaId(taken: Iterable<string>): string {
-  const used = new Set(taken);
-  let index = 1;
-  while (used.has(`area_${index}`)) {
-    index += 1;
-  }
-  return `area_${index}`;
-}
 
 /**
  * A rectangle kept on the page, at least `min` points each way, rounded to 1/100 pt — the
@@ -143,17 +29,6 @@ export function clampAreaRect(rect: PdfAreaRect, page: { width: number; height: 
   const x = Math.min(Math.max(0, rect.x), page.width - width);
   const y = Math.min(Math.max(0, rect.y), page.height - height);
   return { x: round(x), y: round(y), width: round(width), height: round(height) };
-}
-
-const EMPTY_SOURCE: PdfFieldMappingSource = { kind: "literal", value: null };
-
-function cloneArea(area: PdfTemplateArea): PdfTemplateArea {
-  return {
-    ...area,
-    rect: { ...area.rect },
-    ...(area.draw ? { draw: { ...area.draw } } : {}),
-    ...(area.field ? { field: { ...area.field } } : {})
-  };
 }
 
 /** `topmostSubform[0].Page1[0].Name[0]` → `name`; `Full Name` → `fullname`; `Text1.0` → `text10` (see {@link pdfFieldOwnName}). */
@@ -489,235 +364,26 @@ export function planTemplateFormFields(
   return plan;
 }
 
-export function createTemplateMappingEditor(options: TemplateMappingEditorOptions): TemplateMappingEditor {
-  const fields = options.inspection.fields;
-  const known = new Set(fields.map((field) => field.name));
-  const mappings = new Map<string, PdfFieldMapping>();
-  for (const mapping of options.fields ?? []) {
-    mappings.set(mapping.pdfField, { ...mapping });
-  }
-  const areas = new Map<string, PdfTemplateArea>();
-  for (const area of options.areas ?? []) {
-    areas.set(area.id, cloneArea(area));
-  }
-  let fillOptions = options.options ? { ...options.options } : undefined;
-  let conformance = options.conformance ? { ...options.conformance } : undefined;
-  let signature = options.signature ? { ...options.signature } : undefined;
-
-  const require = (pdfField: string): PdfFieldMapping => {
-    const existing = mappings.get(pdfField);
-    if (existing) {
-      return existing;
-    }
-    const created: PdfFieldMapping = { pdfField, source: EMPTY_SOURCE };
-    mappings.set(pdfField, created);
-    return created;
-  };
-  const pageOf = (page: number): { width: number; height: number } | undefined =>
-    options.inspection.pages.find((entry) => entry.index === page);
-
-  return {
-    rows: () => fields.map((field) => ({ field, mapping: mappings.get(field.name) })),
-    mapping: (pdfField) => mappings.get(pdfField),
-    setSource: (pdfField, source) => {
-      if (source === undefined) {
-        mappings.delete(pdfField);
-        return;
-      }
-      require(pdfField).source = source;
-    },
-    setCheckedValue: (pdfField, value) => {
-      const mapping = require(pdfField);
-      if (value === undefined || value === "") {
-        delete mapping.checkedValue;
-      } else {
-        mapping.checkedValue = value;
-      }
-    },
-    setFormat: (pdfField, format) => {
-      const mapping = require(pdfField);
-      if (format === undefined) {
-        delete mapping.format;
-      } else {
-        mapping.format = format;
-      }
-    },
-    setOptions: (next) => {
-      fillOptions = next ? { ...next } : undefined;
-    },
-    options: () => (fillOptions ? { ...fillOptions } : undefined),
-    setConformance: (next) => {
-      conformance = next ? { ...next } : undefined;
-    },
-    conformance: () => (conformance ? { ...conformance } : undefined),
-    setSignature: (next) => {
-      signature = next ? { ...next } : undefined;
-    },
-    signature: () => (signature ? { ...signature } : undefined),
-    setSignatureField: (pdfField) => {
-      if (pdfField === undefined || pdfField === "") {
-        if (signature) {
-          const { field: _field, ...rest } = signature;
-          signature = Object.keys(rest).length > 0 ? rest : undefined;
-        }
-        return;
-      }
-      signature = { ...(signature ?? {}), field: pdfField };
-    },
-    unmapped: () => fields.filter((field) => !mappings.has(field.name)),
-    stale: () => [...mappings.values()].filter((mapping) => !known.has(mapping.pdfField)),
-    suggest: (components) => {
-      const suggested = suggestFieldMappings(
-        fields.filter((field) => !mappings.has(field.name)),
-        components
-      );
-      for (const mapping of suggested) {
-        mappings.set(mapping.pdfField, mapping);
-      }
-      return suggested.length;
-    },
-    areas: () => [...areas.values()].map(cloneArea),
-    area: (id) => {
-      const found = areas.get(id);
-      return found ? cloneArea(found) : undefined;
-    },
-    addArea: (init) => {
-      const id = newAreaId(areas.keys());
-      const page = pageOf(init.page);
-      const created: PdfTemplateArea = {
-        id,
-        ...(init.label !== undefined && init.label !== "" ? { label: init.label } : {}),
-        page: init.page,
-        rect: page ? clampAreaRect(init.rect, page) : { ...init.rect },
-        source: init.source ?? EMPTY_SOURCE,
-        ...(init.draw ? { draw: { ...init.draw } } : {})
-      };
-      areas.set(id, created);
-      return cloneArea(created);
-    },
-    updateArea: (id, patch) => {
-      const area = areas.get(id);
-      if (!area) {
-        return;
-      }
-      if (patch.label !== undefined) {
-        if (patch.label === "") {
-          delete area.label;
-        } else {
-          area.label = patch.label;
-        }
-      }
-      if (patch.page !== undefined) {
-        area.page = patch.page;
-      }
-      if (patch.rect) {
-        const merged = { ...area.rect, ...patch.rect };
-        const page = pageOf(area.page);
-        area.rect = page ? clampAreaRect(merged, page) : merged;
-      }
-      if (patch.draw !== undefined) {
-        const merged: TemplateAreaDrawPatch = { ...(area.draw ?? {}), ...patch.draw };
-        // A choice put back to its default is dropped, so the layout only carries what differs.
-        const draw = Object.fromEntries(
-          Object.entries(merged).filter(([, value]) => value !== undefined)
-        ) as PdfTemplateAreaDraw;
-        if (Object.keys(draw).length === 0) {
-          delete area.draw;
-        } else {
-          area.draw = draw;
-        }
-      }
-      if (patch.field === null) {
-        delete area.field;
-      } else if (patch.field !== undefined) {
-        const merged: TemplateAreaFieldPatch = { ...(area.field ?? {}), ...patch.field };
-        // Defaults (an empty name, an unticked flag) leave the layout; presence alone makes the area a field.
-        area.field = Object.fromEntries(
-          Object.entries(merged).filter(([, value]) => value !== undefined && value !== "" && value !== false)
-        ) as PdfTemplateAreaField;
-      }
-      if ("format" in patch) {
-        if (patch.format === undefined) {
-          delete area.format;
-        } else {
-          area.format = patch.format;
-        }
-      }
-    },
-    removeArea: (id) => {
-      areas.delete(id);
-    },
-    setAreaSource: (id, source) => {
-      const area = areas.get(id);
-      if (area) {
-        area.source = source ?? EMPTY_SOURCE;
-      }
-    },
-    setAreaCheckedValue: (id, value) => {
-      const area = areas.get(id);
-      if (!area) {
-        return;
-      }
-      if (value === undefined || value === "") {
-        delete area.checkedValue;
-      } else {
-        area.checkedValue = value;
-      }
-    },
-    unplacedAreas: () => [...areas.values()].filter((area) => !pageOf(area.page)).map(cloneArea),
-    layout: () => ({
-      id: options.layoutId,
-      kind: "template",
-      ...(options.name !== undefined ? { name: options.name } : {}),
-      ...(options.accessibility ? { accessibility: options.accessibility } : {}),
-      template: options.template,
-      fields: fields.filter((field) => mappings.has(field.name)).map((field) => ({ ...mappings.get(field.name)! })),
-      ...(areas.size > 0 ? { areas: [...areas.values()].map(cloneArea) } : {}),
-      ...(fillOptions ? { options: fillOptions } : {}),
-      ...(conformance ? { conformance } : {}),
-      ...(signature ? { signature } : {})
-    })
-  };
-}
-
-export interface TemplateSchematicOptions {
+export interface TemplateFieldBoxesOptions {
   /** Field names that have a mapping; drawn filled. */
   mapped?: ReadonlySet<string> | undefined;
   /** Field names filled from a component the form no longer has, each with that id; drawn as a warning (`__field--unresolved`), never as mapped. */
   unresolved?: ReadonlyMap<string, string> | undefined;
   /** Attribute-safe escaping; the engine's `escapeHtml` does. */
   escape: (value: string) => string;
-  /** Page width in the host's units; the height follows the page's proportions. Default `100%`. */
-  width?: string | undefined;
-  /** The builder's words (locale and catalog) for the page labels and the field titles. */
+  /** The builder's words (locale and catalog) for the field titles. */
   text?: BuilderTextOptions | undefined;
 }
 
 /**
- * The template's pages as inline SVG, one box per field (PDF space flipped: the kernel reports
- * rectangles from the page's bottom edge). Classes: `datum-pdf-schematic__page`, `__field`,
- * `__field--mapped`, and `data-field` carries the name so a host can select a row from a box.
- */
-export function templateSchematicHtml(inspection: PdfTemplateInfo, options: TemplateSchematicOptions): string {
-  const escape = options.escape;
-  const width = options.width ?? "100%";
-  return inspection.pages
-    .map((page) => {
-      const boxes = templateFieldBoxesHtml(inspection, page.index, options);
-      return `<svg class="datum-pdf-schematic__page" data-page="${page.index}" viewBox="0 0 ${page.width} ${page.height}" width="${escape(width)}" role="img" aria-label="${escape(builderText("pdf.page.number", { page: page.index }, options.text))}"><rect class="datum-pdf-schematic__sheet" x="0" y="0" width="${page.width}" height="${page.height}"></rect>${boxes}</svg>`;
-    })
-    .join("");
-}
-
-/**
  * The field boxes of one page, as SVG `<rect>`s in the page's point space (top-left origin:
- * the kernel reports rectangles from the page's bottom edge, flipped here). The schematic
- * and the designer's page viewer both draw them.
+ * the kernel reports rectangles from the page's bottom edge, flipped here), as the designer's page
+ * viewer draws them. `data-field` carries the name, so a click on a box selects its row.
  */
 export function templateFieldBoxesHtml(
   inspection: PdfTemplateInfo,
   pageIndex: number,
-  options: Pick<TemplateSchematicOptions, "mapped" | "unresolved" | "escape" | "text">
+  options: TemplateFieldBoxesOptions
 ): string {
   const escape = options.escape;
   const page = inspection.pages.find((entry) => entry.index === pageIndex);
