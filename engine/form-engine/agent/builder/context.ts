@@ -49,7 +49,11 @@ export const SENTINEL_TOOLS = {
   listComponentTypes: "list_component_types"
 } as const;
 
-/** Why Try it did not start, for `open` and `try_it`: it would take the dialog, and what is typed in it, off the page. */
+/** Why a side panel did not open, for `open`: it would take the dialog, and what is typed in it, off the page. */
+export const PANEL_DIALOG_UP =
+  "The panel did not open: a dialog of the builder is open, and the person may be typing in it.";
+
+/** Why Try it did not start, for `open` and `try_it`: as a side panel, it would take the dialog off the page. */
 export const TRY_IT_DIALOG_UP =
   "Try it did not start: a dialog of the builder is open, and the person may be typing in it.";
 

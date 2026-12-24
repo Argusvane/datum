@@ -255,6 +255,46 @@ describe("a dialog up as the workspace changes", () => {
     });
   }
 
+  for (const width of [390, 768, 1100]) {
+    it(`stays up in the inspector when code opens a panel at ${width}px, and the panel opens once it is answered`, async () => {
+      const element = await mount();
+      const builder = element.builder!;
+      resize(element, width);
+      const up: string[] = [];
+      builder.addEventListener("builder-panel-change", () => up.push(String(builder.panel)));
+      for (const [name, open, answer] of [
+        [
+          "the unsaved changes prompt",
+          () => {
+            builder.controller.setDraftProperty("pick", "label", "Changed");
+            builder.controller.requestSelect("name");
+          },
+          "[data-unsaved-stay]"
+        ],
+        ["the options editor", () => click(propsOf(element), "[data-options-edit]"), "[data-options-cancel]"]
+      ] as const) {
+        canvasPanelOf(element).host.dispatchEvent(new CustomEvent("canvas-edit-selection", EVENT));
+        up.length = 0;
+        open();
+        await until(() => propsOf(element).querySelector("dialog[open]"));
+        for (const panel of ["components", "outline"] as const) {
+          builder.panel = panel;
+          expect(builder.panel, name).toBeUndefined();
+        }
+        expect(up, name).toEqual([]);
+        expect(propsOf(element).querySelector("dialog[open]"), name).not.toBeNull();
+        expect((propsOf(element).host as HTMLElement & { collapsed: boolean }).collapsed, name).toBe(false);
+        expect(propsOf(element).host.hasAttribute("inert"), name).toBe(false);
+        click(propsOf(element), answer);
+        await until(() => !propsOf(element).querySelector("dialog[open]"));
+        builder.panel = "outline";
+        expect(builder.panel, name).toBe("outline");
+        expect((propsOf(element).host as HTMLElement & { collapsed: boolean }).collapsed, name).toBe(true);
+        builder.panel = undefined;
+      }
+    });
+  }
+
   it("holds Try it back, by the button and by code, and keeps what is typed in it", async () => {
     const element = await mount();
     const builder = element.builder!;

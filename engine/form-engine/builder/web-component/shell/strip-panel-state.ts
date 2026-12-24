@@ -60,6 +60,15 @@ export function inspectorDialogUp(shell: ShellInternals): boolean {
 }
 
 /**
+ * Whether a side panel has to wait: where it opens in the inspector's place (one drawer beside the
+ * canvas, one sheet on a phone), a dialog the inspector has up would go out of sight with it and
+ * still hold the page. A person cannot open one past the dialog, so this is asked for code.
+ */
+export function inspectorHoldsPlace(shell: ShellInternals): boolean {
+  return (shell.narrow || shell.medium) && inspectorDialogUp(shell);
+}
+
+/**
  * The author's own move between side panels (a strip item, Add): a panel
  * that edits the root's draft — Form, Header & footer — asks about its unapplied edits before
  * it goes, as the inspector does when its selection changes.

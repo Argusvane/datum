@@ -10,7 +10,7 @@ import {
   uiStub,
   type AgentBuilder
 } from "../fixtures/agent-builder.js";
-import { TRY_IT_DIALOG_UP } from "../../form-engine/agent/builder/context.js";
+import { PANEL_DIALOG_UP, TRY_IT_DIALOG_UP } from "../../form-engine/agent/builder/context.js";
 import { tryPage } from "../fixtures/agent-builder-try-fakes.js";
 
 /**
@@ -115,6 +115,15 @@ describe("open", () => {
     const stub = uiStub({ setTryingAnswers: false, dialogUp: true });
     const result = okOf(await agentBuilder({ ui: stub }).execute("open", { tryIt: true }));
     expect(result.notDone).toEqual([{ what: "tryIt", reason: "not-tryable", message: TRY_IT_DIALOG_UP }]);
+  });
+
+  it("says a dialog of the person's holds the panel back, where the builder kept the panel it had", async () => {
+    const stub = uiStub({ dialogUp: true });
+    const kept = { ...stub.ui, setPanel: () => undefined };
+    const result = okOf(await agentBuilder({ ui: kept }).execute("open", { panel: "outline" }));
+    expect(result.notDone).toEqual([{ what: "panel", reason: "not-available", message: PANEL_DIALOG_UP }]);
+    // Beside the inspector there is room for it.
+    expect(okOf(await agentBuilder({ ui: stub }).execute("open", { panel: "outline" })).notDone).toBeUndefined();
   });
 
   it("refuses before applying anything while the person has a draft in the way", async () => {
