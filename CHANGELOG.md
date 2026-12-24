@@ -110,14 +110,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Removed
 
-- Java hosts: members nothing used. `DataSourceOptions.storedKey`, `SignedText.digestHex`,
-  `TimestampRequestDraft.hasNonce`, `PdfService.layoutSignature`, `PdfSettings.VERIFY_MAX_BYTES_KEY`,
-  `DatumMediaTypes.TIMESTAMP_QUERY` and `TIMESTAMP_REPLY`, `InMemoryDefinitionSnapshotStore.DEFAULT_MAX_ENTRIES`,
-  `HostOptions.addMissing` and the host kit's `TckFixtures.formBBytes`.
-- Python hosts: `SnapshotNotRecordedError` (`datum_core.forms`), `jcs_digest` (`datum_core.canonical.jcs`) and
-  `Datum.busy_answer()`, which nothing used. A snapshot store of your own that raised `SnapshotNotRecordedError` can
-  raise any exception: the builder logs it and the save stands, as before.
-
 - `verifyRegistration` is no longer exported from `datum-form.js` or `datum-builder.js` (or `window.DatumForm` and
   `window.DatumBuilder`, and the package's `./form` and root entries). This is a breaking change for a host that
   imported it from there. It is a server's check: `datum-form.js` now loads about 3.9 KB gzip less at start, and
@@ -148,6 +140,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Engine: about 40 exports that only tests used, such as `foldPdfTableChildren`, `parseValidationMessageCatalog`,
   `FIELD_CAPABILITIES`, `buildPdfSignRequest` and `parseCssRules`, and `createFetchTimestamper`: a `PdfTimestamper` is
   one POST of `application/timestamp-query`, which a host writes itself.
+- Java hosts: members nothing used. `DataSourceOptions.storedKey`, `SignedText.digestHex`,
+  `TimestampRequestDraft.hasNonce`, `PdfService.layoutSignature`, `PdfSettings.VERIFY_MAX_BYTES_KEY`,
+  `DatumMediaTypes.TIMESTAMP_QUERY` and `TIMESTAMP_REPLY`, `InMemoryDefinitionSnapshotStore.DEFAULT_MAX_ENTRIES`,
+  `HostOptions.addMissing` and the host kit's `TckFixtures.formBBytes`.
+- Python hosts: `SnapshotNotRecordedError` (`datum_core.forms`), `jcs_digest` (`datum_core.canonical.jcs`) and
+  `Datum.busy_answer()`, which nothing used. A snapshot store of your own that raised `SnapshotNotRecordedError` can
+  raise any exception: the builder logs it and the save stands, as before.
 
 ### Fixed
 
