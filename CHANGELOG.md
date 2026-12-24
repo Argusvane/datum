@@ -77,8 +77,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   inside a web worker or a service worker is still not seen.
 - Offline bundle: `--version` must be the version of the packages in it, so a bundle cannot carry a wrong label.
 - CI: every merge to `main` is tested, also when merges come close together.
-- CI: a passing failure of GitHub or Maven Central no longer fails a build at once. The runtime download is asked
-  again, and Maven retries rate limits and gateway errors for longer and keeps its downloads when a later check fails.
+- CI: a temporary failure at GitHub or Maven Central no longer fails a build at once. The runtime download is retried,
+  and Maven retries rate limits and gateway errors for longer and keeps its downloads when a later check fails.
 - CI: the nightly fuzz run includes the assistant's seeded tests of table cells and undo.
 - Builder: Move to… no longer leaves the page unresponsive when you change workspace while it loads for the first
   time. It now opens only if the canvas is still on screen, and not over a question that came up meanwhile.

@@ -48,12 +48,12 @@ export const verifyRuntimeBytes = (bytes, pin) => {
 };
 
 export const DEFAULT_TIMEOUT_MS = 120_000;
-const ATTEMPTS = 4;
+export const ATTEMPTS = 4;
 /** The longest a Retry-After is waited for. */
 export const MAX_RETRY_WAIT_MS = 30_000;
 
 /** A status worth asking again for: a timeout, a rate limit or the server's own failure. */
-const isPassing = (status) => status === 408 || status === 429 || status >= 500;
+export const isPassing = (status) => status === 408 || status === 429 || status >= 500;
 
 /**
  * How long to wait after failed attempt number `attempt`: what Retry-After says (seconds or an HTTP date), at most

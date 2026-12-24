@@ -36,10 +36,17 @@ test("a held file must have the local SHA-256; a file the index lacks passes", a
     assert.deepEqual(asked, ["https://index/pypi/a/1.0.0/json"]);
     assert.match((await differences(files, "https://index", holding(sha("other")))).join(), /^a-1\.0\.0-py3.*holds/);
     assert.deepEqual(await differences(files, "https://index", async () => new Response("", { status: 404 })), []);
-    await assert.rejects(
-      differences(files, "https://index", async () => new Response("", { status: 503 })),
-      /503/
-    );
+
+    const waited = [];
+    const wait = async (ms) => void waited.push(ms);
+    const answering = (statuses) => async (url) => {
+      const status = statuses.shift();
+      return status === 200 ? holding(sha("other"))(url) : new Response("", { status });
+    };
+    assert.match((await differences(files, "https://index", answering([503, 429, 200]), wait)).join(), /holds/);
+    assert.deepEqual(waited, [1000, 2000]);
+    await assert.rejects(differences(files, "https://index", answering([503, 503, 503, 503]), wait), /503.*4 attempts/);
+    await assert.rejects(differences(files, "https://index", answering([403]), wait), /403.*1 attempt\)/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
