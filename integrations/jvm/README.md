@@ -29,7 +29,7 @@ a capability the library needs (an event bus, the class path), the library takes
 interface (`DatumEventPublisher`, `FormSources.Resolver`) and the binding supplies it.
 Package names follow the rule: `com.argusvane.datum.<module>` for a library (`datum-web-core` is `com.argusvane.datum.web`), `...<module>.spring` (and
 every package of `datum-spring-web`, `com.argusvane.datum.springweb.*`) for a Spring binding. `...<module>.spring.openapi`
-holds a binding's OpenAPI descriptions, one annotation type per endpoint, which the endpoint's Spring MVC and WebFlux methods both carry. In `datum-spring-web`,
+holds a binding's OpenAPI descriptions, one annotation type per endpoint, which the endpoint's Spring MVC and WebFlux methods both carry; each binding's `OpenApiStacksTest` checks that the two stacks publish the same document. In `datum-spring-web`,
 `springweb.autoconfigure` holds the auto-configurations, `springweb.mvc` and `springweb.webflux` the adapters,
 `springweb.jdbc` what every SQL store shares (`DatumStoreJdbc`, the schema initializer, `@DatumDataSource`,
 `datum.jdbc.*`) and `springweb.config` the rest the capability bindings share (the `datum.*` properties, the

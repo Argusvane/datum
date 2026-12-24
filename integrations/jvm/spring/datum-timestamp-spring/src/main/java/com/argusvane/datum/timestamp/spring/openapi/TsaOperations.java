@@ -17,7 +17,8 @@ import java.lang.annotation.Target;
 /**
  * The OpenAPI description of each datum-tsa endpoint, one annotation per operation. The Spring MVC controller method and
  * the WebFlux handler method of an endpoint carry the same one, so both stacks publish the same document; springdoc
- * reads it through the meta-annotation. Response headers are not written here: the library's endpoint catalog adds them.
+ * reads it through the meta-annotation. The library's endpoint catalog adds the response headers, except the 401's
+ * {@code WWW-Authenticate}, which the catalog has no row for and which is written here.
  */
 public final class TsaOperations {
 

@@ -30,7 +30,8 @@ import org.junit.jupiter.api.Test;
  * rule (their throws are start-up configuration errors; their dotted strings are property keys and class names).
  *
  * <p>An endpoint's OpenAPI description is written once, as an annotation type in the module's {@code openapi} package,
- * and both the Spring MVC and the WebFlux method of the endpoint carry it, so the stacks publish the same words.
+ * and both the Spring MVC and the WebFlux method of the endpoint carry it. This rule reads the sources only; the
+ * module's {@code OpenApiStacksTest} compares the two documents springdoc makes of them ({@link OpenApiDocuments}).
  *
  * <p>Framework-first rule: the SQL stores ({@code Jdbc*} classes in a {@code spring} package or in datum-spring-web's
  * {@code springweb.jdbc},
@@ -351,7 +352,7 @@ public abstract class BindingBoundaryRules {
     }
 
     @Test
-    public void bothStacksPublishTheSameDescriptions() throws IOException {
+    public void bothStacksCarryEveryDescription() throws IOException {
         Map<String, String> code = new TreeMap<>();
         for (Path source : sources()) {
             code.put(
