@@ -9,7 +9,12 @@ import { componentDrawingOf, withComponentDrawing } from "../../../engine/form-e
 import { albertaPlugin } from "../src/plugin.js";
 import { createDatumBinding, createDatumFeatures } from "../../../engine/form-engine/render/live/datum/options.js";
 import { lit } from "../../../engine/form-engine/render/live/lit.js";
-import { mountLive, type LiveContext, type LiveFeature } from "../../../engine/form-engine/render/live/mount.js";
+import {
+  mountLive,
+  type LiveContext,
+  type LiveFeature,
+  type LiveMountOptions
+} from "../../../engine/form-engine/render/live/mount.js";
 import { FormRuntime } from "../../../engine/form-engine/runtime/browser/form-runtime.js";
 import { createFieldConstraintsStage } from "../../../engine/form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../../engine/form-engine/validation/core/validation-pipeline.js";
@@ -35,6 +40,18 @@ export interface ProbeOptions {
   /** Records the date state's missingParts the adapter was handed, in `window.__seen`. */
   spyDate?: boolean;
 }
+
+/** The data source `letters`: an option for every letter of the answer to `k`, a moment after it is asked. */
+const letters: NonNullable<LiveMountOptions["dataSources"]> = {
+  has: (id) => id === "letters",
+  ids: () => ["letters"],
+  async load(_id, _query, context) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return {
+      items: Array.from(String(context?.values?.["k"] ?? ""), (value) => ({ value, label: value.toUpperCase() }))
+    };
+  }
+};
 
 const pendingAnswers: Array<() => void> = [];
 
@@ -111,6 +128,7 @@ export async function mountProbe(options: ProbeOptions) {
     // The package's plugin lies over the binding, as a host that registers both draws.
     binding: withComponentDrawing(options.binding, componentDrawingOf(albertaPlugin.components ?? [], { lit, datum })),
     datum,
+    dataSources: letters,
     ...(options.assets ? { assets: options.assets as never } : {}),
     ...(options.mode ? { mode: options.mode } : {}),
     features: [

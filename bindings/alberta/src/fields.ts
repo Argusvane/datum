@@ -42,6 +42,8 @@ import {
   detailOf,
   formItem,
   keepDescription,
+  keepFocus,
+  noteFocus,
   noticesOf,
   keepChoice,
   readyWhen,
@@ -117,7 +119,7 @@ const standsFor = (typed: string, stored: string): boolean =>
   typed === "" || stored === "" ? typed === stored : Number(typed) === Number(stored);
 
 export function createFields(lit: Lit) {
-  const { html, nothing, ifDefined, live, repeat } = lit;
+  const { html, nothing, ifDefined, live, ref, repeat } = lit;
 
   /** The text a native `input` event of the box inside a goa-input / goa-textarea carries (an autofill sends that and no key). */
   const nativeText = (event: Event): string => {
@@ -398,6 +400,7 @@ export function createFields(lit: Lit) {
         s,
         "radio-group",
         html`<goa-radio-group
+          ${ref(noteFocus())}
           name=${s.name}
           .value=${live(s.value)}
           error=${bool(s.errors.length > 0)}
@@ -424,6 +427,7 @@ export function createFields(lit: Lit) {
       const group = groupIn(field, "goa-radio-group");
       reflectDescription(field, group);
       describeText(group, s);
+      keepFocus(field, "goa-radio-group", "goa-radio-item", [s.value]);
     },
     connect: (field) => keepDescription(field, () => groupIn(field, "goa-radio-group")),
     // A radio, never the group: the checked one, else the first.
@@ -450,6 +454,7 @@ export function createFields(lit: Lit) {
         s,
         "checkbox-list",
         html`<goa-checkbox-list
+          ${ref(noteFocus())}
           name=${s.name}
           .value=${s.selected}
           error=${bool(s.errors.length > 0)}
@@ -464,7 +469,13 @@ export function createFields(lit: Lit) {
               on.commit();
             }
           }}
-          >${s.options.map((option) => html`<goa-checkbox name=${option.value} text=${option.label} value=${option.value} description=${ifDefined(option.hint)}></goa-checkbox>`)}</goa-checkbox-list
+          >${repeat(
+            // A goa-checkbox gives the list its name once, when it is made: another option is another item.
+            s.options,
+            (option, index) => `${index} ${option.value}`,
+            (option) =>
+              html`<goa-checkbox name=${option.value} text=${option.label} value=${option.value} description=${ifDefined(option.hint)}></goa-checkbox>`
+          )}</goa-checkbox-list
         >`,
         noticesOf(lit, s)
       ),
@@ -473,6 +484,7 @@ export function createFields(lit: Lit) {
       const group = groupIn(field, "goa-checkbox-list");
       reflectDescription(field, group);
       describeText(group, s);
+      keepFocus(field, "goa-checkbox-list", "goa-checkbox", s.selected);
     },
     connect: (field) => keepDescription(field, () => groupIn(field, "goa-checkbox-list")),
     focusTarget(field) {

@@ -217,6 +217,53 @@ export function keepChoice(box: Element | null | undefined): () => void {
   return () => observer.disconnect();
 }
 
+/** For a group, the value of the item that had focus when its last draw began. */
+const focusedItems = new WeakMap<Element, string>();
+
+/**
+ * A `ref` for a radio group or checkbox list: notes which of its items has focus. lit runs a new
+ * function on every draw, before it draws the items inside the group.
+ */
+export const noteFocus =
+  () =>
+  (group: Element | undefined): void => {
+    const active = (group?.getRootNode() as Partial<ShadowRoot> | undefined)?.activeElement;
+    if (group && active && active !== group && group.contains(active)) {
+      focusedItems.set(group, active.getAttribute("value") ?? "");
+    }
+  };
+
+/**
+ * Keeps focus in a group whose changed list took away the item that had it: once the new items have
+ * drawn, and unless something else took focus meanwhile, the same option has it, else a stored one,
+ * else the first.
+ */
+export function keepFocus(field: HTMLElement, tag: string, itemTag: string, stored: readonly string[]): void {
+  const group = field.querySelector(tag);
+  const had = group ? focusedItems.get(group) : undefined;
+  if (!group || had === undefined) {
+    return;
+  }
+  focusedItems.delete(group);
+  const page = field.ownerDocument;
+  const lost = (): boolean => page.activeElement === null || page.activeElement === page.body;
+  if (!lost()) {
+    return;
+  }
+  void readyWhen(
+    itemTag,
+    "input"
+  )(field).then(() => {
+    const items = Array.from(group.querySelectorAll(itemTag));
+    const item = [had, ...stored]
+      .map((value) => items.find((candidate) => candidate.getAttribute("value") === value))
+      .find((candidate) => candidate !== undefined);
+    if (lost()) {
+      (item ?? items[0])?.shadowRoot?.querySelector<HTMLElement>("input")?.focus();
+    }
+  });
+}
+
 /** Keeps `reflectDescription` true after the component rewrites the control's attribute; returns the cleanup. */
 export function keepDescription(field: HTMLElement, box: () => HTMLElement | null | undefined): () => void {
   const target = box();

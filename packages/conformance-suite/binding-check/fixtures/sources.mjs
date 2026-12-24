@@ -6,13 +6,14 @@ const fromSource = (id, type, label) => ({
 });
 export default {
   id: "sources",
-  title: "A select and radios whose options a data source gives, by the answer to another field",
+  title: "A select, radios and checkboxes whose options a data source gives, by the answer to another field",
   definition: form([
     { id: "area", type: "text", configuration: { label: "Area" } },
     fromSource("lead", "select", "Lead team"),
-    fromSource("backup", "radio", "Backup team")
+    fromSource("backup", "radio", "Backup team"),
+    fromSource("others", "checkboxes", "Other teams")
   ]),
-  preset: { area: "north", lead: "b", backup: "b" },
+  preset: { area: "north", lead: "b", backup: "b", others: { b: true } },
   // page.js answers `teams` with the list the answer to `area` names, `delay` ms after it is asked.
   sources: {
     teams: {
@@ -27,8 +28,11 @@ export default {
         south: [
           { value: "d", label: "Delta" },
           { value: "e", label: "Epsilon" },
+          { value: "f", label: "Zeta" },
+          { value: "g", label: "Eta" },
           { value: "b", label: "Beta" }
         ],
+        none: [],
         // The words of `north` over other values.
         west: [
           { value: "x", label: "Alpha" },

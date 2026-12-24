@@ -368,9 +368,11 @@ The rules this follows, which hold for every field adapter:
   answer, and change their words with the form's language. The offered list, the chosen option and
   the words shown must follow. A component that reads its options once, or a moment after the draw,
   needs new option elements (`repeat` with a key) or the stored value written to it again once it
-  has the options. A browser ignores the `selected` attribute on an option a person has already
-  picked: write the property, or the select's own `value`. `datum-binding-check` asserts all of
-  this (VAL-08 to VAL-12, RO-06, DAT-04, I18N-05).
+  has the options. A new element does not have the focus the old one had: if focus was on a radio or
+  a checkbox that the new list replaces, put it on one of the new ones once they have drawn, unless
+  something else took focus meanwhile. A browser ignores the `selected` attribute on an option a
+  person has already picked: write the property, or the select's own `value`. `datum-binding-check`
+  asserts all of this (VAL-08 to VAL-15, RO-06, DAT-04, I18N-05).
 - **Input attributes.** A text box always writes `autocomplete`, `inputmode` and `spellcheck` from
   the state when it carries them, whatever the adapter's capabilities answer, and writes
   `placeholder` when it answers `placeholder` as drawn. `datum-binding-check` asserts all four

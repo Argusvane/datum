@@ -217,7 +217,7 @@ def(
     c.eq(checked, ["post"], "checked boxes");
   }
 );
-const WORDS = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Premier", "Deuxième", "Troisième"];
+const WORDS = ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Premier", "Deuxième", "Troisième"];
 const choice = (c, id) => c.ev(`bc.choice(${JSON.stringify(id)}, ${JSON.stringify(WORDS)})`);
 const writeAnswer = async (c, id, value) => {
   await c.ev(`bc.setValue(${JSON.stringify(id)}, ${JSON.stringify(value) ?? "undefined"})`);
@@ -290,13 +290,62 @@ for (const [id, type, field] of [
     };
     await drawn(["Alpha", "Beta", "Gamma"], "Beta", "once the list arrives");
     await c.ev(`bc.setValue("area", "south")`);
-    await drawn(["Delta", "Epsilon", "Beta"], "Beta", "after the list changes");
+    const south = ["Delta", "Epsilon", "Zeta", "Eta", "Beta"];
+    await drawn(south, "Beta", "after a longer list comes");
     await writeAnswer(c, field, "d");
-    await drawn(["Delta", "Epsilon", "Beta"], "Delta", "for a value written from the new list");
+    await drawn(south, "Delta", "for a value written from the new list");
     await writeAnswer(c, field, "b");
+    await c.ev(`bc.setValue("area", "none")`);
+    await drawn([], null, "after an empty list comes");
     await c.ev(`bc.setValue("area", "west")`);
     await drawn(["Alpha", "Beta", "Gamma"], "Gamma", "after the words come over other values");
     c.eq((await c.values())[field], "b", `stored ${field}`);
+  });
+def(
+  "VAL-13",
+  "checkboxes: options that arrive late or change show the stored answer",
+  { needs: ["checkboxes"] },
+  async (c) => {
+    await c.mount("sources");
+    const drawn = async (offered, ticked, when) => {
+      await c.settle(700);
+      const at = await c.ev(`bc.ticks("others", ${JSON.stringify(WORDS)})`);
+      c.eq(at.offered, offered, `offered ${when}`);
+      c.eq(at.ticked, ticked, `ticked ${when}`);
+    };
+    await drawn(["Alpha", "Beta", "Gamma"], ["Beta"], "once the list arrives");
+    await c.ev(`bc.setValue("area", "south")`);
+    const south = ["Delta", "Epsilon", "Zeta", "Eta", "Beta"];
+    await drawn(south, ["Beta"], "after a longer list comes");
+    await c.clickEl(`bc.optionControl("others", "d")`, 'checkbox "d"');
+    await drawn(south, ["Delta", "Beta"], "after a pick from the new list");
+    const stored = (await c.values()).others;
+    c.assert(stored.d === true && stored.b === true, `stored others ${JSON.stringify(stored)}`);
+    await writeAnswer(c, "others", { b: true });
+    await c.ev(`bc.setValue("area", "none")`);
+    await drawn([], [], "after an empty list comes");
+    await c.ev(`bc.setValue("area", "west")`);
+    await drawn(["Alpha", "Beta", "Gamma"], ["Gamma"], "after the words come over other values");
+    c.eq((await c.values()).others, { b: true }, "stored others");
+  }
+);
+for (const [id, type, field] of [
+  ["VAL-14", "radio", "backup"],
+  ["VAL-15", "checkboxes", "others"]
+])
+  def(id, `${type}: focus stays in the field when its options change`, { needs: [type] }, async (c) => {
+    await c.mount("sources");
+    await c.settle(700);
+    const chosen = await c.ev(`bc.controlsOf("${field}").indexOf(bc.optionControl("${field}", "b"))`);
+    c.eq(chosen, 1, "place of the control for the stored option");
+    await c.focus(field, 0, chosen);
+    for (const area of ["south", "west"]) {
+      await c.ev(`bc.setValue("area", "${area}")`);
+      await c.settle(700);
+      const at = await c.active();
+      c.eq(at.field?.id, field, `the field with focus after the list for "${area}" comes (focus is on ${at.desc})`);
+    }
+    c.eq((await c.values())[field], type === "radio" ? "b" : { b: true }, `stored ${field}`);
   });
 
 // ── ERR ───────────────────────────────────────────────────────────────────────────────────

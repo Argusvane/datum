@@ -385,15 +385,16 @@ const bc = {
   control(id, index = 0, which = 0) {
     return bc.controlsOf(id, index)[which] ?? null;
   },
-  /** The checkbox or radio (native, or found by role) for an option value: by its own value, its name, or the value a design-system host element carries (a custom checkbox keeps an empty value until checked). */
+  /** The checkbox or radio (native, or found by role) for an option value: by its own value, its name, or the value a design-system host element carries (a custom checkbox keeps an empty value until checked). An element around more than one of them is the group, whose value is the answer, not an option. */
   optionControl(id, value, index = 0) {
     const w = bc.field(id, index);
+    const controls = bc.controlsOf(id, index);
     return (
-      bc.controlsOf(id, index).find((el) => {
+      controls.find((el) => {
         const kind = kindOf(el, w);
         if (kind !== "radio" && kind !== "checkbox") return false;
         if (el.value === value || el.name === value) return true;
-        for (let n = el; n && n !== w; n = n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode)
+        for (let n = el; n && n !== w && !controls.some((other) => other !== el && contains(n, other)); n = up(n))
           if (n.nodeType === 1 && n.getAttribute("value") === value) return true;
         return false;
       }) ?? null
@@ -450,6 +451,17 @@ const bc = {
     const offered = [...new Set(textNodes(w).filter((text) => labels.includes(text)))];
     const at = controls.findIndex((el) => (isNative(el) ? el.checked : checkedOf(el)));
     return { offered, shown: at < 0 ? null : (offered[at] ?? `radio ${at + 1}`) };
+  },
+  /** What a checkbox list offers, as those of `labels` found in its text in the order drawn, and the ticked ones, told by their place. */
+  ticks(id, labels) {
+    const offered = textNodes(bc.field(id)).filter((text) => labels.includes(text));
+    const boxes = bc.controlsOf(id);
+    return {
+      offered,
+      ticked: boxes.flatMap((el, at) =>
+        (isNative(el) ? el.checked : checkedOf(el)) ? [offered[at] ?? `checkbox ${at + 1}`] : []
+      )
+    };
   },
   focusControl(id, index = 0, which = 0) {
     const el = bc.control(id, index, which);
