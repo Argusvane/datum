@@ -38,6 +38,17 @@ export function watchContext(context, { local }) {
         if (/^https?:/.test(url)) requests += 1;
         return route.continue();
       });
+      // `route` does not see WebSockets. A refused one is closed before it connects anywhere. This sees a page's own sockets,
+      // not one a web worker or a service worker opens.
+      await context.routeWebSocket(/.*/, (socket) => {
+        const url = socket.url();
+        if (leaves(url, local)) {
+          outside.add(url);
+          return socket.close();
+        }
+        requests += 1;
+        return socket.connectToServer();
+      });
       context.on("response", (response) => {
         if (response.status() >= 400 && !leaves(response.url(), local))
           missing.add(`${response.status()} ${response.url()}`);

@@ -138,7 +138,7 @@ Each page is loaded in a browser that refuses every request to a host other than
 
 | Flag | Meaning |
 |---|---|
-| `--version <x.y.z>` | The release the bundle is of. The FastAPI and JVM release folders must be this version. Required. |
+| `--version <x.y.z>` | The release the bundle is of: the version of `packages/datum` and of the conformance suite, and of the FastAPI and JVM release folders. Required. |
 | `--build` | First run the hosts' release scripts as dry runs. |
 | `--skip <a,b>` | Leave sections out: `browser`, `bindings`, `runtime`, `python`, `maven`, `tools`. |
 | `--binding <id>` | Pack only this binding. Repeatable. |
@@ -163,4 +163,4 @@ Each page is loaded in a browser that refuses every request to a host other than
 | `--report <file>` | Write the result as JSON. |
 | `--timeout <ms>` | How long a page may take to come up. Default 30000. |
 
-The check exits 0 when every page came up and none asked another host for anything, and 1 otherwise. `offline:packs` and `offline:bundle` exit 1 on any failure.
+The check exits 0 when every page came up and none asked another host for anything, and 1 otherwise. `offline:packs` and `offline:bundle` exit 1 on any failure. The check does not see a WebSocket that a web worker or a service worker opens.

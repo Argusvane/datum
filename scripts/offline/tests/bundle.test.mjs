@@ -17,7 +17,7 @@ import {
   sumsText
 } from "../lib/bundle.mjs";
 import { splitPath, writeTarGz } from "../lib/tar.mjs";
-import { leaves } from "../lib/watch.mjs";
+import { leaves, watchContext } from "../lib/watch.mjs";
 
 const roots = [];
 after(() => {
@@ -377,4 +377,43 @@ test("writeTarGz: the system's tar reads it back, long paths included, and the s
   assert.equal(extracted.status, 0, extracted.stderr);
   for (const [index, path] of paths.entries())
     assert.equal(readFileSync(join(out, path), "utf8"), readFileSync(entries[index].from, "utf8"), path);
+});
+
+test("watchContext: a WebSocket to another host is closed and recorded, a local one connects", async () => {
+  let handler;
+  const context = {
+    route: async () => {},
+    routeWebSocket: async (_pattern, given) => {
+      handler = given;
+    },
+    on: () => {}
+  };
+  const watch = watchContext(context, { local: ["127.0.0.1:4173"] });
+  await watch.attach();
+  const done = [];
+  const socket = (url) => ({
+    url: () => url,
+    close: () => done.push(`closed ${url}`),
+    connectToServer: () => done.push(`connected ${url}`)
+  });
+  handler(socket("wss://elsewhere.example/live"));
+  handler(socket("ws://127.0.0.1:4173/live"));
+  assert.deepEqual(done, ["closed wss://elsewhere.example/live", "connected ws://127.0.0.1:4173/live"]);
+  assert.deepEqual(watch.take(), { outside: ["wss://elsewhere.example/live"], missing: [], requests: 1 });
+});
+
+test("offline:bundle refuses a --version that is not the packages' own", () => {
+  const repo = join(import.meta.dirname, "..", "..", "..");
+  const out = temp();
+  const result = spawnSync(
+    process.execPath,
+    [
+      join(repo, "scripts", "offline", "bundle.mjs"),
+      ...["--version", "0.0.1", "--skip", "browser,bindings,runtime,python,maven,tools"],
+      ...["--skip-check", "--no-archive", "--out", out]
+    ],
+    { encoding: "utf8" }
+  );
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stderr, /--version 0\.0\.1 is not the version of packages\/datum\/package\.json, \d+\.\d+\.\d+/);
 });

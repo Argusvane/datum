@@ -51,6 +51,11 @@ dev = [
 release = [
   "twine==7.0.0",
 ]
+# The build backend of every member, pinned: `uv build` is held to this group's locked versions and hashes, not to the
+# `hatchling>=1.27` a member declares for whoever builds its sdist.
+build = [
+  "hatchling==1.33.0",
+]
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Lint and format

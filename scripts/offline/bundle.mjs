@@ -64,7 +64,8 @@ if (argv.includes("--help") || argv.includes("-h")) {
   console.log(`Usage: npm run offline:bundle -- --version <x.y.z> [options]
 
 Options:
-  --version <v>          the release the bundle is of; the FastAPI and JVM release folders must be this version
+  --version <v>          the release the bundle is of: the version of packages/datum and of the conformance suite, and of
+                         the FastAPI and JVM release folders
   --build                first run the hosts' release scripts as dry runs (jvm:release, then fastapi:assets and
                          fastapi:release) for --version; the JVM run takes about twenty minutes
   --skip <a,b>           leave sections out: ${SECTIONS.join(", ")}
@@ -107,6 +108,11 @@ const { version } = options;
 if (version === undefined) fail("--version is required.");
 if (!/^\d+\.\d+\.\d+(?:[-.]?[0-9A-Za-z.]+)?$/.test(version) || /SNAPSHOT/i.test(version))
   fail(`--version ${version} is not a release version (x.y.z).`);
+// The browser files and the tools carry the packages' own version whatever --version says, so another one would mislabel them.
+for (const path of ["packages/datum/package.json", "packages/conformance-suite/package.json"]) {
+  const own = JSON.parse(readFileSync(join(REPO, path), "utf8")).version;
+  if (version !== own) fail(`--version ${version} is not the version of ${path}, ${own}.`);
+}
 for (const name of options.skip)
   if (!SECTIONS.includes(name)) fail(`--skip ${name}: the sections are ${SECTIONS.join(", ")}.`);
 const wanted = (name) => !options.skip.has(name);

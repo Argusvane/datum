@@ -12,8 +12,10 @@
 # A tag v<version> (the one tag of a release, shared with the other hosts) runs: build (the tag's commit must be on main and have a green ci.yml run, assets, version and pin assertion, member suites,
 # the security suite's program mode with --gate release on the page's engine and on the server's qjs-wasi.wasm, uv build, twine check --strict, post-checks) -> testpypi (one publish step per distribution, dependency order) -> smoke (install from TestPyPI on three
 # Pythons) -> pypi (the same eight steps behind the reviewer) -> release-assets (the checksums of the distributions are attached to the
-# draft GitHub Release of the tag, which is created when it does not exist). A duplicate upload fails loudly. After a partial failure rerun
-# with skip-existing set to true by hand on the steps that already went out, for that run only.
+# draft GitHub Release of the tag, which is created when it does not exist). A duplicate upload fails loudly. After a partial failure use
+# "Re-run failed jobs", not "Re-run all jobs": the publish job then uploads the files the build job already made and skips those the
+# index holds (skip-existing is on from the second attempt), after comparing each one's SHA-256 with the index's. "Re-run all jobs"
+# builds again, and the comparison stops the run when a rebuilt file differs from the published one.
 #
 # Every action is pinned by commit SHA (the comment names the release). The local script, npm run fastapi:release, builds the
 # same files and never uploads.
@@ -144,12 +146,16 @@ jobs:
           node packages/conformance-suite/dist/cli.mjs --program packages/datum/dist/datum-sandbox-program.js --all --gate release \
             --qjs-wasm "$(dirname "$pin")/qjs-wasi.wasm" --qjs-sha256 "$sha256"
 
+      # The build backend and its dependencies are held to uv.lock's versions and hashes (the `build` dependency group).
       - name: Build every distribution
-        run: uv build --all-packages --out-dir dist/release
+        run: |
+          uv export --frozen --only-group build --no-emit-workspace --quiet -o "$RUNNER_TEMP/build-constraints.txt"
+          uv build --all-packages --build-constraints "$RUNNER_TEMP/build-constraints.txt" --require-hashes --out-dir dist/release
         working-directory: integrations/fastapi
 
+      # twine from the `release` dependency group, in an environment of its own.
       - name: Twine check
-        run: uv tool run twine check --strict dist/release/*
+        run: uv run --isolated --frozen --only-group release twine check --strict dist/release/*
         working-directory: integrations/fastapi
 
       - name: Post-checks
@@ -218,13 +224,23 @@ jobs:
     timeout-minutes: 20
     environment: testpypi
     permissions:
+      contents: read
       id-token: write
     steps:
+      - name: Checkout the tag's release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: integrations/fastapi/scripts
       - name: Download the distributions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           pattern: dist-*
+
+      # A file the index already holds is skipped on a re-run, so it must be the file this run would upload.
+      - name: Compare with what the index holds
+        run: node integrations/fastapi/scripts/index-check.mjs --index https://test.pypi.org --dist dist
 
       - name: Publish 1 of 8, argusvane-datum-qjs-wasm
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
@@ -232,56 +248,56 @@ jobs:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/dist-datum-qjs-wasm/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 2 of 8, argusvane-datum-programs
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/dist-datum-programs/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 3 of 8, argusvane-datum-assets-ui
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/dist-datum-assets-ui/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 4 of 8, argusvane-datum-assets-pdf
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/dist-datum-assets-pdf/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 5 of 8, argusvane-datum-sandbox
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/dist-datum-sandbox/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 6 of 8, argusvane-datum-core
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/dist-datum-core/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 7 of 8, argusvane-datum-sandbox-wasmtime
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/dist-datum-sandbox-wasmtime/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 8 of 8, argusvane-datum-fastapi
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           repository-url: https://test.pypi.org/legacy/
           packages-dir: dist/dist-datum-fastapi/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
 
   smoke:
     needs: testpypi
@@ -366,62 +382,72 @@ jobs:
     # environment must be configured before the first tag, as GitHub creates a missing one with no protection.
     environment: pypi
     permissions:
+      contents: read
       id-token: write
     steps:
+      - name: Checkout the tag's release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: integrations/fastapi/scripts
       - name: Download the distributions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           pattern: dist-*
 
+      # A file the index already holds is skipped on a re-run, so it must be the file this run would upload.
+      - name: Compare with what the index holds
+        run: node integrations/fastapi/scripts/index-check.mjs --index https://pypi.org --dist dist
+
       - name: Publish 1 of 8, argusvane-datum-qjs-wasm
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/dist-datum-qjs-wasm/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 2 of 8, argusvane-datum-programs
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/dist-datum-programs/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 3 of 8, argusvane-datum-assets-ui
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/dist-datum-assets-ui/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 4 of 8, argusvane-datum-assets-pdf
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/dist-datum-assets-pdf/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 5 of 8, argusvane-datum-sandbox
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/dist-datum-sandbox/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 6 of 8, argusvane-datum-core
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/dist-datum-core/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 7 of 8, argusvane-datum-sandbox-wasmtime
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/dist-datum-sandbox-wasmtime/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
       - name: Publish 8 of 8, argusvane-datum-fastapi
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/dist-datum-fastapi/
           attestations: true
-          skip-existing: false
+          skip-existing: ${{ github.run_attempt != '1' }}
 
   release-assets:
     needs: pypi

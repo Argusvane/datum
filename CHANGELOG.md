@@ -69,6 +69,17 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- Releases: the Maven Central release no longer refuses the repository's own checkout because GitHub writes its name
+  `Argusvane/datum`.
+- Releases: a PyPI release that failed part way can be finished with **Re-run failed jobs**. The files the index
+  already holds are skipped, after their SHA-256 is compared with the local ones.
+- Offline check: it sees WebSockets. A page that opens one to another host now fails the check. A WebSocket opened
+  inside a web worker or a service worker is still not seen.
+- Offline bundle: `--version` must be the version of the packages in it, so a bundle cannot carry a wrong label.
+- CI: every merge to `main` is tested, also when merges come close together.
+- CI: a passing failure of GitHub or Maven Central no longer fails a build at once. The runtime download is asked
+  again, and Maven retries rate limits and gateway errors for longer and keeps its downloads when a later check fails.
+- CI: the nightly fuzz run includes the assistant's seeded tests of table cells and undo.
 - Builder: Move to… no longer leaves the page unresponsive when you change workspace while it loads for the first
   time. It now opens only if the canvas is still on screen, and not over a question that came up meanwhile.
 - Builder: the "?" beside a setting on the Print workspace's card has an edge in forced colours (Windows High
@@ -298,6 +309,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Security
 
+- Releases: the PyPI packages are built with a pinned, hash-checked build backend and checked with the pinned
+  `twine`.
 - `@argusvane/datum-submissions`: a PDF signature is trusted only when the signer's own certificate is this server's or
   one you list in `trustedCertificates`. Any trusted certificate the file merely carried was enough, so a signature made
   with a stranger's key read `valid` and `trusted` once the server's public certificate was put beside it. If you listed

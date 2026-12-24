@@ -121,7 +121,9 @@ if (checkPins) {
 const inferred = [...new Set(readMembers().map((member) => member.version))];
 const version = requested ?? (checkOnly && inferred.length === 1 ? inferred[0] : fail("--version is required."));
 const outDir = join(FASTAPI_ROOT, "dist", `datum-fastapi-${version}`);
-const twineCheck = (files) => run("uv", ["tool", "run", "twine", "check", "--strict", ...files]);
+// twine from the locked `release` group, as the tag workflow runs it.
+const twineCheck = (files) =>
+  run("uv", ["run", "--isolated", "--frozen", "--only-group", "release", "twine", "check", "--strict", ...files]);
 const postCheck = () =>
   run("uv", ["run", "--frozen", "--no-sync", "python", "-I", join(here, "postcheck.py"), outDir, version]);
 const distFiles = () =>
@@ -234,7 +236,15 @@ if (skipSecurity) {
 // Step 4: build, twine, post-checks.
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
-run("uv", ["build", "--all-packages", "--out-dir", outDir], { cwd: root });
+// The build backend and its dependencies are held to uv.lock's versions and hashes, as the tag workflow holds them.
+const constraints = join(outDir, "..", `.build-constraints-${version}.txt`);
+run("uv", ["export", "--frozen", "--only-group", "build", "--no-emit-workspace", "--quiet", "-o", constraints], {
+  cwd: root
+});
+run("uv", ["build", "--all-packages", "--build-constraints", constraints, "--require-hashes", "--out-dir", outDir], {
+  cwd: root
+});
+rmSync(constraints);
 const files = distFiles();
 twineCheck(files.map((file) => join(outDir, file)));
 postCheck();

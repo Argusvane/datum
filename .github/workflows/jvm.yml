@@ -23,9 +23,10 @@ on:
 permissions:
   contents: read
 
-# One run per branch at a time; a newer run waits for the one in progress.
+# One run per pull request or commit at a time, grouped as ci.yml groups its runs: a group for the branch would hold one
+# waiting run at most, so a third merge would cancel the second one's build.
 concurrency:
-  group: jvm-${{ github.ref }}
+  group: jvm-${{ github.event.pull_request.number || github.sha }}
 
 jobs:
   # The JVM host (integrations/jvm): the libraries, the Spring Boot bindings and starters,
@@ -180,6 +181,7 @@ jobs:
       # The jdk25 profile activates itself on Java 25 and runs the Panama ITs. endive-prebuilt builds over the
       # restored compile (NativeTargetsTest still holds the jar to all six targets).
       - name: Build and test the reactor
+        id: reactor
         run: ./mvnw -B -ntp -Pendive-prebuilt verify
         working-directory: integrations/jvm
 
@@ -350,10 +352,12 @@ jobs:
             --person-header "Authorization=Basic $(printf 'ada:ada' | base64)" --other-person-header "Authorization=Basic $(printf 'grace:grace' | base64)" \
             --csrf cookie:XSRF-TOKEN:X-XSRF-TOKEN --out jvm-reports/host-check-passkeys
 
-      # Last, so that it holds what every step above downloaded. On main alone: a pull request reads main's cache, and a
-      # copy saved by one could be read by that pull request only, while counting against the repository's cache limit.
+      # Last, so that it holds what every step above downloaded, and also after a later check failed, as long as the reactor
+      # build passed: a cache is never overwritten, so one without the build's dependencies must not take the key. On main
+      # alone: a pull request reads main's cache, and a copy saved by one could be read by that pull request only, while
+      # counting against the repository's cache limit.
       - name: Save the Maven downloads
-        if: github.ref == 'refs/heads/main' && steps.maven-cache.outputs.cache-hit != 'true'
+        if: always() && steps.reactor.outcome == 'success' && github.ref == 'refs/heads/main' && steps.maven-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
