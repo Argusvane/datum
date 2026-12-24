@@ -1333,6 +1333,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const icons = this.iconSet();
       const t = (key: BuilderTextKey, params?: Record<string, string | number>): string =>
         esc(this.words.text(key, params));
+      // `data-canvas-bar` is the row along the sheet's top edge: the preview widths and a mode's worded tools at
+      // its start (folded behind one button on a narrow canvas), the steps at its middle, the zoom at its end.
       this.root.innerHTML = `
         ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CANVAS_PANEL_STYLES}${TRY_PANEL_PLACE_STYLES}`)}
         ${adoptRootStyles(this.root, "icons", icons.css) ? "" : `<style data-icon-css>${icons.css ?? ""}</style>`}
@@ -1341,7 +1343,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
           <p class="sr-only" aria-live="polite" data-canvas-announce></p>
           <div class="canvas-bar-zone" data-canvas-bar-zone>
             <div class="canvas-bar" data-canvas-bar role="toolbar" aria-label="${t("canvas.bar")}">
-              <!-- The row along the sheet's top edge: the preview widths and a mode's worded tools at its start (folded behind one button on a narrow canvas), the steps at its middle, the zoom at its end. -->
               <button type="button" class="canvas-tool canvas-more" data-canvas-more aria-expanded="false" aria-controls="canvas-more-pop" aria-label="${t("canvas.previewWidth")}" data-tip="${t("canvas.previewWidth")}">${strokeIcon("M5 12h.01M12 12h.01M19 12h.01")}</button>
               <span class="canvas-more-pop" id="canvas-more-pop" data-canvas-more-pop>
               <span class="canvas-devices" data-canvas-devices role="group" aria-label="${t("canvas.previewWidth")}">${DEVICE_WIDTHS.map(

@@ -198,19 +198,48 @@ export function buildDom(shell: ShellInternals): void {
   const iconStyles = adoptRootStyles(shell.rootNode, "icons", icons.css)
     ? ""
     : `<style data-icon-css>${icons.css ?? ""}</style>`;
+  // What the parts below are, by the hook each carries:
+  // - The bar. `data-menu-open` is a phone's Menu, which opens the drawer; in a designer
+  //   `data-document-back` returns to its overview instead. `data-bar-doc` names the document on the
+  //   page, by name and kind (its language is in Settings), first: what is being edited. In a journey's
+  //   or a PDF layout's designer `data-overview-back`, the way back to the workspace's overview, leads it.
+  // - `data-workspaces-nav`: tabs on a wide bar, a menu on a narrow one (a container query).
+  // - `data-palette-open`: every command, filtered as you type. `data-mode-actions`: a mode's views switch;
+  //   its primary action (Preview PDF) is put before Try it. `data-try-it`: the canvas's form, live, with its
+  //   panel in the inspector's place; Back to editing while it is.
+  // - `data-save-cue`: the shell's own word on unsaved changes, from saveState; the `history` slot stays the
+  //   host's. The slots are a host's places on the bar, each drawn only when filled.
+  // - `data-full-window`: the builder over the whole page it is embedded in.
+  // - `data-file-actions`, last on the bar: New, Open, Download and the host's Save, each there only when the
+  //   host supplies it (fileActions). A message about a file shows beside the menu, outside it, so it stays in
+  //   view once the menu is put away. `data-file-scheme`, at the menu's foot, names the scheme it would switch
+  //   to (a moon for dark, a sun for light); the rule above it shows only when a file item sits above.
+  // - `data-add-rail`: Add, which opens the palette, over the strip. Form, on the form, only.
+  // - The `strip` slot: the host's launchers for what the page wires around the builder, sized here and styled
+  //   by the host, like its bar slots. The `panel` slot: a host's own panels, each named by the data-panel its
+  //   strip item carries.
+  // - `data-bottom-results` and `data-bottom-more`, a phone's bottom bar: Try it's results, and the items past
+  //   four (Try it is on the top row).
+  // - `data-show-hidden-field`: what a rule hides, drawn on the canvas or left out (shown unless turned off).
+  //   `data-preview-chrome`: what the page showing the form sets, for the preview only.
+  // - Settings, for this session: `data-settings-language`, the language the form is shown in while you build;
+  //   `data-settings-submit`, a stand-in for the page's server in Try it; `data-settings-host`, what the rules
+  //   read under host., preview state the form never keeps; `data-settings-sources`, lists to try the form with.
+  // - `data-logic-host`, `data-data-host`, `data-languages-host` and `data-print-host` are the surfaces that
+  //   stand in the canvas's place, each drawn by a chunk that loads then; `data-overview-host` holds the Journeys
+  //   and PDF overviews while that workspace has no document open.
+  // - From `data-scrim` on, a phone's overlays: the scrim, the sheets' handle row, More, and the menu drawer.
+  //   `data-menu-mode-section` holds a designer's own actions (Preview PDF) under its name.
   shell.rootNode.innerHTML = `
       ${shellStyles}
       ${iconStyles}
       <div class="wrap" part="wrap" data-shell="wrap">
         <div class="bar" part="bar" data-shell="bar">
           <div class="bar-lead" data-bar-lead>
-          <!-- A phone's top row: Menu opens the drawer; in a designer the back title returns to its overview. -->
           <button type="button" class="menu-open" data-menu-open aria-haspopup="dialog" aria-expanded="false" aria-controls="menu-drawer"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"></path></svg><span class="menu-open-label" data-menu-open-label>Form</span><span class="menu-open-count" data-menu-open-count aria-hidden="true" hidden></span></button>
           <button type="button" class="document-back" data-document-back hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M15 18l-6-6 6-6"></path></svg><span class="document-back-text"><span class="document-back-name" data-document-back-name></span> <span class="document-back-kind" data-document-back-kind></span></span><span class="sr-only" data-document-back-place></span></button>
-          <!-- The document on the page, by name and kind (its language is in Settings), first: what is being edited. -->
           <div class="bar-doc" data-bar-doc>
             <div class="documents" part="documents" data-documents hidden>
-              <!-- In a journey's or a PDF layout's designer: the way back to the workspace's overview, leading the document's pill. -->
               <button type="button" class="bar-btn bar-back" data-overview-back hidden></button>
               <span class="bar-sep" data-overview-back-sep hidden></span>
               <div class="document-picker" data-document-picker-wrap></div>
@@ -224,7 +253,6 @@ export function buildDom(shell: ShellInternals): void {
             </span>
           </div>
           </div>
-          <!-- The workspaces: tabs on a wide bar, a menu on a narrow one (container query). -->
           <nav class="workspaces" part="workspaces" data-workspaces-nav aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">
             <div class="workspace-tabs" role="tablist" aria-label="Workspace" data-t-attr="aria-label:shell.bar.workspace">${BUILDER_WORKSPACES.map(
               (id) =>
@@ -236,16 +264,11 @@ export function buildDom(shell: ShellInternals): void {
             ).join("")}</select>
           </nav>
           <div class="bar-end" part="bar-end">
-            <!-- The command palette: every command, filtered as you type. -->
             <button type="button" class="bar-btn" data-palette-open aria-label="Search commands" data-tip="Search commands (Cmd/Ctrl+K)" data-t-attr="aria-label:shell.bar.search;data-tip:shell.bar.search.tip"
               aria-keyshortcuts="Control+K Meta+K"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4.2-4.2"></path></svg></button>
-            <!-- A mode's views switch (navigation); its primary action (Preview PDF) is put before Try it. -->
             <div class="bar-group mode-actions" data-mode-actions></div>
-            <!-- Try it: the canvas's form, live, with its panel in the inspector's place. Back to editing while it is. -->
             <button type="button" class="bar-try" data-try-it hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false" data-try-it-play><path d="M8 5.5v13l10.5-6.5z"></path></svg><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" data-try-it-back><path d="M15 18l-6-6 6-6"></path></svg><span class="bar-try-label" data-try-it-label>Try it</span></button>
-            <!-- Whether the form is unsaved: the shell's own, from saveState; the history slot below stays the host's. -->
             <span class="save-cue" data-save-cue hidden title="Changes not saved"><span class="save-cue-dot" aria-hidden="true"></span><span class="save-cue-short" data-save-cue-short aria-hidden="true">Unsaved</span><span class="save-cue-text" data-save-cue-text>Changes not saved</span></span>
-            <!-- A host's named places on the bar: each drawn only when filled. -->
             <slot name="toolbar-start"></slot>
             <slot name="canvas-actions"></slot>
             <slot name="toolbar"></slot>
@@ -253,13 +276,7 @@ export function buildDom(shell: ShellInternals): void {
             <slot name="comments"></slot>
             <slot name="publish"></slot>
             <slot name="account"></slot>
-            <!-- Full window: the builder over the whole page it is embedded in. -->
             <button type="button" class="bar-btn tool-toggle" data-full-window aria-pressed="false" aria-label="Full window" data-tip="Full window">${fullWindowGlyph(false)}</button>
-            <!--
-              The file menu, last on the bar: New, Open, Download and the host's Save,
-              each there only when the host supplies it (fileActions). A message about a file
-              shows beside it, outside the menu, so it stays in view once the menu is put away.
-            -->
             <span class="file-actions" data-file-actions hidden>
               <span class="file-error" role="alert" data-file-error hidden><span class="file-error-message" data-file-error-message></span><button
                 type="button" class="bar-btn file-error-dismiss" data-file-error-dismiss data-t="shell.file.dismiss">Dismiss</button></span>
@@ -270,7 +287,6 @@ export function buildDom(shell: ShellInternals): void {
                 <button type="button" class="menu-item file-item" role="menuitem" tabindex="-1" data-file-new hidden><span class="glyph">${glyphSlot(icons, "new-form")}</span><span class="file-item-label" data-t="shell.file.new">New form</span></button>
                 <button type="button" class="menu-item file-item" role="menuitem" tabindex="-1" data-file-open hidden><span class="glyph">${glyphSlot(icons, "open-form")}</span><span class="file-item-label" data-t="shell.file.open">Open form file…</span></button>
                 <button type="button" class="menu-item file-item" role="menuitem" tabindex="-1" data-file-download hidden><span class="glyph">${glyphSlot(icons, "download-form")}</span><span class="file-item-label" data-t="shell.file.download">Download form</span></button>
-                <!-- Dark mode: the shell's own colour scheme, at the menu's foot, naming the scheme it would switch to (a moon for dark, a sun for light); a rule above it only when a file item sits above. -->
                 <span class="file-sep" role="separator" data-file-scheme-sep hidden></span>
                 <button type="button" class="menu-item file-item" role="menuitem" tabindex="-1" data-file-scheme hidden><span class="glyph" data-file-scheme-moon><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"></path></svg></span><span class="glyph" data-file-scheme-sun hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6L4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4"></path><circle cx="12" cy="12" r="4.5"></circle></svg></span><span class="file-item-label" data-file-scheme-label>Dark mode</span></button>
               </span>
@@ -279,17 +295,13 @@ export function buildDom(shell: ShellInternals): void {
         </div>
         <div class="body">
           <div class="rails" data-rails>
-          <!-- Add, which opens the palette, over the strip. Form, on the form, only. -->
           <div class="add-rail" data-add-rail hidden></div>
           <div class="strip" data-strip-card>
             <div class="strip-tabs" role="tablist" aria-orientation="vertical" aria-label="Panels" data-t-attr="aria-label:shell.strip.panels" data-strip>
             ${stripItems(icons, shell.words)}
-            <!-- The host's own strip items: launchers for what the page wires around the
-                 builder, sized here and styled by the host, like its bar slots. -->
             <slot name="strip"></slot>
             </div>
           </div>
-          <!-- A phone's bottom bar: Try it's results, and More for the items past four (Try it is on the top row). -->
           <button type="button" class="bottom-btn" data-bottom-results aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 11l3 3 8-8M20 12v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h11"></path></svg></span><span class="strip-label" data-t="shell.bottom.results">Results</span></button>
           <button type="button" class="bottom-btn" data-bottom-more aria-haspopup="dialog" aria-expanded="false" hidden><span class="glyph"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.9"></circle><circle cx="12" cy="12" r="1.9"></circle><circle cx="19" cy="12" r="1.9"></circle></svg></span><span class="strip-label" data-t="shell.bottom.more">More</span></button>
           </div>
@@ -301,7 +313,6 @@ export function buildDom(shell: ShellInternals): void {
             <${DATUM_BUILDER_CHROME_PANEL_TAG} class="slot chrome-settings" data-floating hidden></${DATUM_BUILDER_CHROME_PANEL_TAG}>
             <${DATUM_BUILDER_VARIABLES_PANEL_TAG} class="slot variables" data-floating hidden></${DATUM_BUILDER_VARIABLES_PANEL_TAG}>
             <${DATUM_BUILDER_TESTS_PANEL_TAG} class="slot tests" data-floating hidden></${DATUM_BUILDER_TESTS_PANEL_TAG}>
-            <!-- A host's own panels, each named by the data-panel its strip item carries. -->
             <slot name="panel"></slot>
             <div class="slot view-panel" data-view-panel data-floating hidden>
               <div class="panel card-stack">
@@ -320,12 +331,10 @@ export function buildDom(shell: ShellInternals): void {
                   <select data-binding aria-label="Design system" data-t-attr="aria-label:view.theme.label"></select>
                 </label>
                 </div>
-                <!-- What a rule hides, drawn on the canvas or left out (shown unless turned off). -->
                 <div class="card view-group" data-show-hidden-field>
                   <label class="view-check"><input type="checkbox" data-show-hidden checked aria-describedby="show-hidden-note"> <span data-t="view.showHidden.label">Show components a rule hides</span></label>
                   <p class="view-note" id="show-hidden-note" data-t="view.showHidden.note">Drawn faded while their rule hides them, so you can reach and edit them. Try it shows the form as a person sees it.</p>
                 </div>
-                <!-- The host's chrome, for the preview only: what the page showing the form sets. -->
                 <div class="card view-group" role="group" aria-labelledby="preview-chrome-title" data-preview-chrome>
                   <h3 class="card-heading" id="preview-chrome-title" data-t="view.chrome.legend">Form chrome</h3>
                   <p class="view-note" id="preview-chrome-note" data-t="view.chrome.note">As the page showing the form sets it. For the preview only: the form keeps its own settings.</p>
@@ -342,14 +351,12 @@ export function buildDom(shell: ShellInternals): void {
             <div class="slot view-panel settings-panel" data-settings-panel data-floating hidden>
               <div class="panel card-stack">
                 <div class="card"><h2 class="card-title" data-t="settings.title">Settings</h2></div>
-                <!-- The language the form is shown in while you build. -->
                 <section class="card settings-section" aria-labelledby="settings-language-title" data-settings-language>
                   <h3 class="card-heading" id="settings-language-title" data-t="settings.language.title">Language</h3>
                   <p class="view-note" data-settings-language-note data-t="settings.language.note">The language the canvas shows the form in. The form's languages and translations are in Languages.</p>
                   <${DATUM_LOCALE_SELECT_TAG} data-locale-select show-label label="Show the form in" data-t-attr="label:settings.language.select"></${DATUM_LOCALE_SELECT_TAG}>
                   <p class="view-note" data-settings-language-none hidden data-t="settings.language.none">The form is in one language. Add others in Languages.</p>
                 </section>
-                <!-- What Submit does in Try it: a stand-in for the page's server, for this session. -->
                 <section class="card settings-section" aria-labelledby="settings-submit-title" data-settings-submit>
                   <h3 class="card-heading" id="settings-submit-title" data-t="settings.submit.title">Submitting in Try it</h3>
                   <p class="view-note" data-t="settings.submit.hint">These values are what Try it uses, in Form, Logic, Journeys and PDF.</p>
@@ -412,7 +419,6 @@ export function buildDom(shell: ShellInternals): void {
                     </select>
                   </label>
                 </section>
-                <!-- Host values: what the rules read under host., for this session; preview state the form never keeps. -->
                 <section class="card settings-section" aria-labelledby="settings-host-title" data-settings-host>
                   <h3 class="card-heading" id="settings-host-title" data-t="settings.host.title">Host values</h3>
                   <p class="view-note" data-t="settings.host.note">What the page gives the form under host., for example host.role. Give some here to try a rule that reads them; the form and the page keep none of it.</p>
@@ -423,7 +429,6 @@ export function buildDom(shell: ShellInternals): void {
                   </label>
                   <p class="source-error" id="settings-host-problem" role="alert" data-host-problem hidden></p>
                 </section>
-                <!-- Simulated data sources: lists to try the form with, for this session. -->
                 <section class="card settings-section" aria-labelledby="settings-sources-title">
                   <h3 class="card-heading" id="settings-sources-title" data-t="settings.sources.title">Data sources</h3>
                   <p class="view-note" data-t="settings.sources.note">The lists the form's choices come from. Give one a list of your own to try the form with it; the form and the page keep theirs.</p>
@@ -434,18 +439,14 @@ export function buildDom(shell: ShellInternals): void {
           </div>
           <div class="resizer" data-resizer="side"></div>
           <${DATUM_BUILDER_CANVAS_TAG} class="slot canvas"></${DATUM_BUILDER_CANVAS_TAG}>
-          <!-- Logic's surface, in the canvas's place while Logic is on; its chunk loads then. -->
           <div class="logic-host" data-logic-host hidden></div>
-          <!-- Data's surface, likewise. -->
           <div class="logic-host" data-data-host hidden></div>
           <div class="logic-host" data-languages-host hidden></div>
           <div class="logic-host" data-print-host hidden></div>
-          <!-- The Journeys and PDF overviews, while that workspace has no document open. -->
           <div class="logic-host" data-overview-host hidden></div>
           <div class="resizer" data-resizer="props"></div>
           <${DATUM_BUILDER_PROPERTIES_TAG} class="slot props" data-floating></${DATUM_BUILDER_PROPERTIES_TAG}>
         </div>
-        <!-- A phone's overlays: the scrim, the sheets' handle row, More, and the menu drawer. -->
         <div class="db-scrim" data-scrim aria-hidden="true"></div>
         <div class="sheet-head" data-sheet-head hidden>
           <button type="button" class="sheet-grab" data-sheet-grab aria-expanded="false" aria-label="Drag to close or tap to expand" data-t-attr="aria-label:shell.sheet.grab"></button>
@@ -463,7 +464,6 @@ export function buildDom(shell: ShellInternals): void {
           </div>
           <div class="menu-body">
             <div data-menu-sections></div>
-            <!-- A designer's own actions (Preview PDF), under its name: the designer's, not the page's. -->
             <section class="menu-section" aria-labelledby="menu-heading-mode" data-menu-mode-section hidden>
               <h2 class="menu-heading" id="menu-heading-mode" data-menu-mode-heading></h2>
               <div class="menu-host" data-menu-mode></div>

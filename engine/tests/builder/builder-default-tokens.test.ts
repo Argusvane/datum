@@ -12,7 +12,6 @@ import {
   STUDIO_DARK_TOKENS
 } from "../../form-engine/builder/web-component/shared/studio-dark-theme.js";
 import {
-  PUBLIC_STUDIO_TOKENS,
   STUDIO_TOKENS,
   studioTokenDeclarations,
   studioTokenRules
@@ -162,14 +161,15 @@ describe("the builder's geometry tokens", () => {
       expect(text).toContain("${studioTokenDeclarations()}");
       expect(text).toContain("${studioTokenRules()}");
     }
-    const value = (name: string) => STUDIO_TOKENS.find((entry) => entry.name === name)?.value;
-    expect(new Set(STUDIO_TOKENS.map((entry) => entry.name)).size).toBe(STUDIO_TOKENS.length);
+    const tokens = new Map(STUDIO_TOKENS);
+    const value = (name: string) => tokens.get(name);
+    expect(tokens.size).toBe(STUDIO_TOKENS.length);
     expect(value("db-border-w")).toBe("1px");
     expect(value("db-radius-pill")).toBe("999px");
     expect(value("db-font-mono")).toContain("ui-monospace");
     // Coverage: every var(--db-*) the builder's styles read is a studio token or
     // one of the shell's own layout values (never a theme's), so nothing resolves to nothing.
-    const declared = new Set(STUDIO_TOKENS.map((entry) => entry.name));
+    const declared = new Set(tokens.keys());
     const read = new Set<string>();
     for (const path of [
       ...BUILDER_SOURCES,
@@ -183,8 +183,8 @@ describe("the builder's geometry tokens", () => {
     }
     const undeclared = [...read].filter((name) => !declared.has(name) && !SHELL_LAYOUT_VARS.has(name)).sort();
     expect(undeclared).toEqual([]);
-    // The public tier is the documented contract: a host's Save reads two of these.
-    expect(PUBLIC_STUDIO_TOKENS).toEqual([
+    // The documented contract (docs/reference/builder.md): a host's Save reads two of these.
+    for (const name of [
       "db-accent",
       "db-accent-hover",
       "db-accent-ink",
@@ -192,12 +192,14 @@ describe("the builder's geometry tokens", () => {
       "db-accent-soft",
       "db-font",
       "db-font-mono"
-    ]);
+    ]) {
+      expect(value(name), name).toBeDefined();
+    }
     // No builder text below the 11px floor.
-    for (const entry of STUDIO_TOKENS.filter(
-      (candidate) => /^db-text-/.test(candidate.name) && /px$/.test(candidate.value)
+    for (const [name, size] of STUDIO_TOKENS.filter(
+      ([candidate, size]) => /^db-text-/.test(candidate) && /px$/.test(size)
     )) {
-      expect(parseInt(entry.value, 10), entry.name).toBeGreaterThanOrEqual(11);
+      expect(parseInt(size, 10), name).toBeGreaterThanOrEqual(11);
     }
   });
 
@@ -313,24 +315,23 @@ describe("the shell's drawn marks", () => {
 });
 
 describe("the studio look's dark palette", () => {
-  const light = Object.fromEntries(STUDIO_TOKENS.map((entry) => [entry.name, entry.value]));
+  const light = Object.fromEntries(STUDIO_TOKENS);
   const dark = STUDIO_DARK_TOKENS;
   const panelSource = sharedChromeSource();
   const wrapperSource = readFileSync(BUILDER_SOURCES[1]!, "utf8");
 
   it("redraws the colour and elevation tokens only, every one a studio token, and sets the colour scheme", () => {
-    const declared = new Map(STUDIO_TOKENS.map((entry) => [entry.name, entry]));
+    const declared = new Map(STUDIO_TOKENS);
+    const coloured = (name: string): boolean =>
+      name.startsWith("db-shadow-") || /#[0-9a-f]{6}|^rgb/.test(declared.get(name)!) || name === "db-color-scheme";
     for (const name of Object.keys(dark)) {
-      const entry = declared.get(name);
-      expect(entry, name).toBeDefined();
-      expect(["colour", "elevation"], name).toContain(entry!.group);
+      expect(declared.has(name), name).toBe(true);
+      expect(coloured(name), name).toBe(true);
     }
     // Every colour the light look sets, the dark look sets too: no light value can show through.
-    for (const entry of STUDIO_TOKENS.filter(
-      (candidate) => candidate.group === "colour" || candidate.group === "elevation"
-    )) {
-      expect(dark[entry.name], entry.name).toBeDefined();
-      expect(dark[entry.name], entry.name).not.toBe(light[entry.name]);
+    for (const [name, value] of STUDIO_TOKENS.filter(([candidate]) => coloured(candidate))) {
+      expect(dark[name], name).toBeDefined();
+      expect(dark[name], name).not.toBe(value);
     }
     expect(light["db-color-scheme"]).toBe("light");
     expect(dark["db-color-scheme"]).toBe("dark");
