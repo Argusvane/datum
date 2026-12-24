@@ -24,7 +24,7 @@ import {
   type OptionsEditorSuggestionGroup,
   type OptionsEditorView,
   esc
-} from "../builder-shared.js";
+} from "../shared/markup.js";
 import { optionsRowHasText } from "../shared/dialog-markup.js";
 import { applyDialogFrame, beginDialogDrag, captureDialogFrame, openDialogModally } from "../shared/dialog-frame.js";
 import { showBuilderModal } from "../shared/modal-place.js";

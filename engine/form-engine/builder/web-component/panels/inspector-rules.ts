@@ -37,15 +37,7 @@ import {
   type FormulaFunctionRow
 } from "../../formula/feel-functions.js";
 import { printFormulaTokens } from "../../formula/feel-print.js";
-import {
-  ruleBoxDescription,
-  ruleFeedbackHtml,
-  type FormulaFieldView,
-  type InspectorNoteView,
-  type RuleHtmlOptions,
-  type RuleReadsToken,
-  type RuleView
-} from "../builder-shared.js";
+
 import { isEvaluableExpression } from "../../../core/expressions/condition-shape.js";
 import { kernelFoldHoldsOwnAnswer } from "../../../core/state/submittable-fold.js";
 import { holdsData } from "../../../core/tree/data-scope.js";
@@ -56,7 +48,18 @@ import { clashNotesOf, refreshFooterLive } from "./inspector-problems.js";
 import { loadChunk } from "../../retrying-import.js";
 import { attrSelector, cssAttrValue } from "../shared/selectors.js";
 import { requiredRuleLine } from "../../property-editor/required-rule-model.js";
-import { followRequiredRule, setOrRemove, type RequiredRuleView } from "../shared/inspector-fields.js";
+import {
+  followRequiredRule,
+  setOrRemove,
+  type RequiredRuleView,
+  ruleBoxDescription,
+  ruleFeedbackHtml,
+  type FormulaFieldView,
+  type InspectorNoteView,
+  type RuleHtmlOptions,
+  type RuleReadsToken,
+  type RuleView
+} from "../shared/inspector-fields.js";
 
 /**
  * Why a "Required when" on `node` would never be enforced, or `undefined` where the

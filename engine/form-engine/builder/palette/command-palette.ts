@@ -5,7 +5,8 @@
  * each runs through the same method its control calls, so nothing here is a second path.
  */
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
-import { builderTokens, esc } from "../web-component/builder-shared.js";
+import { builderTokens } from "../web-component/shared/styles.js";
+import { esc } from "../web-component/shared/markup.js";
 import { HTMLElementBase, canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { rankCommands, type BuilderCommand, type BuilderCommandGroup, type RankedCommand } from "./palette-filter.js";
 import type { BuilderTextCatalog, BuilderTextKey } from "../logic/builder-texts.js";

@@ -10,7 +10,8 @@
  */
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController } from "../controller/builder-controller.js";
-import { builderTokens, esc } from "../web-component/builder-shared.js";
+import { builderTokens } from "../web-component/shared/styles.js";
+import { esc } from "../web-component/shared/markup.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderControllerElement } from "../web-component/controller-element.js";
 import { journeyPageFormIds } from "../../core/schema/journey.js";

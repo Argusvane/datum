@@ -6,10 +6,7 @@ import {
   BuilderController,
   type InsertComponentEntry
 } from "../../form-engine/builder/controller/builder-controller.js";
-import {
-  DataModelImporter,
-  formDataModel as importFormDataModel
-} from "../../form-engine/builder/data/data-model-import.js";
+import { DataModelImporter } from "../../form-engine/builder/data/data-model-import.js";
 import {
   dataModelClassifier,
   dataModelExample,
@@ -19,7 +16,8 @@ import {
   planDataModelAdd,
   planDataModelReplace,
   readDataModelInput,
-  type DataModel
+  type DataModel,
+  formDataModel as importFormDataModel
 } from "../../form-engine/builder/data/data-model-plan.js";
 import { loadDataModelPlan } from "../../form-engine/builder/data/data-model-plan-loader.js";
 import {

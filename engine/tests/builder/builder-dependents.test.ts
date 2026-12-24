@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   BuilderController,
   dependentLines,
-  dependentsHeading,
-  dependentsOf,
-  withoutDependents
+  dependentsHeading
 } from "../../form-engine/builder/controller/builder-controller.js";
+import { dependentsOf, withoutDependents } from "../../form-engine/builder/controller/dependents.js";
 import type { OutsideDocument } from "../../form-engine/core/localization/locale-documents.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";

@@ -46,7 +46,7 @@ import { leadingId } from "../logic/unowned-reads.js";
 import type { BuilderRenameNote } from "./controller-types.js";
 import type { RenamedTextId } from "./translation-rules.js";
 
-export { renameRules, repointRules as repointRulePaths } from "../references/rewrite-rules.js";
+export { renameRules } from "../references/rewrite-rules.js";
 
 /**
  * The PDF layouts' block with every layout's own document language (`accessibility.lang`) that was

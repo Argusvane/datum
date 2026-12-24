@@ -19,7 +19,7 @@ import {
   type InspectorNotice
 } from "../../property-editor/inspector-model.js";
 import { RULE_DESCRIPTOR_BY_KEY } from "../../property-editor/rules-model.js";
-import { inspectorFooterHtml } from "../builder-shared.js";
+import { inspectorFooterHtml } from "../shared/properties-panel.js";
 import {
   FIELD_FORMULA_PREFIX,
   fieldFormulaDescriptors,

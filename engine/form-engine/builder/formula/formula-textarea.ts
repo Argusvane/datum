@@ -30,8 +30,6 @@ import { feelName } from "./feel-functions.js";
 import { isKnownFormulaPath, isKnownFormulaPathIn, suggestFormulaField, type FormulaField } from "./formula-fields.js";
 import { composingKey } from "../composing-key.js";
 
-export type { FormulaField } from "./formula-fields.js";
-
 export interface FormulaEditorProblem {
   kind: "parse" | "unknownField" | "lint";
   message: string;

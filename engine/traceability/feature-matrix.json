@@ -248,7 +248,7 @@
       "engineEvidence": [
         "engine/form-engine/builder/controller/builder-controller.ts",
         "engine/form-engine/builder/web-component/builder-panels.ts",
-        "engine/form-engine/builder/web-component/builder-shared.ts",
+        "engine/form-engine/builder/web-component/shared/markup.ts",
         "engine/tests/builder/builder-controller.test.ts",
         "engine/tests/builder/builder-leave-guard-subject.test.ts",
         "engine/tests/builder/builder-leave-select-guard.test.ts",
@@ -625,7 +625,7 @@
       "engine": "wired",
       "engineEvidence": [
         "engine/form-engine/builder/web-component/default-builder-element.ts",
-        "engine/form-engine/builder/web-component/builder-shared.ts",
+        "engine/form-engine/builder/web-component/shared/styles.ts",
         "engine/tests/builder/builder-shared.test.ts",
         "engine/tests/builder/builder-canvas-sheet-scheme.test.ts"
       ],

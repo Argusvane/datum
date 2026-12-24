@@ -15,7 +15,7 @@ import type { CanvasScenarioShowing, TestsRecordListener, TestsShowingGivens } f
 import type { ComponentNode } from "../../../core/schema/types.js";
 import { FormEventType } from "../../../core/events/event-types.js";
 import type { TryItController } from "../../try-it/try-it-types.js";
-import { esc } from "../builder-shared.js";
+import { esc } from "../shared/markup.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import { authorCalendarDay } from "../../author-day.js";
 import { buildValuePaths } from "../../../core/tree/data-scope.js";

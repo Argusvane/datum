@@ -55,31 +55,24 @@ import { cssClassTokens } from "../../property-editor/css-classes.js";
 import { renderIcon } from "../../../render/icons/icon-set.js";
 import {
   aboutRowsOf,
-  builderTokens,
-  deleteConfirmHtml,
-  discardChangesPromptHtml,
   hasStyleSections,
-  hasHelpToggle,
   hiddenPartChoices,
   sectionDrawn,
   sectionSummaryHtml,
   STYLE_SECTION_IDS,
   styleOptionRows,
-  unsavedChangesPromptHtml,
-  OPTIONS_ROW_STYLES,
-  type TranslationCoverageEntry,
-  translationCoverageOf,
-  translationPointerText,
   problemCountText,
   problemText,
   propertiesPanelHtml,
-  esc,
-  type InspectorTab,
-  PROPERTIES_STYLES,
-  INSPECTOR_STUB_STYLES,
-  type OptionsEditorRow,
-  type OptionsEditorView
-} from "../builder-shared.js";
+  type InspectorTab
+} from "../shared/properties-panel.js";
+import { builderTokens, OPTIONS_ROW_STYLES, PROPERTIES_STYLES, INSPECTOR_STUB_STYLES } from "../shared/styles.js";
+import {
+  hasHelpToggle,
+  type TranslationCoverageEntry,
+  translationCoverageOf,
+  translationPointerText
+} from "../shared/inspector-fields.js";
 import type { JsonViewer } from "../shared/json-viewer.js";
 import type { FormulaEditorModule } from "../../formula/formula-editor-loader.js";
 import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
@@ -103,7 +96,15 @@ import { findTreeNode, describeDelete, describeUnsavedChanges, type FormulaFunct
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
 import { loadedDialogs, openDialog } from "./inspector-dialogs-loader.js";
 import { syncOpenLarger, textEditorStands } from "./inspector-open-larger.js";
-import type { TextEditorView } from "../shared/markup.js";
+import {
+  type TextEditorView,
+  deleteConfirmHtml,
+  discardChangesPromptHtml,
+  unsavedChangesPromptHtml,
+  esc,
+  type OptionsEditorRow,
+  type OptionsEditorView
+} from "../shared/markup.js";
 import {
   fieldFormulaViews,
   liftFormulaEditors,

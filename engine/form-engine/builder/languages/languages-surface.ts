@@ -38,13 +38,9 @@ import type { BuilderTextKey } from "../logic/builder-texts.js";
 import { areaWords } from "./languages-texts-en.js";
 import { openExportDialog, openImportDialog } from "./languages-exchange-dialog.js";
 import type { ExchangeHost } from "./languages-exchange-dialog.js";
-import {
-  builderTokens,
-  composingKey,
-  esc,
-  nextChromePartId,
-  unsavedAnswerOf
-} from "../web-component/builder-shared.js";
+import { builderTokens } from "../web-component/shared/styles.js";
+import { composingKey } from "../composing-key.js";
+import { esc, nextChromePartId, unsavedAnswerOf } from "../web-component/shared/markup.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderControllerElement } from "../web-component/controller-element.js";

@@ -1,34 +1,40 @@
 import { describe, expect, it } from "vitest";
 
+import { CANVAS_PANEL_STYLES } from "../../form-engine/builder/web-component/shared/styles.js";
 import {
-  CANVAS_PANEL_STYLES,
   assetChoiceOf,
-  computeInsertionIndex,
-  declaredSlotsByComponent,
-  deleteConfirmHtml,
-  groupPaletteEntries,
   idHelpText,
-  insertionAxisForLayout,
-  inspectorFooterHtml,
-  paletteGlyphName,
-  paletteGroupForEntry,
-  paletteGroupsHtml,
-  paletteHtml,
-  paletteIconHtml,
-  propertiesPanelHtml,
   hasHelpToggle,
-  hasStyleSections,
   inspectorSectionRowsHtml,
-  STYLE_SECTION_IDS,
   ruleFieldOptions,
   ruleBoxDescription,
   ruleFeedbackHtml,
   savedAsHelpText,
-  slotEmptyHintsByComponent,
-  treeTabHtml,
-  type PropertiesPanelOptions,
   type RulesTabOptions
-} from "../../form-engine/builder/web-component/builder-shared.js";
+} from "../../form-engine/builder/web-component/shared/inspector-fields.js";
+import {
+  computeInsertionIndex,
+  declaredSlotsByComponent,
+  insertionAxisForLayout,
+  slotEmptyHintsByComponent
+} from "../../form-engine/builder/web-component/shared/drop-zones.js";
+import {
+  deleteConfirmHtml,
+  groupPaletteEntries,
+  paletteGlyphName,
+  paletteGroupForEntry,
+  paletteGroupsHtml,
+  paletteHtml,
+  paletteIconHtml
+} from "../../form-engine/builder/web-component/shared/markup.js";
+import {
+  inspectorFooterHtml,
+  propertiesPanelHtml,
+  hasStyleSections,
+  STYLE_SECTION_IDS,
+  treeTabHtml,
+  type PropertiesPanelOptions
+} from "../../form-engine/builder/web-component/shared/properties-panel.js";
 import { identitySectionMarkup, modeSectionMarkup, rulesTabMarkup } from "./panel-groups.js";
 import type { InspectorControl, InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import { buildRuleEditorState } from "../../form-engine/builder/property-editor/rules-model.js";

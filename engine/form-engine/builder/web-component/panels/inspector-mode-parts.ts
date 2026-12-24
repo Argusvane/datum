@@ -6,7 +6,7 @@
  * as an {@link InspectorInternals}.
  */
 import { deepActiveElement } from "../../deep-active-element.js";
-import { esc } from "../builder-shared.js";
+import { esc } from "../shared/markup.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 
 /**

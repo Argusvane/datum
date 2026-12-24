@@ -9,7 +9,7 @@
  */
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderController, InsertComponentsResult } from "../controller/builder-controller.js";
-import { esc } from "../web-component/builder-shared.js";
+import { esc } from "../web-component/shared/markup.js";
 import { childrenOf, type DataModel, type DataModelNode, type DataModelNote } from "../data-model/data-model.js";
 import { dataModelFromForm } from "../data-model/from-form.js";
 import {
@@ -28,8 +28,6 @@ import { areaWords } from "./data-texts-en.js";
 // same module, so a field they build from a sample is the one Add missing fields builds here.
 import { dataModelClassifier, dataModelGenerateOptions, formDataModel } from "./data-model-plan.js";
 import { hold, holds, newest, whileHeld, type Ticket } from "../held.js";
-
-export { formDataModel } from "./data-model-plan.js";
 
 /** Detail of `builder-data-model-apply`: what a build did. */
 export interface BuilderDataModelApplyDetail {

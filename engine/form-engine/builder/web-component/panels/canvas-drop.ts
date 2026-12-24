@@ -13,7 +13,7 @@ import {
   placeMarker,
   slotPlaces,
   zoneInsertion
-} from "../builder-shared.js";
+} from "../shared/drop-zones.js";
 import { isStarterSubmitButton } from "../../starter-submit.js";
 import { writeText, type CanvasInternals } from "./canvas-shared.js";
 import { attrSelector } from "../shared/selectors.js";

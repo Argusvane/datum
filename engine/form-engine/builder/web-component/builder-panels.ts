@@ -28,9 +28,8 @@ export type { BuilderOpenPanelDetail, FormulaFunctionsSource } from "./panels/pa
 export { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panels/panel-element.js";
 export { DatumBuilderToolbarElement } from "./panels/toolbar-element.js";
 export { DatumBuilderCanvasElement } from "./panels/canvas-element.js";
-export type { CanvasTryForm } from "./panels/canvas-element.js";
 export { DatumBuilderPropertiesElement } from "./panels/inspector-element.js";
-export type { InspectorSubject, FormPanelModeSettings } from "./panels/inspector-element.js";
+export type { FormPanelModeSettings } from "./panels/inspector-element.js";
 export { DatumBuilderFormPanelElement } from "./panels/form-panel-element.js";
 
 export type { BuilderTrySubmitDetail } from "../try-it/try-it-types.js";

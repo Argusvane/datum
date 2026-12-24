@@ -58,15 +58,9 @@ import type {
   TryShowingGiven,
   TrySubmitOutcome
 } from "../../try-it/try-it-types.js";
-import {
-  builderTokens,
-  declaredSlotsByComponent,
-  firstInSlots,
-  slotEmptyHintsByComponent,
-  esc,
-  CANVAS_PANEL_STYLES,
-  CANVAS_CHROME_STYLES
-} from "../builder-shared.js";
+import { builderTokens, CANVAS_PANEL_STYLES, CANVAS_CHROME_STYLES } from "../shared/styles.js";
+import { declaredSlotsByComponent, firstInSlots, slotEmptyHintsByComponent } from "../shared/drop-zones.js";
+import { esc } from "../shared/markup.js";
 import { rovingToolbar } from "../shared/toolbar-roving.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import { guardRemoteImages, remoteImageCreationScope } from "../shared/remote-images.js";

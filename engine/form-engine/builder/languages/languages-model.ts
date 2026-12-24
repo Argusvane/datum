@@ -43,29 +43,17 @@ import {
 // The cell rules and the language list are the leaf's (`languages-cells.ts`): the pointer line
 // in the eager builder entry counts with the same functions, while this model stays a lazy chunk.
 export {
-  cellStatusOf,
   coverageOf,
   languageEntries,
   translationColumns,
   type CellStatus,
   type LanguageCoverage,
-  type LanguageEntry,
-  type LanguagesCell
+  type LanguageEntry
 } from "./languages-cells.js";
 
 // The one copy of the language-list arithmetic (the controller's actions run it; the surface
 // asks it for the problem to show before it calls an action).
-export {
-  defaultAfterRemoval,
-  effectiveDefaultLocale,
-  languageCodeProblem,
-  languageRenameProblem,
-  withDefaultLanguage,
-  withLanguageAdded,
-  withLanguageLabel,
-  withLanguageRemoved,
-  withLanguageRenamed
-} from "../controller/language-edits.js";
+export { defaultAfterRemoval, effectiveDefaultLocale } from "../controller/language-edits.js";
 
 /**
  * Where a text comes from, as the group rail names it. `texts` holds the engine's own words

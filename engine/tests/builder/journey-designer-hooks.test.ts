@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { escapeHtml } from "../../form-engine/render/core/escape-html.js";
 import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
-import { slotEmptyHintsByComponent } from "../../form-engine/builder/web-component/builder-shared.js";
+import { slotEmptyHintsByComponent } from "../../form-engine/builder/web-component/shared/drop-zones.js";
 import {
   conditionInWords,
   createJourneyDesigner,

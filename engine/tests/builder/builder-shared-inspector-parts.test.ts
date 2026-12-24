@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { PROPERTIES_STYLES } from "../../form-engine/builder/web-component/shared/styles.js";
 import {
-  PROPERTIES_STYLES,
   inspectorFooterHtml,
   propertiesPanelHtml,
   type PropertiesPanelOptions
-} from "../../form-engine/builder/web-component/builder-shared.js";
+} from "../../form-engine/builder/web-component/shared/properties-panel.js";
 import { optionsEditorHtml } from "../../form-engine/builder/web-component/shared/dialog-markup.js";
 import type { InspectorField, InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";

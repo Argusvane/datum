@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import { applyDialogFrame } from "../../form-engine/builder/web-component/shared/dialog-frame.js";
 import { buildInspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
-import { propertiesPanelHtml, type OptionsEditorView } from "../../form-engine/builder/web-component/builder-shared.js";
+import { propertiesPanelHtml } from "../../form-engine/builder/web-component/shared/properties-panel.js";
+import type { OptionsEditorView } from "../../form-engine/builder/web-component/shared/markup.js";
 import { optionsEditorHtml } from "../../form-engine/builder/web-component/shared/dialog-markup.js";
 import { createDataSourceCapability } from "../../form-engine/core/schema/data-source-capability.js";
 import { createInlineOptionsCapability } from "../../form-engine/core/schema/inline-options.js";

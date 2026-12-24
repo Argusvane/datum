@@ -7,7 +7,8 @@
 import type { CanvasMoveHost } from "../../drag-drop/move-ui.js";
 import type { BuilderTextKey } from "../../logic/builder-texts.js";
 import { treeViewDescendants, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
-import { placeMarker, deleteConfirmHtml } from "../builder-shared.js";
+import { placeMarker } from "../shared/drop-zones.js";
+import { deleteConfirmHtml } from "../shared/markup.js";
 import { builderModalUp, showBuilderModal } from "../shared/modal-place.js";
 import { isRendered } from "../shared/rendered.js";
 import { describeDelete, DATUM_BUILDER_PROPERTIES_TAG } from "./panel-shared.js";

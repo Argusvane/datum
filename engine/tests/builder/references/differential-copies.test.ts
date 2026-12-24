@@ -4,7 +4,8 @@ import { BuilderController } from "../../../form-engine/builder/controller/build
 import { renameNodeCommand } from "../../../form-engine/builder/controller/controller-commands.js";
 import type { ControllerInternals } from "../../../form-engine/builder/controller/controller-internals.js";
 import { copyOf } from "../../../form-engine/builder/controller/controller-inserts.js";
-import { renameLayoutLanguage, repointRulePaths } from "../../../form-engine/builder/controller/controller-renames.js";
+import { renameLayoutLanguage } from "../../../form-engine/builder/controller/controller-renames.js";
+import { repointRules as repointRulePaths } from "../../../form-engine/builder/references/rewrite-rules.js";
 import { followCopy } from "../../../form-engine/builder/journey-designer/journey-designer.js";
 import { treeFromJourney } from "../../../form-engine/builder/journey-designer/journey-tree.js";
 import { validateJourneyShape, type Journey } from "../../../form-engine/core/schema/journey.js";

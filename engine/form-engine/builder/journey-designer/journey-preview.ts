@@ -72,7 +72,7 @@ import { FormRuntime } from "../../runtime/browser/form-runtime.js";
 import { createFieldConstraintsStage } from "../../validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../validation/core/validation-pipeline.js";
 import type { BuilderController, FormIdentity } from "../controller/builder-controller.js";
-import { esc } from "../web-component/builder-shared.js";
+import { esc } from "../web-component/shared/markup.js";
 import type { TryCheckProblem } from "../try-it/try-it-types.js";
 import type { JourneyPreviewRuntime, JourneyPreviewRuntimeRequest } from "./journey-builder-mode.js";
 import type { indexJourneyTree, journeyFromTreePlaced } from "./journey-checks.js";

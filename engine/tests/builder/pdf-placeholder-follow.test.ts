@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  BuilderController,
-  dependentsOf,
-  withoutDependents
-} from "../../form-engine/builder/controller/builder-controller.js";
+import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
+import { dependentsOf, withoutDependents } from "../../form-engine/builder/controller/dependents.js";
 import { missingLayoutBindings } from "../../form-engine/builder/pdf-designer/layout-bindings.js";
 import {
   followRenameInLayoutTree,

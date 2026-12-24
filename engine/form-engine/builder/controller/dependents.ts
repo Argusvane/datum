@@ -40,7 +40,7 @@ import {
 import { clearPrintSlotReferences } from "../references/rewrite-print.js";
 import type { Reference, ReferenceKindId } from "../references/reference-types.js";
 
-export { removalOf, rowKeysOf, rulesWithout, type Removal } from "../references/removal.js";
+export { removalOf, rowKeysOf, rulesWithout } from "../references/removal.js";
 
 /** What the dependents are read from: the form's tree, and the blocks the modes hold. */
 export interface DependentsSource {

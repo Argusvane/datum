@@ -33,7 +33,7 @@ import type {
 import type { TryPanelView } from "../../form-engine/builder/try-it/try-it-types.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import { renameJourneyReferences } from "../../form-engine/builder/journey-designer/journey-references.js";
+import { renameJourneyReferences } from "../../form-engine/builder/journey-designer/journey-config-rename.js";
 import {
   validateJourneyShape,
   type Journey,

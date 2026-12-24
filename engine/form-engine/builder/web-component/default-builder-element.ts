@@ -170,26 +170,21 @@ export {
   parseBuilderFeatures,
   warnBuilderFeatureOnce,
   type BuilderFeature,
-  type BuilderFeatureSet,
-  type BuilderSides
+  type BuilderFeatureSet
 } from "./shell/builder-features.js";
 
 export const DATUM_BUILDER_TAG_NAME = "datum-builder";
 
-export {
-  type DatumBuilderComponentType,
-  type DatumBuilderOptions,
-  type DatumBuilderChangeDetail,
-  type DatumBuilderLayout,
-  type DatumBuilderPanel,
-  type TranslationsCatalogSource,
-  type BuilderFormFile,
-  type BuilderFileActions,
-  type BuilderSaveContext,
-  type BuilderFileActionDetail,
-  type BuilderSaveOutcome,
-  type BuilderAgentTryParts,
-  type BuilderAgentLanguageInputs
+export type {
+  DatumBuilderComponentType,
+  DatumBuilderOptions,
+  DatumBuilderChangeDetail,
+  DatumBuilderLayout,
+  BuilderFormFile,
+  BuilderFileActions,
+  BuilderFileActionDetail,
+  BuilderSaveOutcome,
+  BuilderAgentLanguageInputs
 } from "./shell/element-types.js";
 export { type BuilderWorkspace, BUILDER_WORKSPACES, type BuilderWorkspaceChangeDetail } from "./shell/workspace-ids.js";
 

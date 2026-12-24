@@ -92,13 +92,9 @@ import { addStepChoices, addStepFields } from "./tests-add-step.js";
 import { TESTS_PANEL_STYLES } from "./tests-panel-styles.js";
 import { builderPlural, builderText } from "./tests-panel-texts-en.js";
 import { BuilderPanelElement, type FormulaFunctionsSource } from "../web-component/builder-panels.js";
-import {
-  builderTokens,
-  composingKey,
-  esc,
-  unsavedChangesPromptHtml,
-  unsavedAnswerOf
-} from "../web-component/builder-shared.js";
+import { builderTokens } from "../web-component/shared/styles.js";
+import { composingKey } from "../composing-key.js";
+import { esc, unsavedChangesPromptHtml, unsavedAnswerOf } from "../web-component/shared/markup.js";
 import { showBuilderModal } from "../web-component/shared/modal-place.js";
 import { panelMemoryStore } from "../web-component/shell/panel-memory.js";
 import { hold } from "../held.js";

@@ -6,10 +6,10 @@ import {
   defineDatumBuilderElement,
   type BuilderFileActionDetail,
   type BuilderFileActions,
-  type BuilderSaveContext,
   type BuilderSaveOutcome,
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
+import type { BuilderSaveContext } from "../../form-engine/builder/web-component/shell/element-types.js";
 import type { ComponentNode, LocalizationConfiguration } from "../../form-engine/core/schema/types.js";
 
 /*

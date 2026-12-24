@@ -9,7 +9,7 @@ import { renamePdfLayoutConditions } from "../../form-engine/builder/pdf-designe
 import { followRenameInTemplateTree } from "../../form-engine/builder/pdf-designer/pdf-template-designer.js";
 import { missingPrintSlotBindings } from "../../form-engine/builder/print/print-slot-bindings.js";
 import { describeDelete } from "../../form-engine/builder/web-component/panels/panel-shared.js";
-import { deleteConfirmHtml } from "../../form-engine/builder/web-component/builder-shared.js";
+import { deleteConfirmHtml } from "../../form-engine/builder/web-component/shared/markup.js";
 import type { FormTestConfiguration } from "../../form-engine/core/form-tests/form-test-types.js";
 import { sourceHash } from "../../form-engine/core/localization/translations.js";
 import type { OutsideDocument } from "../../form-engine/core/localization/locale-documents.js";

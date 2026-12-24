@@ -6,7 +6,8 @@ import type { BuilderChangeReason, BuilderComponentType } from "../../controller
 import type { BuilderTextOptions } from "../../logic/builder-texts.js";
 import { writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
-import { builderTokens, paletteGroupsHtml, esc, TOOLBAR_STYLES } from "../builder-shared.js";
+import { builderTokens, TOOLBAR_STYLES } from "../shared/styles.js";
+import { paletteGroupsHtml, esc } from "../shared/markup.js";
 import { DATUM_BUILDER_CANVAS_TAG } from "./panel-shared.js";
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
 import type { DatumBuilderCanvasElement } from "./canvas-element.js";

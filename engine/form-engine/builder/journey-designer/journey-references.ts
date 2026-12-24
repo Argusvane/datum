@@ -44,12 +44,7 @@ import { asRecord, isRecord } from "../../core/util/values.js";
 
 // The configuration-level rename lives in an eager module of its own, so the builder
 // follows a rename into the definition's journeys without the Journeys mode's chunk.
-export {
-  renameConditionPaths,
-  renameJourneyReferences,
-  renamePathSegment,
-  renameReferencesInConfiguration
-} from "./journey-config-rename.js";
+export { renameReferencesInConfiguration } from "./journey-config-rename.js";
 
 /**
  * Every id a node of a presentation's own carries, in every journey the

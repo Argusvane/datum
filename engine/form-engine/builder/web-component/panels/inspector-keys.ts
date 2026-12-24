@@ -6,7 +6,7 @@
  * button, a section heading. The inspector calls `bindKeys` where it binds its other listeners,
  * handing itself over as an {@link InspectorInternals}.
  */
-import { composingKey } from "../builder-shared.js";
+import { composingKey } from "../../composing-key.js";
 import { rovingIndex, selectListOpen } from "../shared/menu-keys.js";
 import { escapeMayAsk } from "../shared/discard-question.js";
 import { asksForLineBreak, isWrappingText, refusesLineBreaks } from "../shared/growing-text.js";

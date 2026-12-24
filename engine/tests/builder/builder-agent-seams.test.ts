@@ -6,7 +6,7 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { DatumBuilderCanvasElement } from "../../form-engine/builder/web-component/builder-panels.js";
-import { CANVAS_CHROME_STYLES } from "../../form-engine/builder/web-component/builder-shared.js";
+import { CANVAS_CHROME_STYLES } from "../../form-engine/builder/web-component/shared/styles.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { extendBinding } from "../../form-engine/render/live/contract.js";
 import { createDatumBinding } from "../../form-engine/render/live/datum/options.js";

@@ -41,7 +41,7 @@ import { holdsData, isDataScopeContainer } from "../../core/tree/data-scope.js";
 import type { BuilderComponentType, BuilderControllerOptions } from "../controller/builder-controller.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
 import { buildInspectorModel, type InspectorChoice } from "../property-editor/inspector-model.js";
-import { groupPaletteEntries } from "../web-component/builder-shared.js";
+import { groupPaletteEntries } from "../web-component/shared/markup.js";
 import type { journeyComponentDefinitions, JourneyFacesContext, JourneyFormIndex } from "./journey-components.js";
 import {
   JOURNEY_FIELD_TYPE,

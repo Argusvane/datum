@@ -10,7 +10,7 @@ import {
   SHARED_PATTERN_STYLES,
   TIP_STYLES,
   builderTokens
-} from "../../form-engine/builder/web-component/builder-shared.js";
+} from "../../form-engine/builder/web-component/shared/styles.js";
 import { STUDIO_TOKENS } from "../../form-engine/builder/web-component/shared/studio-tokens.js";
 
 const SHELL_SOURCE = readFileSync(

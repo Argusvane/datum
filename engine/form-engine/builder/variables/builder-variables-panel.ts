@@ -49,7 +49,8 @@ import { canDefineCustomElements } from "../../render/web-component/custom-eleme
 import { treeViewDescendants, walkTreeView, type NestedTreeNodeView } from "../tree-editor/nested-tree-view.js";
 import { BuilderPanelElement } from "../web-component/builder-panels.js";
 import type { BuilderController } from "../controller/builder-controller.js";
-import { builderTokens, esc } from "../web-component/builder-shared.js";
+import { builderTokens } from "../web-component/shared/styles.js";
+import { esc } from "../web-component/shared/markup.js";
 
 export const DATUM_BUILDER_VARIABLES_PANEL_TAG = "datum-builder-variables-panel";
 

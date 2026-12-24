@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BuilderController, dependentsOf } from "../../form-engine/builder/controller/builder-controller.js";
+import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
+import { dependentsOf } from "../../form-engine/builder/controller/dependents.js";
 import {
   followRenameInLayoutTree,
   renamePdfLayoutConditions

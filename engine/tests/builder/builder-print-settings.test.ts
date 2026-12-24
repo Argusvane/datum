@@ -13,7 +13,7 @@ import { ValidationPipeline } from "../../form-engine/validation/core/validation
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { buildPrintDocument, buildPrintModel } from "../../form-engine/render/print/index.js";
 import { EagerJourneyRenderKit } from "../../form-engine/render/core/journey-render-kit-eager.js";
-import { inspectorSectionRowsHtml } from "../../form-engine/builder/web-component/builder-shared.js";
+import { inspectorSectionRowsHtml } from "../../form-engine/builder/web-component/shared/inspector-fields.js";
 import { agentBuilder } from "../fixtures/agent-builder.js";
 
 /**

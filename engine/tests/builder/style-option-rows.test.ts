@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { bindingClassChoices } from "../../form-engine/builder/property-editor/css-classes.js";
 import { PANEL_LOOK_CLASSES, PANEL_LOOK_GROUP } from "../../form-engine/render/live/look-classes.js";
-import { styleOptionRows } from "../../form-engine/builder/web-component/builder-shared.js";
+import { styleOptionRows } from "../../form-engine/builder/web-component/shared/properties-panel.js";
 import { styleOptionsMarkup } from "./panel-groups.js";
 import type { BuilderTextOptions } from "../../form-engine/builder/logic/builder-texts.js";
 

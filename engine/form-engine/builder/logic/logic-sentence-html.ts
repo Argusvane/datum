@@ -2,7 +2,7 @@
  * A rule's sentence as the Logic surface draws it: the tokens the model words it in
  * (`logic-model.ts`) as one string, or as markup, each token its own piece.
  */
-import { esc } from "../web-component/builder-shared.js";
+import { esc } from "../web-component/shared/markup.js";
 import type { LogicToken } from "./logic-types.js";
 
 /** The sentence as one string: the tokens carry their own spaces (logic-model.ts). */

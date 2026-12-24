@@ -7,7 +7,7 @@
  */
 import { BuilderController } from "../../controller/builder-controller.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
-import type { JsonEditView } from "../builder-shared.js";
+import type { JsonEditView } from "../shared/properties-panel.js";
 import type { JsonViewer, JsonViewerOptions } from "../shared/json-viewer.js";
 import { mountJsonViewerAfter } from "../shared/json-viewer-loader.js";
 import {

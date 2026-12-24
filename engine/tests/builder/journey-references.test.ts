@@ -17,11 +17,10 @@ import {
   journeyTreeOwnIds,
   journeyTreeRenames,
   type JourneyTreeRename,
-  renameConditionPaths,
-  renameJourneyReferences,
-  renamePathSegment,
   renameReferencesInConfiguration
 } from "../../form-engine/builder/journey-designer/journey-references.js";
+import { renameConditionPaths, renamePathSegment } from "../../form-engine/builder/references/rewrite-journeys.js";
+import { renameJourneyReferences } from "../../form-engine/builder/journey-designer/journey-config-rename.js";
 import { journeyFromTree, treeFromJourney } from "../../form-engine/builder/journey-designer/journey-tree.js";
 import { applyJourney, presentationForm, publicVariant } from "../fixtures/presentation-form.js";
 

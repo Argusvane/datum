@@ -19,7 +19,7 @@ import {
 
 /** The builder's own styles: the panels' tokens and rules, the shell, the JSON viewer, the outline panel. */
 const BUILDER_SOURCES = [
-  "web-component/builder-shared.ts",
+  "web-component/shared/styles.ts",
   "web-component/shell/shell-styles.ts",
   "web-component/shared/json-viewer.ts",
   "web-component/panels/builder-outline.ts",
@@ -27,14 +27,13 @@ const BUILDER_SOURCES = [
   "variables/builder-variables-panel.ts",
   "web-component/shell/phone-styles.ts"
 ].map((name) => fileURLToPath(new URL(`../../form-engine/builder/${name}`, import.meta.url)));
-/** The modules under shared/ that builder-shared.ts re-exports, where the panels' tokens and rules are written. */
+/** The modules under shared/, where the panels' tokens and rules are written. */
 const SHARED_DIR = fileURLToPath(new URL("../../form-engine/builder/web-component/shared/", import.meta.url));
 const SHARED_SOURCES = readdirSync(SHARED_DIR)
   .filter((name) => name.endsWith(".ts"))
   .map((name) => `${SHARED_DIR}${name}`);
-/** builder-shared.ts and the modules it re-exports, as one text. */
-const sharedChromeSource = (): string =>
-  [BUILDER_SOURCES[0]!, ...SHARED_SOURCES].map((path) => readFileSync(path, "utf8")).join("\n");
+/** The modules under shared/, as one text. */
+const sharedChromeSource = (): string => SHARED_SOURCES.map((path) => readFileSync(path, "utf8")).join("\n");
 /**
  * The workspace surfaces, the palette and the editors: each prints the token
  * defaults on its own host and reads --db-* all over its styles, so a read the studio list does not

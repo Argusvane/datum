@@ -2,7 +2,7 @@ import type { BuilderController, BuilderMoveTarget } from "../controller/builder
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderTextKey, BuilderWords } from "../logic/builder-texts.js";
 import { findTreeView } from "../tree-editor/nested-tree-view.js";
-import { drawnComponentId, zoneItems } from "../web-component/builder-shared.js";
+import { drawnComponentId, zoneItems } from "../web-component/shared/drop-zones.js";
 import { escapeHtml as esc } from "../../render/core/escape-html.js";
 import { areaWords } from "./move-texts-en.js";
 import { showBuilderModal } from "../web-component/shared/modal-place.js";

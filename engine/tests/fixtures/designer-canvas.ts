@@ -12,7 +12,7 @@ import {
   declaredSlotsByComponent,
   markDropZones,
   slotEmptyHintsByComponent
-} from "../../form-engine/builder/web-component/builder-shared.js";
+} from "../../form-engine/builder/web-component/shared/drop-zones.js";
 import { bindingById } from "../../form-engine/render/live/binding-registry.js";
 import { extendBinding, type LiveBinding } from "../../form-engine/render/live/contract.js";
 import {

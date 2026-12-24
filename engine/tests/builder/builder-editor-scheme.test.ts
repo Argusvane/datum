@@ -16,7 +16,7 @@ import { FORMULA_FUNCTION_ROWS, FORMULA_SNIPPETS } from "../../form-engine/build
 import { mountFormulaEditor } from "../../form-engine/builder/formula/formula-editor.js";
 import { mountTestsEditor } from "../../form-engine/builder/form-tests/tests-editor.js";
 import { mountJsonViewer } from "../../form-engine/builder/web-component/shared/json-viewer.js";
-import { CANVAS_CHROME_STYLES } from "../../form-engine/builder/web-component/builder-shared.js";
+import { CANVAS_CHROME_STYLES } from "../../form-engine/builder/web-component/shared/styles.js";
 import { PDF_DESIGNER_PANEL_STYLES } from "../../form-engine/builder/pdf-designer/pdf-panel-styles.js";
 import { STUDIO_DARK_TOKENS } from "../../form-engine/builder/web-component/shared/studio-dark-theme.js";
 import { studioLightValue, studioTokenRules } from "../../form-engine/builder/web-component/shared/studio-tokens.js";

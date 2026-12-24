@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  BuilderController,
-  normalizeTestsConfiguration
-} from "../../form-engine/builder/controller/builder-controller.js";
+import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
+import { normalizeTestsConfiguration } from "../../form-engine/builder/controller/controller-form-settings.js";
 import type { FormTestConfiguration } from "../../form-engine/core/form-tests/form-test-types.js";
 
 /**

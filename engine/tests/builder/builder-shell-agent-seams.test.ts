@@ -17,9 +17,9 @@ import type { DatumBuilderCanvasElement } from "../../form-engine/builder/web-co
 import type { BuilderMode } from "../../form-engine/builder/web-component/shell/builder-modes.js";
 import {
   defineDatumBuilderElement,
-  type BuilderAgentTryParts,
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
+import type { BuilderAgentTryParts } from "../../form-engine/builder/web-component/shell/element-types.js";
 import { readJourneys } from "../../form-engine/core/schema/journey.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { LANGUAGES, languagesRoot } from "../fixtures/builder-languages.js";

@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   deleteConfirmHtml,
-  inspectorFooterHtml,
   paletteGroupsHtml,
+  unsavedChangesPromptHtml
+} from "../../form-engine/builder/web-component/shared/markup.js";
+import {
+  inspectorFooterHtml,
   problemCountText,
   propertiesPanelHtml,
-  treeTabHtml,
-  unsavedChangesPromptHtml
-} from "../../form-engine/builder/web-component/builder-shared.js";
+  treeTabHtml
+} from "../../form-engine/builder/web-component/shared/properties-panel.js";
 import { optionsEditorHtml } from "../../form-engine/builder/web-component/shared/dialog-markup.js";
 import type { BuilderTextOptions } from "../../form-engine/builder/logic/builder-texts.js";
 
@@ -18,7 +20,7 @@ const fr = (entries: Record<string, string>): BuilderTextOptions => ({
   catalog: { fr: entries as never }
 });
 
-describe("the shared panels' words (builder-shared)", () => {
+describe("the shared panels' words (web-component/shared)", () => {
   it("draws the delete confirmation in English as it always read, and in the catalog's words", () => {
     const pending = { componentId: "name", label: "Name", descendantCount: 3 };
     const html = deleteConfirmHtml(pending);

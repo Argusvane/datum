@@ -14,7 +14,7 @@ import type { BuilderTextOptions } from "../../logic/builder-texts.js";
 import type { NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
 import type { FormulaFunctionSignature } from "../../../core/expressions/formula-types.js";
 import type { FormulaFunctionTableRow } from "../../../registry/formula-functions/formula-function-registry.js";
-import type { DeleteConfirmation, UnsavedChangesPromptView } from "../builder-shared.js";
+import type { DeleteConfirmation, UnsavedChangesPromptView } from "../shared/markup.js";
 
 /** The tree view's node for `componentId`, wherever it sits. */
 export function findTreeNode(node: NestedTreeNodeView, componentId: string): NestedTreeNodeView | undefined {

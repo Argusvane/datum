@@ -22,8 +22,6 @@ import {
   type LanguagesRow,
   type LanguagesRowsInput
 } from "../../form-engine/builder/languages/languages-model.js";
-import * as languageEdits from "../../form-engine/builder/controller/language-edits.js";
-import * as model from "../../form-engine/builder/languages/languages-model.js";
 import { BuilderController, type TranslatableText } from "../../form-engine/builder/controller/builder-controller.js";
 import { addressOf, type TranslationCatalog } from "../../form-engine/core/localization/translations.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
@@ -448,22 +446,6 @@ describe("the languages", () => {
     const rows = languagesRows(inputOf(controller()));
     expect(promotedTextCount(rows, "es")).toBe(2);
     expect(promotedTextCount(rows, "de")).toBe(0);
-  });
-
-  it("re-exports the controller's language arithmetic rather than keeping a copy", () => {
-    for (const name of [
-      "languageCodeProblem",
-      "languageRenameProblem",
-      "withLanguageAdded",
-      "withLanguageRemoved",
-      "withLanguageLabel",
-      "withLanguageRenamed",
-      "withDefaultLanguage",
-      "defaultAfterRemoval",
-      "effectiveDefaultLocale"
-    ] as const) {
-      expect(model[name]).toBe(languageEdits[name]);
-    }
   });
 });
 

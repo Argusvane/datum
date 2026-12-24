@@ -42,20 +42,19 @@ import type { JsonViewer } from "../web-component/shared/json-viewer.js";
 import { mountJsonViewerAfter } from "../web-component/shared/json-viewer-loader.js";
 import {
   CHROME_PART_TYPE_LABELS,
-  builderTokens,
   chromeListAt,
   chromePartAt,
   chromePartIds,
-  composingKey,
   createChromePart,
   discardChangesPromptHtml,
   nextChromePartId,
   esc,
-  translationCoverageReader,
-  translationPointerHtml,
   unsavedChangesPromptHtml,
   unsavedAnswerOf
-} from "../web-component/builder-shared.js";
+} from "../web-component/shared/markup.js";
+import { builderTokens } from "../web-component/shared/styles.js";
+import { composingKey } from "../composing-key.js";
+import { translationCoverageReader, translationPointerHtml } from "../web-component/shared/inspector-fields.js";
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
 import { showBuilderModal } from "../web-component/shared/modal-place.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";

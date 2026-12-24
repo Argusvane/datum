@@ -163,57 +163,36 @@ import type {
 import { setRules, setProperty, setPropertyUnrecorded, setProperties } from "./controller-writes.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
-export { dependentLines, dependentsHeading, dependentsOf, withoutDependents } from "./dependents.js";
-export type {
-  Dependent,
-  DependentsSource,
-  JourneyDependent,
-  PdfDependent,
-  RuleDependent,
-  WithoutDependents
-} from "./dependents.js";
+export { dependentLines, dependentsHeading } from "./dependents.js";
 
 // The options, events and values the controller takes and gives live in controller-types.ts.
 export type {
   TranslatableText,
-  LocalizationActions,
   BuilderComponentType,
   BuilderTypeInfo,
   BuilderLocaleOption,
   BuilderBindingOption,
-  BuilderBindingChoice,
   FormIdentity,
   BuilderControllerOptions,
   BuilderNote,
   BuilderIdRow,
   BuilderRootSetting,
   BuilderChangeReason,
-  AddComponentInit,
   InsertComponentEntry,
-  InsertComponentsOptions,
   BuilderProblem,
   CanvasRegionOwner,
-  CanvasStepper,
   CanvasViewTools,
   InsertComponentsResult,
   BuilderMoveTarget,
   BuilderMoveToResult,
-  HeldActionKind,
   UnsavedChangesPrompt,
   UnsavedChangesDecision,
-  LeaveGuardSubject,
   LeaveGuard,
-  BuilderRename,
   BuilderRenameStepped,
   BuilderRenameNote,
   LocaleChanges,
   BuilderChangeEvent
 } from "./controller-types.js";
-export {
-  normalizeFormIdentity,
-  normalizeTestsConfiguration,
-  normalizeLocalizationConfiguration
-} from "./controller-form-settings.js";
 import {
   bindingClassChoices,
   bindingClassVocabulary,

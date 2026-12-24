@@ -11,7 +11,7 @@ import { formulaFieldsOf, type FormulaField } from "../formula/formula-fields.js
 import { treeViewLabels } from "../tree-editor/nested-tree-view.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";
 import { applicableRuleDescriptors, type RuleDescriptor } from "../property-editor/rules-model.js";
-import { ruleFieldOptions } from "../web-component/builder-shared.js";
+import { ruleFieldOptions } from "../web-component/shared/inspector-fields.js";
 import type { BuilderModeRules, BuilderModeWays } from "../web-component/shell/builder-modes.js";
 import { PRESENTATION_REFERENCE_TYPE, PRESENTATION_VALUE_TYPE } from "../../core/schema/journey.js";
 import { JOURNEY_FIELD_TYPE, JOURNEY_PAGE_TYPE, JOURNEY_ROOT_TYPE, JOURNEY_ROUTE_TYPE } from "./journey-mode-model.js";
