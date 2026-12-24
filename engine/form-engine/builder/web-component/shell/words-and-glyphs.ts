@@ -20,6 +20,7 @@ import { syncBar } from "./bar-controls.js";
 import { placeModeActions, renderDocuments } from "./modes-and-documents.js";
 import { applyWorkspaceCounts } from "./workspaces.js";
 import { syncFileActions } from "./file-actions.js";
+import { syncSettingsLabel } from "./inspection.js";
 import { syncFullWindow } from "./layout-and-scheme.js";
 
 /** The glyphs the shell repaints in place when its icon set changes (the show-hidden toggle's is painted with its state). */
@@ -76,6 +77,7 @@ export function applyShellTexts(shell: ShellInternals): void {
     }
   }
   applyPanelTexts(shell);
+  syncSettingsLabel(shell);
   syncOverviewBack(shell);
   // The loop above reset the Tests item's name to its label: its count goes back into it.
   applyTestsCount(shell);

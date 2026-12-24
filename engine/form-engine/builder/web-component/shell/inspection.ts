@@ -352,6 +352,17 @@ export function syncInspectGuard(shell: ShellInternals, controller: BuilderContr
   };
 }
 
+/** What the Form panel calls what it edits, in the builder's words: the form, or the mode's own word for a document. */
+export function syncSettingsLabel(shell: ShellInternals): void {
+  const { formSettingsEl } = drawnParts(shell);
+  if (formSettingsEl) {
+    const mode = shell.activeMode;
+    formSettingsEl.settingsLabel =
+      mode.inspector?.settingsLabel ??
+      (mode.id === PRIMARY_BUILDER_MODE ? workspaceLabel(shell, "form") : modeLabel(shell, mode));
+  }
+}
+
 export function applyPanelControllersInner(shell: ShellInternals, controller: BuilderController): void {
   // Whether the form-level controls (the Localization section, the locale switcher) apply
   // is settled before the panels paint for the controller.
@@ -401,10 +412,7 @@ export function applyPanelControllersInner(shell: ShellInternals, controller: Bu
   }
   // Other modes' rows on the form's settings, drawn on the form's own tab.
   shell.formSettingsEl.modeSettings = modeSettingsGroups(shell);
-  // What the Form panel calls what it edits: the form, or the mode's own word for a document.
-  shell.formSettingsEl.settingsLabel =
-    shell.activeMode.inspector?.settingsLabel ??
-    (primary ? workspaceLabel(shell, "form") : modeLabel(shell, shell.activeMode));
+  syncSettingsLabel(shell);
   applyPanelIcons(shell);
   if (shell.pointedController !== controller) {
     shell.pointedController = controller;

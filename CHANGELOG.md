@@ -121,7 +121,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   A form with more than 50,000 options in all is refused with `option.total.tooMany`, as on Spring Boot, not
   `option.tooMany`.
 - Builder: the headings "Journey" (a journey's settings) and "Journeys" (its rows in Form settings) can be translated:
-  `journey.mode.settings.label` and `journey.mode.settings.title`. They stayed in English.
+  `journey.mode.settings.label` and `journey.mode.settings.title`. They stayed in English. The Form panel's heading
+  also follows `textLocale` and `textCatalog` set while a journey is open.
 - Builder: the title of the Languages workspace's unsaved changes question has the size the other questions' have.
 - Releases: the Maven Central release no longer refuses the repository's own checkout because GitHub writes its name
   `Argusvane/datum`.

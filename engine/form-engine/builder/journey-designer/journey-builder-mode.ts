@@ -450,7 +450,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
       locale: () => this.locale(),
       ways: (nodeId) => this.logic.stepWays(nodeId)
     });
-    // Both headings are read on every paint: they follow the builder's language.
+    // Both headings are read each time the shell asks: they follow the builder's language.
     const settingsLabel = (): string => builderText("journey.mode.settings.label", undefined, this.words());
     const settingsTitle = (): string => builderText("journey.mode.settings.title", undefined, this.words());
     this.inspector = {
