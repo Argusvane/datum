@@ -2,6 +2,7 @@ package com.argusvane.datum.webauthn.web.webflux;
 
 import com.argusvane.datum.springweb.webflux.WebFluxBodies;
 import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
+import com.argusvane.datum.webauthn.spring.openapi.PasskeysOperations;
 import com.argusvane.datum.webauthn.web.PasskeysApi;
 import com.argusvane.datum.webauthn.web.PasskeysReply;
 import com.argusvane.datum.webauthn.web.PasskeysRequest;
@@ -24,6 +25,7 @@ import reactor.core.scheduler.Schedulers;
  * raw with {@link WebFluxBodies} (415, then the cap counted on the stream) before the work is scheduled. Failures travel as Datum exceptions in the Mono;
  * {@code DatumWebFluxExceptionHandler} answers them for the paths the route registry holds.
  */
+@PasskeysOperations.Group
 public final class PasskeysWebFluxHandlers {
 
     private final PasskeysApi api;
@@ -42,29 +44,35 @@ public final class PasskeysWebFluxHandlers {
         this.scheduler = scheduler;
     }
 
+    @PasskeysOperations.PasskeyChallenge
     public Mono<ServerResponse> challenge(ServerRequest request) {
         return counted(request, api::challenge);
     }
 
+    @PasskeysOperations.PasskeyRegister
     public Mono<ServerResponse> register(ServerRequest request) {
         return counted(request, api::register);
     }
 
+    @PasskeysOperations.ListPasskeys
     public Mono<ServerResponse> mine(ServerRequest request) {
         String form = request.queryParam("form").orElse(null);
         return noBody(request, view -> api.mine(form, view));
     }
 
+    @PasskeysOperations.RemovePasskey
     public Mono<ServerResponse> remove(ServerRequest request) {
         String id = request.pathVariable("id");
         return noBody(request, view -> api.revoke(id, view));
     }
 
+    @PasskeysOperations.PasskeyCheckChallenge
     public Mono<ServerResponse> checkChallenge(ServerRequest request) {
         String id = request.pathVariable("id");
         return noBody(request, view -> api.checkChallenge(id, view));
     }
 
+    @PasskeysOperations.PasskeyCheck
     public Mono<ServerResponse> check(ServerRequest request) {
         String id = request.pathVariable("id");
         return withBody(request, (body, view) -> api.check(id, body, view));

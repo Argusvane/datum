@@ -4,6 +4,7 @@ import com.argusvane.datum.springweb.webflux.WebFluxBodies;
 import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import com.argusvane.datum.submissions.spi.SubmissionMode;
 import com.argusvane.datum.submissions.spi.SubmissionRequest;
+import com.argusvane.datum.submissions.spring.openapi.SubmissionsOperations;
 import com.argusvane.datum.submissions.web.SubmissionsApi;
 import com.argusvane.datum.submissions.web.SubmissionsReply;
 import java.util.function.BiFunction;
@@ -24,6 +25,7 @@ import reactor.core.scheduler.Schedulers;
  * travel as Datum exceptions in the Mono; {@code DatumWebFluxExceptionHandler} answers them for the paths the
  * route registry holds.
  */
+@SubmissionsOperations.Group
 public final class SubmissionsWebFluxHandlers {
 
     private final SubmissionsApi api;
@@ -42,19 +44,23 @@ public final class SubmissionsWebFluxHandlers {
         this.scheduler = scheduler;
     }
 
+    @SubmissionsOperations.SubmitSubmission
     public Mono<ServerResponse> submit(ServerRequest request) {
         return call(request, SubmissionMode.SUBMIT, api::submit);
     }
 
+    @SubmissionsOperations.ValidateSubmission
     public Mono<ServerResponse> validate(ServerRequest request) {
         return call(request, SubmissionMode.VALIDATE, api::validate);
     }
 
+    @SubmissionsOperations.TestSubmission
     public Mono<ServerResponse> test(ServerRequest request) {
         return call(request, SubmissionMode.TEST, api::test);
     }
 
     /** The operator's inspection: not a throttled route, so no address limit. */
+    @SubmissionsOperations.InspectDefinition
     public Mono<ServerResponse> inspect(ServerRequest request) {
         return call(request, null, api::inspect);
     }

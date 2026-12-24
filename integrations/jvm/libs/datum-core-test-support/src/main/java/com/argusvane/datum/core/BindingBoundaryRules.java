@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -26,6 +28,9 @@ import org.junit.jupiter.api.Test;
  * its own. Logic found here would have to be copied by a Quarkus binding, which is the defect this test exists to
  * catch. The auto-configurations and {@code @ConfigurationProperties} classes are wiring and are left out of the last
  * rule (their throws are start-up configuration errors; their dotted strings are property keys and class names).
+ *
+ * <p>An endpoint's OpenAPI description is written once, as an annotation type in the module's {@code openapi} package,
+ * and both the Spring MVC and the WebFlux method of the endpoint carry it, so the stacks publish the same words.
  *
  * <p>Framework-first rule: the SQL stores ({@code Jdbc*} classes in a {@code spring} package or in datum-spring-web's
  * {@code springweb.jdbc},
@@ -309,6 +314,65 @@ public abstract class BindingBoundaryRules {
             }
         }
         assertThat(found).as("facade logic in the binding classes of " + module).isEmpty();
+    }
+
+    /** An OpenAPI description written in place ({@code @RouterOperation} only points at a handler method). */
+    private static final Pattern DESCRIPTION = Pattern.compile("@(?:[\\w.]+\\.)?(?:Operation|ApiResponse|Tag)\\s*\\(");
+
+    private static final Pattern DESCRIPTION_TYPE = Pattern.compile("\\bpublic\\s+@interface\\s+(\\w+)");
+
+    /**
+     * What breaks "one description per endpoint, on both stacks" in these sources (path to code without comments): a
+     * description outside an {@code openapi} package, or one that only one stack's adapters carry.
+     */
+    static List<String> descriptions(Map<String, String> sources) {
+        List<String> found = new ArrayList<>();
+        sources.forEach((name, code) -> {
+            if (!name.contains("/openapi/")) {
+                if (DESCRIPTION.matcher(code).find()) {
+                    found.add(name + " writes an OpenAPI description of its own");
+                }
+                return;
+            }
+            String holder = name.substring(name.lastIndexOf('/') + 1).replace(".java", "");
+            Matcher type = DESCRIPTION_TYPE.matcher(code);
+            while (type.find()) {
+                Pattern use = Pattern.compile("@" + holder + "\\." + type.group(1) + "\\b");
+                for (String stack : List.of("mvc", "webflux")) {
+                    if (sources.entrySet().stream()
+                            .noneMatch(source -> source.getKey().contains("/" + stack + "/")
+                                    && use.matcher(source.getValue()).find())) {
+                        found.add(holder + "." + type.group(1) + " is on no " + stack + " method");
+                    }
+                }
+            }
+        });
+        return found;
+    }
+
+    @Test
+    public void bothStacksPublishTheSameDescriptions() throws IOException {
+        Map<String, String> code = new TreeMap<>();
+        for (Path source : sources()) {
+            code.put(
+                    SOURCES.relativize(source).toString().replace('\\', '/'),
+                    withoutComments(Files.readString(source)));
+        }
+        assertThat(descriptions(code)).as("OpenAPI descriptions of " + module).isEmpty();
+    }
+
+    @Test
+    public void theDescriptionRuleSeesADescriptionOneStackLacks() {
+        String type = "@Operation(summary = \"x\") public @interface Save {}";
+        String use = "@Docs.Save public void save() {}";
+        assertThat(descriptions(Map.of("a/openapi/Docs.java", type, "a/mvc/C.java", use, "a/webflux/H.java", use)))
+                .isEmpty();
+        assertThat(descriptions(Map.of("a/openapi/Docs.java", type, "a/mvc/C.java", use)))
+                .containsExactly("Docs.Save is on no webflux method");
+        assertThat(descriptions(Map.of("a/mvc/C.java", "@Operation(summary = \"x\") public void save() {}")))
+                .hasSize(1);
+        assertThat(descriptions(Map.of("a/spring/W.java", "@RouterOperation(path = \"/x\", beanMethod = \"save\")")))
+                .isEmpty();
     }
 
     @Test

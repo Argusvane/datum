@@ -1,5 +1,6 @@
 package com.argusvane.datum.forms.web.webflux;
 
+import com.argusvane.datum.forms.spring.openapi.FormsOperations;
 import com.argusvane.datum.forms.web.FormsApi;
 import com.argusvane.datum.forms.web.FormsReply;
 import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
@@ -20,6 +21,7 @@ import reactor.core.scheduler.Schedulers;
  * timeout). Failures travel as Datum exceptions in the Mono; {@code DatumWebFluxExceptionHandler} answers them
  * for the paths the route registry holds.
  */
+@FormsOperations.Group
 public final class FormsWebFluxHandlers {
 
     private final FormsApi api;
@@ -38,6 +40,7 @@ public final class FormsWebFluxHandlers {
         this.scheduler = scheduler;
     }
 
+    @FormsOperations.GetFormDefinition
     public Mono<ServerResponse> definition(ServerRequest request) {
         // The principal and the locale (WebFlux's LocaleContextResolver) reach the application's DefinitionCustomizers.
         // With no Accept-Language WebFlux's default resolver answers null where MVC's falls back to the servlet
@@ -57,6 +60,7 @@ public final class FormsWebFluxHandlers {
                         locale));
     }
 
+    @FormsOperations.GetFormTranslations
     public Mono<ServerResponse> translations(ServerRequest request) {
         return call(
                 request,
@@ -64,6 +68,7 @@ public final class FormsWebFluxHandlers {
                         request.pathVariable("key"), request.headers().firstHeader("If-None-Match")));
     }
 
+    @FormsOperations.GetDataSourceItems
     public Mono<ServerResponse> dataSource(ServerRequest request) {
         return call(
                 request, principal -> api.dataSource(request.pathVariable("id"), param(request, "locale"), principal));

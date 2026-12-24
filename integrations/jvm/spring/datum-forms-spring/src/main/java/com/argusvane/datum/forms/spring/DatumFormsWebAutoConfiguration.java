@@ -18,12 +18,6 @@ import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
 import com.argusvane.datum.web.WebSettings;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.web.monitoring.DatumCapability;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springdoc.core.annotations.RouterOperation;
 import org.springdoc.core.annotations.RouterOperations;
 import org.springframework.beans.factory.ObjectProvider;
@@ -130,7 +124,6 @@ public final class DatumFormsWebAutoConfiguration {
         // path), so the operations are annotated at the default base path; DatumFormsOpenApiAutoConfiguration
         // moves the document's path keys to the configured datum.web.api.path.
         private static final String API = "/api";
-        private static final String ERRORS = "#/components/schemas/ErrorsBody";
 
         /** A bean, because springdoc looks the handler class up in the context to read the operation's method. */
         @Bean
@@ -144,170 +137,17 @@ public final class DatumFormsWebAutoConfiguration {
                     path = API + "/forms/{key}/definition",
                     method = org.springframework.web.bind.annotation.RequestMethod.GET,
                     beanClass = FormsWebFluxHandlers.class,
-                    beanMethod = "definition",
-                    operation =
-                            @Operation(
-                                    operationId = "getFormDefinition",
-                                    summary = "A form's definition",
-                                    tags = "datum-forms",
-                                    description =
-                                            "The public copy by default (server-secret rules removed); public=false is served only while the builder is on (datum.builder.enabled), else 404, and needs permission to build; sha256 serves that version.",
-                                    parameters = {
-                                        @Parameter(
-                                                name = "key",
-                                                in = ParameterIn.PATH,
-                                                required = true,
-                                                description = "The form key."),
-                                        @Parameter(
-                                                name = "public",
-                                                in = ParameterIn.QUERY,
-                                                description =
-                                                        "true (default) for the public copy, false for the full definition.",
-                                                schema = @Schema(type = "boolean", defaultValue = "true")),
-                                        @Parameter(
-                                                name = "sha256",
-                                                in = ParameterIn.QUERY,
-                                                description = "A version of the form by hash.",
-                                                schema = @Schema(type = "string")),
-                                        @Parameter(
-                                                name = "If-None-Match",
-                                                in = ParameterIn.HEADER,
-                                                description = "The ETag of the copy the client holds.")
-                                    },
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "The definition.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(type = "object"))),
-                                        @ApiResponse(
-                                                responseCode = "304",
-                                                description = "The client's copy is current."),
-                                        @ApiResponse(
-                                                responseCode = "400",
-                                                description = "public is not true or false (bad_request).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "404",
-                                                description =
-                                                        "No such form or version (form.notFound); public=false with the builder off (no body).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    })),
+                    beanMethod = "definition"),
             @RouterOperation(
                     path = API + "/forms/{key}/translations",
                     method = org.springframework.web.bind.annotation.RequestMethod.GET,
                     beanClass = FormsWebFluxHandlers.class,
-                    beanMethod = "translations",
-                    operation =
-                            @Operation(
-                                    operationId = "getFormTranslations",
-                                    summary = "A form's host translation catalog",
-                                    tags = "datum-forms",
-                                    parameters = {
-                                        @Parameter(
-                                                name = "key",
-                                                in = ParameterIn.PATH,
-                                                required = true,
-                                                description = "The form key."),
-                                        @Parameter(
-                                                name = "If-None-Match",
-                                                in = ParameterIn.HEADER,
-                                                description = "The ETag of the catalog the client holds.")
-                                    },
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "{catalog: {locale: {kind: {owner: tree}}}}.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(type = "object"))),
-                                        @ApiResponse(
-                                                responseCode = "304",
-                                                description = "The client's catalog is current."),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "404",
-                                                description = "No such form (form.notFound).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    })),
+                    beanMethod = "translations"),
             @RouterOperation(
                     path = API + "/data-sources/{id}",
                     method = org.springframework.web.bind.annotation.RequestMethod.GET,
                     beanClass = FormsWebFluxHandlers.class,
-                    beanMethod = "dataSource",
-                    operation =
-                            @Operation(
-                                    operationId = "getDataSourceItems",
-                                    summary = "A data source's options",
-                                    tags = "datum-forms",
-                                    parameters = {
-                                        @Parameter(
-                                                name = "id",
-                                                in = ParameterIn.PATH,
-                                                required = true,
-                                                description = "The data source id."),
-                                        @Parameter(
-                                                name = "locale",
-                                                in = ParameterIn.QUERY,
-                                                description = "A locale code such as fr-CA."),
-                                        @Parameter(
-                                                name = "form",
-                                                in = ParameterIn.QUERY,
-                                                description =
-                                                        "The form being filled; the application's security may read it (the per-form recipe).")
-                                    },
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "{items: [{value, label, description?}]}.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(type = "object"))),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "404",
-                                                description =
-                                                        "No provider, or an unknown source (data_source.notFound).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    }))
+                    beanMethod = "dataSource")
         })
         RouterFunction<ServerResponse> datumFormsRouterFunction(
                 FormsRoutes routes,

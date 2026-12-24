@@ -3,15 +3,8 @@ package com.argusvane.datum.ui.spring;
 import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
 import com.argusvane.datum.ui.builder.BuilderApi;
 import com.argusvane.datum.ui.builder.BuilderRoutes;
-import com.argusvane.datum.ui.builder.LocaleChanges;
 import com.argusvane.datum.ui.builder.mvc.BuilderMvcController;
 import com.argusvane.datum.ui.builder.webflux.BuilderWebFluxHandlers;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springdoc.core.annotations.RouterOperation;
 import org.springdoc.core.annotations.RouterOperations;
 import org.springframework.beans.factory.ObjectProvider;
@@ -60,7 +53,6 @@ final class BuilderWebConfiguration {
         // Springdoc reads annotation values literally, so the operations are annotated at the default base path;
         // DatumBuilderOpenApiAutoConfiguration moves the document's keys to the configured datum.web.api.path.
         private static final String API = "/api";
-        private static final String ERRORS = "#/components/schemas/ErrorsBody";
 
         /** A bean, because springdoc looks the handler class up in the context to read the operation's method. */
         @Bean
@@ -75,220 +67,17 @@ final class BuilderWebConfiguration {
                     path = API + "/forms",
                     method = RequestMethod.POST,
                     beanClass = BuilderWebFluxHandlers.class,
-                    beanMethod = "create",
-                    operation =
-                            @Operation(
-                                    operationId = "createForm",
-                                    summary = "Create a form from a definition",
-                                    tags = "datum-ui",
-                                    description =
-                                            "The form key is the definition's id. The definition is checked by the sandbox kernel before it is stored.",
-                                    requestBody =
-                                            @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                                                    required = true,
-                                                    description = "The form definition.",
-                                                    content =
-                                                            @Content(
-                                                                    mediaType = "application/json",
-                                                                    schema = @Schema(type = "object"))),
-                                    parameters =
-                                            @Parameter(
-                                                    name = LocaleChanges.HEADER,
-                                                    in = ParameterIn.HEADER,
-                                                    description =
-                                                            "The builder's language changes, JSON {removed: [codes], renamed: [{from, to}]}."),
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "201",
-                                                description =
-                                                        "Created: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings}.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(type = "object"))),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "Refused by the application's security: building is for some people only (access.denied when it installs DatumSecurityResponses).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "409",
-                                                description = "A form has this id already (form.exists).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "422",
-                                                description =
-                                                        "Refused by the shape check or the kernel: errors[].code and kernel[].code name each finding (for example pattern.risky), with no top-level code; a too-deep or too-costly definition carries the top-level code definition.tooDeep or definition.tooCostly.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "501",
-                                                description = "The form repository is read-only (forms.readOnly).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    })),
+                    beanMethod = "create"),
             @RouterOperation(
                     path = API + "/forms/{key}",
                     method = RequestMethod.PUT,
                     beanClass = BuilderWebFluxHandlers.class,
-                    beanMethod = "update",
-                    operation =
-                            @Operation(
-                                    operationId = "saveForm",
-                                    summary = "Save a form's definition",
-                                    tags = "datum-ui",
-                                    description =
-                                            "Order of refusals: 403, 404, 415, 413, 409 (If-Match is not the current hash), 400 (not JSON), 422 (shape, id, kernel verdict), 503 (the sandbox could not check it). Nothing is stored on any refusal.",
-                                    requestBody =
-                                            @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                                                    required = true,
-                                                    description = "The form definition; its id must be the key.",
-                                                    content =
-                                                            @Content(
-                                                                    mediaType = "application/json",
-                                                                    schema = @Schema(type = "object"))),
-                                    parameters = {
-                                        @Parameter(
-                                                name = "key",
-                                                in = ParameterIn.PATH,
-                                                required = true,
-                                                description = "The form key."),
-                                        @Parameter(
-                                                name = "If-Match",
-                                                in = ParameterIn.HEADER,
-                                                description = "The ETag of the definition this save builds on."),
-                                        @Parameter(
-                                                name = LocaleChanges.HEADER,
-                                                in = ParameterIn.HEADER,
-                                                description =
-                                                        "The builder's language changes, JSON {removed: [codes], renamed: [{from, to}]}.")
-                                    },
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description =
-                                                        "Saved: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings}; X-Datum-Removed-Locales lists the locales the save removed.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(type = "object"))),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "Refused by the application's security: building is for some people only (access.denied when it installs DatumSecurityResponses).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "404",
-                                                description = "No such form (form.notFound).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "409",
-                                                description = "The form changed since it was loaded (form.outdated).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "422",
-                                                description =
-                                                        "Refused by the shape check or the kernel: errors[].code and kernel[].code name each finding (for example pattern.risky), with no top-level code; a too-deep or too-costly definition carries the top-level code definition.tooDeep or definition.tooCostly.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "501",
-                                                description = "The form repository is read-only (forms.readOnly).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    })),
+                    beanMethod = "update"),
             @RouterOperation(
                     path = API + "/forms/{key}/translations",
                     method = RequestMethod.PUT,
                     beanClass = BuilderWebFluxHandlers.class,
-                    beanMethod = "translations",
-                    operation =
-                            @Operation(
-                                    operationId = "saveFormTranslations",
-                                    summary = "Save a form's host translation catalog",
-                                    tags = "datum-ui",
-                                    requestBody =
-                                            @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                                                    required = true,
-                                                    description =
-                                                            "{catalog: {locale: {kind: {owner: tree}}}}, or the catalog itself.",
-                                                    content =
-                                                            @Content(
-                                                                    mediaType = "application/json",
-                                                                    schema = @Schema(type = "object"))),
-                                    parameters = {
-                                        @Parameter(
-                                                name = "key",
-                                                in = ParameterIn.PATH,
-                                                required = true,
-                                                description = "The form key."),
-                                        @Parameter(
-                                                name = "If-Match",
-                                                in = ParameterIn.HEADER,
-                                                description = "The ETag of the catalog this save builds on.")
-                                    },
-                                    responses = {
-                                        @ApiResponse(
-                                                responseCode = "200",
-                                                description = "Saved: {catalog, entries, savedAt}.",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(type = "object"))),
-                                        @ApiResponse(
-                                                responseCode = "403",
-                                                description =
-                                                        "Refused by the application's security: building is for some people only (access.denied when it installs DatumSecurityResponses).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "404",
-                                                description = "No such form (form.notFound).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "409",
-                                                description =
-                                                        "The catalog changed since it was loaded (form.outdated).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS))),
-                                        @ApiResponse(
-                                                responseCode = "422",
-                                                description = "Not a catalog (catalog.invalid).",
-                                                content =
-                                                        @Content(
-                                                                mediaType = "application/json",
-                                                                schema = @Schema(ref = ERRORS)))
-                                    }))
+                    beanMethod = "translations")
         })
         RouterFunction<ServerResponse> datumBuilderRouterFunction(
                 BuilderRoutes routes, BuilderWebFluxHandlers handlers, DatumRouteRegistry registry) {

@@ -1,6 +1,7 @@
 package com.argusvane.datum.timestamp.web.webflux;
 
 import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
+import com.argusvane.datum.timestamp.spring.openapi.TsaOperations;
 import com.argusvane.datum.timestamp.store.TsaClient;
 import com.argusvane.datum.timestamp.web.TsaEndpoint;
 import com.argusvane.datum.timestamp.web.TsaHttpReply;
@@ -26,6 +27,7 @@ import reactor.core.scheduler.Schedulers;
  * buffering the rest. Failures that are bugs propagate as errors: {@code DatumWebFluxExceptionHandler} answers
  * them for the paths the route registry holds.
  */
+@TsaOperations.Group
 public final class TsaWebFluxHandlers {
 
     private final TsaEndpoint endpoint;
@@ -44,6 +46,7 @@ public final class TsaWebFluxHandlers {
         this.scheduler = scheduler;
     }
 
+    @TsaOperations.IssueTimestamp
     public Mono<ServerResponse> issue(ServerRequest request) {
         TsaRequest summary = new TsaRequest(
                 request.headers().firstHeader("Content-Type"),
@@ -70,6 +73,7 @@ public final class TsaWebFluxHandlers {
         return reply.flatMap(TsaWebFluxHandlers::response);
     }
 
+    @TsaOperations.GetTimestampCertificate
     public Mono<ServerResponse> certificate(ServerRequest request) {
         return Mono.fromCallable(
                         () -> endpoint.certificate(request.queryParam("format").orElse(null)))
@@ -77,6 +81,7 @@ public final class TsaWebFluxHandlers {
                 .flatMap(TsaWebFluxHandlers::response);
     }
 
+    @TsaOperations.GetTimestampCertificates
     public Mono<ServerResponse> certificates(ServerRequest request) {
         return Mono.fromCallable(endpoint::certificates).subscribeOn(scheduler).flatMap(TsaWebFluxHandlers::response);
     }

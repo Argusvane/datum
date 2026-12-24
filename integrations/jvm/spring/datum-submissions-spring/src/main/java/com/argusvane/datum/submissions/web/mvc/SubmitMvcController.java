@@ -4,13 +4,8 @@ import com.argusvane.datum.springweb.mvc.DatumController;
 import com.argusvane.datum.springweb.mvc.MvcBodies;
 import com.argusvane.datum.submissions.spi.SubmissionMode;
 import com.argusvane.datum.submissions.spi.SubmissionRequest;
+import com.argusvane.datum.submissions.spring.openapi.SubmissionsOperations;
 import com.argusvane.datum.submissions.web.SubmissionsApi;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.parameters.RequestBody;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @DatumController
-@Tag(name = "datum-submissions", description = "Submissions: delivery, journey checks, dry runs and inspection.")
+@SubmissionsOperations.Group
 @RequestMapping("#{@datumSubmissionsRoutes.api()}")
 public class SubmitMvcController {
 
@@ -36,43 +31,7 @@ public class SubmitMvcController {
     }
 
     @PostMapping("submissions")
-    @Operation(
-            operationId = "submitSubmission",
-            summary = "Deliver a submission",
-            description =
-                    "{document}: the envelope is validated by the form's own rules in the sandbox, then handed to the application's SubmissionHandler as a new submission (the same document sent twice is two). 409 form.outdated: the page was built from an older version. A run that failed (wasm.execution_error, outcome_too_large, definition.tooDeep) is 503, never 422: it is no judgement of the answers.",
-            requestBody =
-                    @RequestBody(
-                            required = true,
-                            content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-            responses = {
-                @ApiResponse(
-                        responseCode = "200",
-                        description = "The receipt {id, reference, status, digest, receipt?, warnings?}.",
-                        content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
-                @ApiResponse(
-                        responseCode = "403",
-                        description =
-                                "Refused by the application's security (access.denied when it installs DatumSecurityResponses).",
-                        content =
-                                @Content(
-                                        mediaType = "application/json",
-                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
-                @ApiResponse(
-                        responseCode = "404",
-                        description = "No such form (form.notFound).",
-                        content =
-                                @Content(
-                                        mediaType = "application/json",
-                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody"))),
-                @ApiResponse(
-                        responseCode = "409",
-                        description = "The page was built from an older version of the form (form.outdated).",
-                        content =
-                                @Content(
-                                        mediaType = "application/json",
-                                        schema = @Schema(ref = "#/components/schemas/ErrorsBody")))
-            })
+    @SubmissionsOperations.SubmitSubmission
     public ResponseEntity<byte[]> submit(HttpServletRequest request) {
         SubmissionRequest view = SubmissionsMvcSupport.view(request);
         // 415, then the address limit, before a byte of the body is read: a body that never parses is counted too.

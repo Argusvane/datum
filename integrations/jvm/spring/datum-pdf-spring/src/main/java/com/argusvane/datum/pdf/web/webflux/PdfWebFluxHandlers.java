@@ -2,6 +2,7 @@ package com.argusvane.datum.pdf.web.webflux;
 
 import com.argusvane.datum.pdf.api.PdfApi;
 import com.argusvane.datum.pdf.api.PdfReply;
+import com.argusvane.datum.pdf.spring.openapi.PdfOperations;
 import com.argusvane.datum.springweb.webflux.WebFluxBodies;
 import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import com.argusvane.datum.submissions.spi.SubmissionRequest;
@@ -27,6 +28,7 @@ import reactor.core.scheduler.Schedulers;
  * {@link WebFluxBodies} (415, then the cap counted on the stream), or a posted PDF in the same order under the PDF cap. Failures travel as Datum exceptions in the Mono;
  * {@code DatumWebFluxExceptionHandler} answers them for the paths the route registry holds.
  */
+@PdfOperations.Group
 public final class PdfWebFluxHandlers {
 
     private final PdfApi api;
@@ -45,22 +47,27 @@ public final class PdfWebFluxHandlers {
         this.scheduler = scheduler;
     }
 
+    @PdfOperations.RenderPdf
     public Mono<ServerResponse> pdf(ServerRequest request) {
         return json(request, api::pdf);
     }
 
+    @PdfOperations.FillPdf
     public Mono<ServerResponse> fill(ServerRequest request) {
         return json(request, api::fill);
     }
 
+    @PdfOperations.SignPdf
     public Mono<ServerResponse> sign(ServerRequest request) {
         return json(request, api::sign);
     }
 
+    @PdfOperations.VerifyPdf
     public Mono<ServerResponse> verify(ServerRequest request) {
         return admitted(request, api::admitPdf, () -> pdfBody(request), api::verify);
     }
 
+    @PdfOperations.ServerCertificate
     public Mono<ServerResponse> certificate(ServerRequest request) {
         return principal(request)
                 .flatMap(principal -> Mono.fromCallable(
