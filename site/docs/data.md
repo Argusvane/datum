@@ -235,7 +235,7 @@ A PDF the server makes prints the label of such an answer ("Canada", not `ca`), 
 
 ### Options the host draws
 
-A page may fill a choice's list from a source it names somewhere other than `data.sourceId`: a data source capability's `sourcePropertyPath`, or the React renderer's `sourcePathByComponentId`. The definition then carries no options and no `data.sourceId` for that choice, so the server cannot know its list.
+A page may fill a choice's list from a source it names somewhere other than `data.sourceId`: a data source capability's `sourcePropertyPath`, or a renderer's own `sourcePathByComponentId`. The definition then carries no options and no `data.sourceId` for that choice, so the server cannot know its list.
 
 - The host passes the options it drew as `choiceOptions` in the run context: an object from component id to a list of `{ value, label }` items. The answer to each component named there is held to exactly those values, and refused as `option.notAllowed` otherwise. An entry that is not a list allows nothing.
 - In the page, a form with a sandbox wired passes the options itself: at submit it loads each such source once more, with no query, and hands the lists to the sandbox by component. A source that fails gives an empty list, so a picked answer is refused.

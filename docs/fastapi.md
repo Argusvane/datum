@@ -768,7 +768,7 @@ from the `X-Datum-Test-Role` header; never wire it into a deployment people use.
 ### Options the page draws: `choice_options`
 
 A page can fill a select, radio or checkbox group from a source it names at a property path of its own (a data source
-capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) rather than at `data.sourceId`. The
+capability's `sourcePropertyPath`, a renderer's own `sourcePathByComponentId`) rather than at `data.sourceId`. The
 definition then gives that choice no options and no source, so the kernel holds its answer to its shape alone (any text
 for a select or radio, any object of booleans for a group) and says so in the run log. To hold it to the list, pass the
 options your code drew, by component id, as `choice_options` (`datum_core.submissions.ChoiceOptions`) on

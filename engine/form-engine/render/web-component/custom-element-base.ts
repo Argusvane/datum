@@ -4,9 +4,9 @@
  * `class X extends HTMLElement` is evaluated when its module is *imported*, not when the
  * element is used — so a bare `extends HTMLElement` makes the whole `@argusvane/datum-engine/render`
  * barrel (and therefore the root barrel) throw `ReferenceError: HTMLElement is not defined`
- * in any non-DOM environment. The engine is explicitly isomorphic (`runtime/server`,
- * `validation/server`, `data/server`, and plugins declaring `environments: ["browser",
- * "server"]`), so importing the barrel under Node must stay safe.
+ * in any non-DOM environment. The engine runs on a server too (`validation/server`,
+ * and plugins declaring `environments: ["browser", "server"]`), and tests and tooling import it
+ * under Node, so importing the barrel there must stay safe.
  *
  * Extending this instead keeps the class declarations evaluable everywhere. In a non-DOM
  * environment the resulting classes are inert placeholders — nothing can construct or

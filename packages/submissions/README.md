@@ -284,7 +284,7 @@ const service = createSubmissionService({
 ### Options the page draws: `choiceOptions`
 
 A page that fills a choice's options from a source it names at a property path of its own (a
-data source capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`)
+data source capability's `sourcePropertyPath`, a renderer's own `sourcePathByComponentId`)
 leaves the definition with no options and no `data.sourceId` for that choice, so the kernel has
 no list for it and takes any answer of its shape. Pass the same options per call, by component
 id, and the answer is held to them:

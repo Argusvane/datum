@@ -188,7 +188,7 @@ export interface WasmSubmissionContext extends Omit<
    * The options the host drew for its choices, by component id: `Record<componentId, { value,
    * label? }[]>`, the items of the snapshot's shape. A host that fills a choice's options when it
    * draws the form, from a source it names at a property path of its own (a data source
-   * capability's `sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) rather than
+   * capability's `sourcePropertyPath`, a renderer's own `sourcePathByComponentId`) rather than
    * at `data.sourceId`, passes the same list here, and the kernel holds that component's answer to
    * exactly those values (`option.notAllowed`), over its inline options, its `data.sourceId` and
    * the snapshot. An entry that is not a list allows nothing. A select, radio or checkbox group the

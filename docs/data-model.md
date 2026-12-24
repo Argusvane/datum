@@ -93,7 +93,7 @@ checkboxes group, and picks nothing.
 A `select`, `radio` or `checkboxes` with no inline option and no data source at `data.sourceId`
 stores its answer in its kind's shape like any other choice: a text, or for a group the record
 above. Such a choice is how a site fills a list from a source it names at a property path of its
-own (a data source capability's `sourcePropertyPath`, the React renderer's
+own (a data source capability's `sourcePropertyPath`, a renderer's own
 `sourcePathByComponentId`), which the definition does not carry where validation reads it. The
 definition then says nothing of the options, so validation holds the answer to its shape alone
 (any text for a select or a radio, any record of booleans for a group) unless the host passes the

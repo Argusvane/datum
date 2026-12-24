@@ -53,7 +53,7 @@ import type { ComponentNode } from "../../core/schema/types.js";
  *   renderer resolves them. The source id is read as `readSourceId`
  *   (core/schema/data-source-capability.ts) reads it at its default path, `data.sourceId`: a
  *   non-empty string. A different path is a host's per-render choice (a capability's editor
- *   field, the React renderer's `sourcePathByComponentId`) that the definition does not
+ *   field, a renderer's own `sourcePathByComponentId`) that the definition does not
  *   carry, and the web component and PDF renderers read the default, so the kernel does too.
  *   The source's values are the snapshot's for that id when the snapshot has it as an own key
  *   holding a list. A source the snapshot does not have (no snapshot, one that is not a record,

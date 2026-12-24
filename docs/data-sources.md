@@ -383,7 +383,7 @@ sources) write this flag into the definition rather than leaving the source out 
 snapshot.
 
 **A source the host names at a property path of its own** (a data source capability's
-`sourcePropertyPath`, the React renderer's `sourcePathByComponentId`) is not one the kernel can
+`sourcePropertyPath`, a renderer's own `sourcePathByComponentId`) is not one the kernel can
 read: it reads a choice's source at `data.sourceId` alone. A `select`, `radio` or `checkboxes`
 with no inline option and no `data.sourceId` is an open choice: without more, any answer of its
 shape is taken (a string; for checkboxes an object of booleans) and the run log says so. The host
