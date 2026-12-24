@@ -74,6 +74,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - FastAPI: `GET /api/data-sources/{id}` now runs your `principal` dependency. **An app whose dependency refuses
   anonymous callers now refuses them on this route too.** To keep giving lists to people who are not signed in, let the
   dependency answer `None` for them.
+- Builder: the option filter rule (`filter`) is no longer offered on a component's Logic tab, because it has no effect:
+  the form still offers every option. A form that has one keeps it. Logic, the inspector and the assistant's
+  `check_form` warn about it, and you can remove it there. To make the options depend on another answer, use a data
+  source that reads that answer.
+- Browser assistants: `set_properties`, `add_components` and `replace_form` refuse to write an option filter
+  (`rules.filter`) and say why. `null` removes one.
 
 ### Removed
 
@@ -389,6 +395,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - GC Design System and GOV.UK bindings: when the error summary is shown at both ends of a form, a screen reader announces
   it once.
 - GOV.UK, Bootstrap and USWDS bindings: the help written for a set of tabs is shown and read out.
+- Builder: the line above Apply names a rule with a mistake in its formula as its own section does. It called "Valid
+  when" `validWhen`.
+- Docs: the formula pages no longer say that a `filter` rule limits the options of a choice field, and the list of what
+  **New rule** offers in Logic is right.
 
 ### Security
 
