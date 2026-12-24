@@ -92,7 +92,7 @@ def test_the_least_memory_and_time_a_validation_may_have_still_leave_room_to_com
         assert sandbox.status().details["sandboxProgram"] == "compiled"
 
 
-# -- the C stack (ADR 0183) --------------------------------------------------------------------------------------------
+# -- the C stack -------------------------------------------------------------------------------------------------------
 
 
 def _deep_context() -> dict[str, JsonValue]:

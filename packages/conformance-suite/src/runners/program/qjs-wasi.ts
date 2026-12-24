@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
  * /app/run.js` with the request on stdin behind a fresh nonce, and its answer is read out of the nonce frame
  * on stdout. The run script and the frame are those of `datum_sandbox.protocol` (`_run_script.py`,
  * `_frame.py`) and of the JVM's `RunScript` and `Frame`; the run itself is in `qjs-wasi-host.ts`. The hosts load the
- * program compiled at their start (ADR 0185) and their contract kits hold it to the text; this engine runs the text.
+ * program compiled at their start, and their contract kits hold that form to the text; this engine runs the text.
  */
 
 /** A `qjs-wasi.wasm` held to its pin: the bytes were read once and hashed before anything compiles them. */
