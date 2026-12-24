@@ -75,7 +75,7 @@ A validation run on a server, from the request to the reply:
 2. **It builds the run context.** The definition comes from the host's own store, never from the request. The answers come from the envelope. The host adds what only it knows: the day, the host values, the options its data sources hold, and its policies.
 3. **It takes a slot.** A host runs a bounded number of runs at once. With no slot free in time it answers 503 `server.busy`.
 4. **It starts a fresh instance.** The runtime instantiates the engine module with a memory limit and a deadline, mounts the program read-only, and wires the request to standard input and a bounded buffer to standard output.
-5. **The engine module loads the program.** The host's script registers the rule modules, then calls the entry point with the request text.
+5. **The engine module loads the program**, as text or, in the Datum hosts, as the form they compiled once at start. The host's script registers the rule modules, then calls the entry point with the request text.
 6. **The program judges.** It bounds the request, digests the delivered document, works out what is shown and required, holds every answer to its field, then runs your validators.
 7. **The program answers.** It writes the outcome as canonical JSON: the errors as codes, and the cleaned answers when nothing blocked.
 8. **The host reads the answer.** It checks that the output is exactly one answer, parses it, and discards the instance.

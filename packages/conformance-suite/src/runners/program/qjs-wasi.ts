@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
  * way the FastAPI and Spring Boot hosts run it. Each call is one guest run of `qjs --std -I /app/program.js
  * /app/run.js` with the request on stdin behind a fresh nonce, and its answer is read out of the nonce frame
  * on stdout. The run script and the frame are those of `datum_sandbox.protocol` (`_run_script.py`,
- * `_frame.py`) and of the JVM's `RunScript` and `Frame`; the run itself is in `qjs-wasi-host.ts`.
+ * `_frame.py`) and of the JVM's `RunScript` and `Frame`; the run itself is in `qjs-wasi-host.ts`. The hosts load the
+ * program compiled at their start (ADR 0185) and their contract kits hold it to the text; this engine runs the text.
  */
 
 /** A `qjs-wasi.wasm` held to its pin: the bytes were read once and hashed before anything compiles them. */

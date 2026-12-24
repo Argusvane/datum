@@ -98,7 +98,9 @@ The settings of each runner, the worker's options and their defaults are in
 ## Consequences
 
 - Nothing one submission's run did reaches the next.
-- Each call pays for the program's evaluation. Calls back to back wait for each build in turn.
+- Each call pays for the program's evaluation. Calls back to back wait for each build in turn. The
+  Spring Boot and FastAPI hosts compile its text once at start, so a call there does not pay for
+  reading it (ADR 0185).
 - A plugin that queues a spinning job holds the calling-thread host for the call's whole budget and
   its grace. The worker host avoids it.
 - A filler who can make calls run into the kill (a native-heavy answer) slows the whole service while

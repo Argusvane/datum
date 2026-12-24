@@ -557,7 +557,8 @@ loops that follow each other are fine.
 The start, in order: the resource distributions agree on one build id; the start checks (budget clamp, store policy,
 router switches, memory against the container's limit, process zone; ERRORs are raised together, the rest is logged on
 `datum.checks`); the form repository (a bad file stops the start naming it) and, with assets on, the asset catalog; the
-runtime (the engine selected, the sandbox composed, the ABI proof once, the smoke and warm-up runs); the services, then
+runtime (the engine selected, the sandbox composed, each program compiled once for its runs to load, the ABI proof once,
+the smoke and warm-up runs); the services, then
 only while `datum.tsa.enabled` the timestamp authority and only while `datum.pdf.enabled` and something asks for it the
 PDF service; then `DatumRuntimeReadyEvent`. A configuration the start refuses stops it whatever `fail_fast` says; any
 other failure to bring the runtime up raises with `fail_fast` (the default), or leaves the start done with the `runtime`
@@ -1064,11 +1065,11 @@ warnings and info lines can be silenced by id in `datum.silenced_checks`; an ERR
 | `GET /readyz` | 200 with no body when the `runtime` component is up, else 503; 503 before the lifespan and after its exit. It reads that component alone, so another component's problem never fails it. Public |
 | `GET /health` | the flat report `{status, components: {name: {status, details}}}`: 200 when every component is up, else 503 with the report. Behind your `dependencies` |
 | `GET /info` | the flat info body: Datum's version, the two ABIs, the build id, the engine, and the capabilities (store kinds, builder, assets, throttle, timestamp server). Behind your `dependencies` |
-| `POST /recheck` | on `datum.web.management.recheck`: re-proves the sandbox (the ABI and a smoke run) or, when the runtime is down, builds it again; answers the report. Behind your `dependencies` |
+| `POST /recheck` | on `datum.web.management.recheck`: compiles the programs again and re-proves the sandbox (the ABI and a smoke run) or, when the runtime is down, builds it again; answers the report. Behind your `dependencies` |
 
 The probes answer while a runtime that failed to start is down. Components are `runtime` (engine, release, mode,
-`pdfCapable`, the two ABIs, and `slots`, `slotsInUse`, `runsInFlight`, `stuckRuns`, `strayRuns`; `pdfUnavailable` says why
-PDFs are off), `stores.snapshots`, `stores.translations`, `stores.throttle` (kind, `perProcess`, `degraded`), and, when
+`pdfCapable`, the two ABIs, `sandboxProgram` and `pdfProgram` (how the runs load each program: `compiled`, or `text` with
+the reason), and `slots`, `slotsInUse`, `runsInFlight`, `stuckRuns`, `strayRuns`; `pdfUnavailable` says why PDFs are off), `stores.snapshots`, `stores.translations`, `stores.throttle` (kind, `perProcess`, `degraded`), and, when
 they apply, `stores.forms` (the builder on), `tsa` and `pdf`. A contributor of your own is
 one function registered on the object:
 
@@ -1224,7 +1225,10 @@ engine_settings: EngineSettings)`, which builds the runtime (blocking: it runs o
 the pools and their slots (`validation` and `pdf` for Datum), the work directory, the clock tick, the common and the
 largest run memory, and an own guest module. The runtime reports an `EngineInfo` (id, the engine's release, its mode,
 notes), which health, `/info` and `DatumRuntimeReadyEvent` carry, and may name the pools it serves (`pools`): the PDF
-program runs only on a runtime that serves the PDF pool and whose report answers (`pdfCapable` in health).
+program runs only on a runtime that serves the PDF pool and whose report answers (`pdfCapable` in health). At start the
+host compiles each program in one run of the runtime (`op=compile` in the trace) and every later run loads the result, so a
+runtime must run every guest on the same module. A runtime whose guest module cannot compile needs nothing: its runs load
+the text, several times slower, and `sandboxProgram` in health says so (ADR 0185).
 `GuestRuntimes.discover()` lists what is installed (a provider whose import fails is listed as broken and never hides the
 others) and `select(id)` picks one.
 
