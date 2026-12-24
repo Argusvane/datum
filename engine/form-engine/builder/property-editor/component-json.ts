@@ -59,7 +59,7 @@ const SHOWN_KEYS = ["id", "type", "configuration", "rules"] as const;
 /** Keys a pasted node may carry that the view does not show: accepted while they say what the component already has. */
 const FIXED_KEYS = ["children", "collection"] as const;
 
-/** The rule keys the form applies (`kernelIsRuleKey`), in the order a refusal lists them. */
+/** The rule keys a refusal names, in the order it lists them: those of `kernelIsRuleKey` but `filter`, which is read and has no effect. */
 const RULE_KEYS: readonly string[] = [
   "visibleWhen",
   "requiredWhen",
@@ -68,7 +68,6 @@ const RULE_KEYS: readonly string[] = [
   "validWhen",
   "value",
   "defaultValue",
-  "filter",
   "navigationGating",
   "minRows",
   "maxRows"

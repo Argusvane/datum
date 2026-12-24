@@ -13,7 +13,6 @@ import { rootPrintFields } from "./print-settings.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import { DATA_GRID_COMPONENT_TYPE } from "../../core/schema/data-grid.js";
 import { readAgentToolsSetting } from "../../core/schema/agent-tools-setting.js";
-import { readSourceId } from "../../core/schema/data-source-capability.js";
 import { supportedLocaleEntries } from "../../core/localization/supported-locales.js";
 import { findNode, walkNodes } from "../../core/tree/walk.js";
 import { configuredSlotIds } from "../../render/core/tab-slots.js";
@@ -205,7 +204,7 @@ function propertyInfo(field: InspectorField, section: string, committed?: (path:
   return info;
 }
 
-/** The rule keys a component takes: the seven, the data grid's bounds, the steps' gate, a filter where there are options or rows. */
+/** The rule keys a component takes: the seven, the data grid's bounds, the steps' gate. */
 function ruleKeysFor(node: ComponentNode): string[] {
   const keys = [...BASE_RULE_KEYS];
   if (node.type === DATA_GRID_COMPONENT_TYPE) {
@@ -213,9 +212,6 @@ function ruleKeysFor(node: ComponentNode): string[] {
   }
   if (node.type === "steps" || node.type === "step") {
     keys.push("navigationGating");
-  }
-  if (node.collection !== undefined || readSourceId(node.configuration) !== undefined) {
-    keys.push("filter");
   }
   return keys;
 }

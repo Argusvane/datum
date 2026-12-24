@@ -134,6 +134,8 @@ export interface LogicDiagnostic {
     /** Any other rule of a component reading a field of a section's rows by its id: the form opens, and the read never has an answer. */
     | "condition-reads-unowned"
     | "reads-missing-field"
+    /** The option filters of the form, all in one finding: a filter has no effect. */
+    | "filter-no-effect"
     /** A read of `ancestor.` that names no container of the component storing an answer of its own: it always reads as unanswered. */
     | "reads-empty-ancestor"
     | "reads-later-step"

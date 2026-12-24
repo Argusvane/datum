@@ -309,7 +309,6 @@ describe("what each inspector tab draws, and how a search across the tabs treats
         "entry: rule › Read-only when",
         "entry: rule › Calculated value",
         "entry: rule › Default value",
-        "entry: rule › Option filter",
         "entry: rule › Navigation gating"
       ]
     });
@@ -336,7 +335,6 @@ describe("what each inspector tab draws, and how a search across the tabs treats
         "entry: rule › Visible when",
         "entry: rule › Enabled when",
         "entry: rule › Read-only when",
-        "entry: rule › Option filter",
         "entry: rule › Navigation gating"
       ]
     });

@@ -253,7 +253,7 @@ export function parsePropertyPath(raw: string, target: unknown, key: string): Pa
     throw prototypeRefusal(`${key}.propertyPath`);
   }
   if (rule) {
-    if (segments.length !== 1 || !(RULE_KEYS as readonly string[]).includes(path)) {
+    if (segments.length !== 1 || !isRuleKey(path)) {
       throw badInput([{ key: `${key}.propertyPath`, expected: `a rule key: ${RULE_KEYS.join(", ")}` }]);
     }
     return { target: "rules", path, segments, warnings };
@@ -270,9 +270,9 @@ export function parsePropertyPath(raw: string, target: unknown, key: string): Pa
   return { target: "configuration", path, segments, warnings };
 }
 
-/** A rule key as the schemas spell it. */
+/** A rule key as the schemas spell it, or `filter`, which a form may hold and a tool only removes. */
 export function isRuleKey(key: string): key is RuleKey {
-  return (RULE_KEYS as readonly string[]).includes(key);
+  return key === "filter" || (RULE_KEYS as readonly string[]).includes(key);
 }
 
 /** What the inspector says about a configuration path on one component. */

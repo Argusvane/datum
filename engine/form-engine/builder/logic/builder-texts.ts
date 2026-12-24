@@ -284,7 +284,7 @@ const EN = {
   "run.server.hint": "Applied when submitted; the browser shows nothing",
   "run.secret.hint": "Also left out of the form sent to browsers",
   "run.fixedBrowser": "Browser",
-  "run.fixedBrowser.hint": "Defaults and option filters run in the browser by nature",
+  "run.fixedBrowser.hint": "Defaults and step gates run in the browser by nature",
   "run.secret.note": "Try it shows the server's result only. A PDF printed from the browser leaves this field blank.",
   // Try it.
   "try.title": "Try it",
@@ -1006,6 +1006,9 @@ const EN = {
     "Checked only in the browser: a server checking the submission has no {path}, so it does not hold this component to the rule.",
   "rules.note.neverWorked":
     "Never worked out: this component holds no data of its own, so there is nowhere to put the result. Turn it off.",
+  // An option filter, which nothing evaluates: under the rule, in the Logic list and in a browser assistant's refusal.
+  "rules.note.filter":
+    "An option filter has no effect: the form still offers every option. Remove it. To make the options depend on another answer, use a data source that reads that answer.",
   "pdf.newName.blank": "Blank layout",
   "pdf.newName.custom": "Custom layout",
   "pdf.newName.paper": "Paper form",

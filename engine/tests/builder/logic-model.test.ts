@@ -1014,7 +1014,8 @@ describe("visibility cycles", () => {
   });
 
   it("finds nothing in a form whose rules settle", () => {
-    expect(buildLogicModel(businessForm()).diagnostics).toEqual([]);
+    // The form's option filter settles too: its finding is that it has no effect.
+    expect(buildLogicModel(businessForm()).diagnostics.map((entry) => entry.code)).toEqual(["filter-no-effect"]);
   });
 
   it("draws a rename note beside the rule it names while the rule still holds that text", () => {

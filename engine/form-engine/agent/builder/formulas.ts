@@ -42,7 +42,7 @@ import type { FormulaProblem, RuleKey } from "./types.js";
 export const FEEL_PRIMER =
   "FEEL: `and`/`or`/`not()`, `=` for equality (not `==`), strings in double quotes, field ids as bare names.";
 
-/** The whole `ComponentRules` key set, in that order. */
+/** The rule keys a tool offers, in the `ComponentRules` order: every key but `filter`, which has no effect. */
 export const RULE_KEYS: readonly RuleKey[] = [
   "visibleWhen",
   "requiredWhen",
@@ -53,9 +53,23 @@ export const RULE_KEYS: readonly RuleKey[] = [
   "defaultValue",
   "minRows",
   "maxRows",
-  "filter",
   "navigationGating"
 ];
+
+/**
+ * Whether `source`, sent for the rule `key`, asks for an option filter: nothing evaluates one, so no
+ * tool writes it. `null` and blank text take a rule off; an object is a rule, even with a blank formula.
+ */
+export function asksForFilter(key: string, source: unknown): boolean {
+  return (
+    key === "filter" && source !== null && source !== undefined && !(typeof source === "string" && source.trim() === "")
+  );
+}
+
+/** What a tool says to {@link asksForFilter}: the inspector's own words. */
+export function filterText(scope: BuilderCallScope): string {
+  return builderText("rules.note.filter", undefined, scope.words.options());
+}
 
 /** The keys a yes-or-no formula holds: the lint warns when one would not answer true or false. */
 const CONDITION_KEYS: readonly string[] = [

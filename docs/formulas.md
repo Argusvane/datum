@@ -40,7 +40,7 @@ stand wherever the engine accepts a rule:
 | | `readonlyWhen` | Read-only when true. |
 | | `value` | A calculation: the field holds the result. No result means no answer. |
 | | `defaultValue` | Used while the field has no value. Browser only. |
-| | `filter` | An option or collection filter. Browser only. |
+| | `filter` | An option filter. **It has no effect**: the form still offers every option. See [Option filters](#option-filters). |
 | | `navigationGating` | Gates moving into or out of a step. Browser only. |
 | A data grid's `rules` | `minRows`, `maxRows` | The fewest and most rows the grid holds, as a number (ADR 0153, see [Data grids](#data-grids)). Read over the whole form, never a row. |
 | A journey page or route | `when` | Whether the page is visited, which route is taken (ADR 0112). |
@@ -50,6 +50,16 @@ stand wherever the engine accepts a rule:
 
 A rule key that is not one of the eleven above is copied as written, so an annotation or a
 host's own key survives.
+
+### Option filters
+
+A definition may hold a `filter` rule, and it loads, saves, compiles and follows a rename like any other. Nothing
+evaluates it, on a choice field, a data grid or anywhere else, so it changes nothing on the form or the server. The
+builder does not offer one. Where a form has one, Logic lists it with a warning (`filter-no-effect`), the inspector
+shows it with a note, and the assistant's tools refuse to write one; all of them let it be removed.
+
+To make a field's options depend on another answer, use a data source that reads that answer: a loader is handed the
+form's current `values` and is asked again as they change (see [Data sources](data-sources.md)).
 
 ### Required when rules
 
@@ -913,7 +923,7 @@ sentence rather than code.
   chips when a sentence cannot word it; cases read "250 when ...; 180 when ...; otherwise 120".
 - **Runs.** For every rule key that may take a server scope, the editor head offers Browser and
   server, Browser only, Server only and Server only, secret, each with a one-line consequence.
-  `defaultValue`, `filter` and `navigationGating` show a fixed Browser chip, and a journey or PDF
+  `defaultValue` and `navigationGating` (and a `filter` a form still holds) show a fixed Browser chip, and a journey or PDF
   `when` shows none, since their sides are fixed. The rule list marks a server-only rule and a
   secret one with a lock chip, and says that a browser-printed PDF leaves a secret field blank.
 - **Try it.** Sample answers give the verdict per side ("on both sides", "server only", "browser
