@@ -76,7 +76,7 @@ describe("an option filter and the assistant's tools", () => {
         edits: [{ componentId: "topic", propertyPath: "rules.filter", value }],
         ...(partial ? { partial } : {})
       });
-    for (const value of ["true", { formula: "true", run: "browser" }]) {
+    for (const value of ["true", { formula: "true", run: "browser" }, { formula: "  " }]) {
       expect(await edit(value)).toMatchObject({ ok: false, code: "bad-input", message: WORDS });
     }
     expect(okOf(await edit("true", true)).skipped).toEqual([
@@ -94,14 +94,16 @@ describe("an option filter and the assistant's tools", () => {
 
   it("is refused by add_components and replace_form", async () => {
     const builder = agentBuilder();
-    const components = [{ type: "select", label: "City", options: ["A", "B"], rules: { filter: 'value = "a"' } }];
-    for (const tool of ["add_components", "replace_form"]) {
-      expect(await builder.execute(tool, { components }), tool).toMatchObject({
-        ok: false,
-        code: "bad-input",
-        message: WORDS,
-        details: { problems: [{ key: "components[0].rules.filter", expected: WORDS }] }
-      });
+    for (const filter of ['value = "a"', { formula: "" }]) {
+      const components = [{ type: "select", label: "City", options: ["A", "B"], rules: { filter } }];
+      for (const tool of ["add_components", "replace_form"]) {
+        expect(await builder.execute(tool, { components }), tool).toMatchObject({
+          ok: false,
+          code: "bad-input",
+          message: WORDS,
+          details: { problems: [{ key: "components[0].rules.filter", expected: WORDS }] }
+        });
+      }
     }
   });
 
@@ -116,6 +118,14 @@ describe("an option filter and the assistant's tools", () => {
     expect(checked.findings).toContainEqual(
       expect.objectContaining({ severity: "warning", propertyPath: "rules.filter", message: WORDS })
     );
+    // Every fix takes the filter off, also where the finding is about a name its formula reads.
+    builder.controller.setRules("topic", { filter: 'full_nam = "x"' });
+    const again = okOf(await builder.execute("check_form", {})).findings as Array<Record<string, unknown>>;
+    const about = again.filter((finding) => finding.propertyPath === "rules.filter");
+    expect(about.map((finding) => finding.code).sort()).toEqual(["note", "unknownField"]);
+    for (const finding of about) {
+      expect(finding.fix).toBe('set_properties { componentId: "topic", propertyPath: "rules.filter", value: null }');
+    }
     // A misspelt key is told the keys that do something.
     const wrong = await builder.execute("set_properties", {
       edits: [{ componentId: "topic", propertyPath: "rules.filters", value: "true" }]

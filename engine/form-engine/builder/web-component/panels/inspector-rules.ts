@@ -181,7 +181,10 @@ export function ruleDescriptorsFor(
   const offersValue = holdsData(node) || Boolean(rules?.value) || Boolean(rules?.defaultValue);
   // "Valid when" where the fold reads it, as for "Required when"; or one the node carries.
   const offersValid = read || Boolean(rules?.validWhen);
-  const holdsFilter = Boolean(rules?.filter);
+  // An option filter the component has as last applied stays listed once it is switched off in the
+  // draft, so the focus on its Off button has somewhere to be and the formula can come back.
+  const applied = controller.selectedNode();
+  const holdsFilter = Boolean(rules?.filter) || (applied?.id === nodeId && Boolean(applied.rules?.filter));
   return applicableRuleDescriptors(nodeType, { offersRequired, holdsData: offersValue, offersValid, holdsFilter });
 }
 

@@ -232,8 +232,31 @@ describe("an option filter on the Rules tab", () => {
     expect(await rulesOffered(element)).toContain("filter");
     const root = inspector(element);
     expect(root.querySelector('[data-note="rules:filter"]')!.textContent).toMatch(/^An option filter has no effect/);
-    root.querySelector<HTMLButtonElement>('[data-rule="filter"][data-rule-mode="off"]')!.click();
+    const off = (): HTMLButtonElement | null =>
+      root.querySelector<HTMLButtonElement>('[data-rule="filter"][data-rule-mode="off"]');
+    off()!.focus();
+    off()!.click();
     await until(() => element.builder!.controller.editedNode("city")?.rules?.filter === undefined);
     await until(() => root.querySelector('[data-note="rules:filter"]') === null);
+    // The section stays, and the focus on it, until the change is applied.
+    expect(off()).not.toBeNull();
+    expect(root.activeElement).toBe(off());
+    root.querySelector<HTMLButtonElement>("[data-inspector-save]")!.click();
+    await until(() => root.querySelector('[data-rule-section="filter"]') === null);
+    expect(element.builder!.controller.snapshotNode("city")!.rules).toBeUndefined();
+  });
+
+  it.each([
+    ["city", "filter", "Option filter"],
+    ["fullName", "validWhen", "Valid when"]
+  ])("names a rule on %s by its label in the line above Apply (%s)", async (id, key, label) => {
+    const element = await mount();
+    await select(element, id);
+    await rulesOffered(element);
+    element.builder!.controller.setDraftRules(id, { [key]: "country = (" });
+    const line = (): string =>
+      inspector(element).querySelector("[data-inspector-problems]")?.textContent.replace(/\s+/g, " ") ?? "";
+    await until(() => line() !== "");
+    expect(line()).toContain(`Rules · ${label}`);
   });
 });

@@ -106,7 +106,9 @@ function quoted(text: string): string {
 }
 
 function setFix(componentId: string, propertyPath: string): string {
-  return `set_properties { componentId: ${quoted(componentId)}, propertyPath: ${quoted(propertyPath)} }`;
+  // An option filter is only ever taken off: set_properties refuses a formula for one.
+  const value = propertyPath === "rules.filter" ? ", value: null" : "";
+  return `set_properties { componentId: ${quoted(componentId)}, propertyPath: ${quoted(propertyPath)}${value} }`;
 }
 
 /** Runs one area; an area that throws is skipped, never the check (a failing area never fails the call). */
@@ -305,7 +307,7 @@ export function committedFindings(shared: BuilderToolsShared, scope: BuilderCall
             span: { start: problem.start, end: problem.end, text: problem.formula.slice(problem.start, problem.end) },
             fix:
               setFix(node.id, problem.propertyPath) +
-              (problem.suggestion !== undefined ? ` (did you mean ${problem.suggestion}?)` : "")
+              (problem.suggestion !== undefined && key !== "filter" ? ` (did you mean ${problem.suggestion}?)` : "")
           });
         }
         if (editorLoaded && !lintFailed) {

@@ -56,9 +56,14 @@ export const RULE_KEYS: readonly RuleKey[] = [
   "navigationGating"
 ];
 
-/** Whether `source`, sent for the rule `key`, asks for an option filter: nothing evaluates one, so no tool writes it. */
+/**
+ * Whether `source`, sent for the rule `key`, asks for an option filter: nothing evaluates one, so no
+ * tool writes it. `null` and blank text take a rule off; an object is a rule, even with a blank formula.
+ */
 export function asksForFilter(key: string, source: unknown): boolean {
-  return key === "filter" && source !== null && source !== undefined && ruleText(source)?.trim() !== "";
+  return (
+    key === "filter" && source !== null && source !== undefined && !(typeof source === "string" && source.trim() === "")
+  );
 }
 
 /** What a tool says to {@link asksForFilter}: the inspector's own words. */

@@ -18,6 +18,7 @@ import {
   type InspectorModel,
   type InspectorNotice
 } from "../../property-editor/inspector-model.js";
+import { RULE_DESCRIPTOR_BY_KEY } from "../../property-editor/rules-model.js";
 import { inspectorFooterHtml } from "../builder-shared.js";
 import {
   FIELD_FORMULA_PREFIX,
@@ -173,7 +174,10 @@ function problemLabel(panel: InspectorInternals, target: string, model: Inspecto
       const path = key.slice(FIELD_FORMULA_PREFIX.length);
       return fieldAt(model, path)?.label ?? path;
     }
-    const descriptor = model ? ruleDescriptorsFor(panel, model.nodeType).find((entry) => entry.key === key) : undefined;
+    // A mode's own name for the rule first; the plain list leaves out the rules only some components show.
+    const descriptor =
+      (model ? ruleDescriptorsFor(panel, model.nodeType).find((entry) => entry.key === key) : undefined) ??
+      RULE_DESCRIPTOR_BY_KEY.get(key);
     return panel.words.text("panel.problem.rules", { label: descriptor?.label ?? key });
   }
   return fieldAt(model, target)?.label ?? target;
