@@ -12,7 +12,7 @@
  *   an error on the field and none...). Several comparisons of one field are solved together
  *   (`between 3 and 5` sets a value inside), choosing among the bounds, a step beside them, the
  *   field's own options and a few plain samples, so the literal is always one the condition
- *   accepts or refuses as the case says.
+ *   accepts or refuses as the case says, and one the field's own limits take where there is one.
  *   A `row.` read is the cell stored under that key in the target's own row.
  * - Anything else (a path compared with another path, a function call, an `ancestor.` read, a
  *   field the form calculates, whose own formula's answers are the ones to set) writes the `set`
@@ -26,18 +26,21 @@
  * The words are the catalog's (`tests.scaffold.*`), the literals are `testsLiteral`'s.
  */
 import type { Expression } from "../../core/expressions/expression.js";
-import { kernelCompileDefinition } from "../../core/expressions/compile.js";
+import { kernelCompileDefinition, kernelRegexRisky } from "../../core/expressions/compile.js";
 import { isScopedExpressionPath } from "../../core/expressions/condition-shape.js";
 import { kernelParseFormula } from "../../core/expressions/formula.js";
 import type { FormulaFunctionSignature } from "../../core/expressions/formula-types.js";
 import { kernelFormTestIsIsoDay, kernelParseFormTests } from "../../core/form-tests/form-test-parse.js";
 import { journeyOwnership, journeyPath } from "../../core/journey/journey-path.js";
 import { dataGridSettingsOf, isDataGrid } from "../../core/schema/data-grid.js";
+import { kernelAnswerBoundCode, kernelAnswerBounds } from "../../core/schema/answer-kinds.js";
 import { readInlineOptions } from "../../core/schema/inline-options.js";
 import { readJourneys } from "../../core/schema/journey.js";
+import { countCharacters, readLengthLimits } from "../../core/schema/length-limits.js";
 import type { ComponentNode, FormDefinition } from "../../core/schema/types.js";
 import { buildDataPaths, buildRowCollections, buildRowKeys, holdsData } from "../../core/tree/data-scope.js";
 import { evaluateExpression, kernelExprReadsClock } from "../../core/rules/evaluator/evaluator.js";
+import { compilePattern } from "../../validation/core/field-constraints.js";
 import { withBaseTypes } from "../../registry/kinds.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { ruleExpression } from "../property-editor/rule-source.js";
@@ -61,6 +64,9 @@ const SCAFFOLD_DAY = "2026-01-01";
 
 /** The longest name a scaffold gives a scenario; the condition is cut with an ellipsis past it. */
 const NAME_LENGTH = 110;
+
+/** The longest text a scaffold writes to reach a field's `minLength`; a longer one is left to the author. */
+const MAX_SAMPLE_LENGTH = 500;
 
 /** At most this many `add row` lines for a row-limit scenario; a larger limit is left to the author. */
 const MAX_ROW_LINES = 30;
@@ -332,12 +338,46 @@ function candidatesFor(constraints: readonly Constraint[], node: ComponentNode |
     add("y");
     add("");
   }
+  const sample = node !== undefined ? sampleAnswer(node) : undefined;
+  if (sample !== undefined) {
+    add(sample);
+  }
   return out;
+}
+
+const configurationOf = (node: ComponentNode): Record<string, unknown> =>
+  (node.configuration ?? {}) as Record<string, unknown>;
+
+/**
+ * Whether the field's own limits (`min` and `max`, the lengths, the pattern) let `value` through,
+ * read as the check reads them: a value they refuse gets their error, never the rule's.
+ */
+function takes(node: ComponentNode, value: unknown): boolean {
+  const configuration = configurationOf(node);
+  const { min, max } = kernelAnswerBounds(node.type, configuration);
+  if (kernelAnswerBoundCode(node.type, value, min, max) !== null) {
+    return false;
+  }
+  if (typeof value !== "string") {
+    return true;
+  }
+  const { minLength = 0, maxLength = Infinity } = readLengthLimits(configuration);
+  const length = countCharacters(value);
+  const { pattern } = configuration;
+  return (
+    length >= minLength &&
+    length <= maxLength &&
+    (typeof pattern !== "string" ||
+      pattern === "" ||
+      (!kernelRegexRisky(pattern) && compilePattern(pattern)?.test(value) === true))
+  );
 }
 
 /**
  * An answer a field can hold, for a field the condition does not decide: its first option, else
- * one plain value of its type. `undefined` for an answer no literal spells as one value (a list,
+ * one plain value of its type, moved inside the field's limits. An empty text where none is found
+ * (a pattern the plain text does not match, a very long minimum), for the author to fill in.
+ * `undefined` for an answer no literal spells as one value (a list,
  * a file, a collection, a container) and for a field the form calculates.
  */
 function sampleAnswer(node: ComponentNode): Scalar | undefined {
@@ -348,18 +388,29 @@ function sampleAnswer(node: ComponentNode): Scalar | undefined {
   if (typeof first === "string" || typeof first === "number" || typeof first === "boolean") {
     return first;
   }
-  let value: Scalar = "x";
-  if (node.type === "number") {
-    value = 1;
-  } else if (node.type === "checkbox") {
-    value = true;
-  } else if (node.type === "date") {
-    value = SCAFFOLD_DAY;
+  if (node.type === "checkbox") {
+    return true;
   }
-  return testsLiteral(value) !== undefined ? value : undefined;
+  const configuration = configurationOf(node);
+  let value: Scalar;
+  if (node.type === "number" || node.type === "date") {
+    const { min, max } = kernelAnswerBounds(node.type, configuration);
+    value = node.type === "number" ? 1 : SCAFFOLD_DAY;
+    if (min !== null && value < min) {
+      value = min;
+    } else if (max !== null && value > max) {
+      value = max;
+    }
+  } else {
+    value = "x".repeat(Math.min(readLengthLimits(configuration).minLength ?? 1, MAX_SAMPLE_LENGTH));
+  }
+  return takes(node, value) ? value : "";
 }
 
-/** One value per key that satisfies every constraint on it, in the order the keys first appear; `undefined` when a key has none. */
+/**
+ * One value per key that satisfies every constraint on it, in the order the keys first appear, one
+ * the field's own limits take where there is one; `undefined` when a key has none.
+ */
 function solve(constraints: readonly Constraint[], ctx: Context): Array<{ key: string; value: Scalar }> | undefined {
   const order: string[] = [];
   const byKey = new Map<string, Constraint[]>();
@@ -375,9 +426,11 @@ function solve(constraints: readonly Constraint[], ctx: Context): Array<{ key: s
   const solved: Array<{ key: string; value: Scalar }> = [];
   for (const key of order) {
     const list = byKey.get(key) as Constraint[];
-    const value = candidatesFor(list, ctx.nodes.get(key)).find((candidate) =>
+    const node = ctx.nodes.get(key);
+    const values = candidatesFor(list, node).filter((candidate) =>
       list.every((constraint) => satisfies(candidate, constraint))
     );
+    const value = values.find((candidate) => node === undefined || takes(node, candidate)) ?? values[0];
     if (value === undefined || testsLiteral(value) === undefined) {
       return undefined;
     }
@@ -404,6 +457,11 @@ function expressionOf(rule: LogicRule, ctx: Context): Expression | undefined {
   }
   const parsed = kernelParseFormula(rule.formula, ctx.signatures);
   return parsed.ok ? parsed.expression : undefined;
+}
+
+/** The comment that leaves a line's value to the author. */
+function pickComment(rule: LogicRule, want: boolean, ctx: Context): string {
+  return `# ${builderText(want ? "tests.scaffold.pick.true" : "tests.scaffold.pick.false", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`;
 }
 
 /**
@@ -434,7 +492,7 @@ function conditionLines(rule: LogicRule, condition: Expression | undefined, want
     return lines;
   }
   lines.picks = true;
-  const comment = `# ${builderText(want ? "tests.scaffold.pick.true" : "tests.scaffold.pick.false", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`;
+  const comment = pickComment(rule, want, ctx);
   const reads = nodesRead(condition, ctx);
   if (reads.length === 0) {
     // Nothing to set (a rule that reads only the host or the clock): the comment stands alone.
@@ -541,11 +599,21 @@ function validateEntries(rule: LogicRule, expression: Expression | undefined, ct
     addRows(lines, placed.rows);
     for (const node of answers) {
       const read = pathOf(ctx, node.id);
-      const sample = lines.sets.some((line) => line.startsWith(`set ${read.path} =`)) ? undefined : sampleAnswer(node);
-      if (sample !== undefined) {
+      const at = lines.sets.findIndex((line) => line.startsWith(`set ${read.path} =`));
+      const value = at < 0 ? sampleAnswer(node) : lines.values[node.id];
+      if (value === undefined) {
+        continue;
+      }
+      // An answer the field's own limits refuse gets their error and not the rule's: it is the author's to pick.
+      const pick = (at < 0 && value === "") || !takes(node, value);
+      const comment = pick ? `  ${pickComment(rule, holds, ctx)}` : "";
+      lines.picks ||= pick;
+      if (at < 0) {
         addRows(lines, read.rows);
-        lines.values[node.id] = sample;
-        lines.sets.push(`set ${read.path} = ${testsLiteral(sample) as string}`);
+        lines.values[node.id] = value;
+        lines.sets.push(`set ${read.path} = ${testsLiteral(value) as string}${comment}`);
+      } else {
+        lines.sets[at] += comment;
       }
     }
     lines.steps.push("check", holds ? `expect no error on ${placed.path}` : `expect error on ${placed.path}: rule`);
@@ -665,9 +733,7 @@ function calculateEntries(rule: LogicRule, expression: Expression | undefined, c
       lines.steps.push(`${testsValueCheckHead(placed.path)} ${literal}`);
     } else {
       picks = true;
-      lines.steps.push(
-        `${testsValueCheckHead(placed.path)} ""  # ${builderText("tests.scaffold.pick.true", { formula: oneLine(rule.formula).replace(/"/g, "'") }, ctx.text)}`
-      );
+      lines.steps.push(`${testsValueCheckHead(placed.path)} ""  ${pickComment(rule, true, ctx)}`);
     }
   } else {
     // `=` binds tighter than the logical operators and looser than arithmetic: only a formula that
@@ -701,7 +767,7 @@ function rowFillOf(ctx: Context, row: string): { key: string; answer: Scalar; li
       continue;
     }
     const answer = sampleAnswer(node);
-    if (answer !== undefined) {
+    if (answer !== undefined && answer !== "") {
       return { key, answer, literal: testsLiteral(answer) as string };
     }
   }

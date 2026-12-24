@@ -429,6 +429,68 @@ describe("a journey", () => {
   });
 });
 
+describe("a field moved into a repeating section", () => {
+  const source = block(
+    'test "rate"',
+    "  set rate = 5",
+    "  set other = 2",
+    "  expect rate visible",
+    "  expect rate = 5",
+    "  expect other = 2"
+  );
+  const moved = (text: string, from: string, to: string): string | undefined =>
+    moveValuePathsInTests(tests(text), [{ from, to }], [])?.scenarios[0]!.source;
+
+  it("stays as written, since no line can name a row for it, and goes on being followed", () => {
+    expect(moved(source, "rate", "items[].rate")).toBeUndefined();
+    // Another field's rename still reaches the test, and so does the move back.
+    expect(renamed(source, "other", "second")).toBe(source.replaceAll("other", "second"));
+    expect(moved(source, "items[].rate", "rate")).toBeUndefined();
+  });
+
+  it("stays as written with a section that goes into another's rows", () => {
+    const rows = block('test "rows"', "  add row to items", "  set items[0].qty = 5", "  expect rows of items = 1");
+    expect(moved(rows, "items", "orders[].items")).toBeUndefined();
+    const all = [
+      { from: "items", to: "orders[].items" },
+      { from: "items[].qty", to: "orders[].items[].qty" }
+    ];
+    expect(moveValuePathsInTests(tests(rows), all, [])).toBeUndefined();
+  });
+
+  it("is followed out of the rows, and from one section's into another's", () => {
+    const cell = block('test "cell"', "  set a[0].qty = 5", "  expect a[0].qty visible");
+    expect(moved(cell, "a[].qty", "qty")).toBe(cell.replaceAll("a[0].qty", "qty"));
+    expect(moved(cell, "a[].qty", "b[].qty")).toBe(cell.replaceAll("a[0].qty", "b[0].qty"));
+  });
+
+  it("is named by the run as a field the form does not have, and passes again once it is back", async () => {
+    const number = (id: string): unknown => ({ id, type: "number", configuration: { label: id } });
+    const items = (...content: unknown[]): unknown => ({
+      id: "items",
+      type: "dataGrid",
+      configuration: { label: "Items" },
+      collection: { collectionPath: "items" },
+      children: { content }
+    });
+    const run = async (content: unknown[]) => {
+      const definition = {
+        id: "f",
+        version: "1",
+        schemaVersion: "1",
+        root: { id: "form", type: "form", configuration: {}, children: { content } },
+        tests: tests(source)
+      } as unknown as FormDefinition;
+      const runner = createTestsRunner({ definition: () => definition, root: () => definition.root });
+      return (await runner.run(runner.parse(definition.tests))).results.get("test-1")!;
+    };
+    const inside = await run([number("other"), items(number("qty"), number("rate"))]);
+    expect(inside.status).not.toBe("passed");
+    expect(JSON.stringify(inside)).toContain("unknownField");
+    expect((await run([number("rate"), number("other"), items(number("qty"))])).status).toBe("passed");
+  });
+});
+
 describe("the reads inside an expect <formula>, which name components by id", () => {
   const source = block('test "mail"', '  set email = "x"', '  expect upper(email) = "X"', "  expect email visible");
 

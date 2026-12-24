@@ -1100,6 +1100,92 @@ describe("what a scaffold may set", () => {
     });
   });
 
+  describe("a field with limits of its own", () => {
+    const guarded = (
+      type: string,
+      configuration: Record<string, unknown>,
+      extra: Record<string, unknown> = {}
+    ): FormDefinition =>
+      formOf([field("adult", "checkbox"), field("f", type, { validWhen: "adult" }, configuration)], extra);
+    const RUN = ["passed", "passed"];
+    const answersOf = async (form: FormDefinition) => {
+      const entries = await written(form, "form:f:validWhen");
+      return { set: entries.map((entry) => entry.lines[1]), status: entries.map((entry) => entry.status) };
+    };
+
+    it.each([
+      ["a number's minimum", "number", { min: 18, max: 120 }, "18"],
+      ["a number's minimum written as text", "number", { min: "18.5" }, "18.5"],
+      ["a number's maximum", "number", { max: -5 }, "-5"],
+      ["a date's minimum", "date", { min: "2027-01-01" }, '@"2027-01-01"'],
+      ["a date's maximum", "date", { max: "2020-06-30" }, '@"2020-06-30"'],
+      ["a text's minimum length", "text", { minLength: 3, maxLength: 5 }, '"xxx"'],
+      ["a pattern the plain text matches", "textarea", { pattern: "[a-z]+" }, '"x"']
+    ])("is answered inside %s", async (_name, type, configuration, literal) => {
+      const form = guarded(type, configuration);
+      expect(await answersOf(form)).toEqual({ set: [`set f = ${literal}`, `set f = ${literal}`], status: RUN });
+      expect(scaffold(form, "form:f:validWhen").note).toBeUndefined();
+    });
+
+    it("is answered the same through a design system's type", async () => {
+      const form = guarded("gcds-date", { min: "2027-01-01" }, { kinds: { "gcds-date": "date" } });
+      expect((await answersOf(form)).status).toEqual(RUN);
+    });
+
+    it.each([
+      ["a pattern the plain text does not match", { pattern: "[A-Z][0-9]+" }],
+      ["a pattern the check does not run", { pattern: "(x+)+" }],
+      ["a very long minimum", { minLength: 1e9 }]
+    ])("is left to the author, marked, for %s", async (_name, configuration) => {
+      const form = guarded("text", configuration);
+      const { set } = await answersOf(form);
+      expect(set).toEqual([
+        'set f = ""  # pick a value that makes "adult" true',
+        'set f = ""  # pick a value that makes "adult" false'
+      ]);
+      expect(scaffold(form, "form:f:validWhen").note).toBe(PICK);
+    });
+
+    it("passes once the author fills in what a pattern asks for", async () => {
+      const form = guarded("text", { pattern: "[A-Z][0-9]+" });
+      const filled = sources(form, "form:f:validWhen").map((source) => source.replace('f = ""', 'f = "A1"'));
+      expect((await run(form, filled)).map((result) => result.status)).toEqual(RUN);
+    });
+
+    it("takes a value inside them where its own rule reads it, and marks one that cannot be", async () => {
+      const own = (type: string, validWhen: string, configuration: Record<string, unknown>) =>
+        formOf([field("f", type, { validWhen }, configuration)]);
+      const top = own("number", "f != 5", { max: 5 });
+      expect((await written(top, "form:f:validWhen")).map(({ lines, status }) => [lines[0], status])).toEqual([
+        ["set f = 4", "passed"],
+        ["set f = 5", "passed"]
+      ]);
+      const code = own("text", 'f != "AB123"', { minLength: 5 });
+      expect((await written(code, "form:f:validWhen")).map(({ lines, status }) => [lines[0], status])).toEqual([
+        ['set f = "xxxxx"', "passed"],
+        ['set f = "AB123"', "passed"]
+      ]);
+      const below = own("number", "f >= 18", { min: 18 });
+      expect(sources(below, "form:f:validWhen")[1]).toContain(
+        '  set f = 17  # pick a value that makes "f >= 18" false\n  check'
+      );
+      expect(scaffold(below, "form:f:validWhen").note).toBe(PICK);
+    });
+
+    it("answers a row by a cell it can answer", async () => {
+      const form = formOf([
+        grid([
+          field("ref", "text", undefined, { pattern: "[A-Z][0-9]+" }),
+          field("age", "number", undefined, { min: 18 }),
+          field("seven", "number", { value: "7" })
+        ])
+      ]);
+      expect(await written(form, "form:seven:value")).toEqual([
+        { lines: ["set items[0].age = 18", "expect items[0].seven = 7"], status: "passed" }
+      ]);
+    });
+  });
+
   it("reads a design system's type as the base the definition's kinds map gives it", async () => {
     const form = formOf(
       [
