@@ -34,7 +34,7 @@ import {
 import { TABS_COMPONENT_TYPE, configuredSlotIds } from "../../render/core/tab-slots.js";
 import { ToolRefusal } from "../tool-types.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
-import { formulaWarning } from "./formulas.js";
+import { RULE_KEYS, asksForFilter, filterText, formulaWarning } from "./formulas.js";
 import { committedView } from "./outline.js";
 import { structureProblemOf } from "./structure.js";
 import {
@@ -371,13 +371,14 @@ export function isSubmitButton(node: ComponentNode): boolean {
 }
 
 /** Flattens the spec list (pre-order) and checks its shape: `bad-input` for every problem at once, `too-large` past the caps. */
-function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): SpecItem[] {
+function flatten(scope: BuilderCallScope, raw: readonly unknown[], mode: PlanMode, warnings: string[]): SpecItem[] {
   if (raw.length > MAX_TOP_LEVEL) {
     throw tooLarge("components", MAX_TOP_LEVEL, raw.length);
   }
   const depthLimit = kernelStructureLimits().depth;
   const items: SpecItem[] = [];
   const problems: InputProblem[] = [];
+  let filtered: string | undefined;
   const seen = new Set<unknown>();
   const stack: Array<{
     value: unknown;
@@ -516,9 +517,11 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
         if (!isRuleKey(key)) {
           problems.push({
             key: `${next.key}.rules.${key}`,
-            expected:
-              "a rule key: visibleWhen, requiredWhen, enabledWhen, readonlyWhen, validWhen, value, defaultValue, minRows, maxRows, filter, navigationGating"
+            expected: `a rule key: ${RULE_KEYS.join(", ")}`
           });
+        } else if (asksForFilter(key, rule)) {
+          filtered = filterText(scope);
+          problems.push({ key: `${next.key}.rules.${key}`, expected: filtered });
         } else if (
           rule !== null &&
           typeof rule !== "string" &&
@@ -576,7 +579,8 @@ function flatten(raw: readonly unknown[], mode: PlanMode, warnings: string[]): S
     }
   }
   if (problems.length > 0) {
-    throw badInput(problems);
+    // An option filter alone at fault is what the message says; among others it is one of the list.
+    throw badInput(problems, problems.length === 1 ? filtered : undefined);
   }
   return items;
 }
@@ -623,7 +627,7 @@ export function planComponents(
 ): ComponentPlan {
   const controller = scope.controller;
   const warnings: string[] = [];
-  const items = flatten(raw, mode, warnings);
+  const items = flatten(scope, raw, mode, warnings);
   const failures: Failure[] = [];
   const committed = controller.snapshot();
   const rootId = committed.id;

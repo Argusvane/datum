@@ -319,6 +319,16 @@ export function unownedReadNotes(
     }));
 }
 
+/** The note under an option filter, on a form's component: nothing evaluates the rule. Advisory, as it may stay. */
+export function filterRuleNotes(controller: ControllerInternals, edited: ComponentNode): BuilderNote[] {
+  if (!edited.rules?.filter || controller.editor.snapshot().type !== FORM_ROOT_COMPONENT_TYPE) {
+    return [];
+  }
+  return [
+    { target: "rules:filter", message: controller.builderWords().text("rules.note.filter"), severity: "warning" }
+  ];
+}
+
 /** How many components of the committed tree carry `componentId` (counted once per revision). */
 export function twinCount(controller: ControllerInternals, componentId: string): number {
   let twins = controller.problemCache.twins;
@@ -602,6 +612,7 @@ export function notesOf(controller: ControllerInternals, componentId: string | u
     ...tabLabelNotes(controller, edited),
     ...invertedLimitNotes(edited),
     ...unownedReadNotes(controller, edited, componentId),
+    ...filterRuleNotes(controller, edited),
     ...openChoiceNotes(controller, edited),
     ...(controller.drawingSource !== undefined ? controller.drawingNotes(controller.composeInspectorModel(edited)) : [])
   ];

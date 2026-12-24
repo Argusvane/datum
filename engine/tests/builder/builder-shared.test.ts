@@ -706,7 +706,7 @@ describe("rules tab", () => {
       errors: new Map()
     });
     expect(html).toContain(
-      '<span class="rule-run-fixed" data-rule-run-fixed="defaultValue" title="Defaults and option filters run in the browser by nature">Browser</span>'
+      '<span class="rule-run-fixed" data-rule-run-fixed="defaultValue" title="Defaults and step gates run in the browser by nature">Browser</span>'
     );
     expect(html).not.toContain("data-rule-run-menu");
     const when = {

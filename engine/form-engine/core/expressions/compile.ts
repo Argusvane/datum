@@ -218,7 +218,7 @@ export function kernelIsRunScope(value: unknown): value is RunScope {
   return value === "both" || value === "browser" || value === "server" || value === "server-secret";
 }
 
-/** Whether `key` is a rule the browser alone applies: the server never sets defaults, filters options or gates steps. */
+/** Whether `key` is a rule the browser alone applies: the server never sets defaults, reads option filters or gates steps. */
 export function kernelIsBrowserOnlyRuleKey(key: string): boolean {
   return key === "defaultValue" || key === "filter" || key === "navigationGating";
 }

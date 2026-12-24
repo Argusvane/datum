@@ -2516,7 +2516,8 @@ get values derived from their labels (`derived-option-values:`). A checkbox or n
 in a spec's `configuration` is read as `set_properties` reads it (`"true"` or a numeral is coerced
 with `coerced:`; `"yes"`, a boolean for a number or `"abc"` is `bad-input`), a text setting such as
 `label` must be a string in the form's default language (an object per language is `bad-input`: the
-`languages` tool writes translations), and `replace_form` reads its specs the same way. A tabs entry's `configuration.tabs` must give each tab an id of the
+`languages` tool writes translations), a `rules.filter` formula is `bad-input` (an option filter has no
+effect), and `replace_form` reads its specs the same way. A tabs entry's `configuration.tabs` must give each tab an id of the
 id grammar that is not a name every object has (`constructor`, `toString`) and no other tab of
 the list has; any other list is `bad-input` at `components[i].configuration.tabs`. The checks run in one pass
 before anything is placed (type, ids, slots, the inspector's own blockers, formulas, data paths,
@@ -2875,7 +2876,9 @@ with an `unknown-property:` warning, and `"true"` / `"false"` or a numeral strin
 checkbox or number property is coerced (`coerced:`). Any other value of the wrong type for its
 property (`"yes"` for a checkbox, a boolean or `"abc"` for a number, a non-object for the root's
 `chrome`, `messages` or `print`) is refused `bad-input`, and in `partial` mode lands in `skipped`
-with `code: "bad-input"`. A dotted path under a property that holds one plain value (`required.x`,
+with `code: "bad-input"`. A formula for `rules.filter` is refused the same way, with the words the builder
+shows beside the rule: an option filter has no effect, so none is written; `null` removes one the form
+holds. A dotted path under a property that holds one plain value (`required.x`,
 `min.x`, or `data.answersFree.x` where the property's own path is dotted) is refused `bad-input`
 the same way (`required takes a checkbox; write it at required`),
 so an object never replaces a boolean or a number. Values the inspector's Apply would refuse

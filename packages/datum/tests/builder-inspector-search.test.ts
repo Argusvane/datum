@@ -236,8 +236,8 @@ describe("what the filter finds by name on a component", () => {
     const element = await mount();
     for (const id of ["country", "rad", "chk"]) {
       expectFinds(await component(element, id), {
-        // "options" is also the start of Required's "optional", and names the Option filter rule.
-        options: ["Options", ...RULE_REQUIRED, "rule: Option filter"],
+        // "options" is also the start of Required's "optional".
+        options: ["Options", ...RULE_REQUIRED],
         choices: ["Options"],
         dropdown: ["Options"],
         list: ["Options"],
@@ -288,8 +288,8 @@ describe("what the filter finds by name on a component", () => {
 describe("which subjects have a filter", () => {
   it("a subject of eight entries or more has one; a PDF layout's field, with seven, has none", async () => {
     const element = await mount();
-    // A Grid has ten: the fewest of the form's components.
-    expect(await component(element, "cols")).toHaveLength(10);
+    // A Grid has nine: the fewest of the form's components.
+    expect(await component(element, "cols")).toHaveLength(9);
     expect(inspector(element).querySelector("[data-property-filter]")).not.toBeNull();
 
     element.mode = "pdf";

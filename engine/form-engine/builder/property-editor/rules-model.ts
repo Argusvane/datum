@@ -44,7 +44,7 @@ export interface RuleDescriptor {
   target?: { propertyPath: string } | undefined;
 }
 
-/** Every rule the engine evaluates, in the order the panel lists them. */
+/** The rules the engine evaluates and the tab offers any component, in the order the panel lists them. */
 export const RULE_DESCRIPTORS: readonly RuleDescriptor[] = [
   {
     key: "visibleWhen",
@@ -87,12 +87,6 @@ export const RULE_DESCRIPTORS: readonly RuleDescriptor[] = [
     kind: "value"
   },
   {
-    key: "filter",
-    label: "Option filter",
-    description: "Keeps only the options/rows this is true for.",
-    kind: "condition"
-  },
-  {
     key: "navigationGating",
     label: "Navigation gating",
     description: "On a wizard step: navigation is blocked unless this is true.",
@@ -110,6 +104,18 @@ export const VALID_WHEN_DESCRIPTOR: RuleDescriptor = {
   label: "Valid when",
   description:
     "True means the answer is accepted. Otherwise the field shows its rule message (configuration.messages.rule); an empty answer is not checked. Checked in the browser and by the server.",
+  kind: "condition"
+};
+
+/**
+ * The option filter, which a definition may hold and nothing evaluates: it is offered to no
+ * component, and listed only where one carries it ({@link ApplicableRulesOptions.holdsFilter}),
+ * under the note `rules.note.filter`, so that the author can read it and take it off.
+ */
+export const OPTION_FILTER_DESCRIPTOR: RuleDescriptor = {
+  key: "filter",
+  label: "Option filter",
+  description: "Has no effect on the form.",
   kind: "condition"
 };
 
@@ -139,17 +145,16 @@ export const MAX_ROWS_DESCRIPTOR: RuleDescriptor = {
 export const DATA_GRID_ROW_BOUND_DESCRIPTORS: readonly RuleDescriptor[] = [MIN_ROWS_DESCRIPTOR, MAX_ROWS_DESCRIPTOR];
 
 export const RULE_DESCRIPTOR_BY_KEY: ReadonlyMap<string, RuleDescriptor> = new Map(
-  [...RULE_DESCRIPTORS, VALID_WHEN_DESCRIPTOR, ...DATA_GRID_ROW_BOUND_DESCRIPTORS].map((descriptor) => [
-    descriptor.key,
-    descriptor
-  ])
+  [...RULE_DESCRIPTORS, VALID_WHEN_DESCRIPTOR, OPTION_FILTER_DESCRIPTOR, ...DATA_GRID_ROW_BOUND_DESCRIPTORS].map(
+    (descriptor) => [descriptor.key, descriptor]
+  )
 );
 
 /**
  * The rules that take effect on the form root. Its visibility, enablement and read-only state
  * fold into every descendant (`core/state/effective-state.ts`), which is what makes them
  * form-wide gates — "read-only once submitted", "disabled until consent is given". The rest
- * act on a node's own value, its options, or a wizard step, none of which the root has, so
+ * act on a node's own value or a wizard step, none of which the root has, so
  * offering them there would be offering settings that can never take effect.
  */
 const ROOT_RULE_KEYS: ReadonlySet<string> = new Set<RuleKey>(["visibleWhen", "enabledWhen", "readonlyWhen"]);
@@ -180,6 +185,8 @@ export interface ApplicableRulesOptions {
    * which knows the node, offers it.
    */
   offersValid?: boolean;
+  /** Whether the component already carries an option filter, the only place one is listed. Default `false`. */
+  holdsFilter?: boolean;
 }
 
 /** The rules that produce a value: offered only on a component that holds data. */
@@ -206,9 +213,10 @@ export function applicableRuleDescriptors(
         )
       : RULE_DESCRIPTORS;
   const withValid = options.offersValid === true ? withValidWhen(offered) : offered;
+  const listed = options.holdsFilter === true ? [...withValid, OPTION_FILTER_DESCRIPTOR] : withValid;
   // The grid's row-bound formulas follow the other rules; chosen by the type, as
   // the Rows section is, never by a property name another component might share.
-  return componentType === DATA_GRID_COMPONENT_TYPE ? [...withValid, ...DATA_GRID_ROW_BOUND_DESCRIPTORS] : withValid;
+  return componentType === DATA_GRID_COMPONENT_TYPE ? [...listed, ...DATA_GRID_ROW_BOUND_DESCRIPTORS] : listed;
 }
 
 /** `descriptors` with "Valid when" after "Required when", or after the conditions before the value rules when that is not listed. */
@@ -380,7 +388,7 @@ export interface RuleEditorWorking {
  */
 export type RuleRunControl = "choice" | "browser" | "none";
 
-/** The rule keys only the browser applies (a server never applies a default, filters no option, gates no step). */
+/** The rule keys only the browser applies (a server never applies a default, reads no option filter, gates no step). */
 export const BROWSER_ONLY_RULE_KEYS: ReadonlySet<string> = new Set<RuleKey>([
   "defaultValue",
   "filter",

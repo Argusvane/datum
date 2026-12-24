@@ -103,8 +103,8 @@ export class JourneyRulesTab {
 
   /**
    * The Rules tab of a page-only field: the conditions its type takes on the form —
-   * shown, required (where the type offers Required), enabled, read-only — never a calculation,
-   * a default or an option filter, which a presentation's own fields do not have (v1).
+   * shown, required (where the type offers Required), enabled, read-only — never a calculation
+   * or a default, which a presentation's own fields do not have (v1).
    */
   private ownRules(type: string): readonly RuleDescriptor[] {
     let found = this.ownRulesMemo.get(type);
@@ -112,10 +112,7 @@ export class JourneyRulesTab {
       found = applicableRuleDescriptors(type, {
         offersRequired: this.host.options.form.typeOffersRequired(type),
         holdsData: false
-      }).filter(
-        (descriptor) =>
-          descriptor.kind === "condition" && descriptor.key !== "filter" && descriptor.key !== "navigationGating"
-      );
+      }).filter((descriptor) => descriptor.kind === "condition" && descriptor.key !== "navigationGating");
       this.ownRulesMemo.set(type, found);
     }
     return found;

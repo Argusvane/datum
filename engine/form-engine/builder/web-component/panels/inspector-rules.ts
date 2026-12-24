@@ -181,7 +181,8 @@ export function ruleDescriptorsFor(
   const offersValue = holdsData(node) || Boolean(rules?.value) || Boolean(rules?.defaultValue);
   // "Valid when" where the fold reads it, as for "Required when"; or one the node carries.
   const offersValid = read || Boolean(rules?.validWhen);
-  return applicableRuleDescriptors(nodeType, { offersRequired, holdsData: offersValue, offersValid });
+  const holdsFilter = Boolean(rules?.filter);
+  return applicableRuleDescriptors(nodeType, { offersRequired, holdsData: offersValue, offersValid, holdsFilter });
 }
 
 /** The descriptor behind a rule key on `nodeId`'s tab, wherever it came from. */

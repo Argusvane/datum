@@ -15,9 +15,10 @@ A rule is stored on a component under `rules`.
 | `validWhen` | A check on the answer: a non-empty answer is refused with the code `rule` unless the formula is `true`. The message is the field's `messages.rule`. |
 | `value` | A calculation: the field holds the result. No result means no answer. |
 | `defaultValue` | Used while the field is empty. Browser only. |
-| `filter` | Keeps the options of a choice field the formula is true for. Browser only. |
 | `navigationGating` | Blocks moving into or out of a step until the formula holds. Browser only. |
 | `minRows`, `maxRows` | On a data grid, the fewest and most rows, as a number worked out from other answers. |
+
+A component can also hold a `filter` rule. It has no effect: the form still offers every option. The builder does not offer one, and warns about a form that has one. To make the options depend on another answer, use a data source that reads that answer (see [Data](/data#three-ways-to-write-a-source)).
 
 Journey routes and PDF layouts take formulas too, as a `when` that chooses the route or layout.
 
@@ -282,7 +283,7 @@ A regular expression can take exponential time on some text, as `(a+)+$` does. A
 
 The **Logic** workspace lists every rule in the form.
 
-- **New rule** offers show, hide, require, validate, enable, read-only, calculate, start at a value, a data grid's minimum and maximum rows, filter a field's options and hold a step.
+- **New rule** offers show, hide, require, validate, calculate and start at a value, plus show a step when the form has steps and go to a step when it has a journey. The other rules are added on the component's Logic tab.
 - Each rule is a formula with autocomplete and snippets, shows the fields it reads, and warns about problems without blocking Save.
 - The **Variables** panel on the strip lists the field paths and functions a formula may use, and a click copies one.
 - A "Formula reference" link beside them appears only when the host sets `formulaReferenceHref` on the builder to a page of its own; with none set, no link is drawn.

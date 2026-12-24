@@ -63,7 +63,11 @@ import { kernelExprReadsClock, kernelExprReadsHost } from "../../core/rules/eval
 import { feelName } from "../formula/feel-functions.js";
 import { printFormula, printFormulaTokens } from "../formula/feel-print.js";
 import { ruleExpression, ruleRun, ruleText } from "../property-editor/rule-source.js";
-import { DATA_GRID_ROW_BOUND_DESCRIPTORS, RULE_DESCRIPTORS } from "../property-editor/rules-model.js";
+import {
+  DATA_GRID_ROW_BOUND_DESCRIPTORS,
+  OPTION_FILTER_DESCRIPTOR,
+  RULE_DESCRIPTORS
+} from "../property-editor/rules-model.js";
 import {
   formatList,
   formulaErrorText,
@@ -1927,6 +1931,7 @@ const LOGIC_RULE_KEYS: readonly string[] = [
   ...RULE_DESCRIPTORS.flatMap((descriptor) =>
     descriptor.key === "requiredWhen" ? [descriptor.key, "validWhen"] : [descriptor.key]
   ),
+  OPTION_FILTER_DESCRIPTOR.key,
   // A data grid's row-count bounds, after the rules every component may carry.
   ...DATA_GRID_ROW_BOUND_DESCRIPTORS.map((descriptor) => descriptor.key)
 ];
@@ -2153,6 +2158,21 @@ function scopeFindings(rules: LogicRule[], context: WordContext): LogicDiagnosti
   return diagnostics;
 }
 
+/** The option filters, which nothing evaluates, in one finding for the form. */
+function filterFindings(rules: LogicRule[], context: WordContext): LogicDiagnostic[] {
+  const ruleIds = rules.filter((rule) => rule.kind === "filter").map((rule) => rule.id);
+  return ruleIds.length === 0
+    ? []
+    : [
+        {
+          code: "filter-no-effect",
+          severity: "warning",
+          message: builderText("rules.note.filter", undefined, context.text),
+          ruleIds
+        }
+      ];
+}
+
 // --- the model -----------------------------------------------------------------------------
 
 const FILTER_IDS: readonly LogicFilterId[] = ["all", "show", "require", "calculate", "steps", "journeys", "pdf"];
@@ -2274,7 +2294,8 @@ function buildLogicModelIn(context: WordContext, options: LogicModelOptions): Lo
     ...emptyAncestorReads(rules, context),
     ...laterStepReads(rules, context, new Set(unowned.flatMap((entry) => entry.ruleIds))),
     ...choiceComparedWithNonText(rules, context),
-    ...scopeFindings(rules, context)
+    ...scopeFindings(rules, context),
+    ...filterFindings(rules, context)
   ];
 
   return { rules, counts, groups, steps, diagnostics, journeys: journeySummaries(journeys, context) };

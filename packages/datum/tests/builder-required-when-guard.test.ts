@@ -35,6 +35,13 @@ function definition(): FormDefinition {
     // Nodes that hold no data, one of them carrying a calculation from before.
     { id: "greeting", type: "html", configuration: { tag: "p", content: "<p>Thanks</p>" }, rules: { value: byName } },
     { id: "go", type: "button", configuration: { label: "Go" } },
+    // An option filter from before.
+    {
+      id: "city",
+      type: "select",
+      configuration: { label: "City", options: [{ value: "a", label: "A" }] },
+      rules: { filter: "false" }
+    },
     { id: "plainGroup", type: "fieldset", configuration: { label: "Group" }, children: { content: [] } },
     {
       id: "items",
@@ -212,5 +219,21 @@ describe("Calculated value and Default value on the Rules tab", () => {
       "Never worked out: this component holds no data of its own, so there is nowhere to put the result. Turn it off."
     ]);
     expect(valueNotes(element, "defaultValue")).toEqual([]);
+  });
+});
+
+describe("an option filter on the Rules tab", () => {
+  it("is offered to no component, and one a component holds is shown under a note and can be turned off", async () => {
+    const element = await mount();
+    await select(element, "fullName");
+    expect(await rulesOffered(element)).not.toContain("filter");
+
+    await select(element, "city");
+    expect(await rulesOffered(element)).toContain("filter");
+    const root = inspector(element);
+    expect(root.querySelector('[data-note="rules:filter"]')!.textContent).toMatch(/^An option filter has no effect/);
+    root.querySelector<HTMLButtonElement>('[data-rule="filter"][data-rule-mode="off"]')!.click();
+    await until(() => element.builder!.controller.editedNode("city")?.rules?.filter === undefined);
+    await until(() => root.querySelector('[data-note="rules:filter"]') === null);
   });
 });

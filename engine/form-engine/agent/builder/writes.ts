@@ -56,7 +56,7 @@ import {
   type ComponentPlan
 } from "./components.js";
 import { draftRefusal, type BuilderCallScope, type BuilderToolsShared } from "./context.js";
-import { formulaWarning } from "./formulas.js";
+import { asksForFilter, filterText, formulaWarning } from "./formulas.js";
 import { isRootPrintPath, rootPrintControl, rootPrintValueProblem } from "./print-settings.js";
 import { planFromData, usesFromData, type FromDataPlan } from "./from-data.js";
 import type { BuilderToolHost } from "./host.js";
@@ -1261,6 +1261,19 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
                 expected: 'FEEL text, { "formula": "...", "run": "both" }, or null to remove the rule'
               }
             ]);
+          }
+          if (asksForFilter(ruleKey, value)) {
+            const message = filterText(scope);
+            if (!partial) {
+              throw badInput([{ key: `${edit.key}.value`, expected: "null, to remove the rule" }], message);
+            }
+            skipped.push({
+              componentId: edit.componentId,
+              propertyPath: "rules.filter",
+              code: "bad-input",
+              details: { problems: [{ key: `${edit.key}.value`, expected: message }] }
+            });
+            continue;
           }
           const removes = value === null || (typeof value === "string" && value.trim() === "");
           let stored: unknown;

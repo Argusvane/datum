@@ -30,12 +30,22 @@ const order = (...outside: ReturnType<typeof field>[]): BuilderController =>
 const intoItems = (controller: BuilderController): boolean =>
   controller.move("rate", { parentId: "items", slotId: "content", index: 0 });
 const said = (controller: BuilderController) => buildLogicModel(controller.snapshot()).diagnostics;
+/** What a filter is warned of beside its read: it has no effect, whatever it reads. */
+const noEffect = (key: string) =>
+  key === "filter"
+    ? [
+        expect.objectContaining({
+          severity: "warning",
+          message: expect.stringMatching(/^An option filter has no effect/)
+        })
+      ]
+    : [];
 
 describe("a condition outside the grid a field went into", () => {
   it("is named, whichever rule it is, in Logic and on its component, as a warning", () => {
     for (const [key, name] of Object.entries(RULES)) {
       const controller = order(field("out", { [key]: "rate > 1" }));
-      expect(controller.notesOf("out"), key).toEqual([]);
+      expect(controller.notesOf("out"), key).toEqual(noEffect(key));
       intoItems(controller);
       expect(said(controller), key).toEqual([
         {
@@ -43,10 +53,12 @@ describe("a condition outside the grid a field went into", () => {
           severity: "warning",
           message: rows(name),
           ruleIds: [`form:out:${key}`]
-        }
+        },
+        ...noEffect(key)
       ]);
       expect(controller.notesOf("out"), key).toEqual([
-        { target: `rules:${key}`, severity: "warning", message: rows(name) }
+        { target: `rules:${key}`, severity: "warning", message: rows(name) },
+        ...noEffect(key)
       ]);
       // A note, not a problem: it holds back no Save.
       expect(controller.problemsOf("out"), key).toEqual([]);

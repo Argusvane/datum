@@ -227,7 +227,7 @@ describe("the selection and the panels", () => {
     expect(form.querySelector('input[data-prop="id"]')).toBeNull();
   });
 
-  it("offers the form root only the rules that cascade to its fields on the Form panel, and a field all nine", async () => {
+  it("offers the form root only the rules that cascade to its fields on the Form panel, and a field all eight", async () => {
     const element = await mountBuilder(formOf([textNode("name", "Name")]));
     const controller = element.builder!.controller;
     const sections = (root: ShadowRoot): Array<string | undefined> =>
@@ -237,7 +237,7 @@ describe("the selection and the panels", () => {
     await until(() => propsOf(element).querySelector('[data-inspector-tab="rules"]'));
     propsOf(element).querySelector<HTMLButtonElement>('[data-inspector-tab="rules"]')!.click();
     // The gates and requirements, plus "Valid when" a field offers where the fold reads requiredWhen.
-    expect(sections(propsOf(element))).toHaveLength(9);
+    expect(sections(propsOf(element))).toHaveLength(8);
 
     // The root's rules are the Form panel's: the visibility, enablement and read-only gates every descendant inherits.
     const panel = shellOf(element).querySelector("datum-builder-form-panel") as HTMLElement;
@@ -250,7 +250,7 @@ describe("the selection and the panels", () => {
     // The head says which tree's root it is, since two inspectors are on screen.
     expect(panel.shadowRoot!.querySelector(".inspector-head")!.textContent).toContain("Form");
     // The inspector beside it is still the selection's, untouched.
-    expect(sections(propsOf(element))).toHaveLength(9);
+    expect(sections(propsOf(element))).toHaveLength(8);
   });
 });
 

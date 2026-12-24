@@ -96,7 +96,7 @@ export interface ComponentRules {
   maxRows?: RuleSource;
   /** Applied only while the current value is `undefined`. Browser-side only: `run` may not name the server. */
   defaultValue?: RuleSource;
-  /** Option/collection filter predicate (consumed by data + collection runtimes). Browser-side only. */
+  /** An option filter. It is stored and compiled like any rule, and nothing evaluates it: it has no effect. Browser-side only. */
   filter?: RuleSource;
   /** On wizard-step containers: navigation into/out of the step is gated on truthiness. Browser-side only. */
   navigationGating?: RuleSource;

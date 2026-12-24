@@ -161,7 +161,8 @@ and Python hosts).
    form carries it; the default is `both`. Only a form component's
    `visibleWhen`, `requiredWhen`, `enabledWhen`, `readonlyWhen`, `validWhen`, `value` and a grid's
    `minRows` / `maxRows` may take `server` or `server-secret`; `defaultValue`, `filter` and
-   `navigationGating` are browser-side by nature (the server never applies defaults, ADR 0178 decision 2),
+   `navigationGating` are browser-side by nature (the server never applies defaults, ADR 0178 decision 2;
+   `filter` is stored and compiled but nothing evaluates it, so the builder offers none and warns of one),
    and a journey own-node rule, a route `when`, a worked-out value, a PDF layout `when` and
    a PDF expression source keep their existing sides, so a server scope there is a `runScope`
    problem and the rule runs on both sides.

@@ -138,7 +138,7 @@ export const LOGIC_EN = {
     "The most rows a data grid may carry, worked out from other answers; a whole number from 0 wins over the Maximum rows box.",
   "logic.kind.maxRows.lead": "{field} may have at most",
   "logic.kind.filter": "Filter a field's options",
-  "logic.kind.filter.hint": "Keeps the options this is true for.",
+  "logic.kind.filter.hint": "Has no effect: the form still offers every option.",
   "logic.kind.filter.lead": "Offer {field}'s options where",
   "logic.kind.gate": "Hold a step",
   "logic.kind.gate.hint": "Continue is blocked until the condition is met.",

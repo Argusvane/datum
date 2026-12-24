@@ -8,6 +8,7 @@ import {
   isRuleSourceShape,
   parseConditionValue,
   parseExpressionJson,
+  RULE_DESCRIPTOR_BY_KEY,
   RULE_DESCRIPTORS,
   ruleRunControl,
   withRule
@@ -157,7 +158,6 @@ describe("rule editor state", () => {
       "readonlyWhen",
       "value",
       "defaultValue",
-      "filter",
       "navigationGating"
     ]);
   });
@@ -200,7 +200,7 @@ describe("rule editor state", () => {
     expect(ruleRunControl(RULE_DESCRIPTORS.find((entry) => entry.key === "visibleWhen")!)).toBe("choice");
     expect(ruleRunControl(RULE_DESCRIPTORS.find((entry) => entry.key === "value")!)).toBe("choice");
     for (const key of ["defaultValue", "filter", "navigationGating"]) {
-      expect(ruleRunControl(RULE_DESCRIPTORS.find((entry) => entry.key === key)!)).toBe("browser");
+      expect(ruleRunControl(RULE_DESCRIPTOR_BY_KEY.get(key)!)).toBe("browser");
     }
     expect(
       ruleRunControl({
