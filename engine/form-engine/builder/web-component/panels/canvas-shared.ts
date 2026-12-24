@@ -76,7 +76,6 @@ export interface CanvasInternals extends HTMLElement {
   trySession: DatumBuilderCanvasElement["trySession"];
   readonly trySettingsControllerValue: DatumBuilderCanvasElement["trySettingsControllerValue"];
   readonly words: DatumBuilderCanvasElement["words"];
-  wordsFor: DatumBuilderCanvasElement["wordsFor"];
   zoomChosen: DatumBuilderCanvasElement["zoomChosen"];
   zoomTo: DatumBuilderCanvasElement["zoomTo"];
   zoomValue: DatumBuilderCanvasElement["zoomValue"];

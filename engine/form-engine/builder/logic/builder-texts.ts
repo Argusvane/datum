@@ -560,6 +560,7 @@ const EN = {
   "shell.load.failed.formula": "The formula editor didn't load. The plain box still works.",
   "shell.load.failed.reads": "The plain-words wording for rules didn't load. Rules show as formulas.",
   "shell.load.failed.dialog": "The editor didn't load. Try again.",
+  "shell.load.failed.json": "The JSON editor didn't load. The plain text view still works.",
   "shell.load.check": "Check the connection and try again.",
   "shell.load.retry": "Retry",
   "shell.palette.failed": "The command palette did not load. Try again.",

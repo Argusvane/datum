@@ -25,6 +25,7 @@ import type { ShellInternals } from "./shell-internals.js";
 import { drawnParts } from "./shell-dom.js";
 import { feedTestsPins, flushPendingRuleOpen } from "./tests-wiring.js";
 import { applyFormulaFunctions, applyPanelTexts } from "./words-and-glyphs.js";
+import { reportLoadFailure } from "../shared/load-failure.js";
 import { activateMode } from "./modes-and-documents.js";
 import { deepActiveElement } from "./phone-tier.js";
 import { rescueFallenFocus } from "./fallen-focus.js";
@@ -50,17 +51,7 @@ export function surfaceFailed(
   cause: unknown
 ): void {
   host.innerHTML = failedCard(shell, key, retryAttribute);
-  reportFailure(shell, shell.words.text(key), cause);
-}
-
-export function reportFailure(shell: ShellInternals, message: string, cause: unknown): void {
-  shell.dispatchEvent(
-    new CustomEvent("datum-error", {
-      bubbles: true,
-      composed: true,
-      detail: { code: "file.unavailable", message, cause }
-    })
-  );
+  reportLoadFailure(shell, shell.words.text(key), cause);
 }
 
 export function failedCard(shell: ShellInternals, key: BuilderTextKey, retryAttribute: string): string {

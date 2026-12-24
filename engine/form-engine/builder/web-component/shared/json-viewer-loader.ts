@@ -6,7 +6,9 @@
  * A host page that wants the box itself keeps importing `mountJsonViewer` (json-viewer.ts).
  */
 import type { JsonViewer, JsonViewerOptions } from "./json-viewer.js";
+import type { BuilderWords } from "../../logic/builder-texts.js";
 import { loadChunk } from "../../retrying-import.js";
+import { reportLoadFailure } from "./load-failure.js";
 
 /** Whether the page has heard of a failed load since the last success: one datum-error per burst, not one per box. */
 let failureReported = false;
@@ -30,12 +32,14 @@ export function loadJsonViewer(): Promise<typeof import("./json-viewer.js")> {
  * hands the editor to `mounted`. `source` is a `<pre data-json-view>` for a read-only box, or
  * the `<textarea>` an editable one types into until then (the inspector's JSON) —
  * its live text, and its caret when it has focus, carry over. Nothing happens when `source`
- * has left the page by then: the panel repainted and will mount its own.
+ * has left the page by then: the panel repainted and will mount its own. A failed load
+ * is told in `words`, the panel's.
  */
 export function mountJsonViewerAfter(
   source: HTMLElement,
   options: JsonViewerOptions,
-  mounted: (viewer: JsonViewer) => void
+  mounted: (viewer: JsonViewer) => void,
+  words: BuilderWords
 ): void {
   void loadJsonViewer().then(
     ({ mountJsonViewer }) => {
@@ -63,17 +67,7 @@ export function mountJsonViewerAfter(
         return;
       }
       failureReported = true;
-      source.dispatchEvent(
-        new CustomEvent("datum-error", {
-          bubbles: true,
-          composed: true,
-          detail: {
-            code: "file.unavailable",
-            message: "The JSON editor didn't load. The plain text view still works.",
-            cause
-          }
-        })
-      );
+      reportLoadFailure(source, words.text("shell.load.failed.json"), cause);
     }
   );
 }

@@ -36,7 +36,7 @@ import type {
   FormTestScenarioResult,
   FormTestStepResult
 } from "../../core/form-tests/form-test-types.js";
-import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextKey } from "../logic/builder-texts.js";
 import type {
   BuilderChangeEvent,
   BuilderChangeReason,
@@ -672,7 +672,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     this.reparse();
     const root = controller.snapshot();
     const definition = this.wholeDefinition(root);
-    const text = this.textOptions();
+    const text = this.words.options();
     let rules: ReturnType<typeof buildLogicModel>["rules"];
     try {
       rules = buildLogicModel(root, {
@@ -1201,15 +1201,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   // --- words --------------------------------------------------------------------------------------
 
-  private textOptions(): BuilderTextOptions {
-    return {
-      ...(this.words.locale ? { locale: this.words.locale } : {}),
-      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
-    };
-  }
-
   private text(key: BuilderTextKey, params?: Record<string, string | number>): string {
-    return builderText(key, params, this.textOptions());
+    return builderText(key, params, this.words.options());
   }
 
   /**
@@ -1221,7 +1214,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     if (this.wordsCache) {
       return this.wordsCache;
     }
-    const words = createTestsWords({ naming: this.naming(), text: this.textOptions() });
+    const words = createTestsWords({ naming: this.naming(), text: this.words.options() });
     this.wordsCache = words;
     return words;
   }
@@ -1278,7 +1271,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
         this.wholeDefinition(root),
         this.entries,
         this.signatures(),
-        this.textOptions()
+        this.words.options()
       );
     } catch {
       // A form the Logic model cannot read lists no rules rather than breaking the panel.
@@ -1328,7 +1321,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       counts.push(this.text("tests.panel.counts.error", { n: summary.error }));
     }
     if (summary.invalid > 0) {
-      counts.push(builderPlural("tests.panel.counts.invalid", summary.invalid, undefined, this.textOptions()));
+      counts.push(builderPlural("tests.panel.counts.invalid", summary.invalid, undefined, this.words.options()));
     }
     const list =
       counts.length > 0 ? counts.join(this.text("tests.panel.counts.sep")) : this.text("tests.panel.counts.none");
@@ -1645,7 +1638,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const statusWord = entry ? words.status(entry.status) : words.status("unrun");
     // A scenario that never ran says so once: the status word already is "Not run yet", so the "ran" part is left out.
     const ranAt = entry?.result !== undefined ? this.resultAt.get(entry.id) : undefined;
-    const steps = builderPlural("tests.panel.editor.steps", stepCount, undefined, this.textOptions());
+    const steps = builderPlural("tests.panel.editor.steps", stepCount, undefined, this.words.options());
     const status =
       ranAt === undefined
         ? this.text("tests.panel.editor.statusUnrun", { status: statusWord, steps })
@@ -1820,7 +1813,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
           ${rule && this.openRuleAvailableValue ? `<button type="button" class="btn" data-tests-open-rule="${esc(rule.componentId)}" data-tests-rule-kind="${esc(rule.kind)}">${esc(this.text("tests.panel.openRule"))}</button>` : ""}
           ${offerAccept ? `<button type="button" class="btn ghost" data-tests-accept>${esc(this.text("tests.panel.accept"))}</button>` : ""}
         </div>
-        ${refused !== undefined ? `<p class="tests-note" data-tests-accept-refused="${refused}">${esc(acceptRefusalText(refused, this.textOptions()))}</p>` : ""}
+        ${refused !== undefined ? `<p class="tests-note" data-tests-accept-refused="${refused}">${esc(acceptRefusalText(refused, this.words.options()))}</p>` : ""}
       </section>`;
   }
 
@@ -1852,7 +1845,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const codes = this.hostCodes();
     const fields = addStepFields(root, definition, codes).filter((field) => !field.collection);
     const picked = fields.find((field) => field.path === this.addField) ?? fields[0];
-    const groups = addStepChoices(root, definition, codes, { field: picked?.path, text: this.textOptions() });
+    const groups = addStepChoices(root, definition, codes, { field: picked?.path, text: this.words.options() });
     const picker =
       fields.length === 0
         ? `<p class="tests-note">${esc(this.text("tests.addStep.noFields"))}</p>`
@@ -1890,13 +1883,13 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     if (held?.external?.id === GUARD_ID) {
       return unsavedChangesPromptHtml(
         { componentId: working.id ?? GUARD_ID, label: this.workingName(working), action: held.action, blocked: false },
-        this.textOptions()
+        this.words.options()
       );
     }
     if (this.closeAsked) {
       return unsavedChangesPromptHtml(
         { componentId: working.id ?? GUARD_ID, label: this.workingName(working), action: "panel", blocked: false },
-        this.textOptions()
+        this.words.options()
       );
     }
     return "";
@@ -1926,7 +1919,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
         () => this.definitionSource?.(),
         () => this.hostCodes()
       ),
-      words: this.textOptions(),
+      words: this.words.options(),
       ariaLabel: this.text("tests.panel.editor.label"),
       onChange: (text) => this.onEditorChange(text),
       onSubmit: () => this.apply()
@@ -2588,7 +2581,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       this.recordingState = undefined;
     }
     if (say) {
-      this.statusText = builderPlural("tests.panel.record.stopped", state.lines, undefined, this.textOptions());
+      this.statusText = builderPlural("tests.panel.record.stopped", state.lines, undefined, this.words.options());
     }
   }
 
@@ -2618,7 +2611,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     if ("line" in step) {
       this.insertLines([step.line]);
       state.lines += 1;
-      this.statusText = builderPlural("tests.panel.record.status", state.lines, undefined, this.textOptions());
+      this.statusText = builderPlural("tests.panel.record.status", state.lines, undefined, this.words.options());
     } else if (step.refused === "removeRow") {
       // Said once a recording: every removal after the first would only repeat it.
       if (!state.removeNoted) {
@@ -2740,7 +2733,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     this.assertState = undefined;
     this.insertLines(lines);
     if (lines.length > 0) {
-      this.statusText = builderPlural("tests.panel.assert.inserted", lines.length, undefined, this.textOptions());
+      this.statusText = builderPlural("tests.panel.assert.inserted", lines.length, undefined, this.words.options());
     }
     this.paint();
     this.root.querySelector<HTMLElement>("[data-tests-assert-open]")?.focus();
@@ -2774,7 +2767,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     if (!state) {
       return "";
     }
-    const line = `<p class="tests-note tests-recording" data-tests-recording><span class="tests-rec-dot" aria-hidden="true"></span>${esc(builderPlural("tests.panel.record.status", state.lines, undefined, this.textOptions()))}</p>`;
+    const line = `<p class="tests-note tests-recording" data-tests-recording><span class="tests-rec-dot" aria-hidden="true"></span>${esc(builderPlural("tests.panel.record.status", state.lines, undefined, this.words.options()))}</p>`;
     // The live region said it once; the line keeps it in view while the recording lasts.
     return state.noDay
       ? `${line}<p class="tests-note" data-tests-record-no-day>${esc(this.text("tests.panel.record.noDay"))}</p>`
@@ -2795,7 +2788,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
           hint.push(this.text("tests.panel.assert.required"));
         }
         if (field.visible && field.errors.length > 0) {
-          hint.push(builderPlural("tests.panel.assert.errors", field.errors.length, undefined, this.textOptions()));
+          hint.push(builderPlural("tests.panel.assert.errors", field.errors.length, undefined, this.words.options()));
         }
         if (state.changed.has(field.path)) {
           hint.push(this.text("tests.panel.assert.changed"));
@@ -2841,7 +2834,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
         <ul class="tests-assert-list" role="list">${extras}</ul>
         <div class="tests-row tests-row--end"><button type="button" class="btn small" data-tests-assert-cancel>${esc(this.text("tests.panel.assert.cancel"))}</button><button type="button" class="btn small primary" data-tests-assert-insert${
           count === 0 ? " disabled" : ""
-        }>${esc(builderPlural("tests.panel.assert.insert", count, undefined, this.textOptions()))}</button></div>
+        }>${esc(builderPlural("tests.panel.assert.insert", count, undefined, this.words.options()))}</button></div>
       </div>`;
   }
 

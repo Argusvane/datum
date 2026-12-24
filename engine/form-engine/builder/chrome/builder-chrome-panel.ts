@@ -839,12 +839,13 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     if (!source) {
       return;
     }
-    mountJsonViewerAfter(source, { label: this.words.text("chrome.json.label") }, (viewer) => {
+    const mounted = (viewer: JsonViewer): void => {
       if (scrollTop !== undefined) {
         viewer.scrollTop = scrollTop;
       }
       this.jsonViewer = viewer;
-    });
+    };
+    mountJsonViewerAfter(source, { label: this.words.text("chrome.json.label") }, mounted, this.words);
   }
 
   // --- the draft ----------------------------------------------------------------

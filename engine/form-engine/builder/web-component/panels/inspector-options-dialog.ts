@@ -332,7 +332,7 @@ export function startMessagesEditor(panel: InspectorInternals, path: string): vo
     newLabel: "",
     error: undefined,
     sourceId: undefined,
-    suggestions: messageCodeGroups(field?.messagesEditor, panel.wordsFor(undefined)),
+    suggestions: messageCodeGroups(field?.messagesEditor, panel.words.options()),
     maximized: false
   };
   panel.paint();
@@ -532,8 +532,8 @@ function applyOptionsEditor(panel: InspectorInternals): void {
     return;
   }
   const problem = messages
-    ? messagesProblem(editor.rows, panel.wordsFor(undefined))
-    : optionsProblem(editor.rows, panel.wordsFor(undefined));
+    ? messagesProblem(editor.rows, panel.words.options())
+    : optionsProblem(editor.rows, panel.words.options());
   if (problem) {
     editor.error = problem;
     panel.paint();

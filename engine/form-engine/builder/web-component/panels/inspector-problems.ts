@@ -76,13 +76,13 @@ export function panelProblems(
 /** What keeps Apply from taking `nodeId`'s draft (`applyBlockers`), in the builder's words; empty when Apply is free. */
 export function applyBlockersOf(panel: InspectorInternals, nodeId: string): InspectorNotice[] {
   const node = panel.ctrl?.editedNode(nodeId);
-  return node ? applyBlockers(node, panel.wordsFor(undefined)) : [];
+  return node ? applyBlockers(node, panel.words.options()) : [];
 }
 
 /** The advice under Label for `nodeId` as drafted (`inspectorWarnings`): never blocking, never counted. */
 export function warningsOf(panel: InspectorInternals, nodeId: string): InspectorNotice[] {
   const node = panel.ctrl?.editedNode(nodeId);
-  return node ? inspectorWarnings(node, panel.wordsFor(undefined)) : [];
+  return node ? inspectorWarnings(node, panel.words.options()) : [];
 }
 
 /**
@@ -91,7 +91,7 @@ export function warningsOf(panel: InspectorInternals, nodeId: string): Inspector
  */
 export function clashNotesOf(panel: InspectorInternals, nodeId: string): InspectorNotice[] {
   const node = panel.ctrl?.editedNode(nodeId);
-  return node ? inspectorClashNotes(node, panel.wordsFor(undefined)) : [];
+  return node ? inspectorClashNotes(node, panel.words.options()) : [];
 }
 
 /** The Pattern the draft of `nodeId` holds when it is of a catastrophic shape (`kernelRegexRisky`), else `undefined`. */
@@ -137,7 +137,7 @@ export function localProblems(
   if (risky !== undefined) {
     out.push({
       target: "pattern",
-      message: builderText("field.pattern.risky", { pattern: risky }, panel.wordsFor(undefined))
+      message: builderText("field.pattern.risky", { pattern: risky }, panel.words.options())
     });
   }
   // JSON typed in the JSON view that does not apply: the draft holds the last that did.
@@ -283,6 +283,6 @@ export function footerHtml(
     problemsOpen: panel.problemListOpen,
     // The one exception to "never disable Save for a problem": Apply is disabled while a value it cannot take is in a box.
     applyBlocked: committedId !== undefined && applyBlockersOf(panel, committedId).length > 0,
-    words: panel.wordsFor(undefined)
+    words: panel.words.options()
   });
 }

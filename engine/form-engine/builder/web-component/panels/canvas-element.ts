@@ -16,7 +16,7 @@ import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "../sh
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import { walkNodes } from "../../../core/tree/walk.js";
-import type { BuilderTextKey, BuilderTextOptions } from "../../logic/builder-texts.js";
+import type { BuilderTextKey } from "../../logic/builder-texts.js";
 import {
   SEAMLESS_FRAME_ID,
   readFormChromeConfiguration,
@@ -2143,15 +2143,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     return binding;
   }
 
-  /** The words options: the builder's own locale and catalog when the host set them, else English. */
-  private wordsFor(fallbackLocale: string | undefined): BuilderTextOptions {
-    const locale = this.words.locale ?? fallbackLocale;
-    return {
-      ...(locale !== undefined ? { locale } : {}),
-      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
-    };
-  }
-
   /**
    * The shell is built once, so a change of the builder's words relabels its static controls in
    * place (the dynamic ones, such as the zoom readout and the selection bar, are written again
@@ -2251,7 +2242,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       declaredSlots,
       ...(emptyHints ? { emptyHints } : {}),
       icons,
-      words: this.wordsFor(undefined),
+      words: this.words.options(),
       ...(liveTypes.length > 0 ? { liveTypes: new Set(liveTypes) } : {}),
       ...(tags ? { tags } : {}),
       ...(regionOwner

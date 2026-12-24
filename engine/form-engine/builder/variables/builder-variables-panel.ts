@@ -661,13 +661,8 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
       referenceHref: this.referenceHrefValue,
       workspace: this.workspaceValue,
       journeyView: this.journeyCtrl?.treeView(),
-      text: this.textOptions()
+      text: this.words.options()
     };
-  }
-
-  /** The builder's locale and catalog, for every word the panel draws. */
-  private textOptions(): BuilderTextOptions {
-    return { locale: this.words.locale, catalog: this.words.catalog };
   }
 
   private journeyCtrl: BuilderController | undefined;
@@ -763,7 +758,7 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
 
   protected render(): void {
     if (!this.ctrl) {
-      this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel card-stack"><div class="card empty-state"><p>${esc(builderText("shell.noController", undefined, this.textOptions()))}</p></div></div>`;
+      this.root.innerHTML = `${rootStyleMarkup(this.root, "panel", builderTokens())}<div class="panel card-stack"><div class="card empty-state"><p>${esc(builderText("shell.noController", undefined, this.words.options()))}</p></div></div>`;
       this.signature = undefined;
       return;
     }
@@ -786,17 +781,17 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
       ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${VARIABLES_STYLES}${this.iconCss()}`)}
       <div class="panel card-stack" data-variables-syntax="${syntax}">
         <div class="card is-pinned">
-        <h2 class="card-title variables-head">${esc(builderText("variables.title", undefined, this.textOptions()))}</h2>
+        <h2 class="card-title variables-head">${esc(builderText("variables.title", undefined, this.words.options()))}</h2>
         <p class="card-lead variables-intro">${esc(model.intro)}${
           model.introLink
             ? ` <a class="link-btn variables-reference" data-variables-reference href="${esc(model.introLink.href)}" target="_blank" rel="noopener">${esc(model.introLink.label)}</a>`
             : ""
         }</p>
-        <input class="variables-filter" type="search" data-variables-filter placeholder="${esc(builderText("variables.filter.placeholder", undefined, this.textOptions()))}" aria-label="${esc(builderText("variables.filter.label", undefined, this.textOptions()))}" value="${esc(this.filter)}" />
+        <input class="variables-filter" type="search" data-variables-filter placeholder="${esc(builderText("variables.filter.placeholder", undefined, this.words.options()))}" aria-label="${esc(builderText("variables.filter.label", undefined, this.words.options()))}" value="${esc(this.filter)}" />
         </div>
         <div class="variables-list" data-variables-list>
-          ${model.groups.map((group) => groupHtml(group, this.textOptions())).join("")}
-          <p class="card empty" data-variables-none hidden>${esc(builderText("variables.none", undefined, this.textOptions()))}</p>
+          ${model.groups.map((group) => groupHtml(group, this.words.options())).join("")}
+          <p class="card empty" data-variables-none hidden>${esc(builderText("variables.none", undefined, this.words.options()))}</p>
         </div>
         <div class="variables-status" role="status" aria-live="polite" data-variables-status></div>
       </div>`;
@@ -847,8 +842,8 @@ export class DatumBuilderVariablesPanelElement extends BuilderPanelElement {
       }
     }
     const copied = written !== undefined;
-    written?.catch(() => this.setStatus(builderText("variables.copyFailed", { reference }, this.textOptions())));
-    this.setStatus(copied ? builderText("variables.copied", { reference }, this.textOptions()) : reference);
+    written?.catch(() => this.setStatus(builderText("variables.copyFailed", { reference }, this.words.options())));
+    this.setStatus(copied ? builderText("variables.copied", { reference }, this.words.options()) : reference);
     for (const other of this.root.querySelectorAll<HTMLElement>("[data-copied]")) {
       other.removeAttribute("data-copied");
     }

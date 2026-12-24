@@ -48,7 +48,7 @@ import type { FormDefinition } from "../../core/schema/types.js";
 import { feelName, formulaSignaturesKey, type FormulaFunctionTableSource } from "../formula/feel-functions.js";
 import { FORMULA_EDITOR_STYLES } from "../formula/formula-editor-styles.js";
 import { loadFormulaEditor, type FormulaEditorModule } from "../formula/formula-editor-loader.js";
-import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "./builder-texts.js";
+import type { BuilderTextCatalog, BuilderTextKey } from "./builder-texts.js";
 import { LOGIC_EN, areaWords, builderPlural, builderText } from "./logic-texts-en.js";
 import {
   buildLogicModelAndWords,
@@ -202,14 +202,14 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
   /** How the CodeMirror editor is loaded; a test swaps in a rejecting loader to see the fallback. */
   public formulaEditorLoader: () => Promise<FormulaEditorModule> = loadFormulaEditor;
   /** A catalog key's words in the surface's locale and catalog. */
-  private readonly text: LogicText = (key, params) => builderText(key, params, this.textOptions());
+  private readonly text: LogicText = (key, params) => builderText(key, params, this.words.options());
   /** The form's tree as the surface reads it: fields, labels, a section's cells, a component's stored keys. */
   private readonly reads = new LogicFormReads({ controller: () => this.ctrl, stamp: () => this.changeStamp });
   /** The open rule's formula box. */
   private readonly formulaBox = new LogicFormulaBox({
     root: this.root,
     working: () => this.working,
-    textOptions: () => this.textOptions(),
+    textOptions: () => this.words.options(),
     fields: () => this.reads.formulaFields(),
     functionSource: () => this.functionSource,
     loader: () => this.formulaEditorLoader(),
@@ -221,7 +221,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     controller: () => this.ctrl,
     working: () => this.working,
     expression: () => this.workingExpression(),
-    textOptions: () => this.textOptions(),
+    textOptions: () => this.words.options(),
     reads: this.reads,
     model: () => this.model,
     journeyHost: () => this.journeyHost(),
@@ -556,16 +556,9 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.authoredStamp += 1;
   }
 
-  private textOptions(): BuilderTextOptions {
-    return {
-      ...(this.words.locale ? { locale: this.words.locale } : {}),
-      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
-    };
-  }
-
   /** The count's words ("1 rule", "3 rules") in the surface's locale. */
   private plural(count: number): string {
-    return builderPlural("logic.rules.count", count, undefined, this.textOptions());
+    return builderPlural("logic.rules.count", count, undefined, this.words.options());
   }
 
   /** A kind's words from the catalog: its label, its one-line hint and the lead above the box with `field` in it. */
@@ -1039,7 +1032,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       return "";
     }
     const position = route.routeIndex + 1;
-    const ordinal = ordinalText(position, this.textOptions());
+    const ordinal = ordinalText(position, this.words.options());
     // A rule with no condition always applies, so the rules after it are never tried.
     const shadows = working.text.trim() === "" && route.routeIndex < page.routes - 1;
     // A rule after one with no condition is never tried, whatever its own condition says.
@@ -1259,7 +1252,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
           blocked: held.external.blocked,
           ...(this.workingProblem() ? { problems: [this.workingProblem()!] } : {})
         },
-        this.textOptions()
+        this.words.options()
       );
     }
     if (this.heldSwitch) {
@@ -1271,7 +1264,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
           blocked: this.workingProblem() !== undefined,
           ...(this.workingProblem() ? { problems: [this.workingProblem()!] } : {})
         },
-        this.textOptions()
+        this.words.options()
       );
     }
     return "";
@@ -1730,7 +1723,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
     this.changeStamp += 1;
     this.announce(
       this.text("logic.announce.moved", {
-        position: ordinalText(moved.routeIndex + 1, this.textOptions()),
+        position: ordinalText(moved.routeIndex + 1, this.words.options()),
         total:
           this.model?.journeys
             .find((journey) => journey.id === route.journeyId)

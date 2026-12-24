@@ -339,7 +339,8 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
       mountJsonViewerAfter(
         source,
         { label: this.t(this.view === "schema" ? "data.json.schema.label" : "data.json.example.label") },
-        () => undefined
+        () => undefined,
+        this.words
       );
     }
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");

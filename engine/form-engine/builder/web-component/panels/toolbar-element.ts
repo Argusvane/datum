@@ -3,7 +3,6 @@
  * from by click, keyboard or drag, with its roving list and its Skip to canvas.
  */
 import type { BuilderChangeReason, BuilderComponentType } from "../../controller/builder-controller.js";
-import type { BuilderTextOptions } from "../../logic/builder-texts.js";
 import { writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
 import { rootStyleMarkup } from "../../../render/web-component/root-styles.js";
 import { builderTokens, TOOLBAR_STYLES } from "../shared/styles.js";
@@ -62,13 +61,6 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
   private collapsedGroups = new Set<string>();
   /** Live text of the palette's filter box; entries not matching it are left out. */
   private paletteFilter = "";
-  private wordsFor(fallbackLocale: string | undefined): BuilderTextOptions {
-    const locale = this.words.locale ?? fallbackLocale;
-    return {
-      ...(locale !== undefined ? { locale } : {}),
-      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
-    };
-  }
 
   /**
    * The palette listing under the current filter. A filter match is by visible label or by
@@ -92,7 +84,7 @@ export class DatumBuilderToolbarElement extends BuilderPanelElement {
       visible,
       filter ? new Set<string>() : this.collapsedGroups,
       this.iconSet(),
-      this.wordsFor(undefined)
+      this.words.options()
     );
     return listing.trim() === "" ? `<p class="empty">${esc(this.words.text("toolbar.noMatch"))}</p>` : listing;
   }

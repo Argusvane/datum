@@ -97,7 +97,7 @@ export async function applyFileEdit(
     file.name,
     file.size,
     panel.embedBudget?.(bytesOf(envelope) - (replaced?.storage === "base64" ? bytesOf(replaced) : 0)),
-    panel.wordsFor(undefined)
+    panel.words.options()
   );
   if (heavy !== undefined) {
     refuse(heavy);

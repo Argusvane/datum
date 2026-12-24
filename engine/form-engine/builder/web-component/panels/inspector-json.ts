@@ -121,14 +121,15 @@ export function mountJsonViewer(
         }
       }
     : { label: panel.words.text("inspector.jsonReadOnly") };
-  mountJsonViewerAfter(source, options, (viewer) => {
+  const mounted = (viewer: JsonViewer): void => {
     if (previous && previous.nodeId === nodeId) {
       viewer.scrollTop = previous.scrollTop;
     }
     const host = viewer.dom.parentElement ?? viewer.dom;
     panel.jsonViewer = { viewer, nodeId, host };
     describeJsonViewer(source, viewer);
-  });
+  };
+  mountJsonViewerAfter(source, options, mounted, panel.words);
 }
 
 /** The editor says what its textarea says: whether the text applies, and the message that says why not. */

@@ -9,7 +9,7 @@ import type { DatumBuilderPaletteElement } from "../../palette/command-palette.j
 import type { BuilderCommand } from "../../palette/palette-filter.js";
 import { SHELL_PANELS, panelLabel, panelTitle } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
-import { reportFailure } from "./workspace-surfaces.js";
+import { reportLoadFailure } from "../shared/load-failure.js";
 import { applyPanelTexts } from "./words-and-glyphs.js";
 import { workspaceLabel, modeExcluded } from "./workspaces.js";
 import { modeLabel, addDocument } from "./modes-and-documents.js";
@@ -43,7 +43,7 @@ export async function openPalette(shell: ShellInternals): Promise<void> {
         return;
       }
       // Ctrl+K calls this with `void`: say it here, the next Ctrl+K retries.
-      reportFailure(shell, shell.words.text("shell.palette.failed"), cause);
+      reportLoadFailure(shell, shell.words.text("shell.palette.failed"), cause);
       return;
     }
     // A reconnect while the chunk loaded: this call belongs to markup that is gone. The person

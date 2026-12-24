@@ -475,6 +475,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   each worker. On Linux a run there had no time limit; on macOS the worker crashed. A new sandbox in such a worker is
   refused too, where its start never ended. Its `stats()`, `slot_limit()`, `pdf_kernel` and `pdf_runnable` answer there as
   a sandbox that is down does, where they could wait for ever or say that a PDF can be made.
+- Form builder: the message that the JSON editor didn't load can be translated (`shell.load.failed.json`). It was always
+  English.
 
 ### Security
 
