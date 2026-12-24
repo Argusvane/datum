@@ -257,9 +257,12 @@ export const releaseCommitProblems = (tag, cwd = repo) => {
   return problems;
 };
 
-/** True for the https and ssh forms of the repository's remote URL (with or without `.git`, a trailing slash or a user). */
+/**
+ * True for the https and ssh forms of the repository's remote URL (with or without `.git`, a trailing slash or a user). Case
+ * is ignored, as GitHub ignores it in owner and repository names: it calls this one `Argusvane/datum`.
+ */
 export const isDatumRemote = (url) =>
-  /^(https:\/\/([^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com(:22)?\/)argusvane\/datum(\.git)?\/?$/.test(
+  /^(https:\/\/([^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com(:22)?\/)argusvane\/datum(\.git)?\/?$/i.test(
     url.trim()
   );
 

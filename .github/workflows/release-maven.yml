@@ -138,6 +138,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
           DATUM_RELEASE_REPO: ${{ github.workspace }}
+          # The retries of integrations/jvm/.mvn/maven.config, given here too: the tree built is the tag's, which may hold no
+          # such file, and this job downloads everything with no cache.
+          MAVEN_ARGS: >-
+            -Daether.transport.http.retryHandler.count=8
+            -Daether.transport.http.retryHandler.serviceUnavailable=429,502,503,504
         run: node .release-tools/integrations/jvm/scripts/release.mjs --version "$VERSION" --stage
 
       - name: Upload the release directory

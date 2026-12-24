@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -46,13 +47,76 @@ export const verifyRuntimeBytes = (bytes, pin) => {
   }
 };
 
+export const DEFAULT_TIMEOUT_MS = 120_000;
+export const ATTEMPTS = 4;
+/** The longest a Retry-After is waited for. */
+export const MAX_RETRY_WAIT_MS = 30_000;
+
+/** A status worth asking again for: a timeout, a rate limit or the server's own failure. */
+export const isPassing = (status) => status === 408 || status === 429 || status >= 500;
+
+/**
+ * How long to wait after failed attempt number `attempt`: what Retry-After says (seconds or an HTTP date), at most
+ * MAX_RETRY_WAIT_MS, else 1, 2, 4 seconds.
+ */
+export const retryDelayMs = (attempt, retryAfter, now = Date.now()) => {
+  const value = retryAfter?.trim() ?? "";
+  const asked = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
+  return Number.isNaN(asked) ? 1000 * 2 ** (attempt - 1) : Math.min(Math.max(asked, 0), MAX_RETRY_WAIT_MS);
+};
+
+/**
+ * The bytes at `url`. A network error or a passing status is asked again, up to ATTEMPTS times; any other status fails at
+ * once. `signal` covers every request, body and wait together.
+ */
+const download = async (url, { signal, timeoutMs, wait }) => {
+  let last;
+  for (let attempt = 1; ; attempt += 1) {
+    let retryAfter;
+    let retry = true;
+    try {
+      const response = await fetch(url, { headers: { "user-agent": "datum-fetch-runtime" }, signal });
+      if (response.ok) {
+        return Buffer.from(await response.arrayBuffer());
+      }
+      await response.body?.cancel();
+      retry = isPassing(response.status);
+      retryAfter = response.headers.get("retry-after");
+      last = new Error(`HTTP ${response.status}`);
+    } catch (error) {
+      last = error;
+    }
+    if (retry && attempt < ATTEMPTS && !signal.aborted) {
+      const delay = retryDelayMs(attempt, retryAfter);
+      console.warn(`fetch-runtime: ${url}: ${last.message}; asking again in ${delay} ms.`);
+      // An abort ends the wait early; it is reported below.
+      await wait(delay, undefined, { signal }).catch(() => {});
+      if (!signal.aborted) {
+        continue;
+      }
+    }
+    const tried = `after ${attempt} attempt${attempt === 1 ? "" : "s"}`;
+    throw new Error(
+      signal.aborted
+        ? `fetch-runtime: ${url} timed out after ${timeoutMs} ms (${tried}).`
+        : `fetch-runtime: ${url}: ${last.message} (${tried}).`,
+      { cause: last }
+    );
+  }
+};
+
 /**
  * Puts the verified qjs-wasi.wasm at `out` and returns its path. Order: `file` (--qjs-wasm-file) when given; else a copy already
- * at `out` that passes the pin; else the pin's URL (official quickjs-ng release only, abandoned after `timeoutMs`). The write is atomic.
+ * at `out` that passes the pin; else the pin's URL (official quickjs-ng release only, retried on a passing failure and abandoned
+ * after `timeoutMs`). The write is atomic. `wait` is injected for the tests.
  */
-export const DEFAULT_TIMEOUT_MS = 120_000;
-
-export const fetchRuntime = async ({ pin = loadPin(), out = WASM_PATH, file, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) => {
+export const fetchRuntime = async ({
+  pin = loadPin(),
+  out = WASM_PATH,
+  file,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  wait = sleep
+} = {}) => {
   if (!pin.url.startsWith(OFFICIAL_RELEASE_PREFIX)) {
     throw new Error(
       `fetch-runtime: the pin's URL ${pin.url} is not under ${OFFICIAL_RELEASE_PREFIX} (only the official quickjs-ng release is read).`
@@ -70,20 +134,8 @@ export const fetchRuntime = async ({ pin = loadPin(), out = WASM_PATH, file, tim
         // Stale or damaged: fetched again below.
       }
     }
-    // One signal covers the request and the body: a stalled download ends with a named error, never a hung build.
-    const signal = AbortSignal.timeout(timeoutMs);
-    try {
-      const response = await fetch(pin.url, { headers: { "user-agent": "datum-fetch-runtime" }, signal });
-      if (!response.ok) {
-        throw new Error(`fetch-runtime: ${pin.url}: HTTP ${response.status}`);
-      }
-      bytes = Buffer.from(await response.arrayBuffer());
-    } catch (error) {
-      if (signal.aborted) {
-        throw new Error(`fetch-runtime: ${pin.url} timed out after ${timeoutMs} ms.`, { cause: error });
-      }
-      throw error;
-    }
+    // One signal covers every attempt: a stalled download ends with a named error, never a hung build.
+    bytes = await download(pin.url, { signal: AbortSignal.timeout(timeoutMs), timeoutMs, wait });
   }
   verifyRuntimeBytes(bytes, pin);
   mkdirSync(dirname(out), { recursive: true });

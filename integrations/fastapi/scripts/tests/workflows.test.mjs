@@ -173,3 +173,35 @@ test("ci.yml: the fastapi job runs the import contracts and every member's deptr
   assert.ok(contracts < suites, "the boundaries are checked before the suites");
   assert.match(steps[contracts].run, /packages\/\*\//, "deptry runs inside every member");
 });
+
+test("release-fastapi.yml: a re-run skips held files only after comparing them with the index", () => {
+  const workflow = read(".github/workflows/release-fastapi.yml");
+  assert.equal(workflow.match(/skip-existing: \$\{\{ github\.run_attempt != '1' \}\}/g)?.length, 16);
+  assert.doesNotMatch(workflow, /skip-existing: (false|true)/);
+  for (const [job, index] of [
+    ["testpypi", "https://test.pypi.org"],
+    ["pypi", "https://pypi.org"]
+  ]) {
+    const steps = stepsOf(workflow, job);
+    const check = steps.findIndex(
+      (step) => step.run === `node integrations/fastapi/scripts/index-check.mjs --index ${index} --dist dist`
+    );
+    const download = steps.findIndex((step) => step.name === "Download the distributions");
+    const publish = steps.findIndex((step) => step.name.startsWith("Publish 1 of 8"));
+    assert.ok(download < check && check < publish, `${job}: ${steps.map((step) => step.name).join(", ")}`);
+  }
+});
+
+test("the release builds with hashed build tools and checks with the locked twine", () => {
+  const steps = stepsOf(read(".github/workflows/release-fastapi.yml"), "build");
+  const script = read("integrations/fastapi/scripts/release.mjs");
+  const build = steps.find((step) => step.run.includes("uv build")).run;
+  assert.match(build, /uv export --frozen --only-group build /);
+  assert.match(build, /--build-constraints "\$RUNNER_TEMP\/build-constraints\.txt" --require-hashes/);
+  const twine = steps.find((step) => step.run.includes("twine check")).run;
+  assert.match(twine, /^uv run --isolated --frozen --only-group release twine check --strict /);
+  for (const part of ['"--only-group", "release"', '"--only-group", "build"', '"--require-hashes"']) {
+    assert.ok(script.includes(part), `release.mjs lacks ${part}`);
+  }
+  assert.doesNotMatch(script, /"tool", "run", "twine"/);
+});

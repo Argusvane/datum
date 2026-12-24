@@ -288,6 +288,9 @@ test("a commit behind origin/main is on it; one beside it is not", () => {
 test("the origin remote must name argusvane/datum, in its https and ssh forms", () => {
   for (const url of [
     "https://github.com/argusvane/datum",
+    // As GitHub's runners clone it: its names ignore case.
+    "https://github.com/Argusvane/datum",
+    "git@github.com:ArgusVane/Datum.git",
     "https://github.com/argusvane/datum.git",
     "https://github.com/argusvane/datum/",
     "https://user@github.com/argusvane/datum.git",

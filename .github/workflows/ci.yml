@@ -13,13 +13,12 @@ on:
 permissions:
   contents: read
 
-# One run per branch or pull request at a time: a newer push cancels the run its predecessor
-# started, so a burst of pushes (or of Dependabot rebases) does not queue thirty-odd jobs each.
+# One run per pull request at a time: a newer push to it cancels the run its predecessor started, so
+# a burst of pushes (or of Dependabot rebases) does not queue thirty-odd jobs each. Every other run is
+# grouped by its commit, so merges that come close together run side by side: the heavy jobs judge
+# only a push's own diff, and a group holds one waiting run at most, which the next one cancels.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # Only a pull request's superseded run is cancelled: it is re-judged against its base. A push
-  # run finishes, because the heavy jobs judge only that push's own diff, so a cancelled run
-  # would leave its changes untested.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -843,7 +842,9 @@ jobs:
         working-directory: packages/conformance-suite
 
       - name: Assemble the bundle and draw it offline
-        run: npm run offline:bundle -- --version 0.1.0 --skip runtime,python,maven,tools --no-archive
+        run: |
+          version="$(node -p 'require("./packages/datum/package.json").version')"
+          npm run offline:bundle -- --version "$version" --skip runtime,python,maven,tools --no-archive
 
   # packages/datum's typecheck, bundles and generated files. Its vitest suite is the datum-tests job: about 21
   # CPU-minutes under jsdom, which is nine and a half minutes on one runner and about three in four shards.

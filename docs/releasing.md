@@ -154,7 +154,9 @@ quickjs-emscripten, which `ci.yml` checks on every change.
 - `Release FastAPI`: the `testpypi` job uploads the eight distributions to TestPyPI, `smoke` installs them on three
   Python versions, and the `pypi` job waits for its reviewer, then uploads the same files. Its `release-assets` job
   attaches `SHA256SUMS-pypi` to the same draft, creating it when the npm workflow has not. After a partial failure,
-  rerun with `skip-existing` set to true on the steps that already went out, for that run only.
+  use **Re-run failed jobs**, not **Re-run all jobs**. The publish job then uploads the files the build job already made
+  and skips the ones the index holds, after checking that each of those has the same SHA-256. **Re-run all jobs** builds
+  again, and the run stops if a rebuilt file differs from the published one.
 
 The three `release-assets` jobs share a concurrency group named by the tag, so they run one after the other. The draft
 then carries one checksum list per registry: `SHA256SUMS-npm`, `SHA256SUMS-pypi` and `SHA256SUMS-maven`. The Maven list

@@ -6,7 +6,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { OFFICIAL_RELEASE_PREFIX, PIN_PATH, fetchRuntime, loadPin, verifyRuntimeBytes } from "../fetch-runtime.mjs";
+import {
+  MAX_RETRY_WAIT_MS,
+  OFFICIAL_RELEASE_PREFIX,
+  PIN_PATH,
+  fetchRuntime,
+  loadPin,
+  retryDelayMs,
+  verifyRuntimeBytes
+} from "../fetch-runtime.mjs";
 
 // The digest quickjs-ng publishes for v0.16.2's qjs-wasi.wasm; the pin must carry exactly it.
 const QJS_SHA256 = "d2939e98c808e8b9f4164cd0d7b0398cbc0121ddf52862bcd92157d923e461cc";
@@ -123,6 +131,105 @@ test("the network fetch carries an abort signal and a stalled download ends with
   } finally {
     clearInterval(keepAlive);
     globalThis.fetch = realFetch;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Runs fetchRuntime against a fetch that gives `answers` in turn (a status, or an Error to reject with; the last repeats),
+ * without waiting. Returns the calls made, the waits asked for and the failure, if any.
+ */
+const fetching = async (answers, { bytes = Buffer.from("the pinned bytes"), retryAfter } = {}) => {
+  const dir = mkdtempSync(join(tmpdir(), "fetch-runtime-"));
+  const realFetch = globalThis.fetch;
+  const realWarn = console.warn;
+  const good = Buffer.from("the pinned bytes");
+  const pin = {
+    asset: "qjs-wasi.wasm",
+    url: `${OFFICIAL_RELEASE_PREFIX}v0/qjs-wasi.wasm`,
+    sha256: sha(good),
+    size: good.length
+  };
+  const waits = [];
+  let calls = 0;
+  globalThis.fetch = async () => {
+    const answer = answers[Math.min(calls++, answers.length - 1)];
+    if (answer instanceof Error) {
+      throw answer;
+    }
+    return new Response(answer === 200 ? bytes : "no", {
+      status: answer,
+      headers: retryAfter === undefined ? {} : { "retry-after": retryAfter }
+    });
+  };
+  console.warn = () => {};
+  try {
+    await fetchRuntime({ pin, out: join(dir, "qjs-wasi.wasm"), wait: async (ms) => waits.push(ms) });
+    return { calls, waits, error: undefined };
+  } catch (error) {
+    return { calls, waits, error: error.message };
+  } finally {
+    globalThis.fetch = realFetch;
+    console.warn = realWarn;
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+test("a server failure, a timeout, a rate limit and a network error are asked again", async () => {
+  for (const passing of [504, 500, 618, 408, 429, new TypeError("fetch failed")]) {
+    const result = await fetching([passing, 200]);
+    assert.equal(result.error, undefined, String(passing));
+    assert.equal(result.calls, 2, String(passing));
+    assert.deepEqual(result.waits, [1000], String(passing));
+  }
+});
+
+test("a download that keeps failing stops after four attempts and names the last status", async () => {
+  const result = await fetching([502, 503, 502, 504]);
+  assert.equal(result.calls, 4);
+  assert.deepEqual(result.waits, [1000, 2000, 4000]);
+  assert.match(result.error, /HTTP 504 \(after 4 attempts\)/);
+});
+
+test("another 4xx and a file that fails the pin are asked for once", async () => {
+  const missing = await fetching([404]);
+  assert.equal(missing.calls, 1);
+  assert.match(missing.error, /HTTP 404 \(after 1 attempt\)/);
+  const wrong = await fetching([200], { bytes: Buffer.from("other bytes") });
+  assert.equal(wrong.calls, 1);
+  assert.match(wrong.error, /size|sha256/);
+});
+
+test("Retry-After is followed, in seconds or as a date, up to the cap", async () => {
+  assert.deepEqual((await fetching([429, 200], { retryAfter: "7" })).waits, [7000]);
+  assert.deepEqual((await fetching([429, 200], { retryAfter: "3600" })).waits, [MAX_RETRY_WAIT_MS]);
+  const now = Date.parse("Wed, 21 Oct 2026 07:28:00 GMT");
+  assert.equal(retryDelayMs(1, "Wed, 21 Oct 2026 07:28:05 GMT", now), 5000);
+  assert.equal(retryDelayMs(3, "soon", now), 4000);
+});
+
+test("the overall timeout also ends a wait between attempts", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fetch-runtime-"));
+  const realFetch = globalThis.fetch;
+  const realWarn = console.warn;
+  const keepAlive = setInterval(() => {}, 1000);
+  globalThis.fetch = async () => new Response("no", { status: 503, headers: { "retry-after": "20" } });
+  console.warn = () => {};
+  try {
+    const pin = {
+      asset: "qjs-wasi.wasm",
+      url: `${OFFICIAL_RELEASE_PREFIX}v0/x`,
+      sha256: sha(Buffer.from("x")),
+      size: 1
+    };
+    await assert.rejects(
+      fetchRuntime({ pin, out: join(dir, "qjs-wasi.wasm"), timeoutMs: 50 }),
+      /timed out after 50 ms \(after 1 attempt\)/
+    );
+  } finally {
+    clearInterval(keepAlive);
+    globalThis.fetch = realFetch;
+    console.warn = realWarn;
     rmSync(dir, { recursive: true, force: true });
   }
 });
