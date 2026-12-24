@@ -15,7 +15,7 @@ import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
-import { platformDelivering } from "../plugin-platform-kit.js";
+import { platformDelivering } from "../helpers/plugin-platform.js";
 
 /*
  * The runtime's half of agent provenance: `submit(…, { agent })`

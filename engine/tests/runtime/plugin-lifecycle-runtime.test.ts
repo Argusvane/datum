@@ -5,7 +5,7 @@ import type { FormPlugin } from "../../form-engine/core/schema/contracts.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { platformOf } from "../plugin-platform-kit.js";
+import { platformOf } from "../helpers/plugin-platform.js";
 
 /** Starts a form over these plugins; the plugins the start-up event reported. */
 function start(...plugins: FormPlugin[]): unknown[] {

@@ -9,7 +9,7 @@ import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-en
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
-import { platformDelivering } from "../plugin-platform-kit.js";
+import { platformDelivering } from "../helpers/plugin-platform.js";
 
 /*
  * submitWaitsOnHost() is what a caller that joins submits at its own level (the <datum-form>

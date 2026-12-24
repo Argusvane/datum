@@ -36,10 +36,6 @@ export const BUILDER_BUNDLE_FORM_AGENT_MESSAGE =
 let agentLoad: Promise<AgentModule> | undefined;
 let builderAgentLoad: Promise<BuilderAgentModule> | undefined;
 
-/** What each chunk answered, once it has. */
-let agentLoaded: AgentModule | undefined;
-let builderAgentLoaded: BuilderAgentModule | undefined;
-
 /** The ChunkLoadError's subject, the same for both chunks (a host deletes them together). */
 const SUBJECT = "The agent tools (datum-form-agent-*.js / datum-builder-agent-*.js)";
 
@@ -56,15 +52,9 @@ export function loadAgent(): Promise<AgentModule> {
     if (BUNDLE_MODE === "builder") {
       return Promise.reject(new Error(BUILDER_BUNDLE_FORM_AGENT_MESSAGE));
     }
-    const load = import("./agent.js").then(
-      (module: AgentModule): AgentModule => {
-        agentLoaded = module;
-        return module;
-      },
-      (error: unknown): never => {
-        throw new ChunkLoadError(SUBJECT, error);
-      }
-    );
+    const load = import("./agent.js").catch((error: unknown): never => {
+      throw new ChunkLoadError(SUBJECT, error);
+    });
     load.catch(() => {
       if (agentLoad === load) {
         agentLoad = undefined;
@@ -75,23 +65,12 @@ export function loadAgent(): Promise<AgentModule> {
   return agentLoad;
 }
 
-/** `<datum-form>`'s chunk module when it has already arrived on this page, else `undefined` (never loading, never failing). */
-export function loadedAgent(): AgentModule | undefined {
-  return agentLoaded;
-}
-
 /** Loads `<datum-form-builder>`'s chunk, once, with the same memo, forget-on-reject and ChunkLoadError as {@link loadAgent}. */
 export function loadBuilderAgent(): Promise<BuilderAgentModule> {
   if (!builderAgentLoad) {
-    const load = import("./builder/agent.js").then(
-      (module: BuilderAgentModule): BuilderAgentModule => {
-        builderAgentLoaded = module;
-        return module;
-      },
-      (error: unknown): never => {
-        throw new ChunkLoadError(SUBJECT, error);
-      }
-    );
+    const load = import("./builder/agent.js").catch((error: unknown): never => {
+      throw new ChunkLoadError(SUBJECT, error);
+    });
     load.catch(() => {
       if (builderAgentLoad === load) {
         builderAgentLoad = undefined;
@@ -100,9 +79,4 @@ export function loadBuilderAgent(): Promise<BuilderAgentModule> {
     builderAgentLoad = load;
   }
   return builderAgentLoad;
-}
-
-/** `<datum-form-builder>`'s chunk module when it has already arrived on this page, else `undefined`. */
-export function loadedBuilderAgent(): BuilderAgentModule | undefined {
-  return builderAgentLoaded;
 }

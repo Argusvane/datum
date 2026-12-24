@@ -22,7 +22,6 @@
  */
 import type { ComponentNode } from "./types.js";
 import {
-  PDF_DOCUMENT_COMPONENT_TYPE,
   type PdfNamedPageSize,
   type PdfCustomPageSize,
   type PdfPageSize,
@@ -45,7 +44,7 @@ import {
   isAssetSource,
   overflowPolicyOf
 } from "./pdf-layout-read.js";
-import { PDF_TABLE_COMPONENT_TYPE, readPdfTableSpec, pdfTableSlotId, pdfTableSlotIds } from "./pdf-layout-table.js";
+import { readPdfTableSpec, pdfTableSlotId, pdfTableSlotIds } from "./pdf-layout-table.js";
 import { isRecord } from "../util/values.js";
 
 // The layout reader and the table grid live in their own modules so a bundle that only
@@ -152,22 +151,6 @@ export const PDF_IMAGE_COMPONENT_TYPE = "pdf-image";
 export const PDF_PAGE_BREAK_COMPONENT_TYPE = "pdf-page-break";
 /** A signature block the layout places on its own: a named signature field, or a line to sign on. */
 export const PDF_SIGNATURE_COMPONENT_TYPE = "pdf-signature";
-
-/** Every layout-tree type, root included. */
-export const PDF_COMPONENT_TYPES: readonly string[] = [
-  PDF_DOCUMENT_COMPONENT_TYPE,
-  PDF_SECTION_COMPONENT_TYPE,
-  PDF_FIELD_COMPONENT_TYPE,
-  PDF_TEXT_COMPONENT_TYPE,
-  PDF_TABLE_COMPONENT_TYPE,
-  PDF_REPEAT_COMPONENT_TYPE,
-  PDF_BOX_COMPONENT_TYPE,
-  PDF_RULE_COMPONENT_TYPE,
-  PDF_SPACER_COMPONENT_TYPE,
-  PDF_IMAGE_COMPONENT_TYPE,
-  PDF_PAGE_BREAK_COMPONENT_TYPE,
-  PDF_SIGNATURE_COMPONENT_TYPE
-];
 
 /** The `pdf-document` root's slots: the flow, and the running regions drawn on every page. */
 export const PDF_DOCUMENT_BODY_SLOT = "body";
@@ -592,34 +575,6 @@ export function pdfTableRowSlotIds(configuration: unknown, row: number): string[
 /** An empty children map with one key per cell, for a freshly created table. */
 export function emptyPdfTableChildren(configuration: unknown): Record<string, ComponentNode[]> {
   return Object.fromEntries(pdfTableSlotIds(configuration).map((slotId) => [slotId, []]));
-}
-
-/**
- * Re-files children left in cells the table no longer declares (a column or row removed)
- * into the last declared cell, so shrinking a table never loses what was in it. `undefined`
- * when there is nothing to move.
- */
-export function foldPdfTableChildren(
-  children: Record<string, ComponentNode[]> | undefined,
-  cellIds: readonly string[]
-): Record<string, ComponentNode[]> | undefined {
-  const lastCell = cellIds[cellIds.length - 1];
-  if (!children || lastCell === undefined) {
-    return undefined;
-  }
-  const declared = new Set(cellIds);
-  const stray = Object.keys(children).filter((slotId) => !declared.has(slotId));
-  if (stray.length === 0) {
-    return undefined;
-  }
-  const next: Record<string, ComponentNode[]> = {};
-  for (const slotId of cellIds) {
-    next[slotId] = [...(children[slotId] ?? [])];
-  }
-  for (const slotId of stray) {
-    next[lastCell]!.push(...(children[slotId] ?? []));
-  }
-  return next;
 }
 
 // --- Anchored boxes ----------------------------------------------------------------------

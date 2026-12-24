@@ -13,7 +13,7 @@ import { ValidationPipeline } from "../../form-engine/validation/core/validation
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
 import type { WasmValidationHost } from "../../form-engine/validation/wasm/wasm-validation-host.js";
 import { WASM_ABI_VERSION } from "../../form-engine/validation/wasm/wasm-validation-host.js";
-import { platformDelivering } from "../plugin-platform-kit.js";
+import { platformDelivering } from "../helpers/plugin-platform.js";
 
 type Hooks = NonNullable<FormRuntimeDependencies["hooks"]>;
 

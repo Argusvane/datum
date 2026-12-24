@@ -21,8 +21,6 @@ export const STATE_HOOKS = [
   "data-pending"
 ] as const;
 
-export type StateHook = (typeof STATE_HOOKS)[number];
-
 /**
  * On every field wrapper: the component id. Beside it, `data-value-path` says where the answer
  * lives (a grid row's own path). Every container's wrapper carries its id as `data-container-id`.

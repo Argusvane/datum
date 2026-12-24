@@ -395,14 +395,6 @@ export function buildPdfRenderRequest(
   };
 }
 
-export function buildPdfLayoutRequest(
-  document: PdfDocument,
-  fonts: PdfFontResource[],
-  env: PdfKernelEnv
-): PdfLayoutRequest {
-  return { abi: PDF_ABI_VERSION, op: "layout", document, fonts, env };
-}
-
 export function buildPdfFillRequest(
   plan: PdfFillPlan,
   templateBytes: Uint8Array,
@@ -439,22 +431,6 @@ export function buildPdfInspectRequest(
     op: "inspect",
     template: { data: bytesToBase64(templateBytes) },
     ...(options.attachments ? { attachments: options.attachments } : {})
-  };
-}
-
-export function buildPdfSignRequest(
-  bytes: Uint8Array,
-  signature: PdfSignatureSpec,
-  env: PdfKernelEnv,
-  fonts?: PdfFontResource[]
-): PdfSignRequest {
-  return {
-    abi: PDF_ABI_VERSION,
-    op: "sign",
-    pdf: { data: bytesToBase64(bytes) },
-    signature,
-    env,
-    ...(fonts ? { fonts } : {})
   };
 }
 

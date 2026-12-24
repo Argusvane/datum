@@ -4,9 +4,10 @@ import { createFormTextResolver } from "../../form-engine/core/localization/form
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { EagerJourneyRenderKit } from "../../form-engine/render/core/journey-render-kit-eager.js";
 import { buildReviewModel } from "../../form-engine/render/core/journey-review.js";
-import { foldPresentation, presentationNodes } from "../../form-engine/render/core/presentation-tree.js";
+import { foldPresentation } from "../../form-engine/render/core/presentation-tree.js";
 import { buildRuntimeRenderOutput } from "../../form-engine/render/core/runtime-render-bridge.js";
 import { definitionOf, runtimeOf } from "../live-chrome-harness.js";
+import { presentationNodes } from "../helpers/presentation-nodes.js";
 
 /** A group holding two fields; one journey step may ask a field of it on its own. */
 const fields: ComponentNode[] = [

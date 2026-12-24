@@ -95,12 +95,6 @@ export interface PdfFillPlan {
   colors: PdfThemeColors;
 }
 
-export const DEFAULT_TEMPLATE_FILL_OPTIONS: Required<PdfTemplateFillOptions> = {
-  flatten: false,
-  readOnly: false,
-  appearances: "regenerate"
-};
-
 export function resolveTemplateFillOptions(
   options: PdfTemplateFillOptions | undefined
 ): Required<PdfTemplateFillOptions> {

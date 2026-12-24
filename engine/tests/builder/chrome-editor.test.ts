@@ -14,7 +14,7 @@ import {
   nextChromePartId,
   propertiesPanelHtml
 } from "../../form-engine/builder/web-component/builder-shared.js";
-import { FORM_CHROME_PART_TYPES, type FormChromePart } from "../../form-engine/core/schema/form-chrome.js";
+import type { FormChromePart } from "../../form-engine/core/schema/form-chrome.js";
 import type { ComponentNode, LocalizationConfiguration } from "../../form-engine/core/schema/types.js";
 
 // Every authored part carries an id, unique across the header and the footer.
@@ -116,7 +116,16 @@ describe("chrome parts editor — working copy helpers", () => {
   });
 
   it("creates an empty part of every type the picker offers", () => {
-    expect(CHROME_PART_TYPE_LABELS.map((entry) => entry.value).sort()).toEqual([...FORM_CHROME_PART_TYPES].sort());
+    expect(CHROME_PART_TYPE_LABELS.map((entry) => entry.value).sort()).toEqual([
+      "form-description",
+      "form-title",
+      "group",
+      "heading",
+      "html",
+      "image",
+      "language-switcher",
+      "text"
+    ]);
     expect(createChromePart("image")).toEqual({ id: "part_1", type: "image", src: "" });
     expect(createChromePart("group")).toEqual({ id: "part_1", type: "group", parts: [] });
     expect(createChromePart("form-title")).toEqual({ id: "part_1", type: "form-title" });

@@ -154,11 +154,6 @@ export function parseGridColumnWidths(raw: unknown): number[] | undefined {
   return widths;
 }
 
-/** The text form of a span list, as the builder shows it and the markup reports it. */
-export function formatGridColumnWidths(widths: readonly number[]): string {
-  return widths.join(",");
-}
-
 /**
  * Re-files children left in slots the grid does not declare — a column removed when the
  * count was reduced, or any other slot id — into the last remaining column, after whatever is

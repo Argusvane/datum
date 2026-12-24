@@ -7,9 +7,13 @@ import {
   defineBuilderPanels,
   type DatumBuilderPropertiesElement
 } from "../../form-engine/builder/web-component/builder-panels.js";
-import { PDF_DOCUMENT_BODY_SLOT, PDF_TEXT_COMPONENT_TYPE } from "../../form-engine/core/schema/pdf-layout.js";
+import {
+  PDF_DOCUMENT_BODY_SLOT,
+  PDF_DOCUMENT_COMPONENT_TYPE,
+  PDF_TEXT_COMPONENT_TYPE
+} from "../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import { createEmptyPdfDocumentRoot, pdfComponentDefinitions } from "../../form-engine/render/pdf/pdf-components.js";
+import { pdfComponentDefinitions } from "../../form-engine/render/pdf/pdf-components.js";
 
 /**
  * What the properties panel keeps of its own beside the draft: the text an expression box holds
@@ -24,7 +28,9 @@ afterEach(() => {
 });
 
 function pdfLayout(): ComponentNode {
-  const root = createEmptyPdfDocumentRoot();
+  const root = pdfComponentDefinitions()
+    .find((definition) => definition.type === PDF_DOCUMENT_COMPONENT_TYPE)!
+    .createDefault();
   return {
     ...root,
     children: {

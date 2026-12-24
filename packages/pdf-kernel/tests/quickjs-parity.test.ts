@@ -10,12 +10,12 @@ import {
   buildPdfFillRequest,
   buildPdfInspectRequest,
   buildPdfRenderRequest,
-  buildPdfSignRequest,
   buildPdfVerifyRequest,
   bytesToBase64,
   type PdfBlock,
   type PdfDocumentRequest,
-  type PdfRenderProvider
+  type PdfRenderProvider,
+  type PdfSignRequest
 } from "@argusvane/datum-engine/render";
 import { createInProcessPdfProvider } from "../src/in-process-provider.js";
 import { createQuickJsPdfProvider, type QuickJsPdfProvider } from "../src/quickjs-provider.js";
@@ -651,7 +651,13 @@ describe("in-process vs QuickJS parity", () => {
       certify: "noChanges"
     });
     const prepared = await inProcess.render(request);
-    const again = buildPdfSignRequest(prepared.bytes, { certificates: who.certificates, certify: "noChanges" }, ENV);
+    const again: PdfSignRequest = {
+      abi: PDF_ABI_VERSION,
+      op: "sign",
+      pdf: { data: bytesToBase64(prepared.bytes) },
+      signature: { certificates: who.certificates, certify: "noChanges" },
+      env: ENV
+    };
     await expect(quickJs.sign(again)).rejects.toMatchObject({ code: "signature" });
     await expect(inProcess.sign!(again)).rejects.toMatchObject({ code: "signature" });
   }, 120_000);

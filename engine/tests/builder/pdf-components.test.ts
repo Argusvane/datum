@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  PDF_COMPONENT_TYPES,
   PDF_DOCUMENT_COMPONENT_TYPE,
   PDF_FIELD_COMPONENT_TYPE,
   PDF_TEXT_COMPONENT_TYPE,
   emptyPdfTableChildren,
-  foldPdfTableChildren,
   pdfTableRowSlotIds,
   pdfTableSlotIds,
   readPdfBoxAnchor,
@@ -15,7 +13,6 @@ import {
 import { configuredSlotIds } from "../../form-engine/render/core/tab-slots.js";
 import {
   PDF_ICC_ACCEPT,
-  createEmptyPdfDocumentRoot,
   pdfComponentDefinitions,
   pdfComponentTypes,
   type PdfComponentText
@@ -27,7 +24,7 @@ import { areaWords } from "../../form-engine/builder/pdf-designer/pdf-texts-en.j
 describe("pdfComponentDefinitions", () => {
   it("declares every layout type once, registers cleanly, and creates defaults of the right type", () => {
     const definitions = pdfComponentDefinitions();
-    expect(definitions.map((d) => d.type).sort()).toEqual([...PDF_COMPONENT_TYPES].sort());
+    expect(new Set(definitions.map((d) => d.type)).size).toBe(definitions.length);
     const registry = new ComponentRegistry();
     for (const definition of definitions) {
       registry.register(definition);
@@ -42,9 +39,9 @@ describe("pdfComponentDefinitions", () => {
     const types = pdfComponentTypes().map((entry) => entry.type);
     expect(types).not.toContain(PDF_DOCUMENT_COMPONENT_TYPE);
     expect(new Set(types).size).toBe(types.length);
-    expect(types.length).toBe(PDF_COMPONENT_TYPES.length - 1);
-    expect(createEmptyPdfDocumentRoot("doc")).toMatchObject({
-      id: "doc",
+    expect(types.length).toBe(pdfComponentDefinitions().length - 1);
+    const root = pdfComponentDefinitions().find((definition) => definition.type === PDF_DOCUMENT_COMPONENT_TYPE);
+    expect(root?.createDefault()).toMatchObject({
       type: PDF_DOCUMENT_COMPONENT_TYPE,
       children: { body: [], header: [], footer: [] }
     });
@@ -265,20 +262,6 @@ describe("pdf-table slots", () => {
     });
     expect(readPdfTableSpec({ columns: 2, widths: [1, 3] }).widths).toEqual([1, 3]);
     expect(readPdfTableSpec({ columns: 2, widths: [1, -3] }).widths).toBeUndefined();
-  });
-
-  it("folds cells the table no longer declares into the last cell, and reports nothing to do otherwise", () => {
-    const children = {
-      r1c1: [{ id: "a", type: "pdf-text", configuration: {} }],
-      r1c2: [],
-      r2c1: [{ id: "b", type: "pdf-text", configuration: {} }]
-    };
-    expect(foldPdfTableChildren(children, ["r1c1", "r1c2"])).toEqual({
-      r1c1: [{ id: "a", type: "pdf-text", configuration: {} }],
-      r1c2: [{ id: "b", type: "pdf-text", configuration: {} }]
-    });
-    expect(foldPdfTableChildren(children, ["r1c1", "r1c2", "r2c1"])).toBeUndefined();
-    expect(foldPdfTableChildren(undefined, ["r1c1"])).toBeUndefined();
   });
 });
 

@@ -1,7 +1,3 @@
-export interface VersionedDefinition {
-  version: string;
-}
-
 export function normalizeVersion(version: string): number[] {
   return version
     .split(".")

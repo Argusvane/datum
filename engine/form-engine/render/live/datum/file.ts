@@ -136,6 +136,3 @@ export function createDatumFileAdapter(input?: DatumFieldOptionsInput): FieldAda
     }
   };
 }
-
-/** Datum's file field with the default options. */
-export const datumFile: FieldAdapter<FileFieldState> = createDatumFileAdapter();

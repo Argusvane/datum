@@ -6,7 +6,6 @@ import {
   defaultValidationMessage,
   ENGINE_VALIDATION_CODES,
   layerValidationMessages,
-  parseValidationMessageCatalog,
   readValidationMessages,
   resolveValidationMessage
 } from "../../form-engine/core/localization/validation-messages.js";
@@ -83,29 +82,6 @@ describe("resolveValidationMessage", () => {
     const catalog = { required: { default: "Required", locales: { "fr-CA": "Obligatoire" } } };
     expect(resolveValidationMessage({ code: "required" }, catalog, "fr-CA")).toBe("Obligatoire");
     expect(resolveValidationMessage({ code: "required" }, catalog, "fr")).toBe("Required");
-  });
-});
-
-describe("parseValidationMessageCatalog", () => {
-  it("keeps the entries that are text and drops the rest", () => {
-    expect(
-      parseValidationMessageCatalog({
-        required: "Required",
-        minLength: { default: "Too short", locales: { fr: "Trop court" } },
-        pattern: 42,
-        fileType: null,
-        "": "no code",
-        nested: { not: "text" }
-      })
-    ).toEqual({ required: "Required", minLength: { default: "Too short", locales: { fr: "Trop court" } } });
-  });
-
-  it("is undefined for anything that is not a map, or a map with nothing usable", () => {
-    expect(parseValidationMessageCatalog(undefined)).toBeUndefined();
-    expect(parseValidationMessageCatalog("required")).toBeUndefined();
-    expect(parseValidationMessageCatalog(["required"])).toBeUndefined();
-    expect(parseValidationMessageCatalog({})).toBeUndefined();
-    expect(parseValidationMessageCatalog({ required: 1 })).toBeUndefined();
   });
 });
 

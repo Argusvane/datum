@@ -4,8 +4,6 @@ export interface ServerServices {
   [serviceName: string]: unknown;
 }
 
-export type ServerEnvironment = "server";
-
 /** Allow-list of service names a server validation hook may read. */
 export interface ServerServicePolicy {
   allow: string[];

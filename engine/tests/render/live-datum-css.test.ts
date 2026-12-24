@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { parseCssRules, styleRules } from "../../form-engine/render/core/css-rules.js";
+import { parseCssRules, styleRules } from "../helpers/css-rules.js";
 import { chromeFeature } from "../../form-engine/render/live/chrome.js";
 import {
   DATUM_CHOICE_CSS,
@@ -16,16 +16,11 @@ import {
   datumFormClass,
   datumTokenRule
 } from "../../form-engine/render/live/datum/css.js";
-import {
-  FORM_TOKEN_NAMES,
-  FORM_TOKENS,
-  formTokenFallback,
-  formTokenNamesOfTier,
-  formTokenSpec
-} from "../../form-engine/render/live/datum/tokens.js";
+import { FORM_TOKENS } from "../../form-engine/render/live/datum/tokens.js";
 import { createDatumChromeFiles } from "../../form-engine/render/live/datum/chrome-files.js";
 import { definitionOf, mounted, unmountAll } from "../live-datum-parts-kit.js";
 import { hideConstructedSheets } from "../setup/constructed-sheets.js";
+import { formTokenSpec } from "../helpers/form-tokens.js";
 
 afterEach(unmountAll);
 
@@ -81,9 +76,9 @@ function readSites(text: string): ReadSite[] {
 describe("the Datum token manifest", () => {
   it("names exactly the tokens the sheet reads, both ways", () => {
     const read = [...new Set(readSites(DATUM_STYLES).map((site) => site.name))].sort();
-    expect([...read, ...READ_BY_LAYOUT].sort()).toEqual([...FORM_TOKEN_NAMES]);
-    expect(FORM_TOKEN_NAMES).toEqual([...FORM_TOKEN_NAMES].sort());
-    expect(new Set(FORM_TOKEN_NAMES).size).toBe(FORM_TOKENS.length);
+    const names = FORM_TOKENS.map((spec) => spec.name).sort();
+    expect([...read, ...READ_BY_LAYOUT].sort()).toEqual(names);
+    expect(new Set(names).size).toBe(FORM_TOKENS.length);
   });
 
   it("records, for every token, the fallback every direct read in the sheet uses", () => {
@@ -110,15 +105,11 @@ describe("the Datum token manifest", () => {
     }
   });
 
-  it("puts every token in a tier, and answers a name with or without its dashes", () => {
+  it("puts every token in a tier and says what it is for", () => {
     for (const spec of FORM_TOKENS) {
       expect(["base", "derived", "geometry"], spec.name).toContain(spec.tier);
       expect(spec.what.length, spec.name).toBeGreaterThan(10);
     }
-    expect(formTokenNamesOfTier("base").length).toBeGreaterThan(30);
-    expect(formTokenFallback("--color-text")).toBe("#14212b");
-    expect(formTokenFallback("color-text")).toBe("#14212b");
-    expect(formTokenFallback("no-such-token")).toBeUndefined();
   });
 });
 

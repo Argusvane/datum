@@ -10,7 +10,7 @@ import {
   type DrawingCapabilityId,
   type DrawingSupport
 } from "../../registry/capabilities/drawing-capabilities.js";
-import { baseTypeOf, containerBaseOf, kindOf, type FieldKind } from "../../registry/kinds.js";
+import { containerBaseOf, kindOf, type FieldKind } from "../../registry/kinds.js";
 import type {
   Adapter,
   AdapterBase,
@@ -236,18 +236,6 @@ export function usedContainerCapabilities(
     used.push("rowNumbers");
   }
   return used;
-}
-
-/**
- * The base a node of `kind` and `type` is looked up under: a leaf's answer base, a container's
- * container base (`gcds-tabs`, base `tabs`), each from the definition's `kinds` map.
- */
-export function lookupBaseOf(
-  kind: AdapterKind,
-  type: string,
-  kinds: Readonly<Record<string, string>> | undefined
-): string {
-  return kind === "field" ? baseTypeOf(type, kinds) : containerBaseOf(type, kinds);
 }
 
 /**

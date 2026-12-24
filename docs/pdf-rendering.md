@@ -1246,7 +1246,7 @@ P=3, or with approval signatures, takes another approval signature. The server s
 **Timestamps (PAdES-B-T).** `timestamp: true` at `sign` reserves room. `timestampRequest` builds
 the RFC 3161 `TimeStampReq` over a signature value (SHA-256 imprint, certificate requested, no
 nonce: the sandbox has no randomness and a nonce is optional); the host posts it to its
-authority (`createFetchTimestamper` is the ready-made `PdfTimestamper`), and `complete` takes the
+authority as `application/timestamp-query` (a `PdfTimestamper` is that one call), and `complete` takes the
 token, or the whole response, as `signing.timestamp.token`, checks that it vouches for this very
 value and embeds it as the unsigned `signatureTimeStampToken` attribute. The samples carry the
 hook behind an empty `TSA_URL`.
@@ -1390,7 +1390,7 @@ Network Access prompt).
 
 **The engine's seam.** `PdfRenderProvider` has the four signing operations. A `PdfSigner`
 (certificates plus `sign(toBeSigned, algorithm)`) and a `PdfTimestamper` are the host's two
-functions; `createWebCryptoPdfSigner` and `createFetchTimestamper` are ready-made. `renderFormPdf`
+functions; `createWebCryptoPdfSigner` is a ready-made signer. `renderFormPdf`
 does the two (or three) calls and publishes `PDF_SIGNED` on the runtime's event bus with what was
 signed and how — the layout, the field, the algorithm, the sub-filter, the certification, the
 certificate count, the digest, whether it was timestamped, the commitment type and the byte

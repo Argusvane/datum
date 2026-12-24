@@ -17,7 +17,6 @@ import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { FormState } from "../../form-engine/core/state/form-state.js";
 import type { DataSourceResolver } from "../../form-engine/render/core/component-options.js";
 import {
-  evaluatePdfLayoutCondition,
   pdfLayoutConditionEvaluator,
   selectPdfLayoutForValues
 } from "../../form-engine/render/pdf/pdf-layout-selection.js";
@@ -65,7 +64,7 @@ function template(id: string, when?: RuleSource): PdfTemplateLayout {
 }
 
 /** The injected evaluator the render layer passes: form scope, no host context. */
-const evaluate: PdfConditionEvaluate = evaluatePdfLayoutCondition;
+const evaluate: PdfConditionEvaluate = pdfLayoutConditionEvaluator();
 
 function answers(values: Record<string, unknown>): {
   values: () => Record<string, unknown>;

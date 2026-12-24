@@ -130,6 +130,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Engine: `FormRuntime.containerErrorCounts()` and `formulaErrorPolicy()`, `PluginRegistry.initializeAll()`, and the
   accessibility options `announceErrors`, `focusFirstError` and `keyboardMode`, which nothing read. The PDF document
   model's table cells lose `colSpan`, which no layout wrote.
+- Engine: about 40 exports that only tests used, such as `foldPdfTableChildren`, `parseValidationMessageCatalog`,
+  `FIELD_CAPABILITIES`, `buildPdfSignRequest` and `parseCssRules`, and `createFetchTimestamper`: a `PdfTimestamper` is
+  one POST of `application/timestamp-query`, which a host writes itself.
 
 ### Fixed
 

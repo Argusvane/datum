@@ -13,7 +13,6 @@ import type {
   PropertyEditorField,
   PropertyEditorSection
 } from "../../core/schema/contracts.js";
-import type { ComponentNode } from "../../core/schema/types.js";
 import {
   DEFAULT_PDF_ATTACHMENT_BUDGET_BYTES,
   DEFAULT_PDF_ATTACHMENT_NAME,
@@ -1109,10 +1108,4 @@ export function pdfComponentDefinitions(options: PdfComponentDefinitionOptions =
     pageBreakDefinition(t),
     signatureDefinition(t)
   ];
-}
-
-/** A fresh, empty generated-layout root. */
-export function createEmptyPdfDocumentRoot(id = "document"): ComponentNode {
-  const root = documentDefinition().createDefault();
-  return { ...root, id };
 }

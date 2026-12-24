@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  FORM_CHROME_PART_TYPES,
   hasLanguageSwitcher,
   readFormChromeConfiguration,
   readFormChromePart,
   readFormChromeParts,
   readHostChromeConfiguration,
-  resolveRegionParts
+  resolveRegionParts,
+  type FormChromePartType
 } from "../../form-engine/core/schema/form-chrome.js";
 
 describe("form chrome schema — reading the form's authored block", () => {
@@ -120,19 +120,21 @@ describe("form chrome schema — reading the form's authored block", () => {
     });
   });
 
-  it("names every part type once", () => {
-    expect(new Set(FORM_CHROME_PART_TYPES).size).toBe(FORM_CHROME_PART_TYPES.length);
+  it("reads a part of every type", () => {
     // What each part type needs beside its id and type.
-    const needs: Record<string, Record<string, unknown>> = {
+    const needs: Record<FormChromePartType, Record<string, unknown>> = {
+      "language-switcher": {},
       image: { src: "/x.png" },
       heading: { text: "x" },
       text: { text: "x" },
       html: { html: "<p>x</p>" },
-      group: { parts: [] }
+      group: { parts: [] },
+      "form-title": {},
+      "form-description": {}
     };
-    for (const type of FORM_CHROME_PART_TYPES) {
+    for (const [type, own] of Object.entries(needs)) {
       const id = `part_${type}`;
-      const sample = { id, type, ...needs[type] };
+      const sample = { id, type, ...own };
       expect(readFormChromePart(sample)?.type).toBe(type);
     }
   });

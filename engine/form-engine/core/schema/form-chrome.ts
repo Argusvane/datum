@@ -191,17 +191,6 @@ export type ChromePart =
 
 export type FormChromePartType = FormChromePart["type"];
 
-export const FORM_CHROME_PART_TYPES: readonly FormChromePartType[] = [
-  LANGUAGE_SWITCHER_PART_TYPE,
-  "image",
-  "heading",
-  "text",
-  "html",
-  "form-title",
-  "form-description",
-  "group"
-];
-
 /** The text members a part may carry, by the property name its translation is stored under. */
 export type ChromeTextProperty = "label" | "src" | "alt" | "href" | "text" | "html";
 

@@ -10,13 +10,11 @@ import {
 import { ruleNotes } from "../../form-engine/builder/web-component/panels/inspector-rules.js";
 import type { InspectorInternals } from "../../form-engine/builder/web-component/panels/inspector-shared.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import {
-  createEmptyPdfTemplateRoot,
-  pdfTemplateComponentDefinitions
-} from "../../form-engine/render/pdf/pdf-template-components.js";
+import { pdfTemplateComponentDefinitions } from "../../form-engine/render/pdf/pdf-template-components.js";
 import {
   PDF_AREA_COMPONENT_TYPE,
-  PDF_TEMPLATE_AREAS_SLOT
+  PDF_TEMPLATE_AREAS_SLOT,
+  PDF_TEMPLATE_COMPONENT_TYPE
 } from "../../form-engine/render/pdf/pdf-template-constants.js";
 
 /**
@@ -33,7 +31,9 @@ afterEach(() => {
 });
 
 function template(): ComponentNode {
-  const root = createEmptyPdfTemplateRoot();
+  const root = pdfTemplateComponentDefinitions()
+    .find((definition) => definition.type === PDF_TEMPLATE_COMPONENT_TYPE)!
+    .createDefault();
   return {
     ...root,
     children: {

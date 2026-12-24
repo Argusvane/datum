@@ -674,29 +674,3 @@ export function standardFieldCapabilities(options: StandardFieldCapabilityOption
     ...(dataKey ? [hiddenValueCapability] : [])
   ];
 }
-
-/** Every field capability the engine ships, keyed by id — for a host resolving them by name. */
-export const FIELD_CAPABILITIES: ReadonlyMap<string, CapabilityDefinition> = new Map(
-  [
-    labelCapability,
-    descriptionCapability,
-    placeholderCapability,
-    tooltipCapability,
-    requiredCapability,
-    patternCapability,
-    lengthCapability,
-    messagesCapability,
-    rowsCapability,
-    affixCapability,
-    hideLabelCapability,
-    disabledCapability,
-    autocompleteCapability,
-    inputModeCapability,
-    cssClassCapability,
-    pdfOptionsCapability,
-    pdfAttachmentsCapability,
-    printOptionsCapability,
-    dataKeyCapability,
-    hiddenValueCapability
-  ].map((capability) => [capability.id, capability])
-);

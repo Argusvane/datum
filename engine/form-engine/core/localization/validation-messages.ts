@@ -233,37 +233,19 @@ const ENGINE_CODE_SET: ReadonlySet<string> = new Set([
   ...Object.keys(DEFAULT_SUBMISSION_MESSAGES)
 ]);
 
-/** A host's text: a string, or an object with a string `default` and a word per locale. */
-function isLocalizedText(value: unknown): value is LocalizedText {
-  return typeof value === "string" || (isRecord(value) && typeof value.default === "string");
-}
-
-function parseMessages(
-  value: unknown,
-  accepts: (text: unknown) => text is LocalizedText
-): ValidationMessageCatalog | undefined {
-  if (!isRecord(value)) {
-    return undefined;
-  }
+/** The entries of a configuration's `messages` map whose text is a string; empty for anything that is not a map. */
+function parseMessages(value: unknown): ValidationMessageCatalog {
   const catalog: ValidationMessageCatalog = {};
+  if (!isRecord(value)) {
+    return catalog;
+  }
   for (const [code, text] of Object.entries(value)) {
-    if (code.trim().length > 0 && accepts(text)) {
+    if (code.trim().length > 0 && typeof text === "string") {
       // Defined, not assigned: a code named `__proto__` is an entry, not a prototype.
       Object.defineProperty(catalog, code, { value: text, enumerable: true, writable: true, configurable: true });
     }
   }
-  return Object.keys(catalog).length > 0 ? catalog : undefined;
-}
-
-const isString = (value: unknown): value is string => typeof value === "string";
-
-/**
- * A host's `messages` map (or a file of the same shape), keeping only the entries whose value is
- * text, a string or a `LocalizedText`. `undefined` for anything that is not a map, or a map with
- * no usable entry. A component's own `messages` are read by {@link readValidationMessages}.
- */
-export function parseValidationMessageCatalog(value: unknown): ValidationMessageCatalog | undefined {
-  return parseMessages(value, isLocalizedText);
+  return catalog;
 }
 
 /** What {@link readValidationMessages} needs to word a configuration's messages for a locale. */
@@ -293,7 +275,7 @@ export function readValidationMessages(
   if (!isRecord(configuration)) {
     return undefined;
   }
-  const catalog = parseMessages(configuration.messages, isString) ?? {};
+  const catalog = parseMessages(configuration.messages);
   if (translate) {
     const { ownerId, locale, sources } = translate;
     for (const [code, text] of Object.entries(catalog) as Array<[string, string]>) {

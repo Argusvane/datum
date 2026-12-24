@@ -10,7 +10,7 @@ import {
   isKnownFrame,
   type FormFrameDefinition
 } from "../../form-engine/render/live/datum/frames.js";
-import { datumFrameOptions, type DatumBindingOptions } from "../../form-engine/render/live/datum/options.js";
+import type { DatumBindingOptions } from "../../form-engine/render/live/datum/options.js";
 import { DATUM_STYLES } from "../../form-engine/render/live/datum/css.js";
 import {
   readFormChromeConfiguration,
@@ -148,12 +148,7 @@ describe("form frames — what a picker offers", () => {
       { id: "notepad", label: "Notepad" }
     ]);
     expect(frameOptions({})).toHaveLength(3);
-    expect(datumFrameOptions({ frames: FRAMES }).map((option) => option.id)).toEqual([
-      "seamless",
-      "outlined",
-      "paper",
-      "notepad"
-    ]);
+    expect(frameOptions(FRAMES).map((option) => option.id)).toEqual(["seamless", "outlined", "paper", "notepad"]);
   });
 
   it("knows a built-in and a binding's frame, not a stranger", () => {

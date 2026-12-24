@@ -63,19 +63,6 @@ export type {
  */
 export const PDF_ABI_VERSION = "1.1.0";
 
-export type PdfKernelOp =
-  | "capabilities"
-  | "document"
-  | "build"
-  | "render"
-  | "layout"
-  | "fill"
-  | "inspect"
-  | "sign"
-  | "complete"
-  | "timestampRequest"
-  | "verify";
-
 /** A font the kernel may embed: TrueType or OpenType bytes and what they are. */
 export interface PdfFontResource {
   id: string;

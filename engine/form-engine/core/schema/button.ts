@@ -35,12 +35,6 @@ export const BUTTON_ACTION_OPTIONS: ButtonActionOption[] = [
   { value: "pdf", label: "Download as PDF" }
 ];
 
-const KNOWN_ACTIONS: ReadonlySet<string> = new Set(BUTTON_ACTION_OPTIONS.map((option) => option.value));
-
-export function isButtonAction(value: unknown): value is ButtonAction {
-  return typeof value === "string" && KNOWN_ACTIONS.has(value);
-}
-
 /**
  * Reads `configuration.action` off a button node.
  *

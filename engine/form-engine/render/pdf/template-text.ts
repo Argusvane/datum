@@ -18,7 +18,7 @@
  * matching case and no `else` evaluates to no answer, which prints as "".
  */
 import type { Expression } from "../../core/expressions/expression.js";
-import { hasPlaceholders, isRendererPlaceholder, scanPlaceholders } from "../../core/text/placeholders.js";
+import { isRendererPlaceholder, scanPlaceholders } from "../../core/text/placeholders.js";
 import {
   evaluateExpression,
   kernelExprReadNested,
@@ -66,15 +66,6 @@ const ROW_ALIASES = new Set(["$rowNumber", "$rowIndex", "$rowCount"]);
 const SCOPES = ["$row.", "$ancestor.", "$host."] as const;
 
 /**
- * Whether a placeholder's path is a name the PDF supplies rather than a form field: any `$` name
- * (the page tokens, the row counters, `$row.`, `$ancestor.`, `$host.`). The builder leaves them
- * out of what a layout's text reads from the form, and a rename never touches them.
- */
-export function isPdfTemplateKeyword(path: string): boolean {
-  return isRendererPlaceholder(path);
-}
-
-/**
  * The scoped path a `$` placeholder reads, as the rules evaluator spells it (`$row.qty` →
  * `row.qty`, `$rowNumber` → `host.rowNumber`); `undefined` for a bare path (a field) and for a `$`
  * name the PDF does not supply.
@@ -100,11 +91,6 @@ function placeholderValue(path: string, context: RuleEvaluationContext): unknown
   }
   const scoped = pdfPlaceholderScopedPath(path);
   return scoped === undefined ? undefined : kernelExprReadScopedPath(scoped, context);
-}
-
-/** Whether the text holds any placeholder at all. */
-export function hasTemplatePlaceholders(text: string): boolean {
-  return hasPlaceholders(text);
 }
 
 export function renderTemplateText(template: string, context: TemplateTextContext): RenderedTemplateText {

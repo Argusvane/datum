@@ -8,7 +8,7 @@ import { ComponentRegistry } from "../../form-engine/registry/components/compone
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { SigningProvider } from "../../form-engine/core/submission/signing.js";
 import { serializeCanonicalSubmission } from "../../form-engine/core/submission/canonical-submission.js";
-import { platformDelivering } from "../plugin-platform-kit.js";
+import { platformDelivering } from "../helpers/plugin-platform.js";
 
 // The runtime only reads `.version` off a resolved component definition.
 const def = (type: string, version: string): ComponentDefinition =>

@@ -375,6 +375,3 @@ export function datePartsFocusTarget(wrapper: HTMLElement): HTMLElement | null {
     null
   );
 }
-
-/** Datum's date with the engine's own choices: day, month, year; the month a two-digit box. */
-export const datumDateAdapter: FieldAdapter<DateFieldState> = createDatumDateAdapter();

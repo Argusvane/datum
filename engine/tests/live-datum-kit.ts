@@ -4,7 +4,6 @@ import type { LiveBinding } from "../form-engine/render/live/contract.js";
 import {
   createDatumDateAdapter,
   createDatumDateStateBuilder,
-  datumDateAdapter,
   type DatumDateOptions
 } from "../form-engine/render/live/datum/date.js";
 import { datumContainerComponents, type DatumContainerOptions } from "../form-engine/render/live/datum/containers.js";
@@ -78,7 +77,7 @@ export async function mountDatum(
   });
 }
 
-export { createNumberAdapter, createTextAdapter, datumDateAdapter };
+export { createNumberAdapter, createTextAdapter };
 
 // ── Facts: what a person or a screen reader gets from the DOM ──────────────────────────────
 

@@ -4,7 +4,6 @@ import {
   BUTTON_ACTION_OPTIONS,
   BUTTON_COMPONENT_TYPE,
   BUTTON_SIGNATURE_OPTIONS,
-  isButtonAction,
   readButtonAction,
   readButtonSignature
 } from "../../form-engine/core/schema/button.js";
@@ -48,14 +47,6 @@ function buttonDefinition(): ComponentDefinition {
 }
 
 describe("button action vocabulary", () => {
-  it("recognizes known actions and rejects anything else", () => {
-    expect(isButtonAction("submit")).toBe(true);
-    expect(isButtonAction("download")).toBe(true);
-    expect(isButtonAction("pdf")).toBe(true);
-    expect(isButtonAction("teleport")).toBe(false);
-    expect(isButtonAction(undefined)).toBe(false);
-  });
-
   it("presents submit first: the common case, and what a new button is seeded with", () => {
     expect(BUTTON_ACTION_OPTIONS.map((option) => option.value)).toEqual(["submit", "download", "pdf"]);
   });

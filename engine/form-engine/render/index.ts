@@ -2,7 +2,6 @@ export * from "./core/render-contracts.js";
 export * from "./core/render-policy.js";
 export * from "./core/render-orchestrator.js";
 export * from "./core/error-accessibility.js";
-export * from "./core/css-rules.js";
 export * from "./core/token-style-vars.js";
 export * from "./core/runtime-render-bridge.js";
 export * from "./core/component-options.js";
