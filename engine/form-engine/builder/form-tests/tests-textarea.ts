@@ -22,6 +22,7 @@
 import type { TestsEditorMark, TestsEditorProblem } from "./tests-model.js";
 import type { MountTestsEditor } from "./tests-editor-mount.js";
 import { builderText } from "./tests-editor-texts-en.js";
+import { editorPopoverStyles } from "../formula/formula-editor-styles.js";
 import { SR_ONLY } from "../web-component/shared/sr-only.js";
 
 /** The height of one line in either editor, in px; the gutter's cells and the textarea's lines share it. */
@@ -89,23 +90,10 @@ export const TESTS_EDITOR_STYLES = `
 .tests-cm .t-op{color:var(--db-ink-muted)}
 .tests-cm .t-cm{color:var(--db-ink-subtle)}
 .tests-cm .t-bad{color:var(--db-danger);text-decoration:underline wavy var(--db-danger);text-underline-offset:4px}
-.tests-cm .cm-lintRange{background-image:none;background-repeat:no-repeat;padding-bottom:0}
-.tests-cm .cm-lintRange-error{text-decoration:underline wavy var(--db-danger);text-underline-offset:4px}
-.tests-cm .cm-lintRange-warning{text-decoration:underline wavy var(--db-warn-line);text-underline-offset:4px}
-.tests-cm .cm-tooltip{background:var(--db-surface);color:var(--db-ink);border:1px solid var(--db-line-card);border-radius:var(--db-radius-lg);box-shadow:var(--db-shadow-overlay, 0 24px 48px -20px rgba(0,0,0,.45));font-family:var(--db-font, inherit);font-size:var(--db-text-sm, 12px);z-index:var(--db-z-popover, 30)}
-.tests-cm .cm-tooltip.cm-tooltip-autocomplete{padding:6px}
-.tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul{font-family:inherit;min-width:280px;max-width:440px;max-height:300px}
-.tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul > li{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:var(--db-radius-sm);line-height:1.3}
-.tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]{background:var(--db-surface-hover);color:inherit}
-.tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul > li .cm-completionDetail{margin-inline-start:auto;font-style:normal;color:var(--db-ink-muted);font-size:var(--db-text-xs, 11px)}
+${editorPopoverStyles(".tests-cm")}
 .tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul > li.t-opt-statement .cm-completionLabel,.tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul > li.t-opt-word .cm-completionLabel{color:var(--db-accent-text);font-weight:500;font-family:var(--db-font-mono, ui-monospace, Menlo, monospace)}
 .tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul > li.t-opt-field .cm-completionLabel{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:var(--db-radius-xs);background:var(--db-accent-soft);color:var(--db-accent-text);font-weight:500;font-family:var(--db-font, inherit)}
 .tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul > li.t-opt-value .cm-completionLabel{font-family:var(--db-font-mono, ui-monospace, Menlo, monospace);color:var(--db-code-string)}
-.tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul > .cm-completionSection{font-size:var(--db-text-sm);font-weight:600;letter-spacing:.02em;color:var(--db-ink-muted);padding:8px 10px 2px}
-.tests-cm .cm-tooltip.cm-tooltip-autocomplete .t-suggest-footer{padding:6px 10px 4px;font-size:var(--db-text-xs, 11px);color:var(--db-ink-subtle);border-block-start:1px solid var(--db-line-divider);margin-block-start:4px}
-.tests-cm .cm-tooltip.cm-completionInfo{padding:8px 10px;max-width:280px;color:var(--db-ink-muted);font-size:var(--db-text-xs, 11px)}
-.tests-cm .cm-tooltip.cm-tooltip-lint{padding:6px 10px;font-size:var(--db-text-xs, 11px)}
-@media (pointer:coarse){.tests-cm .cm-tooltip.cm-tooltip-autocomplete > ul > li{min-height:44px;box-sizing:border-box}}
 `;
 
 // --- the edit both editors share ---------------------------------------------------------------

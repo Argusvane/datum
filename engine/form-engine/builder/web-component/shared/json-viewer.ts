@@ -25,6 +25,7 @@ import { Annotation, type AnnotationType, EditorState, type Extension } from "@c
 import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { snapshotHistory } from "./editor-history.js";
+import { onceAfterUpdate } from "./editor-updates.js";
 
 /** A mounted viewer; see {@link mountJsonViewer}. */
 export interface JsonViewer {
@@ -189,23 +190,12 @@ export function mountJsonViewer(parent: HTMLElement, text: string, options: Json
       })
     : undefined;
   const onChange = options.onChange;
-  // The edit is handed over once CodeMirror's update is done, not from inside it: a host that
-  // repaints around the box in answer (the inspector does) may move it, focus it or set its
-  // text, none of which an update in progress allows. A burst within one task is handed over once.
-  let handOver = false;
   let destroyed = false;
-  const changed = (): void => {
-    if (handOver) {
-      return;
+  const changed = onceAfterUpdate(() => {
+    if (!destroyed) {
+      onChange?.(view.state.doc.toString());
     }
-    handOver = true;
-    queueMicrotask(() => {
-      handOver = false;
-      if (!destroyed) {
-        onChange?.(view.state.doc.toString());
-      }
-    });
-  };
+  });
   const view = new EditorView({
     parent,
     state: EditorState.create({
