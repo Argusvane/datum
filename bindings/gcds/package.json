@@ -35,7 +35,7 @@
     ]
   },
   "scripts": {
-    "build": "node ./src/build.mjs",
+    "build": "node ../../packages/datum/binding-kit/build.mjs --binding gcds",
     "typecheck": "tsc --noEmit",
     "kit:check": "node ../../packages/datum/binding-kit/check.mjs --binding gcds",
     "kit:build": "node ../../packages/datum/binding-kit/build.mjs --binding gcds",
