@@ -15,6 +15,7 @@ subclassing. With a `recorder` (the diagnostics are on) each operation hands its
 import copy
 import json
 import logging
+import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ from datum_sandbox.protocol._errors import (
     ProgramUnavailableError,
     SandboxError,
     SandboxFailure,
+    SandboxForkedError,
     StrayBoundError,
 )
 from datum_sandbox.protocol._frame import new_nonce, run_stdin
@@ -41,6 +43,7 @@ from datum_sandbox.protocol._watch import REFUSED, RunRecorder, clock, note_outc
 from datum_sandbox.wasi import (
     EngineBusyError,
     EngineClosedError,
+    EngineForkedError,
     EngineInfo,
     EngineStrayBoundError,
     GuestRuntime,
@@ -123,7 +126,17 @@ def _quickjs_refused_allocation(stderr: str) -> bool:
 class SandboxService:
     """The one `Sandbox` implementation: runs the sandbox program through the protocol."""
 
-    __slots__ = ("_freeze", "_host_options", "_limits", "_probe", "_program", "_recorder", "_run_log", "_runtime")
+    __slots__ = (
+        "_freeze",
+        "_host_options",
+        "_limits",
+        "_pid",
+        "_probe",
+        "_program",
+        "_recorder",
+        "_run_log",
+        "_runtime",
+    )
 
     def __init__(
         self,
@@ -153,6 +166,7 @@ class SandboxService:
         self._probe = probe or AbiProbe()
         self._run_log: RunLog = run_log or log_run_entry
         self._recorder = recorder
+        self._pid = os.getpid()
 
     @property
     def program(self) -> Program:
@@ -343,8 +357,10 @@ class SandboxService:
         """Prove the program answers for `SANDBOX_ABI_MIN`, once per program SHA-256; a refusal is never remembered.
 
         Raises `ProgramUnavailableError` when it does not answer for the floor, and `SandboxError` (`BUSY`,
-        `INTERRUPTED`) or `StrayBoundError` when the probe could not run at all.
+        `INTERRUPTED`), `StrayBoundError` or `SandboxForkedError` when the probe could not run at all.
         """
+        if os.getpid() != self._pid:  # every run passes here first, before the probe takes its lock
+            raise SandboxForkedError
         if self._probe.proved(self._program.sha256):
             return
         if self._recorder is None:
@@ -407,6 +423,8 @@ class SandboxService:
             raise SandboxError(
                 SandboxFailure.INTERRUPTED, "The sandbox runtime is stopping; the run was not made."
             ) from None
+        except EngineForkedError:
+            raise SandboxForkedError from None
         except EngineStrayBoundError:
             # A fault of the runtime, not a queue: a failed run the watch records as `unavailable`, never a busy one.
             if recorder is not None:

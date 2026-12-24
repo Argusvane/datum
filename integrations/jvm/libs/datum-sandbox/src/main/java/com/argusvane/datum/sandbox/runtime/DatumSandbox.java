@@ -78,7 +78,8 @@ import org.slf4j.LoggerFactory;
  * <p>Stop ({@link #stop()}): no new run starts (it answers 503 {@code server.unavailable}), runs in flight get
  * {@code datum.runtime.shutdown-grace} to finish, the rest are cancelled (their requests answer 503), the
  * pool is shut down (waited for up to 5 s), and the failed-run capture drains in what is left of the same grace, then drops
- * the rest (counted): one deadline, so a stop never takes longer than the grace plus the pool's 5 s.
+ * the rest (counted): one deadline, so a stop never takes longer than the grace plus the pool's 5 s. The pool belongs to
+ * a start: the next one makes its own, reads the programs again and proves them. {@link #close()} is final.
  *
  * <p>Diagnostics ({@code datum.runtime.diagnostics.*}): at start, before anything is proved, the
  * effective-settings report ({@link #report()}) goes to the logger {@value SandboxReport#LOGGER} at INFO; the failed-run capture
@@ -476,7 +477,9 @@ public final class DatumSandbox implements AutoCloseable {
      * Loads and proves the programs, warms up, then publishes {@link SandboxReadyEvent}. First, an engine that runs
      * the programs as JVM bytecode is refused unless {@link SandboxSettings.Engine#allowBytecode()}: that throws whatever fail-fast says
      * (see {@code SandboxLifecycle.refuseBytecodeUnlessAllowed}). Past it, with {@code failFast} a failure throws (the host's start
-     * fails); without it the runtime is DOWN with the reason. Starting a running runtime does nothing.
+     * fails); without it the runtime is DOWN with the reason. Starting a running runtime does nothing. A
+     * runtime that was stopped, or whose start failed, can be started again (as Spring does with a paused context); a closed
+     * one cannot.
      *
      * <p>Before all of it, the effective-settings report is logged when {@code datum.runtime.diagnostics.report} (the default);
      * after the bytecode refusal, the failed-run capture is opened when it is enabled, and a capture that cannot open refuses
@@ -484,7 +487,7 @@ public final class DatumSandbox implements AutoCloseable {
      *
      * @throws EngineBytecodeException when the engine runs as bytecode and {@value #ALLOW_BYTECODE} is false
      * @throws DatumConfigurationException when the failed-run capture's directory is refused
-     * @throws IllegalStateException when a proof fails and {@code failFast} is set
+     * @throws IllegalStateException when a proof fails and {@code failFast} is set, or when the runtime was closed
      */
     public void start() {
         lifecycle.start();
@@ -495,7 +498,7 @@ public final class DatumSandbox implements AutoCloseable {
      * down (waiting up to 5 s for its threads); then the failed-run capture writes what it holds in whatever of that same grace
      * is left and drops the rest, counted (one deadline, so a stop never takes longer than the grace
      * plus the pool's 5 s; a predictable shutdown is worth more than the captures of the runs it cancelled). Stopping a stopped
-     * runtime does nothing.
+     * runtime does nothing, and {@link #start()} brings it up again.
      */
     public void stop() {
         lifecycle.stop();
@@ -503,13 +506,13 @@ public final class DatumSandbox implements AutoCloseable {
 
     /**
      * {@link #stop()}, then the engine this sandbox selected itself is closed (one a caller handed in with
-     * {@link Builder#runtime} stays the caller's). Closing twice does nothing: so a plain-Java host writes
+     * {@link Builder#runtime} stays the caller's). It is final: a closed sandbox does not start again. Closing twice does
+     * nothing: so a plain-Java host writes
      * {@code try (DatumSandbox sandbox = DatumSandbox.builder().build()) { sandbox.start(); ... }}.
      */
     @Override
     public void close() {
-        stop();
-        runner.shutdownNow();
+        lifecycle.close();
         if (closed.compareAndSet(false, true) && ownsRuntime && delegate instanceof AutoCloseable closeable) {
             try {
                 closeable.close();

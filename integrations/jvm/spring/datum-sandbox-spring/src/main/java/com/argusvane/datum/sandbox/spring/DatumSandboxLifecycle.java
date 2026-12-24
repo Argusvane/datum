@@ -12,6 +12,9 @@ import org.springframework.context.SmartLifecycle;
  * under graceful shutdown) needs a phase below the web server's lifecycles. {@link #PHASE} is below both
  * ({@code WebServerStartStopLifecycle} and {@code WebServerGracefulShutdownLifecycle}), which also proves the
  * programs before the server takes its first request.
+ *
+ * <p>A context stopped or paused and brought back (Spring's test context cache pauses the ones no test uses) starts the
+ * runtime again, which proves its programs again.
  */
 public final class DatumSandboxLifecycle implements SmartLifecycle {
 

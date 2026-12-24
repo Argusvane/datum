@@ -122,6 +122,8 @@ Datum sandbox settings (value, then where it came from):
 
 In a framework, make the sandbox once at application start, call `start()` from the framework's start hook and `stop()` from its shutdown hook, and serve `status()` as a health check. The FastAPI host does the same, and adds the settings from the environment, the observation and the management routes.
 
+A sandbox works only in the process that started it. Servers that load your application and then fork their workers, such as gunicorn with `--preload` and Celery's default pool, need care: start the sandbox in each worker, after the fork (gunicorn's `post_fork` hook, Celery's `worker_process_init` signal), and start none in the process they are forked from. In a worker forked after a start, `status()` is down, and every run and `start()` raise `SandboxForkedError` (503 `server.unavailable`), which says what to do. Importing the library before the fork is fine.
+
 ## From async code
 
 The library is synchronous. `datum_sandbox.aio`, from the `aio` extra, runs each call on a worker thread so the event loop never waits:

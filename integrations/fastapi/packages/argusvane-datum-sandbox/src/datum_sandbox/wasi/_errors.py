@@ -2,8 +2,8 @@
 
 `EngineConfigurationError` and its two kinds are refusals of the engine's configuration (limits it cannot honour, an
 engine that cannot be selected); `GuestUnavailableError` is an engine that cannot run a guest at all. The harness's
-`EngineBusyError`, `EngineStrayBoundError` and `EngineClosedError` are not here: they are a run's admission, not a
-configuration.
+`EngineBusyError`, `EngineStrayBoundError`, `EngineClosedError` and `EngineForkedError` are not here: they are a run's
+admission, not a configuration.
 """
 
 

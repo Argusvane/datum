@@ -21,6 +21,7 @@ from datum_sandbox.wasi._errors import (
 from datum_sandbox.wasi._harness import (
     EngineBusyError,
     EngineClosedError,
+    EngineForkedError,
     EngineStrayBoundError,
     HarnessStats,
     RunHarness,
@@ -67,6 +68,7 @@ __all__ = [
     "EngineBusyError",
     "EngineClosedError",
     "EngineConfigurationError",
+    "EngineForkedError",
     "EngineInfo",
     "EngineLimits",
     "EngineSelectionError",

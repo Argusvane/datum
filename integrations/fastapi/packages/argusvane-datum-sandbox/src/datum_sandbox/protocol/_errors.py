@@ -139,6 +139,21 @@ class StrayBoundError(ProgramUnavailableError):
     """
 
 
+class SandboxForkedError(ProgramUnavailableError):
+    """A sandbox used in a process forked from the one that started it: 503 `server.unavailable`.
+
+    A fork copies the sandbox's memory but none of its threads, so nothing there could stop a run at its time limit. A
+    new sandbox in that process is refused the same way when the engine cannot be built twice across a fork.
+    """
+
+    def __init__(self) -> None:
+        """Say what happened and what to do."""
+        super().__init__(
+            "The Datum sandbox was started before this process forked, so it cannot run here. Start a DatumSandbox in"
+            " each worker process, and none in the process they are forked from."
+        )
+
+
 class DefinitionTooDeepError(DatumError):
     """A definition nested past a depth limit, refused before any guest starts: 422 `definition.tooDeep`."""
 

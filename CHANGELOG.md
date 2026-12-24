@@ -340,6 +340,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   on Spring Boot.
 - FastAPI: four start messages about stores kept in memory (`datum.W004`, `datum.W009`, `datum.E001`, `datum.E002`) no
   longer advise a SQL engine, which Datum for FastAPI does not have. They say to pass your own store.
+- Spring Boot and the Java sandbox: a sandbox that was stopped starts again, and so does one whose start failed. It
+  answered "The sandbox run was cancelled by the host before it answered.", so a Spring context that was stopped or
+  paused and brought back failed to start, and so did a test suite whose tests go back to a cached context. A sandbox
+  that was closed says so when it is started. A run cancelled by a stop holds its slot until it ends, and counts as
+  stuck when it does not.
+- Python sandbox: a sandbox used in a process forked after its start (`gunicorn --preload`, Celery's default pool) is
+  refused with `SandboxForkedError`, 503 `server.unavailable`, and `status()` is down; the message says to start one in
+  each worker. On Linux a run there had no time limit; on macOS the worker crashed. A new sandbox in such a worker is
+  refused too, where its start never ended.
 
 ### Security
 

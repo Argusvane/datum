@@ -156,10 +156,10 @@ Datum sandbox settings:
 
 - **`status()`.** It says whether the sandbox is up and why not. `isUp()` is the readiness answer, and `details()` gives the state, the engine and its mode as a map for a health check.
 - **`recheck()`.** It proves the programs again without a restart, reading a program override afresh. It never throws: a failure leaves the sandbox DOWN with the reason.
-- **`stop()`.** It stops taking runs and waits `shutdownGrace` for the ones in flight, then cancels the rest.
-- **`close()`.** It does the same and also closes the engine the sandbox made. `try`-with-resources calls it for you.
+- **`stop()`.** It stops taking runs and waits `shutdownGrace` for the ones in flight, then cancels the rest. Call `start()` to bring the sandbox up again: it reads the programs again and proves them. A `start()` that failed can be tried again too.
+- **`close()`.** It does the same and also closes the engine the sandbox made. `try`-with-resources calls it for you. A closed sandbox cannot be started again: build a new one.
 
-In a framework, build the sandbox once at application start, call `start()` from the framework's start hook and `close()` from its shutdown hook, and serve `status()` as a health check. The Spring binding does the same, and adds the properties, metrics and actuator endpoint.
+In a framework, build the sandbox once at application start, call `start()` from the framework's start hook and `close()` from its shutdown hook, and serve `status()` as a health check. The Spring binding does the same, and adds the properties, metrics and actuator endpoint. A Spring context that is stopped or paused and then brought back, as Spring's test context cache does, starts its sandbox again.
 
 ## PDFs
 

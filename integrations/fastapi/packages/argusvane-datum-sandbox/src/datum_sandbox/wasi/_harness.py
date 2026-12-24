@@ -61,6 +61,20 @@ class EngineClosedError(RuntimeError):
     """A run was asked of a harness that has been closed."""
 
 
+class EngineForkedError(RuntimeError):
+    """An engine another process built was used, or built again, in a process forked from it.
+
+    A fork copies an engine's memory, not its threads.
+    """
+
+    def __init__(self) -> None:
+        """Say what happened and what to do."""
+        super().__init__(
+            "an engine was started before this process forked, so none can run here; start one in each worker process,"
+            " and none in the process they are forked from"
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class HarnessStats:
     """A snapshot for health: slots, runs in flight, runs given up on, and worker threads still alive past their run."""
@@ -105,7 +119,9 @@ class RunHarness:
     bound. The slot is released exactly once, by the worker's `finally` (or by the caller when no worker could start).
     `interrupt` is the shutdown stop: it refuses new runs and stops every run in flight, and a run its stop ends reads
     `RunEnd.INTERRUPTED`. A harness is one pool: a runtime keeps one per `PoolKind` and hands each run to the harness
-    its `budget.pool` names; the harness runs whatever budget it is given.
+    its `budget.pool` names; the harness runs whatever budget it is given. It belongs to the process that made it: in a
+    child forked from it, `run` refuses with `EngineForkedError` before it takes any lock, because a lock another thread
+    held at the fork stays held there for good and no thread of the engine (its clock, a worker) exists there.
     """
 
     def __init__(
@@ -125,6 +141,7 @@ class RunHarness:
         if slots < 1:
             raise ValueError("a harness needs at least one slot")
         self._engine = engine
+        self._pid = os.getpid()
         self._slots_total = slots
         self._slots = threading.BoundedSemaphore(slots)
         self._work_dir = work_dir
@@ -146,13 +163,15 @@ class RunHarness:
         """Run one guest; raise a refusal of the admission or whatever the engine raises while instantiating.
 
         The refusals: `EngineBusyError` when no slot came within the wait, `EngineStrayBoundError` while the strays are
-        at the bound, `EngineClosedError` once the harness is closed.
+        at the bound, `EngineClosedError` once the harness is closed, `EngineForkedError` in a forked child.
 
         The `GuestRun` has already refused a bare string for `argv` and every file name that is not one plain name.
         A timed run (`job.timed`) answers its `RunTimings`; any other is not measured.
         """
         if not isinstance(job, GuestRun):  # pyright: ignore[reportUnnecessaryIsInstance] - untyped callers
             raise TypeError(f"a harness runs a GuestRun, not {type(job).__name__}")
+        if os.getpid() != self._pid:
+            raise EngineForkedError
         budget = job.budget
         run = _Run(OutputSink(budget.stdout_cap), OutputSink(budget.stderr_cap))
         asked = time.perf_counter() if job.timed else 0.0
