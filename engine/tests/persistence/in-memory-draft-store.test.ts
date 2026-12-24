@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DraftError } from "../../form-engine/persistence/core/draft-store.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 
 describe("in-memory draft store", () => {
   it("saves, loads, lists, and deletes drafts", async () => {

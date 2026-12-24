@@ -41,7 +41,7 @@ For people putting a form on a page, wiring a server, or authoring forms.
 - [Conformance suite](conformance-suite.md): checking a sandbox program or a live server against the validation gate's attack vectors, and the host conformance contract.
 - [Datum for Spring Boot](spring.md): the Maven starters, their SPIs, properties, security notes and the host test kit.
 - [Datum for FastAPI](fastapi.md): the Python packages, their settings, hooks, engines and testing helpers.
-- [Plugin packaging and discovery](plugins/packaging-and-discovery.md): the in-repo plugin manifest contract.
+- [Plugin packaging and discovery](plugins/packaging-and-discovery.md): what a plugin says about itself, how a page registers one, and how a plugin package builds its bundles.
 
 ## Reference
 

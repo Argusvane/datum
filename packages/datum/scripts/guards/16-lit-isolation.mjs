@@ -48,7 +48,6 @@ export const DOM_FREE_ROOTS = [
   "builder/logic/index.ts",
   "tooling/index.ts",
   "verification/release-gates.ts",
-  "verification/telemetry.ts",
   "render/pdf/pdf-service.ts",
   "render/live/contract.ts",
   "render/live/index.ts",

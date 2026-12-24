@@ -5,4 +5,3 @@ export * from "./browser/runtime-orchestrator.js";
 export * from "./browser/collection-runtime.js";
 export * from "../plugins/index.js";
 export * from "../verification/release-gates.js";
-export * from "../verification/telemetry.js";

@@ -4,13 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DraftError, type DraftStore, type FormDraft } from "../../form-engine/persistence/core/draft-store.js";
 import { assertDraftCompatible } from "../../form-engine/persistence/core/draft-compatibility.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import {
   BrowserLocalDraftStore,
   type StorageLike
 } from "../../form-engine/persistence/local-storage/browser-local-draft-store.js";
-import { IndexedDbDraftStore } from "../../form-engine/persistence/indexeddb/indexeddb-draft-store.js";
-import { ServerDraftStore } from "../../form-engine/persistence/server/server-draft-store.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
@@ -131,30 +129,6 @@ describe("DraftError at every place a draft is refused", () => {
     await store.delete("good");
     expect(map.has("draft:good")).toBe(false);
     expect(map.get("draft:__index__")).toBe("[]");
-  });
-
-  it("the IndexedDB store: draft.notFound, 'Draft not found: <id>'", async () => {
-    const repository = {
-      put: async () => undefined,
-      get: async () => undefined,
-      list: async () => [],
-      delete: async () => undefined
-    };
-    const seen = await failure(new IndexedDbDraftStore(repository).load("missing"));
-    expect(seen.error).toBeInstanceOf(DraftError);
-    expect(seen).toMatchObject({ code: "draft.notFound", message: "Draft not found: missing" });
-  });
-
-  it("the server store over a host's API: draft.notFound, 'Draft not found: <id>'", async () => {
-    const api = {
-      saveDraft: async () => undefined,
-      loadDraft: async () => undefined,
-      listDrafts: async () => [],
-      deleteDraft: async () => undefined
-    };
-    const seen = await failure(new ServerDraftStore(api).load("missing"));
-    expect(seen.error).toBeInstanceOf(DraftError);
-    expect(seen).toMatchObject({ code: "draft.notFound", message: "Draft not found: missing" });
   });
 
   it("the web components' server:<url> store on a 404: draft.notFound, 'Draft not found: <id>'", async () => {

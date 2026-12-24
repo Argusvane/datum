@@ -22,7 +22,7 @@ import type { Journey, JourneyPage } from "../../form-engine/core/schema/journey
 import type { ComponentPath } from "../../form-engine/core/schema/types.js";
 import { parseComponentPath, stringifyComponentPath } from "../../form-engine/core/tree/component-path.js";
 import { buildValuePaths } from "../../form-engine/core/tree/data-scope.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import { presentationForm } from "../fixtures/presentation-form.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
 import { ServerValidationRunner } from "../../form-engine/validation/server/server-validation.js";

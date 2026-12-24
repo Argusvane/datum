@@ -4,7 +4,7 @@ import { AUTOSAVE_NOTE } from "../../form-engine/agent/form/tools.js";
 import type { FormAgentDrafts } from "../../form-engine/agent/form/host.js";
 import type { AgentActionDetail } from "../../form-engine/agent/registrar.js";
 import type { DraftStore, FormDraft } from "../../form-engine/persistence/core/draft-store.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import {
   AGENT_JOURNEY_FORM,
   AGENT_VERSION_CONTEXT,

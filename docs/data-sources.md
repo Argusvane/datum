@@ -210,9 +210,6 @@ renderer also draws the reason under the field and dispatches `datum-error` (see
 time out, surface" below). A source that never answers fails after `dataSourceTimeoutMs`
 (15 seconds unless set, `0` for none), and a provider that answers nothing is a failure too.
 
-`RegisteredServerDataSourceRuntime` is the same runtime pinned to `"server"`, for server-side
-rendering and validation.
-
 ---
 
 ## 4. Writing a provider

@@ -1,5 +1,6 @@
-import { DraftError, type DraftStore, type FormDraft, type FormDraftSummary } from "../core/draft-store.js";
+import { DraftError, type DraftStore, type FormDraft, type FormDraftSummary } from "../persistence/core/draft-store.js";
 
+/** A draft store that keeps its drafts in memory, for tests. */
 export class InMemoryDraftStore implements DraftStore {
   private readonly drafts = new Map<string, FormDraft>();
 

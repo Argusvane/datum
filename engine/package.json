@@ -50,26 +50,6 @@
       "types": "./form-engine/registry/index.ts",
       "import": "./form-engine/registry/index.ts"
     },
-    "./data": {
-      "types": "./form-engine/data/index.ts",
-      "import": "./form-engine/data/index.ts"
-    },
-    "./persistence": {
-      "types": "./form-engine/persistence/index.ts",
-      "import": "./form-engine/persistence/index.ts"
-    },
-    "./plugins": {
-      "types": "./form-engine/plugins/index.ts",
-      "import": "./form-engine/plugins/index.ts"
-    },
-    "./verification/release-gates": {
-      "types": "./form-engine/verification/release-gates.ts",
-      "import": "./form-engine/verification/release-gates.ts"
-    },
-    "./verification/telemetry": {
-      "types": "./form-engine/verification/telemetry.ts",
-      "import": "./form-engine/verification/telemetry.ts"
-    },
     "./testing": {
       "types": "./form-engine/testing/index.ts",
       "import": "./form-engine/testing/index.ts"

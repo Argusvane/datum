@@ -203,7 +203,7 @@ authority by construction (no fetch, filesystem, process or timers), and the pro
   a plugin that must patch a built-in. A host that embeds the program itself evaluates the same
   snippet at the same point.
 - **A server gives every call a fresh sandbox, on its own thread** (ADR 0181).
-- **There is no bundle signing** (`plugin.manifest.json.signature` is a reserved field). The
+- **There is no bundle signing.** The
   `security:wasm-sandbox-isolation` gate verifies the no-ambient-authority guarantee, not a
   hostile-code boundary; the conformance suite (ADR 0151) attacks the rest.
 

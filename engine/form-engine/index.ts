@@ -36,6 +36,3 @@ export * from "./persistence/index.js";
 export * from "./plugins/index.js";
 export * from "./verification/release-gates.js";
 export * from "./verification/gate-inputs.js";
-export * from "./verification/telemetry.js";
-export * from "./verification/telemetry-sinks.js";
-export * from "./verification/telemetry-bridge.js";

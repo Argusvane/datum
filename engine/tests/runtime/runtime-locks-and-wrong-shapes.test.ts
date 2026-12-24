@@ -10,7 +10,7 @@ import { createFieldConstraintsStage } from "../../form-engine/validation/core/f
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { runKernel } from "../../form-engine/validation/wasm/portable-kernel.js";
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import { readTypedNumber } from "../../form-engine/core/localization/typed-answers.js";
 import { typedNumberAnswer } from "../../form-engine/render/live/fields.js";
 

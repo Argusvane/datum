@@ -20,7 +20,7 @@ import {
   type RuntimeAgentHostOptions
 } from "../../form-engine/agent/form/host.js";
 import type { DraftStore } from "../../form-engine/persistence/core/draft-store.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import type { PdfLayoutOption } from "../../form-engine/render/web-component/form-renderer-element.js";
 import type { DownloadPdfResult } from "../../form-engine/render/web-component/pdf-download.js";
 import type { AgentRefusal, AgentToolResult } from "../../form-engine/agent/tool-types.js";

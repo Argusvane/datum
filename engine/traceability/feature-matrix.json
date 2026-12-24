@@ -64,8 +64,6 @@
         "engine/form-engine/persistence/core/draft-store.ts",
         "engine/form-engine/persistence/core/draft-compatibility.ts",
         "engine/form-engine/persistence/local-storage/browser-local-draft-store.ts",
-        "engine/form-engine/persistence/indexeddb/indexeddb-draft-store.ts",
-        "engine/form-engine/persistence/server/server-draft-store.ts",
         "engine/form-engine/persistence/file-draft/draft-file.ts",
         "engine/tests/persistence/persistence-adapters.test.ts",
         "engine/tests/persistence/in-memory-draft-store.test.ts",
@@ -73,7 +71,7 @@
         "engine/tests/integration/draft-lifecycle.test.ts",
         "engine/tests/runtime/runtime-draft-hydrate.test.ts"
       ],
-      "note": "Adapters exist for the browser's local storage (`BrowserLocalDraftStore`), IndexedDB, a server and a file. A draft of a journey carries the journey, the page and the pages completed, and resumes there; never the verdict of a server check, which a client could forge and which goes stale. `<datum-form draft>` saves on every page change."
+      "note": "The engine's store is the browser's local storage (`BrowserLocalDraftStore`), a draft can be written to and read from a file, and a host's own store (`<datum-form>`'s `server:<url>` one is an example) implements `DraftStore`. A draft of a journey carries the journey, the page and the pages completed, and resumes there; never the verdict of a server check, which a client could forge and which goes stale. `<datum-form draft>` saves on every page change."
     },
     {
       "feature": "Server-only validation (service-access policy proxy, environment guard)",
@@ -161,21 +159,19 @@
       "note": "`SubmissionService` over `SubmissionStore` / `SubmissionValidator` / `SubmissionPdfRenderer` / `ServerKeys`; `http-mapping.ts` is the route table a host mounts."
     },
     {
-      "feature": "Plugin platform (semver-range resolution, `hooks`/`submissionHandlers` extension points, install-time compat, `plugin.manifest.json`)",
+      "feature": "Plugin platform (semver-range resolution, `hooks`/`submissionHandlers` extension points, install-time compat)",
       "engine": "wired",
       "engineEvidence": [
         "engine/form-engine/plugins/platform/plugin-platform.ts",
         "engine/form-engine/plugins/lifecycle/plugin-lifecycle.ts",
-        "engine/form-engine/plugins/manifest/load-plugin-manifest.ts",
         "engine/form-engine/registry/plugins/plugin-registry.ts",
         "engine/form-engine/registry/version-range.ts",
         "engine/tests/plugins/plugin-platform.test.ts",
         "engine/tests/runtime/plugin-lifecycle-runtime.test.ts",
-        "engine/tests/plugins/plugin-manifest.test.ts",
         "engine/tests/registry/version-range.test.ts",
         "engine/tests/integration/compatibility.test.ts"
       ],
-      "note": "`createDemoPluginPlatform` contributes an `afterSubmit` hook and a submission handler."
+      "note": "`<datum-form>` runs a platform over the plugins its page registered (`packages/datum/src/plugins.ts`)."
     },
     {
       "feature": "Render orchestrator + render model (effective-state-driven `visible`/`disabled`/`readOnly`, grouped errors, `meta.errorSummary` / `meta.firstErrorFocus`)",
@@ -205,14 +201,12 @@
       "note": "`meta.containersById` + the live renderer's draw of the tree (`render/live/mount.ts`); the builder canvas lays them out identically."
     },
     {
-      "feature": "Accessibility semantics (aria wiring, first-error focus + tab/step activation, announcements)",
+      "feature": "Accessibility semantics (aria wiring, first-error focus + tab/step activation)",
       "engine": "wired",
       "engineEvidence": [
         "engine/form-engine/core/accessibility/accessibility-semantics.ts",
-        "engine/form-engine/core/accessibility/keyboard-navigation.ts",
         "engine/form-engine/render/core/error-accessibility.ts",
         "engine/tests/core/accessibility-semantics.test.ts",
-        "engine/tests/core/keyboard-navigation.test.ts",
         "engine/tests/render/error-accessibility.test.ts",
         "engine/tests/core/error-navigation.test.ts",
         "engine/tests/integration/accessibility.test.ts"
@@ -362,7 +356,6 @@
         "engine/form-engine/data/providers/remote-data-source-provider.ts",
         "engine/form-engine/core/schema/inline-options.ts",
         "engine/form-engine/core/schema/data-source-capability.ts",
-        "engine/tests/data/data-source-runtime.test.ts",
         "engine/tests/data/data-source-registry-runtime.test.ts",
         "engine/tests/runtime/data-source-set.test.ts",
         "engine/tests/data/remote-data-source-provider.test.ts",
@@ -566,19 +559,6 @@
       "note": "The canvas mounts `<datum-form-renderer>` over a `BuilderPreviewRuntime` and adds chrome via the live renderer's `CanvasHooks`, so build mode shows real options, layout, binding and live conditional visibility. The read-only mode is a review, not a form: controls are painted disabled rather than as display values, so the layout matches the live form; tabs show every panel and steps show every step (`render/live/tabs.ts`, `render/live/steps.ts`)."
     },
     {
-      "feature": "Telemetry emission (`attachTelemetry` runtime + plugin event → metric bridge)",
-      "engine": "wired",
-      "engineEvidence": [
-        "engine/form-engine/verification/telemetry.ts",
-        "engine/form-engine/verification/telemetry-bridge.ts",
-        "engine/form-engine/verification/telemetry-sinks.ts",
-        "engine/tests/verification/telemetry.test.ts",
-        "engine/tests/verification/telemetry-bridge.test.ts",
-        "engine/tests/integration/telemetry.test.ts"
-      ],
-      "note": "`telemetry-bridge.ts` publishes every dashboard metric, `renderer.model.build.latency` / `draft.save.latency` / `data_source.resolve.error.rate` included."
-    },
-    {
       "feature": "Release gates + CI (real parity/compat/perf/security inputs)",
       "engine": "wired",
       "engineEvidence": [
@@ -708,12 +688,11 @@
       "engine": "wired",
       "engineEvidence": [
         "engine/form-engine/data/client/registered-client-data-source-runtime.ts",
-        "engine/form-engine/data/server/registered-server-data-source-runtime.ts",
+        "engine/form-engine/data/providers/registered-data-source-runtime.ts",
         "engine/form-engine/data/providers/data-source-provider-registry.ts",
-        "engine/tests/data/data-source-registry-runtime.test.ts",
-        "engine/tests/data/data-source-runtime.test.ts"
+        "engine/tests/data/data-source-registry-runtime.test.ts"
       ],
-      "note": "Separate `client/` and `server/` runtimes behind one provider registry."
+      "note": "A runtime has one environment (`RegisteredClientDataSourceRuntime` is the browser's) and refuses a provider that leaves it out."
     }
   ],
   "deferred": [

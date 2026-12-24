@@ -33,7 +33,7 @@ const layers = [
   { name: "runtime", paths: ["runtime/"] },
   // The parity harness runs the same vectors through every environment, the runtime included.
   { name: "parity", paths: ["validation/parity/"] },
-  // The release gates and telemetry, fed by the parity harness.
+  // The release gates, fed by the parity harness.
   { name: "verification", paths: ["verification/"] },
   // `<datum-form-renderer>`: the runtime drawn through a binding.
   { name: "form-element", paths: ["render/web-component/"] },

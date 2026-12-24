@@ -1,8 +1,0 @@
-{
-  "//": "datum:release-version 0.5.0: version and engineRange follow the release",
-  "id": "datum-pdf-kernel",
-  "version": "0.5.0",
-  "engineRange": "^0.5.0",
-  "environments": ["browser", "server", "wasm"],
-  "contributions": []
-}

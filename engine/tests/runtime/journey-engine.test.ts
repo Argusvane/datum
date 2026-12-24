@@ -28,7 +28,7 @@ import { RuntimeOrchestrator } from "../../form-engine/runtime/browser/runtime-o
 import { isPresentationKey } from "../../form-engine/core/journey/presentation.js";
 import { ComponentTree } from "../../form-engine/core/tree/component-tree.js";
 import { EventBus } from "../../form-engine/core/events/event-bus.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import { presentationForm } from "../fixtures/presentation-form.js";
 import { sourceHash } from "../../form-engine/core/localization/translations.js";
 import * as engineRoot from "../../form-engine/index.js";

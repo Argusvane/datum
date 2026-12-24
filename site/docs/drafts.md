@@ -156,12 +156,7 @@ kept = parseDraftFile(await file.text());
 - `serializeDraftFile(draft)` gives the same bytes for the same draft.
 - `parseDraftFile(text)` checks that the identifiers, runtime versions, locale, values and state are present, and throws a plain error when they are not. The usual checks on `restoreDraft()` still apply to what it returns.
 
-Two more draft helpers stay in the engine package, which is not published on its own, and `datum-form.js` does not export them:
-
-- `IndexedDbDraftStore` is a store you hand a small repository (`put`, `get`, `list`, `delete`) backed by your own database. No attribute selects it.
-- `DraftError` is the error the built-in stores and a restore throw.
-
-A page that loads the bundle files uses a store like the one above and branches on `error.code`, never on `instanceof DraftError`.
+`DraftError`, the error the built-in stores and a restore throw, stays in the engine package, which is not published on its own: `datum-form.js` does not export it. A page that loads the bundle files uses a store like the one above and branches on `error.code`, never on `instanceof DraftError`.
 
 ## Methods
 

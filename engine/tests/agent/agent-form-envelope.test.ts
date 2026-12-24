@@ -4,7 +4,7 @@ import { FORM_AGENT_TOOL_NAMES, createFormAgentTools } from "../../form-engine/a
 import { RESULT_BYTE_LIMIT, jsonByteLength } from "../../form-engine/agent/result-caps.js";
 import { SESSION_TOOL_NAMES } from "../../form-engine/agent/session-tools.js";
 import { SHARED_REFUSAL_CODES } from "../../form-engine/agent/tool-types.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import {
   AGENT_JOURNEY_FORM,
   AGENT_SINGLE_FORM,

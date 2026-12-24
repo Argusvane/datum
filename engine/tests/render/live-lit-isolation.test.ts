@@ -270,7 +270,6 @@ describe("lit-html isolation", () => {
       "core/form-tests/index.ts",
       "builder/logic/index.ts",
       "verification/release-gates.ts",
-      "verification/telemetry.ts",
       // The browser's PDF pipeline chunk, and the PDF program's own entry, which runs in QuickJS.
       "render/pdf/pdf-service.ts",
       "../../packages/pdf-kernel/src/program/main.ts",

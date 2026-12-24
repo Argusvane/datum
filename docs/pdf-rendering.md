@@ -1394,8 +1394,7 @@ functions; `createWebCryptoPdfSigner` and `createFetchTimestamper` are ready-mad
 does the two (or three) calls and publishes `PDF_SIGNED` on the runtime's event bus with what was
 signed and how — the layout, the field, the algorithm, the sub-filter, the certification, the
 certificate count, the digest, whether it was timestamped, the commitment type and the byte
-length, never the bytes, the attributes or the value — which the telemetry bridge counts as
-`pdf.signed.count`. A provider that lacks the operations, or `complete`, is refused rather than
+length, never the bytes, the attributes or the value. A provider that lacks the operations, or `complete`, is refused rather than
 let deliver an unsigned file, as is a program that returns no `signing`.
 
 **Verifying.** `verify` reads every signature back with everything but the value checked, so a

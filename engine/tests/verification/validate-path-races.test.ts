@@ -7,15 +7,11 @@ import { SubmissionModeRegistry } from "../../form-engine/core/submission/submis
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { EventBus } from "../../form-engine/core/events/event-bus.js";
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
-import { attachTelemetry } from "../../form-engine/verification/telemetry-bridge.js";
-import { InMemoryTelemetrySink } from "../../form-engine/verification/telemetry-sinks.js";
 
 /*
  * Checks of one field (`validatePath`) racing the other ways answers change and the form is
- * judged: a submit, a draft load, row moves, a host's write, a journey's Continue and Back, and
- * the telemetry bridge's view of the events.
+ * judged: a submit, a draft load, row moves, a host's write, a journey's Continue and Back.
  */
 
 const VERSION = {
@@ -355,30 +351,6 @@ describe("a whole-form run leaves a newer field verdict in place", () => {
     check.calls[1]?.answer.resolve(taken("email.taken", "email", "email"));
     await cont;
     expect(codes(runtime)).toEqual([]);
-  });
-});
-
-describe("the telemetry bridge leaves checks of single paths out of the form-wide metrics", () => {
-  it("counts only unscoped runs, and a scoped start does not reset a run's timer", () => {
-    const bus = new EventBus();
-    const sink = new InMemoryTelemetrySink();
-    attachTelemetry(bus, sink, { dimensions: { form_id: "f" } });
-    const event = (type: string, data?: unknown) => ({
-      id: type,
-      type,
-      timestamp: Date.now(),
-      source: "validation" as const,
-      formId: "f",
-      data
-    });
-    bus.publish(event(FormEventType.VALIDATION_STARTED, { paths: ["email"] }));
-    bus.publish(event(FormEventType.VALIDATION_COMPLETED, { errorCount: 3, paths: ["email"] }));
-    expect(sink.metricValues("validation.error.count.by_stage")).toEqual([]);
-    expect(sink.metricValues("validation.latency.p50")).toEqual([]);
-    bus.publish(event(FormEventType.VALIDATION_STARTED));
-    bus.publish(event(FormEventType.VALIDATION_COMPLETED, { errorCount: 2 }));
-    expect(sink.metricValues("validation.error.count.by_stage")).toEqual([2]);
-    expect(sink.metricValues("validation.latency.p50")).toHaveLength(1);
   });
 });
 

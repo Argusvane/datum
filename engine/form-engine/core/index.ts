@@ -18,7 +18,6 @@ export * from "./schema/inline-options.js";
 export * from "./errors/form-error.js";
 export * from "./errors/error-navigation.js";
 export * from "./accessibility/accessibility-semantics.js";
-export * from "./accessibility/keyboard-navigation.js";
 export * from "./events/event-bus.js";
 export * from "./events/event-types.js";
 export * from "./events/hooks.js";

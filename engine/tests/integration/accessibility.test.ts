@@ -5,7 +5,6 @@ import { SubmissionModeRegistry } from "../../form-engine/core/submission/submis
 import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { buildRuntimeRenderOutput } from "../../form-engine/render/core/runtime-render-bridge.js";
-import { buildErrorAnnouncement } from "../../form-engine/render/core/error-accessibility.js";
 
 function form(): FormDefinition {
   const root: ComponentNode = {
@@ -89,17 +88,5 @@ describe("accessibility integration", () => {
       activateTabIds: ["billingTab"],
       activateStepIds: ["step1"]
     });
-  });
-
-  it("builds a screen-reader announcement for an error", () => {
-    const announcement = buildErrorAnnouncement({
-      id: "e1",
-      code: "required",
-      componentId: "postalCode",
-      stage: "field",
-      source: "client"
-    });
-    expect(announcement.text).toContain("required");
-    expect(announcement.targetComponentId).toBe("postalCode");
   });
 });

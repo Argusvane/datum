@@ -99,7 +99,7 @@ The tree carries the release version before the tag is made; the workflows refus
   run when the version's section is missing.
 - Everything else that carries the release version is marked `datum:release-version`: the version constants the
   bundles carry (`ENGINE_VERSION`, `PDF_PROGRAM_VERSION`, the suite's, the kit's and the tool's), the tests that
-  assert them, the PDF kernel's `plugin.manifest.json` (its `engineRange` too), and the pinned examples in the docs.
+  assert them, and the pinned examples in the docs.
   A marker on the line before a code block names the version itself, so the block it introduces counts. Change each,
   then check that none is left behind:
 

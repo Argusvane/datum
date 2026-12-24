@@ -12,7 +12,7 @@ import {
   resolveValidationMessage
 } from "../../form-engine/core/localization/validation-messages.js";
 import type { FormDraft } from "../../form-engine/persistence/core/draft-store.js";
-import { InMemoryDraftStore } from "../../form-engine/persistence/local-storage/in-memory-draft-store.js";
+import { InMemoryDraftStore } from "../../form-engine/testing/in-memory-draft-store.js";
 import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import { type FormRuntimeDependencies } from "../../form-engine/runtime/browser/form-runtime-types.js";
 import {

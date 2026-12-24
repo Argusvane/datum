@@ -79,12 +79,10 @@ The engine depends on no cryptography library; the algorithm, the keys and the t
 
 Participants are declared in the definition through the signature capability (`core/schema/signature.ts`). ADR 0061 covers signatures on PDFs and ADR 0063 covers WebAuthn signatures and the signing format.
 
-### Versions, release gates and telemetry
+### Versions and release gates
 Version ranges (a plugin's `engineRange`, a dependency's `versionRange`) are a small explicit subset of npm semver, implemented in `registry/version-range.ts` with no third-party dependency, with no pre-release or build metadata; the grammar is in `docs/reference/sandbox-abi.md`, "Version ranges".
 
 Cross-environment parity is a release gate, not a convention. `evaluateReleaseGates` (`verification/release-gates.ts`) names the checks (vector parity across the browser, sandbox and server adapters, the performance budgets, the sandbox isolation and plugin failure isolation checks, and PDF render determinism), a release is blocked when any fails, and CI runs it; `docs/releasing.md`, "The engine's release gates", lists them.
-
-Telemetry has a typed contract (`verification/telemetry.ts`): a closed list of metric names and a fixed set of dimensions, validated before a payload is emitted, fed from the runtime's event bus by `attachTelemetry` into a sink the host binds (`docs/reference/development.md`, "Telemetry").
 
 ### Plugins install before they initialize, and fail alone
 `PluginRegistry` holds plugins by id and version and orders them by dependency (`resolveDependencyOrder`; a cycle is an error). `PluginPlatform.installAndInitialize` (`plugins/platform/plugin-platform.ts`) goes through them in that order:
@@ -96,7 +94,7 @@ Telemetry has a typed contract (`verification/telemetry.ts`): a closed list of m
 A broken plugin therefore cannot block an unrelated one. The result lists the installed, incompatible, initialized and failed plugin ids, together with the hooks, handlers, validators, formula functions and sandbox modules the installed plugins contribute. `FormRuntime` takes the platform's result at startup (`pluginPlatform`), merges the hooks after the host's own, and publishes `PLUGIN_INCOMPATIBLE`, `PLUGIN_INITIALIZE_FAILED` and `PLUGINS_INITIALIZED`. How a plugin is described and discovered is in `docs/plugins/packaging-and-discovery.md`.
 
 ### Data sources resolve through providers
-A component names a data source by a semantic id (`data.sourceId` by default); it never names an implementation. A `DataSourceProvider` (`core/schema/contracts.ts`) loads items and may declare the environments it can resolve in; a `DataSourceDefinition` maps a source id to a provider id and an optional `defaultQuery`; `RegisteredDataSourceRuntime` resolves the definition, then the provider, and merges the request's query over the default. The environment belongs to the runtime (`RegisteredClientDataSourceRuntime`, `RegisteredServerDataSourceRuntime`) and a request cannot set it: resolving a provider that excludes it throws, and so does resolving a provider id the registry does not hold (`DataSourceProviderRegistry`).
+A component names a data source by a semantic id (`data.sourceId` by default); it never names an implementation. A `DataSourceProvider` (`core/schema/contracts.ts`) loads items and may declare the environments it can resolve in; a `DataSourceDefinition` maps a source id to a provider id and an optional `defaultQuery`; `RegisteredDataSourceRuntime` resolves the definition, then the provider, and merges the request's query over the default. The environment belongs to the runtime (`RegisteredClientDataSourceRuntime` in a browser) and a request cannot set it: resolving a provider that excludes it throws, and so does resolving a provider id the registry does not hold (`DataSourceProviderRegistry`).
 
 `FormRuntime.resolveDataSource` is the one entry point a renderer uses. An unknown component id throws without an event, as does a component that names a source when the runtime has no data-source runtime; a component that names no source returns `undefined` (so do the nodes a running journey presentation owns, except a worked-out value, which resolves the source of the form field it copies). A source that answers nothing, or fails, throws after publishing `DATA_SOURCE_RESOLVE_FAILED`, and a load that outlasts the timeout is a failure too. The renderer reaches the runtime through a narrow `DataSourceResolver` (`render/core/component-options.ts`), so it knows no provider or registry, and `resolveComponentOptionState` gives it a component's options as a state (`not-applicable`, `loading`, `ready` or `error`; `resolveOptionStatesForTree` pre-resolves a whole tree): a failure is a state a renderer can show, never a silent partial render. `docs/data-sources.md` is the guide for authors and hosts.
 
@@ -111,8 +109,7 @@ The form is drawn by `<datum-form-renderer>` through a binding inside a shadow r
 Accessibility is computed from semantic inputs, not from renderer-local state, so every mode and nesting depth behaves alike.
 
 - `buildAccessibilitySemantics` (`core/accessibility/accessibility-semantics.ts`) gives a field a deterministic id, label id, description, count and error ids, its required, invalid, readonly and disabled state, its label position and text direction, and the ordered `aria-describedby` list (description, count, error). A repeated instance gets its path in the id.
-- `buildErrorAnnouncement` and `resolveFirstErrorFocusTarget` (`render/core/error-accessibility.ts`) give a deterministic announcement payload and the first blocking error's focus target, with the tab and step ids to activate first (`resolveErrorNavigationTarget`, `core/errors/error-navigation.ts`), so the error summary can open nested containers before moving focus.
-- `nextFocusableId` and `previousFocusableId` (`core/accessibility/keyboard-navigation.ts`) give deterministic next and previous targets, in the standard or the wizard mode.
+- `resolveFirstErrorFocusTarget` (`render/core/error-accessibility.ts`) gives the first blocking error's focus target, with the tab and step ids to activate first (`resolveErrorNavigationTarget`, `core/errors/error-navigation.ts`), so the error summary can open nested containers before moving focus.
 - A locale or text-direction change is a state change; it never resets values.
 
 The rules a binding follows for assistive technology are in ADR 0162 (what the contract demands of every binding) and ADR 0163 (what the Datum binding does).
@@ -143,7 +140,7 @@ A draft (`FormDraft`, `persistence/core/draft-store.ts`) holds the values, the t
 
 `evaluateDraftCompatibility` requires the draft's schema version to be the runtime's, and its form version to be one the host's `DraftCompatibilityPolicy.allowedFormVersions` lists (any, without a policy).
 
-`DraftStore` (`save`, `load`, `list`, `delete`) is the only persistence the runtime sees, and `load` rejects with `draft.notFound` for an unknown id. The adapters take their storage through an injected contract, so each is tested without the environment and the core carries no storage code: `BrowserLocalDraftStore` over a `StorageLike`, `IndexedDbDraftStore` over an `IndexedDraftRepository`, `ServerDraftStore` over a `DraftServerApi`, and `InMemoryDraftStore`. A draft can also be saved to and read from a file (`persistence/file-draft/draft-file.ts`).
+`DraftStore` (`save`, `load`, `list`, `delete`) is the only persistence the runtime sees, and `load` rejects with `draft.notFound` for an unknown id. An adapter takes its storage through an injected contract, so it is tested without the environment and the core carries no storage code: `BrowserLocalDraftStore` over a `StorageLike`. The form element's `server:<url>` store (`packages/datum/src/draft-store-url.ts`) is another; a host writes its own the same way. A draft can also be saved to and read from a file (`persistence/file-draft/draft-file.ts`).
 
 ## Consequences
 - The core stays portable: the same definition and the same rules run in the browser, the sandbox and a server, and a renderer is replaceable.
@@ -151,3 +148,13 @@ A draft (`FormDraft`, `persistence/core/draft-store.ts`) holds the values, the t
 - Hosts can rely on the order of events and hooks, on a failing stage being named, and on a submission being canonical, complete and (when required) signed before it is delivered.
 - A plugin, a data source, a draft store or a sandbox failing is reported and contained; none stops the form.
 - Ordinary evolution is cheap, and a breaking change needs a named handler and shows up in the version context.
+
+## Amendment: parts nothing used are removed
+
+This record described parts of the engine that no bundle carried and no caller reached. They are removed, and the text
+above no longer names them: the telemetry contract with its bridge and sinks (a host counts from the runtime's event
+bus itself), the plugin manifest loader (the plugin object says what a manifest repeated), the IndexedDB and server
+draft stores, the client and server data runtimes that skipped the source definitions and the registered runtime
+pinned to `"server"`, the keyboard navigation helpers and `buildErrorAnnouncement`. The in-memory draft store is a
+test double (`engine/form-engine/testing/`). No decision changes: the seams they stood on (`DraftStore`,
+`DataSourceRuntime`, `EventBus`, `FormPlugin`) are as decided.
