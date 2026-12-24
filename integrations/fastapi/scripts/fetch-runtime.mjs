@@ -25,7 +25,7 @@ const sha256Of = (bytes) => createHash("sha256").update(bytes).digest("hex");
 /** The pin, read from runtime.json; throws with the repair command when it is missing or incomplete. */
 export const loadPin = (path = PIN_PATH) => {
   if (!existsSync(path)) {
-    throw new Error(`fetch-runtime: ${path} is missing — run \`npm run fastapi:pin-runtime -- v0.16.2\`.`);
+    throw new Error(`fetch-runtime: ${path} is missing — run \`npm run shared:pin-runtime -- v0.16.2\`.`);
   }
   const pin = JSON.parse(readFileSync(path, "utf8"));
   for (const key of ["asset", "url", "sha256", "size"]) {

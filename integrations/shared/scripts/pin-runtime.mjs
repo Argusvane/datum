@@ -7,7 +7,7 @@
 // --target fastapi writes one, for a host built on its own; the hosts' script tests fail while the two disagree
 // (readPins and pinDifferences below are what they compare).
 //
-//   npm run jvm:pin-runtime -- v0.16.2             (the one positional tag is quickjs-ng's; writes both pins)
+//   npm run shared:pin-runtime -- v0.16.2          (the one positional tag is quickjs-ng's; writes both pins)
 //   node integrations/shared/scripts/pin-runtime.mjs --target jvm v0.16.2
 //
 // The JVM hosts (integrations/jvm) take the qjs.* properties between the `datum:qjs begin` and `datum:qjs end`
