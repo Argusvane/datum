@@ -236,8 +236,8 @@ On the Datum hosts a rule module runs inside the instance with no `eval`, no `Fu
 
 - **Deploy rule modules like code.** Review them, version them and ship them with the server. Never accept one from a request, from a form's author through the builder, or from a database row an editor can write.
 - **Register the same module on both sides.** The page's copy is for preview. The server's copy decides.
-- **Bundle without `eval`.** A library that builds functions from text (some template engines and schema validators) does not work in a rule module. Use a build of it that does not.
-- **Test each module before it ships.** `certifyWasmPlugin` loads a module in a sandbox and probes it: see [Loading the sandbox yourself](/validation#loading-the-sandbox-yourself).
+- **Bundle without `eval` and `Function`.** The name `Function` does not exist in a rule module. A library that builds functions from text does not work, and one that only reads `Function.prototype`, or finds the global object with `Function('return this')()`, does not load. [Bundling a library](/validation#bundling-a-library) has a shim for the second kind.
+- **Test each bundle before it ships.** `certifyWasmPlugin` loads a module in a sandbox and probes it, so a library that needs a missing name shows up there: see [Loading the sandbox yourself](/validation#loading-the-sandbox-yourself).
 - **Attack your host with its real modules.** `datum-security-check --plugins` registers them in every vector.
 - **Keep them free of time and chance.** A module that finds a way to a clock breaks the promise that the page and the server agree.
 

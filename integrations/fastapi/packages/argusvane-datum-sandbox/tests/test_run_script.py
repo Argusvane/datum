@@ -266,7 +266,10 @@ const ctx = vm.createContext({});
 ctx.std = { in: { readAsString: () => stdin } };
 ctx.os = {}; ctx.scriptArgs = []; ctx.performance = {};
 // Stand-ins for the engine's compiled form: the text itself, evaluated as a global script.
-ctx.std.evalScript = (code, options) => (options.compile_only ? code : vm.runInContext(code.held, ctx));
+// The import() of the script's own check is refused in quickjs-ng's words for code that names no file.
+const refused = `Promise.reject(new Error("no function filename for import()"))`;
+ctx.std.evalScript = (code, options) =>
+  options.compile_only ? code.replace("import('qjs:std')", refused) : vm.runInContext(code.held, ctx);
 ctx.bjson = {
   write: (held) => ({ held, byteLength: 1 }), read: (bytes) => bytes,
   READ_OBJ_BYTECODE: 1, WRITE_OBJ_BYTECODE: 1, WRITE_OBJ_STRIP_SOURCE: 16, WRITE_OBJ_STRIP_DEBUG: 32,

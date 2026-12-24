@@ -82,7 +82,7 @@ The programs that judge a submission and print a PDF are JavaScript evaluated by
 | One run from the next | Every run is a fresh instance on a server, discarded after it answers |
 | The verdict from stray output | A fresh nonce frames the answer, and the host accepts exactly one frame |
 | The built-in language from a rule | The language's objects are frozen before any rule module loads |
-| The engine's own modules from a rule | A rule module cannot import, and it has no `eval` or `Function` to make code that could. Every run with a rule module checks this on the engine it runs on, and is refused if an import is answered |
+| The engine's own modules from a rule | A rule module cannot import, and it has no `eval` or `Function` to make code that could. Every run with a rule module checks this on the engine it runs on, and is refused unless the engine refuses the import |
 | The same verdict everywhere | Canonical output with sorted keys, and a parity check between the page's engine and the sandbox |
 
 The caps are in [Limits](/limits#the-sandbox), and the full list of controls, with what the Datum hosts already do for each, is in [Hardening on a server](/wasm-hardening#the-checklist).

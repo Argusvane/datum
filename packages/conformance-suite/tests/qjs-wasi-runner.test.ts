@@ -83,7 +83,7 @@ describe("the run script and the answer frame of the server hosts", () => {
     const script = runScript(FREEZE_INTRINSICS_SNIPPET, [{ id: "r", version: "1", source: "({})" }], "run");
     for (const [from, to] of [
       ["  var bytecode = globalThis.bjson;", "SyntaxError);"],
-      [`  load("import-check",`, "}, function () {});"]
+      [`  load("import-check",`, "\n  });"]
     ] as const) {
       const start = script.indexOf(from);
       const lines = script.slice(start, script.indexOf(to, start) + to.length);

@@ -106,6 +106,16 @@ class _KeepingTheFileName(_WithoutBjson):
     )
 
 
+class _KeepingTheFileNameWithoutStd(_KeepingTheFileName):
+    """That engine with no module named `qjs:std`: the run script's own import fails, though a rule's would not."""
+
+    before = _KeepingTheFileName.before + (
+        b"(function (own) { globalThis.std = Object.assign({}, own, { evalScript: function (code, how) { "
+        b"return own.evalScript(typeof code === 'string' ? code.replace('qjs:std', 'qjs:none') : code, how); "
+        b"} }); })(std);\n"
+    )
+
+
 class SandboxHardeningContract(ContractBase):
     """The hardening contract; every case goes through `SandboxService`."""
 
@@ -252,6 +262,17 @@ print(JSON.stringify([wrote, ran]));
             )
         assert _failure(refused) is SandboxFailure.THREW
         assert "lets rule modules import the engine's own modules" in refused.value.stderr
+
+    def test_an_import_that_fails_for_another_reason_refuses_every_run_with_a_rule_module(
+        self, runtime: GuestRuntime
+    ) -> None:
+        """Only the refusal for want of a file name proves the loader: a missing module proves nothing."""
+        with pytest.raises(SandboxError) as refused:
+            service(_KeepingTheFileNameWithoutStd(runtime), compiled=False).validate(
+                context(), _rule("({ validators: [] })"), real=False
+            )
+        assert _failure(refused) is SandboxFailure.THREW
+        assert "may let rule modules import the engine's own modules: " in refused.value.stderr
 
     def test_a_syntax_error_names_its_rule_module_and_line(self, runtime: GuestRuntime) -> None:
         """The line counts the parenthesis the source is wrapped in: the source's second line is line 3."""

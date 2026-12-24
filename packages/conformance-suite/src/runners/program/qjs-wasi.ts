@@ -134,11 +134,18 @@ const RULE_LOADER = String.raw`  var bytecode = globalThis.bjson;
     bytecode.WRITE_OBJ_BYTECODE | bytecode.WRITE_OBJ_STRIP_DEBUG | bytecode.WRITE_OBJ_STRIP_SOURCE,
     bytecode.READ_OBJ_BYTECODE, SyntaxError);`;
 
-/** The proof that `load` keeps `import()` out: queued before the first module, it refuses the run if it is answered. */
+/**
+ * The proof that `load` keeps `import()` out, queued before the first module. The run is refused if the `import()` is
+ * answered, or fails for another reason than the missing file name.
+ */
 const IMPORT_CHECK = String.raw`  load("import-check", "import('qjs:std')").then(function () {
     print("import() answered");
     throw new Error("this guest module lets rule modules import the engine's own modules");
-  }, function () {});`;
+  }, function (error) {
+    if (error.message !== "no function filename for import()") {
+      throw new Error("this guest module may let rule modules import the engine's own modules: " + error.message);
+    }
+  });`;
 
 /**
  * The sandbox `run.js` for these rule modules, registered in the order given, calling `entry`. It reads stdin (the nonce,

@@ -66,7 +66,7 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   },
   hardening: {
     holds:
-      "with the kit's hostile rule module registered for the fixture form: a looping validator is cut, memory without bound and a 40 MiB answer are refused, a rule that imports the engine's own module to write a forged outcome refuses the run, by the import or by the answer frame; a run that gave no verdict is a 503 with its code (wasm.execution_error, outcome_too_large) and no Retry-After, on a delivery and on a journey check, never a 422 or a 200; only validator.failed is a 422",
+      "with the kit's hostile rule module registered for the fixture form: a looping validator is cut, memory without bound and a 40 MiB answer are refused, a rule that imports the engine's own module to write a forged outcome refuses the run, which fails on the import nobody handles or at the answer frame (a host on the page's sandbox does neither and does not pass HRD-04, though nothing is forged there); a run that gave no verdict is a 503 with its code (wasm.execution_error, outcome_too_large) and no Retry-After, on a delivery and on a journey check, never a 422 or a 200; only validator.failed is a 422",
     needs: "a TEST deployment that registers hardening-rules.js (datum-host-check fixtures) for the fixture form"
   },
   "runtime-down": {

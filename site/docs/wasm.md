@@ -104,11 +104,12 @@ A rule module is an ES2020 program. It is handed one read-only context and retur
 | It can | It cannot |
 |---|---|
 | Read the answers, the definition and what the host handed in | Read the clock: `Date` is disabled. A rule that needs the day reads `context.today` |
-| Compute with the whole language: strings, numbers, regular expressions, JSON | Draw a random number: `Math.random` is disabled |
+| Compute with the language: strings, numbers, regular expressions, JSON | Draw a random number: `Math.random` is disabled |
 | Return errors, warnings and information, as codes | Fetch, open a file or start a timer |
 | Write to the run log with `context.log` | Print: there is no console |
 | Add formula functions for the form's rules | Return a promise: a validator answers at once |
 | Define helpers and globals of its own | Change a built-in: the language's own objects are frozen before a module loads |
+| | Import a module, or make code from text: there is no `import()`, `eval` or `Function` |
 
 A rule that tries one of the right-hand column either gets no such name or throws, and a validator that throws blocks the submission with `validator.failed`.
 

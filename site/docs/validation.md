@@ -51,7 +51,7 @@ Field constraints such as required, a pattern or a length come from the definiti
 `wasmPlugins` takes a list of `{ id, version, source }`. The source is an ES2020 program whose value is `{ validators: [(context) => ({ errors })] }`.
 
 - Each validator runs once per submit, in the order the modules and validators are listed, and answers at once: a promise is refused.
-- The sandbox has no `eval`, no `Function` and no `import()`, so bundle a module without libraries that need them. The same module used outside the sandbox is ordinary JavaScript and has them; do not rely on it.
+- The sandbox has no `eval`, no `Function` and no `import()`. Some libraries need them just to load: see [Bundling a library](#bundling-a-library). The same module used outside the sandbox is ordinary JavaScript and has them; do not rely on it.
 - The sandbox has no `Date`, no `Math.random` and no network, so a server that runs the same program over the same answers reaches the same verdict.
 - Return codes and the fields they belong to, never text; the page words the codes with `messages`.
 
@@ -227,6 +227,28 @@ form.wasmValidationHost = createWasmValidationHost([
 ```
 
 The module also exports `certifyWasmPlugin(plugin)`, which loads a rule module in a sandbox and probes it, answering `{ ok, validatorCount, code?, message? }`, and `WASM_ABI_VERSION`. Run the first in a test before you ship a module.
+
+#### Bundling a library {#bundling-a-library}
+
+The name `Function` does not exist in the sandbox. A library that builds functions from text (some template engines and schema validators) does not work there, and neither does one that only reads the name. It stops with `Function is not defined` while the module loads, and on a server every submission of that form then fails. Common cases:
+
+- `Function('return this')()`, to find the global object.
+- `Function.prototype.toString` or `Function.toString`.
+- `value instanceof Function`. In your own code write `typeof value === "function"`.
+
+Run `certifyWasmPlugin` on the finished bundle, not on your source: it answers `ok: false` with the engine's message. If the name is all the library needs, give it one with your bundler. With esbuild, save this file and build with `--inject:./function-shim.js`:
+
+```js
+// function-shim.js
+function shim(text) {
+  if (text !== "return this") throw new Error("the sandbox makes no code from text");
+  return () => globalThis;
+}
+shim.prototype = Object.getPrototypeOf(shim);
+export { shim as Function };
+```
+
+A library that really builds functions from text needs a build that does not.
 
 <LiveExample name="wasm" />
 

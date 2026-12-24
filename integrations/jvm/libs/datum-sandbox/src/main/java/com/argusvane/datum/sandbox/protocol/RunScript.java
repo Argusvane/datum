@@ -26,9 +26,9 @@ import tools.jackson.databind.json.JsonMapper;
  * module from its text, takes the file name (with the line numbers and the source) out through QuickJS's own bytecode,
  * made and read in this run, and evaluates that. The freeze closes {@code eval}, {@code Function} and the function
  * constructors, whose code would name one. Every run with a rule module proves it: before the first module the script
- * loads an {@code import()} of its own the same way, and if that one is answered the run is refused. A guest module
- * without {@code bjson} cannot load a rule module: the run ends before its started marker, with the reason on stderr.
- * Rule modules stay reviewed, host-trusted code; what one does stays in its own run's instance.
+ * loads an {@code import()} of its own the same way, and unless the engine refuses that one for want of a file name, the
+ * run is refused. A guest module without {@code bjson} cannot load a rule module: the run ends before its started
+ * marker, with the reason on stderr. Rule modules stay reviewed, host-trusted code; what one does stays in its own run's instance.
  *
  * <p>The order inside the function is the hardening: the entry point and the registration function are captured
  * before the globals are removed (so a module that replaces {@code __datum_run} changes nothing), the globals are
@@ -111,14 +111,19 @@ public final class RunScript {
             """;
 
     /**
-     * The proof that {@code load} keeps {@code import()} out: queued before the first module, it refuses the run if it is
-     * answered.
+     * The proof that {@code load} keeps {@code import()} out, queued before the first module. The run is refused if the
+     * {@code import()} is answered, or fails for another reason than the missing file name (a module this guest does not
+     * have, for one).
      */
     private static final String IMPORT_CHECK = """
               load("import-check", "import('qjs:std')").then(function () {
                 print("import() answered");
                 throw new Error("this guest module lets rule modules import the engine's own modules");
-              }, function () {});
+              }, function (error) {
+                if (error.message !== "no function filename for import()") {
+                  throw new Error("this guest module may let rule modules import the engine's own modules: " + error.message);
+                }
+              });
             """;
 
     /** Which entry point a sandbox run calls. */

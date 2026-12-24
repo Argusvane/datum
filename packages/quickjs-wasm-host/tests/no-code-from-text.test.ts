@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { WasmValidationHost, type ComponentNode } from "@argusvane/datum-engine";
 
-import { createQuickJsValidationHost, FREEZE_INTRINSICS_SNIPPET } from "../src/index.js";
+import { certifyWasmPlugin, createQuickJsValidationHost, FREEZE_INTRINSICS_SNIPPET } from "../src/index.js";
 import { QuickJsProgramHost } from "../src/program-host.js";
 
 /**
@@ -165,6 +165,34 @@ describe("a plugin cannot make code from text", () => {
       expect(outcome.errors.map((error) => error.code)).toEqual(["mine,undefined,true,function"]);
     } finally {
       host.dispose();
+    }
+  });
+
+  it("has no name Function to read, and loads a library that reads it over the shim the docs give", async () => {
+    const certify = (library: string) =>
+      certifyWasmPlugin({
+        id: "library",
+        version: "1",
+        source: `(function () { ${library} return { validators: [] }; })()`
+      });
+    // site/docs/validation.md, "A library that reads Function".
+    const shim = `function shim(text) {
+      if (text !== "return this") throw new Error("the sandbox makes no code from text");
+      return () => globalThis;
+    }
+    shim.prototype = Object.getPrototypeOf(shim);
+    var Function = shim;`;
+    for (const library of [
+      "var root = Function('return this')(); if (root !== globalThis) throw new Error('root');",
+      "var root = new Function('return this')(); if (root !== globalThis) throw new Error('root');",
+      "var toText = Function.prototype.toString; toText.call(Object);",
+      "Function.toString.call(Array);",
+      "if (!(shimmed instanceof Function)) throw new Error('kind'); function shimmed() {}"
+    ]) {
+      const bare = await certify(library);
+      expect(bare.ok, library).toBe(false);
+      expect(bare.message, library).toMatch(/'?Function'? is not defined/);
+      expect(await certify(`${shim} ${library}`), library).toMatchObject({ ok: true });
     }
   });
 });

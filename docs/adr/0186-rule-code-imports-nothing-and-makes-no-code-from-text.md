@@ -37,7 +37,9 @@ import()`), because it has nothing to resolve the name against.
    0185).
 
 3. **Every run with a rule module proves it.** Before the first module, the run script loads an `import()` of its own the
-   same way. If that one is answered, the run is refused.
+   same way. The run goes on only if the engine refuses that one with `no function filename for import()`. An answer
+   refuses the run, and so does any other failure: a guest that has no `qjs:std` would fail the import and still let a
+   rule import something else. An engine that words the refusal differently is refused until the run script knows its words.
 
 4. **No `bjson`, no rule modules.** A guest module without it runs every form that has none. A run with a rule module ends
    before its started marker (503), and stderr says why. The start's warning that the runtime cannot compile the program
@@ -72,9 +74,13 @@ import()`), because it has nothing to resolve the name against.
 
 ## Consequences
 
-- This breaks a rule module that uses `eval`, `Function`, `instanceof Function` or `import()`. A bundled library that
-  builds functions from text (some template engines and schema validators) does not work in a rule module: use a build of it
-  that does not.
+- This breaks a rule module that uses `eval`, `Function`, `instanceof Function` or `import()`, and one that bundles a
+  library that does. The name `Function` does not exist, so a library that only reads `Function.prototype` or
+  `Function.toString`, or finds the global object with `Function('return this')()`, throws a ReferenceError while it loads,
+  and on a server every submission of that form then fails. These are common in utility libraries. `certifyWasmPlugin`
+  finds it before the module ships, and a shim the bundler injects for the name is enough for such a library
+  (site/docs/validation.md has one). A library that builds functions from text (some template engines and schema
+  validators) needs a build that does not.
 - On the server hosts a rule's code has no line numbers and no source once it is loaded. An error thrown while a module
   loads names the function and the module's line in `run.js`, not the line in the rule; `error.stack` and
   `Function.prototype.toString` in a rule say as little. The page's sandbox still has both. An error in a validator is
@@ -83,5 +89,7 @@ import()`), because it has nothing to resolve the name against.
 - In the page's sandbox and on the Node hosts an `import()` nobody handles is a rejected promise like any other and does not
   refuse the answer; on the server hosts it does.
 - A run with a rule module takes about 2 million more WebAssembly instructions, against 91 million for the smoke run.
-- The hardening rules of `datum-host-check` still ask for `qjs:std`. A host passes when the run is refused and nothing
-  forged comes back, whether its engine refuses the import or its frame refuses the bytes.
+- The hardening rules of `datum-host-check` still ask for `qjs:std`. A host passes HRD-04 when the run is refused and
+  nothing forged comes back: the run fails on the `import()` nobody handles, or the frame refuses the bytes. A Node host on
+  the page's sandbox does not pass it. Nothing is forged there, but the run answers as usual, and the case cannot take
+  that answer: the forged outcome has no errors either, so a 200 does not say which of the two the host took.

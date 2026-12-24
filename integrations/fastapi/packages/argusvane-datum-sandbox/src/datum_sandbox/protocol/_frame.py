@@ -2,9 +2,9 @@
 
 The whole of stdout is the frame: the started marker, the begin marker, the answer, the end marker, each once and in
 that order, with nothing but JSON whitespace (space, tab, line feed, carriage return) around the markers. Anything else
-(a line a rule module reached stdout with, a second frame, a lone marker, another nonce's markers around the answer) is
-not an answer and the run is refused: fail closed. The frame is read over bytes, so no guest byte is decoded before it
-is judged; the answer is handed back as bytes and decoded strictly by the caller.
+(a line that code in the guest got to stdout, a second frame, a lone marker, another nonce's markers around the answer)
+is not an answer and the run is refused: fail closed. The frame is read over bytes, so no guest byte is decoded before
+it is judged; the answer is handed back as bytes and decoded strictly by the caller.
 
 A marker is ``@@datum:<nonce>:<kind>@@``. The nonce in each of the three marker positions is compared with the run's in
 constant time (`hmac.compare_digest`), so how long the frame check takes says nothing about how much of a forged nonce

@@ -20,8 +20,8 @@ Nor can it import them. quickjs-ng refuses `import()` from code that names no fi
 from its text, takes the file name (with the line numbers and the source) out through QuickJS's own bytecode, made and
 read in this run, and evaluates that. The freeze closes `eval`, `Function` and the function constructors, whose code
 would name one. Every run with a rule module proves it: before the first module the script loads an `import()` of its
-own the same way, and if that one is answered the run is refused. A guest module without `bjson` cannot load a rule
-module: the run ends before its started marker, with the reason on stderr.
+own the same way, and unless the engine refuses that one for want of a file name, the run is refused. A guest module
+without `bjson` cannot load a rule module: the run ends before its started marker, with the reason on stderr.
 
 Rule modules stay reviewed, host-trusted code; what one does stays in its own run's instance, and the strict
 frame refuses anything printed outside it.
@@ -94,8 +94,13 @@ _IMPORT_CHECK: Final = """\
   load("import-check", "import('qjs:std')").then(function () {
     print("import() answered");
     throw new Error("this guest module lets rule modules import the engine's own modules");
-  }, function () {});"""
-"""The proof that `load` keeps `import()` out: queued before the first module, it refuses the run if it is answered."""
+  }, function (error) {
+    if (error.message !== "no function filename for import()") {
+      throw new Error("this guest module may let rule modules import the engine's own modules: " + error.message);
+    }
+  });"""
+"""The proof that `load` keeps `import()` out, queued before the first module. The run is refused if the `import()` is
+answered, or fails for another reason than the missing file name (a module this guest does not have, for one)."""
 
 _LABEL_DROP: Final = re.compile(r"[^A-Za-z0-9_.@-]")
 

@@ -55,6 +55,11 @@ public interface SandboxHardeningContract extends RuntimeUnderTest {
     /** What quickjs-ng says when code that names no file calls {@code import()}. */
     String IMPORT_REFUSED = "no function filename for import()";
 
+    /** Makes the guest's {@code bjson} keep the file name when it is asked to leave it out. */
+    String KEEPS_THE_FILE_NAME = "(function (own) { globalThis.bjson = { read: own.read, write: own.write, "
+            + "READ_OBJ_BYTECODE: own.READ_OBJ_BYTECODE, WRITE_OBJ_BYTECODE: own.WRITE_OBJ_BYTECODE, "
+            + "WRITE_OBJ_STRIP_DEBUG: own.WRITE_OBJ_BYTECODE, WRITE_OBJ_STRIP_SOURCE: own.WRITE_OBJ_BYTECODE }; })(bjson);\n";
+
     /**
      * Two tests below stop a looping rule at a 2 s budget and need its started marker within it. In a cold JVM the first
      * runs miss that (BUDGET before the marker twice, then tooCostly), and the class may run first in
@@ -282,17 +287,36 @@ public interface SandboxHardeningContract extends RuntimeUnderTest {
     /** The run script imports for itself before the first module: a guest that answers it judges nothing. */
     @Test
     default void aGuestModuleThatLeavesTheFileNameInRefusesEveryRunWithARuleModule() {
-        String keeps = "(function (own) { globalThis.bjson = { read: own.read, write: own.write, "
-                + "READ_OBJ_BYTECODE: own.READ_OBJ_BYTECODE, WRITE_OBJ_BYTECODE: own.WRITE_OBJ_BYTECODE, "
-                + "WRITE_OBJ_STRIP_DEBUG: own.WRITE_OBJ_BYTECODE, WRITE_OBJ_STRIP_SOURCE: own.WRITE_OBJ_BYTECODE }; })(bjson);\n";
-        SandboxService service =
-                service(before(keeps), RuntimeTckAssets.sandboxProgram(), ProgramLimits.defaults(), new AbiProbe());
+        SandboxService service = service(
+                before(KEEPS_THE_FILE_NAME),
+                RuntimeTckAssets.sandboxProgram(),
+                ProgramLimits.defaults(),
+                new AbiProbe());
         SandboxException refused = catchThrowableOfType(
                 SandboxException.class,
                 () -> service.validate(context("Ada"), rule("probe", "({ validators: [] })"), false));
         assertThat(refused).isNotNull();
         assertThat(refused.reason()).isEqualTo(Reason.THREW);
         assertThat(refused.stderr()).contains("lets rule modules import the engine's own modules");
+    }
+
+    /** Only the refusal for want of a file name proves the loader: a module the guest does not have proves nothing. */
+    @Test
+    default void anImportThatFailsForAnotherReasonRefusesEveryRunWithARuleModule() {
+        String withoutStd =
+                "(function (own) { globalThis.std = Object.assign({}, own, { evalScript: function (code, how) { "
+                        + "return own.evalScript(typeof code === 'string' ? code.replace('qjs:std', 'qjs:none') : code, how); } }); })(std);\n";
+        SandboxService service = service(
+                before(KEEPS_THE_FILE_NAME + withoutStd),
+                RuntimeTckAssets.sandboxProgram(),
+                ProgramLimits.defaults(),
+                new AbiProbe());
+        SandboxException refused = catchThrowableOfType(
+                SandboxException.class,
+                () -> service.validate(context("Ada"), rule("probe", "({ validators: [] })"), false));
+        assertThat(refused).isNotNull();
+        assertThat(refused.reason()).isEqualTo(Reason.THREW);
+        assertThat(refused.stderr()).contains("may let rule modules import the engine's own modules: ");
     }
 
     /** The line counts the parenthesis the source is wrapped in: the source's second line is line 3. */
