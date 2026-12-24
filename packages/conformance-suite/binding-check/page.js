@@ -168,6 +168,17 @@ const FIELD_TYPES = [
   "dataGrid"
 ];
 
+/** A fixture's data sources: each answers, after its delay, the list the answer to the field `by` names. */
+const sourceSet = (sources) => ({
+  has: (id) => id in sources,
+  ids: () => Object.keys(sources),
+  async load(id, _query, { values }) {
+    const { delay, by, lists } = sources[id];
+    await sleep(delay);
+    return { items: lists[values[by]] ?? [] };
+  }
+});
+
 const bc = {
   /** Imports the host module and the binding module (`createBinding(lit, datum)`) and reports what the binding declares. */
   async load(hostUrl, bindingUrl, assets) {
@@ -214,7 +225,7 @@ const bc = {
   },
 
   /** Mounts a fixture form into a fresh host in #stage through mountLive; resolves once ready and drawn. */
-  async mount({ definition, mode, locale, preset, assets, expectFailure, stages }) {
+  async mount({ definition, mode, locale, preset, assets, expectFailure, stages, sources }) {
     const dm = state.host;
     const journeys = definition.journey ? await dm.loadJourneyEngine() : undefined;
     const runtime = dm.createFormRuntime(definition, {
@@ -253,6 +264,7 @@ const bc = {
       ...((assets ?? state.assets) ? { assets: assets ?? state.assets } : {}),
       ...(mode ? { mode } : {}),
       ...(journeys ? { journeyKit: journeys.renderKit } : {}),
+      ...(sources ? { dataSources: sourceSet(sources) } : {}),
       features: [...dm.createDatumFeatures(), ...(journeys ? [dm.createJourneyPageFeature()] : []), probe]
     });
     try {
@@ -373,15 +385,16 @@ const bc = {
   control(id, index = 0, which = 0) {
     return bc.controlsOf(id, index)[which] ?? null;
   },
-  /** The checkbox or radio (native, or found by role) for an option value: by its own value, its name, or the value a design-system host element carries (a custom checkbox keeps an empty value until checked). */
+  /** The checkbox or radio (native, or found by role) for an option value: by its own value, its name, or the value a design-system host element carries (a custom checkbox keeps an empty value until checked). An element around more than one of them is the group, whose value is the answer, not an option. */
   optionControl(id, value, index = 0) {
     const w = bc.field(id, index);
+    const controls = bc.controlsOf(id, index);
     return (
-      bc.controlsOf(id, index).find((el) => {
+      controls.find((el) => {
         const kind = kindOf(el, w);
         if (kind !== "radio" && kind !== "checkbox") return false;
         if (el.value === value || el.name === value) return true;
-        for (let n = el; n && n !== w; n = n.parentNode instanceof ShadowRoot ? n.parentNode.host : n.parentNode)
+        for (let n = el; n && n !== w && !controls.some((other) => other !== el && contains(n, other)); n = up(n))
           if (n.nodeType === 1 && n.getAttribute("value") === value) return true;
         return false;
       }) ?? null
@@ -407,6 +420,48 @@ const bc = {
       rows: el.rows,
       part: el.getAttribute("data-part")
     }));
+  },
+  /**
+   * What a select or a radio group offers and shows as chosen, as the words on screen: `offered` in the
+   * order drawn, `shown` the chosen one (null for none). A native select says both itself; a custom one
+   * offers its options (by role, or a custom element with a `selected` property) and shows the text of its
+   * combobox. A radio group's words are those of `labels` found in its text, and the checked one is told by
+   * its place. `offered` is null for a custom select whose options are not found.
+   */
+  choice(id, labels) {
+    const w = bc.field(id);
+    const controls = bc.controlsOf(id);
+    const words = (el) => textOf(el);
+    const select = controls.find((el) => el.localName === "select");
+    if (select) {
+      const chosen = select.selectedOptions[0];
+      return {
+        offered: [...select.options].filter((o) => o.value !== "").map((o) => o.textContent.trim()),
+        shown: chosen && chosen.value !== "" ? chosen.textContent.trim() : null
+      };
+    }
+    const box = controls.find((el) => kindOf(el, w) === "combobox");
+    if (box) {
+      const options = deepAll(w, "*").filter(
+        (el) => el.getAttribute("role") === "option" || (el.localName.includes("-") && typeof el.selected === "boolean")
+      );
+      const text = box.localName === "input" ? box.value : words(box);
+      return { offered: options.length ? options.map(words) : null, shown: labels.includes(text) ? text : null };
+    }
+    const offered = [...new Set(textNodes(w).filter((text) => labels.includes(text)))];
+    const at = controls.findIndex((el) => (isNative(el) ? el.checked : checkedOf(el)));
+    return { offered, shown: at < 0 ? null : (offered[at] ?? `radio ${at + 1}`) };
+  },
+  /** What a checkbox list offers, as those of `labels` found in its text in the order drawn, and the ticked ones, told by their place. */
+  ticks(id, labels) {
+    const offered = textNodes(bc.field(id)).filter((text) => labels.includes(text));
+    const boxes = bc.controlsOf(id);
+    return {
+      offered,
+      ticked: boxes.flatMap((el, at) =>
+        (isNative(el) ? el.checked : checkedOf(el)) ? [offered[at] ?? `checkbox ${at + 1}`] : []
+      )
+    };
   },
   focusControl(id, index = 0, which = 0) {
     const el = bc.control(id, index, which);

@@ -137,10 +137,10 @@ export function createDate(
             aria-describedby=${ifDefined(partDescribedBy)}
             @change=${(event: Event) => report(event, false)}
           >
-            <option value="" disabled ?selected=${parts.month === ""}>${s.words("dateSelectMonth")}</option>
+            <option value="" disabled .selected=${live(parts.month === "")}>${s.words("dateSelectMonth")}</option>
             ${monthNamesFor(s.locale).map((name, index) => {
               const value = String(index + 1).padStart(2, "0");
-              return html`<option value=${value} ?selected=${value === parts.month}>${name}</option>`;
+              return html`<option value=${value} .selected=${live(value === parts.month)}>${name}</option>`;
             })}
           </select>`
         );

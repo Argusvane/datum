@@ -153,8 +153,18 @@ describe.skipIf(!hasChromium())("datum-binding-check: runs in Chromium", () => {
     "VAL-05",
     "VAL-06",
     "VAL-07",
+    "VAL-08",
+    "VAL-09",
+    "VAL-10",
+    "VAL-11",
+    "VAL-12",
+    "VAL-13",
+    "VAL-14",
+    "VAL-15",
     "RO-02",
     "RO-05",
+    "RO-06",
+    "I18N-05",
     "ERR-03",
     "ERR-04",
     "ERR-05",
@@ -182,9 +192,12 @@ describe.skipIf(!hasChromium())("datum-binding-check: runs in Chromium", () => {
     ]);
     expect(result.code, result.stdout).toBe(0);
     const rows = Object.fromEntries(read(join(out, "report.json")).cases.map((row) => [row.id, row.status]));
-    // A select with no native <select> is not operated (VAL-05 skips); everything else passes.
+    // A select with no native <select> is not operated (VAL-05 and VAL-08 skip); everything else passes.
     const expected = Object.fromEntries(
-      [...CONTROL_CASES.filter((id) => id !== "JNY"), ...JOURNEY].map((id) => [id, id === "VAL-05" ? "skip" : "pass"])
+      [...CONTROL_CASES.filter((id) => id !== "JNY"), ...JOURNEY].map((id) => [
+        id,
+        id === "VAL-05" || id === "VAL-08" ? "skip" : "pass"
+      ])
     );
     expect(rows).toEqual(expected);
   }, 240_000);

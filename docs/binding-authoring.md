@@ -258,7 +258,8 @@ never dropped.
 Per field, in order: `when` selects the adapter, `template` draws, `after` runs on every draw,
 `ready` runs for a new field (budgeted by `readyBudgetMs`, 3000 ms by default, `Infinity` for no
 budget; a field that is late is shown as it is and reported), and `connect` runs and returns the cleanup that runs when the
-field leaves or the form unmounts. The binding-level `connect(root, form)` runs once per mount
+field leaves or the form unmounts. When a late field gets ready after all, its cleanups run, then `after` and `connect`
+run once more, and the line above the form that says part of it did not finish loading goes with the last such field. The binding-level `connect(root, form)` runs once per mount
 (section 6).
 
 A hook that throws is reported as `datum-binding-error` on the host element, with `hook` one of
@@ -363,6 +364,15 @@ The rules this follows, which hold for every field adapter:
 - **Value as a property.** Write `.value=${live(state.value)}` (likewise `.checked` and
   `.selected`). A value a rule wrote then shows, and another field's redraw does not overwrite a
   value being typed.
+- **A list can change under its answer.** Options come late from a data source, change with another
+  answer, and change their words with the form's language. The offered list, the chosen option and
+  the words shown must follow. A component that reads its options once, or a moment after the draw,
+  needs new option elements (`repeat` with a key) or the stored value written to it again once it
+  has the options. A new element does not have the focus the old one had: if focus was on a radio or
+  a checkbox that the new list replaces, put it on one of the new ones once they have drawn, unless
+  something else took focus meanwhile. A browser ignores the `selected` attribute on an option a
+  person has already picked: write the property, or the select's own `value`. `datum-binding-check`
+  asserts all of this (VAL-08 to VAL-15, RO-06, DAT-04, I18N-05).
 - **Input attributes.** A text box always writes `autocomplete`, `inputmode` and `spellcheck` from
   the state when it carries them, whatever the adapter's capabilities answer, and writes
   `placeholder` when it answers `placeholder` as drawn. `datum-binding-check` asserts all four

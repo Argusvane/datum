@@ -426,6 +426,46 @@ try {
       `values after a refused change: ${values}; the day box readonly=${dayReadonly}`
     );
   });
+
+  // ── 10. a changed list under a focused choice: focus is on the same option, else a stored one, else the first ───────
+  await probe("LIST", async (p) => {
+    const fromLetters = (id, type) => ({ id, type, configuration: { label: id, data: { sourceId: "letters" } } });
+    const def = form([
+      { id: "k", type: "text", configuration: { label: "K" } },
+      fromLetters("way", "radio"),
+      fromLetters("tags", "checkboxes")
+    ]);
+    await p.mount({ definition: def, binding: null, preset: { k: "abc", way: "b", tags: { b: true } } });
+    const focused = () => p.ev(`__probe.root.activeElement?.getAttribute("value") ?? null`);
+    const to = async (id, value) => {
+      await p.ev(`${wrap(id)}.querySelector('[value="${value}"]').shadowRoot.querySelector("input").focus()`);
+    };
+    const list = async (letters) => {
+      await p.ev(`__probe.runtime.setValue("k", ${JSON.stringify(letters)})`);
+      await p.sleep(500);
+      return focused();
+    };
+    const seen = [];
+    await to("way", "b");
+    seen.push(await list("pqb"), await list("xbyz"));
+    await p.page.keyboard.press("ArrowDown");
+    await p.sleep(200);
+    seen.push(await p.ev(`__probe.runtime.state().values.way`), await list("mn"));
+    await p.ev(`__probe.runtime.setValue("way", undefined)`);
+    await list("abc");
+    await to("tags", "c");
+    seen.push(await list("pcqb"), await list("pqb"), await list("mn"));
+    await to("tags", "n");
+    await p.ev(`__probe.runtime.setValue("k", "abc")`);
+    await p.ev(`document.body.insertAdjacentHTML("beforeend", '<input id="elsewhere">'), elsewhere.focus()`);
+    await p.sleep(500);
+    seen.push(await p.ev(`document.activeElement.id`));
+    say(
+      seen.join() === "b,b,y,m,c,b,m,elsewhere" ? "PASS" : "FAIL",
+      "LIST-01",
+      `focus over changed lists (radios: b, b, then y chosen with the arrow, then m; checkboxes: c, b, m; then a box elsewhere): ${seen.join(", ")}`
+    );
+  });
 } finally {
   await browser.close();
   built.dispose();

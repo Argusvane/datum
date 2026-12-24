@@ -280,12 +280,28 @@ export function createFields(lit: Lit): {
       applyModes(field, "ontario-radio-buttons", s);
       reflectDescription(field, field.querySelector("ontario-radio-buttons"), groupBox(field, "ontario-radio-buttons"));
     },
-    connect: (field) =>
-      keepDescription(
+    // The component takes a radio's focus and blur as it takes a choice, marking that radio and its own `value` with no
+    // `change` sent: only a choice may reach it, since the answer drawn is the one Datum stores.
+    connect(field) {
+      const root = field.querySelector("ontario-radio-buttons")?.shadowRoot;
+      const keep = (event: Event): void => {
+        if (event.target instanceof HTMLInputElement) {
+          event.stopPropagation();
+        }
+      };
+      root?.addEventListener("focus", keep, true);
+      root?.addEventListener("blur", keep, true);
+      const stop = keepDescription(
         field,
         () => field.querySelector("ontario-radio-buttons"),
         () => groupBox(field, "ontario-radio-buttons")
-      ),
+      );
+      return () => {
+        root?.removeEventListener("focus", keep, true);
+        root?.removeEventListener("blur", keep, true);
+        stop();
+      };
+    },
     ready: readyOf("ontario-radio-buttons"),
     // A radio, never the group's fieldset: the checked one, else the first.
     focusTarget(field) {

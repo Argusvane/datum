@@ -66,7 +66,7 @@ A category with no key reads `base.other`, so a page that words only `summaryHea
 | `checking` | `Checking your answers…` | none | The line shown while a journey's check against your server runs. |
 | `serverUnavailable` | `We could not check your answers. Try again.` | none | What a journey says when that check could not reach your server. |
 | `formNotShown` | `This form could not be shown. Check the connection and try again.` | none | The alert that takes the form's place when it could not be drawn at all. |
-| `formPartlyShown` | `Part of this form did not finish loading, so it may not work as expected.` | none | The alert shown when part of the form did not finish drawing in time. |
+| `formPartlyShown` | `Part of this form did not finish loading, so it may not work as expected.` | none | The alert shown when part of the form did not finish drawing in time. It goes once that part has loaded. |
 | `definitionUnavailable` | `This form could not be loaded.` | none | The alert that takes the place of "Loading form…" when the form's definition could not be had from `src` (or the one given was refused). The reason goes to `datum-error`, not to this alert. Only the page's `texts` can word it, since no definition is there to carry a translation. An element that already shows a form keeps the form and shows no alert. |
 | `journeysUnavailable` | `This form could not be loaded because part of it did not arrive. Check the connection and try again.` | none | The alert a form with journeys shows when the journeys file did not load, above the Retry button. |
 | `retry` | `Try again` | none | The Retry button on that alert. |
