@@ -7,12 +7,30 @@ import type { FormTextResolver } from "../../core/localization/form-texts.js";
 import { ToolRefusal, type SessionEndReason, type SessionHooks } from "../tool-types.js";
 import { READ_BUDGET_MS, type FormToolsShared } from "./context.js";
 import { ensureMemo, textResolver } from "./describe.js";
-import { entriesInScope, isUndoEntry } from "./journal.js";
-import type { UndoReplay } from "./undo.js";
+import { entriesInScope, isUndoEntry, type KeptReason } from "./journal.js";
+import type { UndoReplay, UndoRun } from "./undo.js";
 
 /** `end_session`'s warning after a draft restore inside the session. */
 export const RESTORED_IN_SESSION_WARNING =
   "a saved draft replaced the answers during the session; changes before it cannot be undone";
+
+const NOT_UNDONE: Readonly<Record<KeptReason, string>> = {
+  "person-edited": "was edited by the person",
+  "field-in-use": "is being edited by the person",
+  "rows-not-addable": "could not be put back: the table takes no more rows",
+  "rows-not-removable": "could not be taken out: the table's rows cannot be removed",
+  "not-restorable": "could not be restored"
+};
+
+/** `end_session { undo: true }`'s warnings: one for each change its Undo all left as it was. */
+function notUndone(kept: UndoRun["kept"]): string[] {
+  const lines = kept.map(({ path, collection, index, reason }) => {
+    const what =
+      index !== undefined ? `row ${String(index)} of '${String(collection)}'` : `'${String(path ?? collection)}'`;
+    return `not undone: ${what} ${NOT_UNDONE[reason as KeptReason]}`;
+  });
+  return [...new Set(lines)];
+}
 
 /**
  * The hooks over the shared store, with the last session's boundary and Stop kept for an Undo
@@ -75,14 +93,14 @@ export function formSessionHooks(shared: FormToolsShared, undo: UndoReplay): { h
    * registrar calls it for Stop and `end_session { undo: true }`). The summary banner's Undo all
    * passes the end seq so what the agent wrote after the session is left alone.
    */
-  const undoAll = async (boundary: number | undefined, until?: number): Promise<number> => {
+  const undoAll = async (boundary: number | undefined, until?: number): Promise<UndoRun | undefined> => {
     const runtime = host.runtime();
     if (runtime === undefined || boundary === undefined) {
-      return 0;
+      return undefined;
     }
     const entries = entriesInScope(shared.store.journal, "session", boundary, until);
     if (entries.length === 0) {
-      return 0;
+      return undefined;
     }
     const startedAt = Date.now();
     const memo = await ensureMemo(
@@ -111,7 +129,7 @@ export function formSessionHooks(shared: FormToolsShared, undo: UndoReplay): { h
     });
     await painted();
     announce(texts.plural("agentUndone", run.count, { count: run.count }));
-    return run.count;
+    return run;
   };
 
   /** The banner's Undo all: a replay that never surfaces as an unhandled rejection in the page. */
@@ -209,15 +227,18 @@ export function formSessionHooks(shared: FormToolsShared, undo: UndoReplay): { h
       lastBoundary = boundary;
       shared.store.session = undefined;
       sessionOnStop = undefined;
-      const ended: { changes: Record<string, number>; undoable: number; warnings?: string[] } = { ...counts };
+      const warnings = notUndone(lastKept);
+      lastKept = [];
       if (restoredDuring) {
-        ended.warnings = [RESTORED_IN_SESSION_WARNING];
+        warnings.push(RESTORED_IN_SESSION_WARNING);
       }
-      return ended;
+      return { ...counts, warnings };
     },
-    undoAll() {
+    async undoAll() {
       // Stop detaches the session before this runs: the boundary is the last one begun.
-      return undoAll(shared.store.session?.boundary ?? lastBoundary);
+      const run = await undoAll(shared.store.session?.boundary ?? lastBoundary);
+      lastKept = run?.kept ?? [];
+      return run?.count ?? 0;
     },
     onAllowAgain(listener) {
       shared.store.allowAgain = listener;
@@ -232,6 +253,8 @@ export function formSessionHooks(shared: FormToolsShared, undo: UndoReplay): { h
     }
   };
   let lastBoundary: number | undefined;
+  /** What the open session's Undo all left as it was, for the `end` that follows it. */
+  let lastKept: UndoRun["kept"] = [];
   let sessionOnStop: (() => void) | undefined;
 
   return {

@@ -19,7 +19,7 @@ import type { FormError } from "../../core/errors/form-error.js";
 import type { JourneyView } from "../../core/journey/journey-types.js";
 import { createFormTextResolver, type FormTextResolver } from "../../core/localization/form-texts.js";
 import { supportedLocaleOptions, type LocaleOption } from "../../core/localization/supported-locales.js";
-import { kernelAnswerBounds, kernelIsDateAnswer } from "../../core/schema/answer-kinds.js";
+import { kernelAnswerBounds } from "../../core/schema/answer-kinds.js";
 import { readButtonAction, readButtonSignature } from "../../core/schema/button.js";
 import { rowOperationsOf } from "../../core/schema/data-grid.js";
 import { ANSWERS_FREE_PROPERTY_PATH } from "../../core/schema/data-source-capability.js";
@@ -1066,7 +1066,7 @@ export function guidanceFor(
   }
   const table = fields.find((field) => field.kind === "collection" && field.writable);
   if (table !== undefined) {
-    out.push(tableGuidance(table.path, table.rows?.columns[0]?.key));
+    out.push(tableGuidance(table.rows?.collection ?? table.path, table.rows?.columns[0]?.key));
   }
   if (fields.some((field) => field.hasRules?.some((rule) => rule === "visibleWhen" || rule === "requiredWhen"))) {
     out.push(GUIDANCE.rules);
@@ -1144,9 +1144,6 @@ export function serverChecksOf(
     );
   return anyServer ? "on-continue" : "none";
 }
-
-/** Whether `value` is a real `YYYY-MM-DD` date; re-exported for coercion and display. */
-export const isDateAnswer = kernelIsDateAnswer;
 
 /** A blocking error: `severity` absent or `"error"` (RE's own test). */
 export function isBlocking(error: FormError): boolean {

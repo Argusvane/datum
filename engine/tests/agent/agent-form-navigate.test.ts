@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { FormDefinition } from "../../form-engine/core/schema/types.js";
+import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
 import { defineDataSources } from "../../form-engine/data/host/data-source-set.js";
 import {
   AGENT_JOURNEY_FORM,
@@ -305,6 +305,64 @@ describe("navigate reveal", () => {
     expect(later.revealed).toEqual({ path: "email", id: "email", onCurrentPage: false, page: "contact" });
     expect(journey.host.calls.some((call) => call.method === "reveal")).toBe(false);
     expect(journey.runtime.journeyView()?.pageId).toBe("intro");
+  });
+});
+
+describe("navigate with a move and a reveal", () => {
+  it("refuses a reveal that names no field before anything moves, so sending it again moves one step", async () => {
+    const setup = agentSetup(AGENT_STEPS_FORM);
+    await setup.ok("set_answers", { answers: { name: "Ada" } });
+    const refused = await setup.refused("navigate", { to: "next", reveal: "nope" });
+    expect(refused.code).toBe("unknown-field");
+    expect(setup.runtime.state().navigation.currentStepId).toBeUndefined();
+    const moved = await setup.ok("navigate", { to: "next", reveal: "notes" });
+    expect(moved).toMatchObject({
+      moved: true,
+      page: { id: "step2" },
+      revealed: { path: "notes", onCurrentPage: true }
+    });
+    // A field of another journey page is known before the move to it.
+    const journey = agentSetup(AGENT_JOURNEY_FORM);
+    await journey.ok("set_answers", { answers: { applicant_name: "Ada" } });
+    expect((await journey.refused("navigate", { to: "next", reveal: "nope" })).code).toBe("unknown-field");
+    expect(journey.runtime.journeyView()?.pageId).toBe("intro");
+    expect((await journey.ok("navigate", { to: "next", reveal: "email" })).revealed).toMatchObject({
+      path: "email",
+      onCurrentPage: true
+    });
+  });
+
+  it("answers ok with a warning, and announces the move, when the field is gone once the page moved", async () => {
+    const definition = structuredClone(AGENT_STEPS_FORM);
+    let gone = false;
+    const setup = agentSetup(definition, {
+      hostOverrides: {
+        // The move's paint finds the form without the field.
+        painted: () => {
+          gone = true;
+          return Promise.resolve();
+        }
+      }
+    });
+    await setup.ok("set_answers", { answers: { name: "Ada" } });
+    gone = false;
+    const root = setup.runtime.formRoot.bind(setup.runtime);
+    vi.spyOn(setup.runtime, "formRoot").mockImplementation(() => {
+      if (!gone) {
+        return root();
+      }
+      const copy = structuredClone(root());
+      const step = (copy.children as { content: ComponentNode[] }).content[1]?.children as { content: ComponentNode[] };
+      const content = (step.content[1]?.children as { content: ComponentNode[] }).content;
+      content.splice(1, 1);
+      return copy;
+    });
+    setup.host.calls.length = 0;
+    const moved = await setup.ok("navigate", { to: "next", reveal: "notes" });
+    expect(moved).toMatchObject({ moved: true, page: { id: "step2" } });
+    expect(moved.revealed).toBeUndefined();
+    expect(moved.warnings).toEqual(["reveal: 'notes' is no longer in the form, so nothing was revealed."]);
+    expect(setup.host.calls.filter((call) => call.method === "announce")).toHaveLength(1);
   });
 });
 

@@ -131,7 +131,9 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
 
       // Pre-checks before anything applies: the prompt, and a draft
       // in the way of each part that would go through the controller's leave guard.
-      const prompt = controller.unsavedChangesPrompt();
+      // In a designer the person's edits, and the prompt, are its document's.
+      const active = ui.activeController?.() ?? controller;
+      const prompt = controller.unsavedChangesPrompt() ?? active.unsavedChangesPrompt();
       if (prompt !== undefined) {
         throw promptRefusal(prompt);
       }
@@ -146,6 +148,12 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       }
       const changesWorkspace = workspace !== undefined && workspace !== ui.workspace();
       const startsTrying = tryIt === true && !ui.trying();
+      const panelMoves =
+        panel !== undefined && panel !== "none" && ui.panelMovesWorkspace?.(panel) === true && !ui.panelOff(panel);
+      // Whatever leaves a designer would ask about its document's edits; selecting a component leaves nothing.
+      if (active !== controller && (changesWorkspace || startsTrying || panelMoves)) {
+        shared.yieldToPerson(scope, "try");
+      }
       if (changesWorkspace || startsTrying) {
         if (controller.hasPendingChanges()) {
           throw draftRefusal(
@@ -160,13 +168,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       // A panel the workspace on the page does not own moves the workspace, behind the same
       // guard: refused before anything is raised, so the person's prompt never goes up for the
       // assistant (a raised dialog takes focus from the cell being typed in).
-      if (
-        panel !== undefined &&
-        panel !== "none" &&
-        ui.panelMovesWorkspace?.(panel) === true &&
-        !ui.panelOff(panel) &&
-        (controller.hasPendingChanges() || controller.hasPendingLeaveGuard())
-      ) {
+      if (panelMoves && (controller.hasPendingChanges() || controller.hasPendingLeaveGuard())) {
         let subject: string;
         if (!controller.hasPendingChanges()) {
           subject = controller.leaveGuardSubject() ?? "tests-panel";
@@ -183,12 +185,15 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       const result: ToolFields<OpenResult> = {
         shown: { workspace: ui.workspace(), panel: ui.panel() ?? null, trying: ui.trying() }
       };
-      const raceRefusal = (): never => {
-        const pending = controller.unsavedChangesPrompt();
-        if (pending !== undefined) {
-          controller.answerUnsavedChangesPrompt("stay");
+      /** A prompt the call raised after all, on the form or the open document: answered `stay`, then refused. */
+      const refuseRaised = (): void => {
+        for (const asked of [active, controller]) {
+          const pending = asked.unsavedChangesPrompt();
+          if (pending !== undefined) {
+            asked.answerUnsavedChangesPrompt("stay");
+            throw draftRefusal(pending.componentId);
+          }
         }
-        throw draftRefusal(pending?.componentId ?? controller.selectedComponentId() ?? controller.rootId());
       };
 
       // 1. The component: selected (the canvas reveals a changed selection on its paint) or revealed.
@@ -196,7 +201,8 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
         if (selected === componentId) {
           ui.revealComponent(componentId);
         } else if (!controller.requestSelect(componentId)) {
-          raceRefusal();
+          refuseRaised();
+          throw draftRefusal(controller.selectedComponentId() ?? controller.rootId());
         }
       }
 
@@ -234,9 +240,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
             result.triedAnswersCleared = tried.total;
           }
           if (!ui.setWorkspace(workspace)) {
-            if (controller.unsavedChangesPrompt() !== undefined) {
-              raceRefusal();
-            }
+            refuseRaised();
             notDone.push({
               what: "workspace",
               reason: "not-available",
@@ -264,9 +268,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
           ui.setPanel(panel);
           // A panel the workspace on the page does not own moves the workspace, behind the same
           // guard as a workspace move: the person's prompt is never raised for the assistant.
-          if (controller.unsavedChangesPrompt() !== undefined) {
-            raceRefusal();
-          }
+          refuseRaised();
         }
       }
 
@@ -276,9 +278,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
           notDone.push({ what: "tryIt", reason: "not-tryable", message: "Try it is not available here." });
         } else if (!ui.setTrying(true)) {
           // The draft pre-check passed, so a false is the race, a dialog of the person's, or a place without Try it.
-          if (controller.unsavedChangesPrompt() !== undefined) {
-            raceRefusal();
-          }
+          refuseRaised();
           const message = ui.dialogUp?.() === true ? TRY_IT_DIALOG_UP : "Try it is not available here.";
           notDone.push({ what: "tryIt", reason: "not-tryable", message });
         }

@@ -4,6 +4,7 @@
  */
 import type { FormTextResolver } from "../../core/localization/form-texts.js";
 import { rowOperationsOf } from "../../core/schema/data-grid.js";
+import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
 import { answerView, kindOf, rowsView } from "../answers/index.js";
 import { ToolRefusal, type AgentTool, type ToolData } from "../tool-types.js";
@@ -14,6 +15,7 @@ import { collectionModel, refProblem, resolveRef, rowPathOf } from "./guards.js"
 import type { FormAgentHost } from "./host.js";
 import {
   entriesInScope,
+  entryTouches,
   record,
   replay,
   storedValues,
@@ -33,15 +35,6 @@ export interface UndoRun {
   undoneCalls: number;
   touched: string[];
   count: number;
-}
-
-function entryTouchesAny(entry: JournalEntry, paths: ReadonlySet<string>): boolean {
-  if (entry.kind === "values") {
-    return Object.keys(entry.after).some(
-      (path) => paths.has(path) || [...paths].some((wanted) => path.startsWith(`${wanted}[`))
-    );
-  }
-  return paths.has(entry.collection);
 }
 
 /** The journal replay over a runtime, as {@link undoReplay} builds it. */
@@ -119,6 +112,7 @@ export function undoReplay(shared: FormToolsShared): UndoReplay {
     }
     const outcome = writing(() => replay(shared.store.journal, entries, replayContext(runtime, memo, focused), filter));
     const valuesAfter = storedValues(runtime);
+    const filled = entries.flatMap((entry) => (entry.kind === "values" ? Object.keys(entry.filledBefore ?? {}) : []));
     if (outcome.restored.length > 0) {
       const before: Record<string, unknown> = {};
       const after: Record<string, unknown> = {};
@@ -152,7 +146,8 @@ export function undoReplay(shared: FormToolsShared): UndoReplay {
           tool: "undo_agent_changes",
           before,
           after,
-          writersBefore: writersOf(marksBefore, Object.keys(after))
+          writersBefore: writersOf(marksBefore, Object.keys(after)),
+          filledBefore: writersOf(marksBefore, filled)
         });
       }
     }
@@ -281,14 +276,15 @@ export function undoTool(shared: FormToolsShared, undo: UndoReplay): AgentTool<I
                 if (resolved === undefined) {
                   return ref as string;
                 }
-                return resolved.row !== undefined && kindOf(resolved.model, memo.kinds) === "collection"
-                  ? resolved.row.collection
-                  : resolved.path;
+                if (kindOf(resolved.model, memo.kinds) !== "collection") {
+                  return resolved.path;
+                }
+                return resolved.row?.collection ?? collectionPathOf(resolved.model.node) ?? resolved.path;
               })
             )
           : undefined;
       const entries = entriesInScope(shared.store.journal, scope, ctx.session?.undoBoundary);
-      if (entries.length === 0 || (filter !== undefined && !entries.some((entry) => entryTouchesAny(entry, filter)))) {
+      if (entries.length === 0 || (filter !== undefined && !entries.some((entry) => entryTouches(entry, filter)))) {
         throw new ToolRefusal(
           "nothing-to-undo",
           "No change by the assistant is on record in that scope.",

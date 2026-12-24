@@ -768,8 +768,9 @@ export function planComponents(
       }
     }
     if (isRecord(spec.configuration)) {
-      // A checkbox or number property in the configuration spread is judged as set_properties judges it: the
-      // runtime reads `required: "yes"` as not required, so a value of the wrong shape is refused here.
+      // A property the inspector offers is judged in the configuration spread as set_properties judges it: the
+      // runtime reads `required: "yes"` as not required and draws no label for one that is an object, so a value
+      // of the wrong shape is refused here. The options are read below.
       const controls = new Map<string, InspectorControl>();
       for (const section of info?.model?.sections ?? []) {
         for (const field of section.fields) {
@@ -778,7 +779,7 @@ export function planComponents(
       }
       for (const name of Object.keys(spec.configuration)) {
         const control = controls.get(name);
-        if (control === "checkbox" || control === "number") {
+        if (control !== undefined && control !== "options") {
           const kinded = kindValue(configuration[name], control, {
             componentId: id,
             path: name,

@@ -286,7 +286,8 @@ export interface SessionHooks {
   /**
    * Lift the lock; show the summary banner (Undo all + Dismiss) when `summary` is given; announce.
    * `warnings` and `note` reach `end_session`'s own result: the
-   * builder's kept journal entries and save barrier, the renderer's draft restored mid-session.
+   * builder's kept journal entries and save barrier, the renderer's changes an undo left and its
+   * draft restored mid-session.
    * The registrar puts its own warnings first and reads both only for `end_session`; the other
    * ends have no result to carry them.
    */

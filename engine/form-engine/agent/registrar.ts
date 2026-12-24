@@ -18,6 +18,7 @@ import type { AgentProvenance } from "../core/events/hooks.js";
 import { bindTools, detectModelContext, type BindingState } from "./model-context-binding.js";
 import {
   RESULT_BYTE_LIMIT,
+  WARNING_CHARS,
   capRefusal,
   capResult,
   capWarnings,
@@ -211,6 +212,19 @@ export const QUEUE_TIMEOUT_MS = 10_000;
 const RING_SIZE = 50;
 const ALSO_CHANGED_CAP = 20;
 const EVENT_STRING_CAP = 1_024;
+/** The items a result cut short names per list, and what it keeps of each (its messages and hints are the bulk). */
+const LEFT_OUT_CAP = 20;
+const LEFT_OUT_KEYS = [
+  "path",
+  "collection",
+  "index",
+  "componentId",
+  "propertyPath",
+  "textId",
+  "language",
+  "code",
+  "reason"
+] as const;
 
 /** The longest element id taken as a handle (the unknown-handle refusal quotes a handle cut to 128). */
 const HANDLE_MAX = 128;
@@ -1730,7 +1744,7 @@ class Registrar implements AgentRegistrar {
         // the stamp stays pending for the next delivered result (see `stampSessionEnded`).
         this.endSessionBy(target, "cancelled", 0);
       }
-      return this.okEnvelope(spec, target, fields, warnings, signal.aborted, read);
+      return this.okEnvelope(spec, target, fields, warnings, signal.aborted, read, changedFrom);
     } catch (error) {
       return this.caught(spec, target, error, signal, warnings, changedFrom);
     }
@@ -1812,7 +1826,9 @@ class Registrar implements AgentRegistrar {
    * on writes, `sessionEnded` when one is pending, then the output cap over the whole of it, so
    * what leaves the registrar is never over the limit. Step (c) replaces the envelope with a `too-large` refusal that keeps only
    * tool, handle and revision (result-caps.ts), so the once-only stamp and the registrar's
-   * warnings are re-attached to that refusal. `undelivered` is true when the caller's signal
+   * warnings are re-attached to that refusal. A call that changed the target since `changedFrom`
+   * is never answered with it, since a refusal says nothing happened: it is `ok` in short
+   * ({@link changedInShort}). `undelivered` is true when the caller's signal
    * fired during the body: the stamp is then written but kept pending (see `stampSessionEnded`).
    * `read` is whether the call was a read (a read action counts), which takes no
    * `alsoChanged`.
@@ -1823,7 +1839,8 @@ class Registrar implements AgentRegistrar {
     fields: ToolData,
     warnings: string[],
     undelivered = false,
-    read = spec.readOnly
+    read = spec.readOnly,
+    changedFrom?: number
   ): AgentToolResult {
     const {
       ok: _ok,
@@ -1859,9 +1876,14 @@ class Registrar implements AgentRegistrar {
     if (stamp !== undefined) {
       envelope.sessionEnded = stamp;
     }
-    const capped = capResult(envelope, this.resultByteLimit).result;
+    let capped = capResult(envelope, this.resultByteLimit).result;
     if (capped.ok === false) {
-      capped.retryable = retryableFor(String(capped.code), capped.details as Record<string, unknown> | undefined);
+      const short = read || changedFrom === undefined ? undefined : this.changedInShort(target, envelope, changedFrom);
+      if (short !== undefined) {
+        capped = short;
+      } else {
+        capped.retryable = retryableFor(String(capped.code), capped.details as Record<string, unknown> | undefined);
+      }
       if (allWarnings.length > 0 && capped.warnings === undefined) {
         capped.warnings = allWarnings;
       }
@@ -1873,6 +1895,81 @@ class Registrar implements AgentRegistrar {
       target.pendingEnded = undefined;
     }
     return capped as AgentToolResult;
+  }
+
+  /**
+   * What a write was asked for and did not do, for {@link changedInShort}: the first items its result
+   * lists as `refused`, `kept` or `skipped`, and how many more there are. A `kept` of plain ids
+   * (`replace_form`) and a part removed with its parent (`nested`) are not that.
+   */
+  private leftOut(envelope: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    const { dataModel } = envelope;
+    for (const [key, more] of [
+      ["refused", "moreRefused"],
+      ["kept", "moreKept"],
+      ["skipped", "moreSkipped"]
+    ] as const) {
+      const listed = envelope[key] ?? (isRecord(dataModel) ? dataModel[key] : undefined);
+      const items = (Array.isArray(listed) ? listed : []).filter(
+        (item): item is Record<string, unknown> => isRecord(item) && item.reason !== "nested"
+      );
+      if (items.length === 0) {
+        continue;
+      }
+      out[key] = items.slice(0, LEFT_OUT_CAP).map((item) => {
+        // A formula left out carries its code in its `problem`.
+        const from: Record<string, unknown> = isRecord(item.problem) ? { code: item.problem.code, ...item } : item;
+        return Object.fromEntries(
+          LEFT_OUT_KEYS.filter((name) => from[name] !== undefined).map((name) => {
+            const value = from[name];
+            return [name, typeof value === "string" ? cutString(value, WARNING_CHARS) : value];
+          })
+        );
+      });
+      const unlisted = Math.max(0, items.length - LEFT_OUT_CAP) + (Number(envelope[more]) || 0);
+      if (unlisted > 0) {
+        out[more] = unlisted;
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The ok envelope of a write whose own result is over the output cap: what it touched, what it
+   * left out ({@link leftOut}), how it is undone and where to read it. `undefined` when the call changed nothing (`changed` is Try it's
+   * own word for it: its answers are not the builder's, so the ring holds none of them).
+   */
+  private changedInShort(
+    target: Target,
+    envelope: Record<string, unknown>,
+    changedFrom: number
+  ): Record<string, unknown> | undefined {
+    const touched = this.changedByAgent(target, changedFrom) ?? (envelope.changed === true ? [] : undefined);
+    if (touched === undefined) {
+      return undefined;
+    }
+    const { tool, revision, undo, undoable, alsoChanged } = envelope;
+    const [paths, where] =
+      target.kind === "form"
+        ? ["paths", "get_answers"]
+        : ["componentIds", "get_form, or with this tool's own read action where it has one"];
+    const leftOut = this.leftOut(envelope);
+    const lists = ["refused", "kept", "skipped"].filter((key) => key in leftOut);
+    const made = lists.length > 0 ? `Part of the change was made; see ${lists.join(" and ")}` : "The change was made";
+    return {
+      ok: true,
+      tool,
+      [target.kind]: target.handle,
+      revision,
+      ...(undo !== undefined ? { undo } : {}),
+      ...(undoable !== undefined ? { undoable } : {}),
+      truncated: true,
+      [paths as string]: touched,
+      ...leftOut,
+      ...(alsoChanged !== undefined ? { alsoChanged } : {}),
+      note: [`${made}; its result was too long to return. Do not send it again; read it with ${where}.`]
+    };
   }
 
   private refusalEnvelope(

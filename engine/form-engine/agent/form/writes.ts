@@ -6,6 +6,7 @@
 import { rowOperationsOf } from "../../core/schema/data-grid.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { FieldKind } from "../../registry/kinds.js";
+import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
 import {
   isNestedCollection,
   kindOf,
@@ -123,6 +124,29 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
             .filter((column) => memo.modelById.get(column.id)?.optionState.sourceId !== undefined)
             .map((column) => column.key)
     );
+
+  /**
+   * Marks as the agent's what the form filled in itself in a row the agent just wrote: a default or
+   * a calculation in a cell that held nothing in `before` and that no one is known to have given.
+   * Returns the cells it marked.
+   */
+  const markFilled = (
+    runtime: FormRuntime,
+    collection: string,
+    index: number,
+    before: Record<string, unknown>
+  ): string[] => {
+    const { lastWriter } = shared.store;
+    const filled: string[] = [];
+    for (const [key, value] of Object.entries(runtime.rows(collection)[index] ?? {})) {
+      const path = `${collection}[${index}].${key}`;
+      if (nonEmpty(value) && !nonEmpty(before[path]) && !lastWriter.has(path)) {
+        lastWriter.set(path, "agent");
+        filled.push(path);
+      }
+    }
+    return filled;
+  };
 
   /** A cell of a row that may not be written, in the words of a write of that cell alone. */
   const refusedCell = ({ path, writability }: RefusedCell): RefusedWrite =>
@@ -337,6 +361,7 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
       shared.store.journal.nextCall += 1;
       const before: Record<string, unknown> = {};
       const after: Record<string, unknown> = {};
+      const filled: string[] = [];
       const valuesAfter = storedValues(runtime);
       for (const [path, item] of accepted) {
         if (item.rows !== undefined) {
@@ -359,6 +384,10 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
         }
         before[path] = valueAt(runtime, path, valuesBefore);
         after[path] = valueAt(runtime, path, valuesAfter);
+        const { row } = item.resolved;
+        if (row !== undefined) {
+          filled.push(...markFilled(runtime, row.collection, row.index, valuesBefore));
+        }
       }
       // Worked-out values: a presentation's `journey-value` writes the form
       // field it works out from its page's own fields in place, with no change event of its own
@@ -398,7 +427,8 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
           tool: "set_answers",
           before,
           after,
-          writersBefore: writersOf(marksBefore, Object.keys(after))
+          writersBefore: writersOf(marksBefore, Object.keys(after)),
+          ...(filled.length > 0 ? { filledBefore: writersOf(marksBefore, filled) } : {})
         });
       }
       // The fold ran inside setValues: the maps after are fresh.
@@ -705,11 +735,9 @@ export function writeTools(shared: FormToolsShared): AgentTool<Input, FormAgentH
           indexes,
           writersBefore
         });
-        // The runtime reports a row added as one change at the collection path: the cells the agent filled are marked here.
-        for (const key of Object.keys(first)) {
-          if (nonEmpty(first[key])) {
-            shared.store.lastWriter.set(`${collection}[${indexes[0] as number}].${key}`, "agent");
-          }
+        // The runtime reports a row added as one change at the collection path: its cells are marked here.
+        for (const index of indexes) {
+          markFilled(runtime, collection, index, {});
         }
         result.indexes = indexes;
         result.rowPaths = indexes.map((index) =>

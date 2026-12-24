@@ -1,7 +1,8 @@
 /**
  * Field references and the per-path write guards.
  * A reference is resolved as the exact value path `describe_form` lists, then as a component
- * id, then as a row-entry path (`items[2].qty`, the template field found through the row key);
+ * id, then as a row-entry path (`items[2].qty`, the template field found through the row key),
+ * then as the path a table keeps its rows under (`collection.collectionPath`, when it is not the id);
  * anything else is `unknown-field` with up to five suggestions. The guards sit in front of the
  * guard-free runtime (`setValues` stores anything): kind, calculation, effective state, the
  * person's caret, row existence and the data-sources feature, each a refusal with its
@@ -15,7 +16,6 @@
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
 import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
-import type { FieldKind } from "../../registry/kinds.js";
 import {
   cellStateOf,
   isNestedCollection,
@@ -33,8 +33,6 @@ import type { RenderMemo } from "./describe.js";
 export const PATH_PATTERN = /^@?[A-Za-z0-9_-]+(\[\d+\])?(\.[A-Za-z0-9_-]+(\[\d+\])?)*$/u;
 export const PATH_MAX = 256;
 export const LOCALE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u;
-export const COMPONENT_ID_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/u;
-export const COMPONENT_ID_MAX = 128;
 
 const SUGGESTIONS_CAP = 5;
 const SUGGESTION_DISTANCE = 3;
@@ -189,7 +187,9 @@ export function resolveRef(ref: string, memo: RenderMemo, runtime: FormRuntime):
       return rowRef(memo, runtime, template, row, owner.id);
     }
   }
-  return undefined;
+  // Last, so a field whose own path is another table's collection path keeps its name.
+  const table = collectionModel(memo, ref);
+  return table !== undefined ? { model: table, path: table.valuePath, id: table.id } : undefined;
 }
 
 /** Levenshtein distance, for the `did you mean` suggestions. */
@@ -339,11 +339,6 @@ export interface WriteGuardContext {
   /** The caret path the person is typing in, when any and outside a session. */
   focused: string | undefined;
   dataSourcesAllowed: boolean;
-}
-
-/** Whether the kind is one `set_answers` writes at all. */
-export function fillableKind(kind: FieldKind): boolean {
-  return kind !== "group" && kind !== "file" && kind !== "signature";
 }
 
 /**

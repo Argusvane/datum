@@ -901,7 +901,9 @@ interface NavigateResult extends AgentOk {
 `next` runs the page's checks exactly as the person's Continue does, and a failure is shown to
 the person as it would be for them. A page or step the person could not reach yet is
 `unreachable`. `reveal` opens the tab that holds a field on the current page or step; a field
-elsewhere is reported with its `page` or `step`, and only `to` moves.
+elsewhere is reported with its `page` or `step`, and only `to` moves. A `reveal` that names no field
+is `unknown-field` before anything moves. When the move itself takes the field out of the form, the
+call is still `ok` and says so in `warnings`.
 
 Failure modes: `bad-input`, `form-required`, `form-unknown`, `form-not-ready`, `agent-off`, `feature-off`, `stopped`, `busy`, `stale`, `unknown-field`, `unknown-page`, `unreachable`, `blocked`, `at-end`, `at-start`, `exit-page`, `timeout`, `cancelled`, `internal`.
 
@@ -1164,7 +1166,10 @@ interface UndoResult extends AgentOk {
 
 A field is put back only while it still holds the assistant's value; one the person changed
 afterwards is left as they set it and listed in `kept`. An added row is removed only while
-nothing in it is the person's. `undo_agent_changes` keeps working after the person pressed Stop.
+nothing in it is the person's (a default or a calculation the form filled in is not). A removed row
+goes back to the place it had, whether or not the person may reorder the table. While the person is
+typing in a table whose rows would be put back, the table is left as it is (`field-in-use`) and can be
+undone once they have left it. `undo_agent_changes` keeps working after the person pressed Stop.
 The answers go back whole; a table in `restored` is shown as it stands after the undo, without its
 hidden cells or its files' bytes. A value given back goes to whoever wrote it before (the person's value is the person's again). A
 draft restored with `drafts { action: 'restore' }` starts a new record: until the assistant writes
@@ -1702,7 +1707,9 @@ interface EndSessionResult extends AgentOk {
 ```
 
 `warnings` on the result carry what the session could not do: `a saved draft replaced the answers
-during the session; changes before it cannot be undone`, and the registrar's `undo stopped early`.
+during the session; changes before it cannot be undone`, one `not undone: …` for each change that
+`undo: true` had to leave (`not undone: 'name' was edited by the person`), and the registrar's
+`undo stopped early`.
 
 Failure modes: `bad-input`, `target-required`, `form-required`, `form-unknown`, `form-not-ready`, `agent-off`, `cancelled`, `internal`.
 
@@ -2237,7 +2244,7 @@ Input schema:
         "summary",
         "full"
       ],
-      "description": "'summary' (default): type, label, group, container and slots. 'full': adds the default configuration and the property list of a fresh instance (large for the whole list)."
+      "description": "'summary' (default): type, label, group, container and slots. 'full': adds the default configuration and the property list of a fresh instance; a list too long for one result stops early with `truncated` and `nextOffset`."
     },
     "offset": {
       "type": "integer",
@@ -2264,6 +2271,8 @@ interface ListComponentTypesResult extends AgentOk {
   notPlaceable: string[];               // registered but never added by hand ("form")
   rootSlots: string[];
   rules: { id: string; dataKey: string; slots: string };     // the id grammar, the data key rule, how slots work
+  truncated?: true;
+  nextOffset?: number;                  // the page stopped at `limit`, or with detail 'full' before the 64 KB cap
 }
 ```
 
@@ -2295,7 +2304,7 @@ Example, the palette's Layout group:
   "count": 6,
   "notPlaceable": ["form"],
   "rootSlots": ["content"],
-  "rules": {"id": "A letter, then letters, digits, _ or -; at most 128 characters; unique across the form.", "dataKey": "Letters, digits, _ or -; not digits only; at most 128; unique within its data scope.", "slots": "Containers hold children by slot id; most have one slot named content. tabs: one slot per entry of configuration.tabs (its id). grid: column_1..column_N. steps takes only step children; button-group only button; data-grid only leaf fields."}
+  "rules": {"id": "A letter, then letters, digits, _ or -; at most 128 characters; unique across the form.", "dataKey": "Letters, digits, _ or -; not digits only; at most 128; unique within its data scope.", "slots": "Containers hold children by slot id; most have one slot named content. tabs: one slot per entry of configuration.tabs (its id). grid: column_1..column_N. steps takes only step children; button-group only button; dataGrid only leaf fields."}
 }
 ```
 
@@ -2333,7 +2342,7 @@ Input schema:
         "properties": {
           "type": {
             "type": "string",
-            "description": "Component type id from list_component_types (text, number, select, checkbox, checkboxes, radio, textarea, date, file, fieldset, panel, tabs, steps, step, grid, data-grid, button-group, button, html, image, …)."
+            "description": "Component type id from list_component_types (text, number, select, checkbox, checkboxes, radio, textarea, date, file, fieldset, panel, tabs, steps, step, grid, dataGrid, button-group, button, html, image, …)."
           },
           "id": {
             "type": "string",
@@ -2399,11 +2408,11 @@ Input schema:
               },
               "minRows": {
                 "type": "string",
-                "description": "data-grid only."
+                "description": "dataGrid only."
               },
               "maxRows": {
                 "type": "string",
-                "description": "data-grid only."
+                "description": "dataGrid only."
               }
             }
           },
@@ -2505,8 +2514,9 @@ check refuses is dropped, with a warning and a `notes` entry; a plan over the co
 form, before an untouched Submit button (`kept-submit-last:`); choice options given as strings
 get values derived from their labels (`derived-option-values:`). A checkbox or number property
 in a spec's `configuration` is read as `set_properties` reads it (`"true"` or a numeral is coerced
-with `coerced:`; `"yes"`, a boolean for a number or `"abc"` is `bad-input`), and `replace_form`
-reads its specs the same way. A tabs entry's `configuration.tabs` must give each tab an id of the
+with `coerced:`; `"yes"`, a boolean for a number or `"abc"` is `bad-input`), a text setting such as
+`label` must be a string in the form's default language (an object per language is `bad-input`: the
+`languages` tool writes translations), and `replace_form` reads its specs the same way. A tabs entry's `configuration.tabs` must give each tab an id of the
 id grammar that is not a name every object has (`constructor`, `toString`) and no other tab of
 the list has; any other list is `bad-input` at `components[i].configuration.tabs`. The checks run in one pass
 before anything is placed (type, ids, slots, the inspector's own blockers, formulas, data paths,
@@ -4286,7 +4296,7 @@ How each action behaves:
 - `navigate` moves a journey preview to `next` (which runs the page's checks as Continue does), `back` or a page id; on a plain form it answers `not-a-journey`. It never moves focus the person has elsewhere.
 - `clear` empties the tried answers; answers the person typed are cleared only with `discardTriedAnswers: true`, after telling them (`tried-answers`).
 - `settings` sets how the stand-in answers Submit and stand-in option lists for data sources (the builder's preview and Try it only). It is journaled: the result carries `reverse`, and Undo all and `end_session { undo: true }` put the previous values back. A stand-in over a list the site provides is allowed with the warning `host-source: the site's list for <id> is replaced in the builder's preview only`.
-- Answers the person typed are never overwritten silently: the catalogue records the paths it wrote, and a dirty path that does not hold the assistant's value is the person's. While the person is recording a test from Try it, or Try it is showing a test scenario, the writing actions answer `try-it-busy`.
+- Answers the person typed are never overwritten silently: the catalogue records the paths it wrote, and a dirty path that does not hold the assistant's value is the person's. A default or a calculation the form filled in as the assistant wrote, and a cell the page gave, are nobody's and hold nothing back. While the person is recording a test from Try it, or Try it is showing a test scenario, the writing actions answer `try-it-busy`.
 
 Budgets: `check` and starting Try it 10 s, `submit` 20 s (`timeout { stillRunning: true }`). The input cap is 512 KB, with at most 200 answers, 10 000 characters per text, 500 rows, 20 sources of 2 000 options. `try_it` takes no `expectedRevision`: nothing it does moves the revision.
 

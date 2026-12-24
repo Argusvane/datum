@@ -8,6 +8,8 @@ interface ListComponentTypesResult extends AgentOk {
   notPlaceable: string[];               // registered but never added by hand ("form")
   rootSlots: string[];
   rules: { id: string; dataKey: string; slots: string };     // the id grammar, the data key rule, how slots work
+  truncated?: true;
+  nextOffset?: number;                  // the page stopped at `limit`, or with detail 'full' before the 64 KB cap
 }
 ```
 
@@ -39,6 +41,6 @@ Example, the palette's Layout group:
   "count": 6,
   "notPlaceable": ["form"],
   "rootSlots": ["content"],
-  "rules": {"id": "A letter, then letters, digits, _ or -; at most 128 characters; unique across the form.", "dataKey": "Letters, digits, _ or -; not digits only; at most 128; unique within its data scope.", "slots": "Containers hold children by slot id; most have one slot named content. tabs: one slot per entry of configuration.tabs (its id). grid: column_1..column_N. steps takes only step children; button-group only button; data-grid only leaf fields."}
+  "rules": {"id": "A letter, then letters, digits, _ or -; at most 128 characters; unique across the form.", "dataKey": "Letters, digits, _ or -; not digits only; at most 128; unique within its data scope.", "slots": "Containers hold children by slot id; most have one slot named content. tabs: one slot per entry of configuration.tabs (its id). grid: column_1..column_N. steps takes only step children; button-group only button; dataGrid only leaf fields."}
 }
 ```

@@ -107,6 +107,10 @@ export function navigationTools(shared: FormToolsShared): AgentTool<Input, FormA
       }
       const reading = await read(ctx);
       const { runtime, pages } = reading;
+      // Before any move, so a call refused for its `reveal` moved nothing: the memo holds every page's fields.
+      if (revealRef !== undefined && resolveRef(revealRef, reading.memo, runtime) === undefined) {
+        refuse(unknownField(revealRef, reading.memo));
+      }
       const from = pages.current;
       let moved = false;
       if (to !== undefined) {
@@ -156,11 +160,8 @@ export function navigationTools(shared: FormToolsShared): AgentTool<Input, FormA
       if (from !== undefined && moved) {
         result.from = from;
       }
-      if (revealRef !== undefined) {
-        const resolved = resolveRef(revealRef, fresh, runtime);
-        if (resolved === undefined) {
-          refuse(unknownField(revealRef, fresh));
-        }
+      const resolved = revealRef !== undefined ? resolveRef(revealRef, fresh, runtime) : undefined;
+      if (resolved !== undefined) {
         const id = resolved.row !== undefined ? resolved.row.ownerId : resolved.id;
         const revealed: Record<string, unknown> = {
           path: resolved.path,
@@ -183,6 +184,8 @@ export function navigationTools(shared: FormToolsShared): AgentTool<Input, FormA
           }
         }
         result.revealed = revealed;
+      } else if (revealRef !== undefined) {
+        result.warnings = [`reveal: '${revealRef}' is no longer in the form, so nothing was revealed.`];
       }
       if (moved) {
         announce(reading.texts("agentMoved", { title: (result.page as PageRef).title }));

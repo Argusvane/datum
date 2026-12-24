@@ -243,7 +243,7 @@ export function readTools(shared: FormToolsShared): AgentTool<Input, FormAgentHo
         }
         const answered =
           field.kind === "collection"
-            ? reading.fields.rowsOf(field.path).some(rowAnswered)
+            ? reading.fields.rowsOf(field.rows?.collection ?? field.path).some(rowAnswered)
             : nonEmpty(values[field.path]);
         if (field.visible && field.required) {
           counts.required += 1;

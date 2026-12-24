@@ -9,7 +9,9 @@ interface EndSessionResult extends AgentOk {
 ```
 
 `warnings` on the result carry what the session could not do: `a saved draft replaced the answers
-during the session; changes before it cannot be undone`, and the registrar's `undo stopped early`.
+during the session; changes before it cannot be undone`, one `not undone: …` for each change that
+`undo: true` had to leave (`not undone: 'name' was edited by the person`), and the registrar's
+`undo stopped early`.
 
 Failure modes: `bad-input`, `target-required`, `form-required`, `form-unknown`, `form-not-ready`, `agent-off`, `cancelled`, `internal`.
 

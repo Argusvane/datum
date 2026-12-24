@@ -196,7 +196,7 @@ Agents must tolerate result fields and codes they do not know (see "Stability").
 | Code | Meaning | `details` | `hint` | `retryable` |
 |---|---|---|---|---|
 | `bad-input` | The input is not an object, misses a required key, has a wrong type, an unknown enum value, an integer out of range, a string over its cap, or a path, locale or id that breaks its pattern. All problems at once. | `{ problems: [{ key, expected }], truncated?: true, totalProblems?: number }` (past 50 problems the first 50 are listed, `truncated` is true and `totalProblems` counts them all) | "Fix the arguments listed in details.problems; the tool's inputSchema says what each takes." | no |
-| `too-large` | Input over a cap, or a result still over 64 KB after shrinking. | `{ what: "input" \| "result", limit, got, key? }` | input: "Send fewer items per call (at most {limit} for {key}) and call again for the rest." / result: "Use offset/limit, a narrower scope, or paths." | no |
+| `too-large` | Input over a cap, or the result of a call that changed nothing still over 64 KB after shrinking (see "Caps and paging"). | `{ what: "input" \| "result", limit, got, key? }` | input: "Send fewer items per call (at most {limit} for {key}) and call again for the rest." / result: "Use offset/limit, a narrower scope, or paths." | no |
 | `form-required` | Two or more forms on the page and no `form` argument. | `{ forms: FormSummary[] }` | "Pass form with one of the listed handles; describe_form lists them." | no |
 | `form-unknown` | The `form` argument names no form on the page. | `{ forms }` | "Use one of the listed handles." | no |
 | `target-required` | A session tool on a page with both a form and a builder, and no `target`. | `{ targets }` | "Pass target: 'form' or 'builder'." | no |
@@ -371,7 +371,9 @@ Single calls need no session. For more than two or three writes the assistant ca
   `sessionEnded: { reason: "idle", undone: 0 }` once.
 - **End.** `end_session { summary }` lifts the inert body and replaces the banner with the
   summary, an **Undo all** button and **Dismiss**; the summary is read out. `undo: true` first
-  puts back everything the session changed. The result counts `fieldsWritten`, `rowsAdded`,
+  puts back everything the session changed, a table's rows at the place they had whether or not
+  the person may reorder them; a change it had to leave, such as an answer the person has edited since,
+  is named in `warnings` (`not undone: …`). The result counts `fieldsWritten`, `rowsAdded`,
   `rowsRemoved` and `pagesMoved` since `begin_session`, `undone`, and `undoable`.
 - **Stop.** The person's Stop undoes everything the session changed and ends it. From then on
   every write and `begin_session` answer `stopped` until the person presses **Allow again** on
@@ -457,6 +459,13 @@ Two forms on one page run independently.
   handle and `revision` always stay. A refusal is never turned into `too-large`.
 - When a result is still too large, strings over 1 024 characters are cut, then inline option
   lists drop to counts, and as a last resort the result becomes `too-large { what: "result" }`.
+- That last step is for a call that changed nothing, such as a read. A write that did change something
+  never answers `too-large`: the change stands, so it answers `ok: true` in short, with `truncated: true`,
+  up to 20 of the `paths` (`componentIds` on a builder) it touched, not always the first ones, `undoable` or
+  `undo`, and a `note` that the change was made and where to read it. Do not send such a call again.
+  What the call left out is still named: the first 20 items of `refused`, `kept` (an undo) and `skipped`,
+  each with its path or id and its code or reason only, and the number not listed in `moreRefused`,
+  `moreKept` and `moreSkipped`. The `note` then starts "Part of the change was made".
 - Inputs: 256 KB in all (512 KB for the builder's `add_components`, `replace_form`, `try_it` and `languages`); `answers` at most 200 fields; a text value 10 000 characters; a table
   500 rows; an `edit_rows` row 100 columns; `paths` 200 entries; `query` 200 characters.
 

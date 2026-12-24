@@ -94,7 +94,7 @@ import {
 } from "./try-fields.js";
 import { planSettings, previewSubmission, reverseOf, sourcesState, submissionChanges } from "./try-settings.js";
 import { badInput, featureOff, tooLarge } from "./refusals.js";
-import { CARRIED, nonEmptyAnswer, typedCounts } from "./tried-split.js";
+import { nonEmptyAnswer, rememberTried, triedBefore, typedCounts } from "./tried-split.js";
 import type { ItemRefusal, TryItAction, TryItResult, TryProblem } from "./types.js";
 
 type Input = Record<string, unknown>;
@@ -519,26 +519,9 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     ui.announce(announce);
   };
 
-  /**
-   * Records what the agent left at each written key (`memory.tried`): its value, or nothing once
-   * cleared. A cell its table write `kept` as it was is the agent's only where it was already.
-   */
-  const remember = (runtime: TriedRuntime, keys: Iterable<string>, kept?: ReadonlySet<string>): void => {
-    const values = runtime.state().values;
-    for (const key of keys) {
-      const value = values[key];
-      if (nonEmptyAnswer(value)) {
-        const json = canonicalJson(value);
-        if (!kept?.has(key)) {
-          memory.tried.set(key, json);
-        } else if (memory.tried.get(key) !== json) {
-          memory.tried.set(key, CARRIED + json);
-        }
-      } else {
-        memory.tried.delete(key);
-      }
-    }
-  };
+  /** Records what the agent left at each written key ({@link rememberTried}). */
+  const remember = (runtime: TriedRuntime, keys: Iterable<string>, kept?: ReadonlySet<string>): void =>
+    rememberTried(runtime.state().values, memory.tried, keys, kept);
 
   /** A table's rows as the tried answers hold them. */
   const rowsNow = (runtime: TriedRuntime, collection: string): Record<string, unknown>[] =>
@@ -740,6 +723,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     for (const cell of settled.refused) {
       refuse(cell.path, refusedCell(cell));
     }
+    const settleMarks = triedBefore(() => typedOf(adapter), memory.tried);
     for (const item of accepted) {
       try {
         if (item.table !== undefined) {
@@ -784,6 +768,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       written.push(entry);
       writtenIds.push(item.id);
     }
+    settleMarks();
     if (written.length === 0) {
       throw nothingWritten(settled.moreRefused > 0 ? { moreRefused: settled.moreRefused } : {});
     }
@@ -1021,6 +1006,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       const first = settled.tables.get(collection)?.rows[have] ?? {};
       refused.push(...settled.refused.map((cell) => ({ path: cell.path, ...refusedCell(cell) })));
       let added: number;
+      const settleMarks = triedBefore(() => typedOf(adapter), memory.tried);
       try {
         added = runtime.addRow(collection, first);
       } catch (error) {
@@ -1032,6 +1018,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       }
       const cells = Object.keys(first).map((key) => `${collection}[${added}].${key}`);
       remember(runtime, cells);
+      settleMarks();
       const written: NonNullable<TryItResult["written"]> = [];
       const valuesNow = runtime.state().values;
       for (const path of cells) {
@@ -1067,13 +1054,13 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         throw asRefusal(personDataRefusal(collection, model.label, row, typedThere, false));
       }
       checkSignal(scope.ctx, started);
+      const settleMarks = triedBefore(() => typedOf(adapter), memory.tried);
       try {
         runtime.removeRow(collection, row);
       } catch {
         throw asRefusal(rowsLockedRefusal(collection, "remove"));
       }
-      // The rows below moved up by one: the agent's own marks follow them.
-      shiftTried(collection, row);
+      settleMarks({ collection, row });
       fields.rows = {
         collection,
         count: rowsNow(runtime, collection).length,
@@ -1083,29 +1070,6 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     }
     showTried(ui, [model.id], scope.words.text("agent.did.tryRows", { label: cutString(model.label, 200) }), model.id);
     return finish("edit_rows", adapter, fields, started);
-  };
-
-  /** After row `removed` of `collection` went: the agent's marks of the rows below move up one; the removed row's go. */
-  const shiftTried = (collection: string, removed: number): void => {
-    const prefix = `${collection}[`;
-    const moved: Array<[string, string]> = [];
-    for (const [key, value] of [...memory.tried]) {
-      if (!key.startsWith(prefix)) {
-        continue;
-      }
-      const close = key.indexOf("]", prefix.length);
-      const row = Number(key.slice(prefix.length, close));
-      if (!Number.isInteger(row) || row < removed) {
-        continue;
-      }
-      memory.tried.delete(key);
-      if (row > removed) {
-        moved.push([`${prefix}${row - 1}${key.slice(close)}`, value]);
-      }
-    }
-    for (const [key, value] of moved) {
-      memory.tried.set(key, value);
-    }
   };
 
   // ---- navigate ----------------------------------------------------------------------------

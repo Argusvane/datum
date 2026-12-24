@@ -463,7 +463,7 @@ function addSpecSchema(): Record<string, unknown> {
       type: {
         type: "string",
         description:
-          "Component type id from list_component_types (text, number, select, checkbox, checkboxes, radio, textarea, date, file, fieldset, panel, tabs, steps, step, grid, data-grid, button-group, button, html, image, …)."
+          "Component type id from list_component_types (text, number, select, checkbox, checkboxes, radio, textarea, date, file, fieldset, panel, tabs, steps, step, grid, dataGrid, button-group, button, html, image, …)."
       },
       id: {
         type: "string",
@@ -499,8 +499,8 @@ function addSpecSchema(): Record<string, unknown> {
           validWhen: { type: "string", description: "Must hold for the answer to be valid." },
           value: { type: "string", description: "Calculation: the field's value is this formula." },
           defaultValue: { type: "string" },
-          minRows: { type: "string", description: "data-grid only." },
-          maxRows: { type: "string", description: "data-grid only." }
+          minRows: { type: "string", description: "dataGrid only." },
+          maxRows: { type: "string", description: "dataGrid only." }
         }
       },
       collection: {

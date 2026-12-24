@@ -69,6 +69,49 @@ describe.each(ROUTES)("%s refuses a configuration value of the wrong shape for i
     expect(result.details.problems[0]?.key).toBe(`components[0].configuration.${key}`);
   });
 
+  it.each([
+    ["label", { en: "Name", fr: "Nom" }],
+    ["label", 42],
+    ["description", ["Help"]],
+    ["placeholder", { en: "Type here" }]
+  ])("configuration.%s <- %j is bad-input, and the hint names the languages tool", async (key, value) => {
+    const builder = agentBuilder();
+    const before = JSON.stringify(builder.controller.snapshot());
+    const result = (await builder.execute(
+      tool,
+      input([{ type: "text", id: "fresh", configuration: { [key]: value } }])
+    )) as unknown as AddResult;
+    expect(result.code).toBe("bad-input");
+    expect(result.details.problems).toEqual([
+      {
+        key: `components[0].configuration.${key}`,
+        expected: "a string, in the form's default language (translations are written with the languages tool)"
+      }
+    ]);
+    expect(JSON.stringify(builder.controller.snapshot())).toBe(before);
+  });
+
+  it("options in the configuration are still read once, as strings or pairs", async () => {
+    const builder = agentBuilder();
+    const result = (await builder.execute(
+      tool,
+      input([
+        {
+          type: "select",
+          id: "pick",
+          label: "Pick",
+          configuration: { options: ["One", { value: "two", label: "Two" }] }
+        }
+      ])
+    )) as unknown as AddResult;
+    expect(result.ok).toBe(true);
+    expect(nodeOf(builder, "pick")?.configuration?.options).toEqual([
+      { value: "one", label: "One" },
+      { value: "two", label: "Two" }
+    ]);
+    expect(result.warnings?.filter((warning) => warning.includes("pick"))).toHaveLength(1);
+  });
+
   it("the documented coercions still land, with the same warning", async () => {
     const builder = agentBuilder();
     const result = (await builder.execute(
