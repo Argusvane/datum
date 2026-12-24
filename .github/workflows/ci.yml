@@ -1360,7 +1360,7 @@ jobs:
       - name: Run the suite's tests that need a browser or a build
         run: >-
           npx vitest run tests/binding-check/run.test.ts tests/pack.test.ts tests/program-banner.test.ts
-          tests/pdf-runner.test.ts tests/cli.test.ts
+          tests/pdf-runner.test.ts tests/cli-pdf-program.test.ts
         working-directory: packages/conformance-suite
         env:
           DATUM_TEST_REQUIRES: chromium,build
