@@ -84,8 +84,8 @@ class GuestRuntime(Protocol):
         """Run `run` in the slots of the pool its budget names; return how it ended and what it wrote.
 
         Raises `EngineBusyError` when no slot came within the wait, `EngineStrayBoundError` while runs that would not
-        stop fill the stray bound, `EngineClosedError` once the runtime is closed, and whatever the engine raises while
-        instantiating.
+        stop fill the stray bound, `EngineClosedError` once the runtime is closed, `EngineForkedError` in a process
+        forked from the one that built it, and whatever the engine raises while instantiating.
         """
         ...
 

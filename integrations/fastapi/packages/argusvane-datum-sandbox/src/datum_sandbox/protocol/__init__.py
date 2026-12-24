@@ -38,6 +38,7 @@ from datum_sandbox.protocol._errors import (
     ProgramUnavailableError,
     SandboxError,
     SandboxFailure,
+    SandboxForkedError,
     StrayBoundError,
 )
 from datum_sandbox.protocol._frame import (
@@ -154,6 +155,7 @@ __all__ = [
     "Sandbox",
     "SandboxError",
     "SandboxFailure",
+    "SandboxForkedError",
     "SandboxMiddleware",
     "SandboxResult",
     "SandboxService",

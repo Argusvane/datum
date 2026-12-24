@@ -1437,7 +1437,10 @@ so the first entry is outermost; `HostOptions` and `ProgramLimits` (the bounded 
 
 **One runtime per process.** Every worker process of a server (`uvicorn --workers N`, gunicorn, one per container) compiles
 its own module and holds its own run slots. State the count in `datum.workers_expected` (or leave `WEB_CONCURRENCY`, which is
-read as a hint): the memory check and the builder's shared-store rule multiply by it.
+read as a hint): the memory check and the builder's shared-store rule multiply by it. A runtime works only in the process
+that started it. The lifespan starts it in each worker, so `gunicorn --preload` is safe; if you call `start()` yourself, call
+it after the fork, and never in the process the workers are forked from. A worker forked after a start reports the runtime
+down and answers 503 `server.unavailable`.
 
 Each validation or PDF run is one QuickJS instance in a fresh store under the run's memory limit. A container's memory should
 cover roughly: workers times (slots times the per-run memory limit, plus about 2.7 MiB per live run, plus the process's own

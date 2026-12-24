@@ -47,11 +47,12 @@ from contextlib import ExitStack
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
-from typing import Final
+from typing import ClassVar, Final
 
 from datum_sandbox.wasi import (
     LOGGER_NAME,
     EngineConfigurationError,
+    EngineForkedError,
     EngineInfo,
     EngineLimits,
     EngineSettings,
@@ -219,7 +220,14 @@ class WasmtimeGuestRuntime:
     the same engine and module. The engine's memory reservation follows `EngineLimits.memory_bytes` and
     `max_memory_bytes`. Construction compiles the guest (about a second, several on a
     small VM): call it off the event loop and report the runtime as down until it returns.
+
+    A process forked from one that built a runtime can use neither that one nor a new one (`EngineForkedError`): the
+    clock thread is gone, a compile would wait for good on wasmtime's own compiler threads, and on macOS wasmtime aborts
+    the process at the first run.
     """
+
+    _built_in: ClassVar[int | None] = None
+    """The process that built the first runtime, inherited by the ones forked from it."""
 
     def __init__(
         self,
@@ -231,6 +239,9 @@ class WasmtimeGuestRuntime:
         sweep_older_than: float | None = DEFAULT_SWEEP_AGE,
     ) -> None:
         """Verify and compile the guest, check the reservation with a throwaway store, start the clock and pools."""
+        if WasmtimeGuestRuntime._built_in not in {None, os.getpid()}:
+            raise EngineForkedError
+        WasmtimeGuestRuntime._built_in = os.getpid()
         self._settings = settings or EngineSettings()
         began = time.perf_counter()
         # The location the application gave this class wins; else the one the limits carry (datum.runtime.qjs_*).

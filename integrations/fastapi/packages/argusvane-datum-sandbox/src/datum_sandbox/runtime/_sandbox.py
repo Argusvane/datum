@@ -17,11 +17,18 @@ fails its proof stops the start with `fail_fast`, else leaves PDFs unavailable (
 The engine layer's refusals are translated here, once: an `EngineConfigurationError` becomes a `DatumConfigurationError`
 with the same words, a `MemoryFloorError` the `datum.E003` check. The class is synchronous (a run blocks the calling
 thread; `datum_sandbox.aio` awaits it from an event loop) and a context manager (`with` starts and stops it).
+
+A started sandbox belongs to the process that started it: a fork copies the engine's memory but none of its threads, the
+clock that ends a run at its time limit among them. In a child forked after the start, `status()` is DOWN and `sandbox`,
+`start()` and every run refuse with `SandboxForkedError`, before any lock is taken (one another thread held at the fork
+is never released there); `stop()` leaves the parent's engine alone. Each worker starts a `DatumSandbox` of its own, and
+the process they are forked from starts none: an engine may refuse to be built in a child when its parent built one.
 """
 
 import contextlib
 import enum
 import logging
+import os
 import tempfile
 import threading
 import time
@@ -57,6 +64,7 @@ from datum_sandbox.protocol import (
     RunLog,
     Sandbox,
     SandboxError,
+    SandboxForkedError,
     SandboxMiddleware,
     SandboxService,
     compose_pdf_kernel,
@@ -70,6 +78,7 @@ from datum_sandbox.protocol import (
 from datum_sandbox.runtime._settings import SandboxSettings, TraceMode
 from datum_sandbox.wasi import (
     EngineConfigurationError,
+    EngineForkedError,
     EngineInfo,
     EngineSettings,
     GuestRuntime,
@@ -236,6 +245,7 @@ class DatumSandbox:
         self._lock = threading.RLock()
         self._state = SandboxState.NEW
         self._reason: str | None = None
+        self._pid: int | None = None
         self._runtime: GuestRuntime | None = None
         self._sandbox: Sandbox | None = None
         self._pdf_kernel: PdfKernel | None = None
@@ -251,12 +261,18 @@ class DatumSandbox:
     # -- state -------------------------------------------------------------------------------------------------------
     @property
     def state(self) -> SandboxState:
-        """Where the sandbox is in its life."""
-        return self._state
+        """Where the sandbox is in its life; `DOWN` in a process forked after the start."""
+        return SandboxState.DOWN if self._forked() else self._state
+
+    def _forked(self) -> bool:
+        """Whether the engine was built in another process, the one this process was forked from."""
+        return self._pid is not None and self._pid != os.getpid()
 
     @property
     def sandbox(self) -> Sandbox:
         """The composed sandbox; `ProgramUnavailableError` (503) while it is not up."""
+        if self._forked():
+            raise SandboxForkedError
         sandbox = self._sandbox
         if sandbox is None or self._state is not SandboxState.READY:
             raise ProgramUnavailableError(_NOT_RUNNING)
@@ -311,6 +327,8 @@ class DatumSandbox:
 
     def status(self) -> SandboxStatus:
         """Return the state, the reason it is not up, and the details: engine, ABIs, PDF, slots, capture counters."""
+        if self._forked():
+            return SandboxStatus(SandboxState.DOWN, SandboxForkedError().message)
         state = self._state
         if state is not SandboxState.READY:
             reason = self._reason or {SandboxState.NEW: "not started", SandboxState.STARTING: "starting"}.get(
@@ -348,6 +366,8 @@ class DatumSandbox:
         `phase` measures the start's phases (a host's start-up budget); without one, the settings' `startup_budget` is
         met at each phase boundary (`datum.E004`).
         """
+        if self._forked():
+            raise SandboxForkedError
         with self._lock:
             if self._state in {SandboxState.READY, SandboxState.DOWN, SandboxState.STARTING}:
                 return
@@ -375,8 +395,10 @@ class DatumSandbox:
     def recheck(self) -> SandboxStatus:
         """Re-prove a running sandbox (the ABI and a smoke run), or build a down one again; return the status after.
 
-        Before a start (or after a stop) it changes nothing.
+        Before a start (or after a stop) it changes nothing, and neither does it in a process forked after the start.
         """
+        if self._forked():
+            return self.status()
         with self._lock:
             note: str | None = None
             if self._state is SandboxState.READY:
@@ -393,8 +415,10 @@ class DatumSandbox:
 
         `deadline` (`time.monotonic`) is the one shutdown deadline: what is left of it after the engine closed is the
         capture's to drain its queue in, and what is still queued then is dropped and counted. Without one, the deadline
-        is `shutdown_grace` from now.
+        is `shutdown_grace` from now. In a process forked after the start it does nothing: the engine is the parent's.
         """
+        if self._forked():
+            return
         with self._lock:
             if self._state is SandboxState.NEW:
                 return
@@ -515,6 +539,7 @@ class DatumSandbox:
         self._sandbox = None
         self._pdf_kernel = None
         self._runtime = None
+        self._pid = None
         if resources is not None:
             resources.close()
 
@@ -578,6 +603,8 @@ class DatumSandbox:
             return provider.create(limits, self._engine_settings or engine.engine_settings())
         except EngineConfigurationError as error:
             raise translated(error) from error
+        except EngineForkedError:
+            raise SandboxForkedError from None
 
     def _bring_up(self, timer: PhaseTimer, *, recheck: bool) -> float:
         """Open the diagnostics, build or adopt the engine, log the report, compose the sandbox, prove, warm up.
@@ -589,6 +616,8 @@ class DatumSandbox:
         with timer("runtime"):
             self._diagnostics = self._open_diagnostics()
             runtime = self._given_runtime
+            if runtime is not None or self._given_sandbox is None:
+                self._pid = os.getpid()  # before the build: its threads start in it
             if runtime is None and self._given_sandbox is None:
                 runtime = self._build_runtime()
             if runtime is not None:
