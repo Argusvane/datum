@@ -121,7 +121,7 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
             autocomplete=${s.model.autocomplete ? `${s.model.autocomplete}-${part}` : ""}
             arialabel=${`${s.label} ${word(part)}`}
             error=${bool(invalid)}
-            disabled=${bool(s.disabled)}
+            disabled=${s.disabled ? "true" : nothing}
             readonly=${bool(s.readOnly)}
             @_change=${report(true)}
             @input=${(event: Event) => (event.composedPath()[0] instanceof HTMLInputElement ? report(true)(event) : undefined)}
@@ -136,7 +136,7 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
           placeholder=${s.words("dateSelectMonth")}
           arialabel=${`${s.label} ${word("month")}`}
           error=${bool(invalid)}
-          disabled=${bool(s.disabled)}
+          disabled=${s.disabled ? "true" : nothing}
           @_change=${report(false)}
           ><goa-dropdown-item value="" label=${s.words("dateSelectMonth")}></goa-dropdown-item>${repeat(
             // An item says its label once, when it is made: another language's months are other items.
@@ -204,7 +204,7 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
           name=${s.name}
           type="input"
           error=${bool(s.errors.length > 0)}
-          disabled=${bool(s.disabled)}
+          disabled=${s.disabled ? "true" : nothing}
           .__onParts=${on.parts}
           @_blur=${() => on.commit()}
         ></goa-date-picker>`,

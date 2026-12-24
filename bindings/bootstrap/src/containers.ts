@@ -107,17 +107,19 @@ export function createContainers(lit: Lit) {
         s.legend !== undefined
           ? html`<p id=${legendId} class=${cls("fw-semibold", "mb-2", s.hideLegend && "visually-hidden")}>${s.legend}</p>`
           : nothing;
+      const hint =
+        s.hint !== undefined ? html`<p id=${ifDefined(s.hintId)} class="form-text mt-0 mb-2">${s.hint}</p>` : nothing;
 
       if (s.flat) {
         // A review or a print: every tab as a headed section.
         return html`<div class=${cls("datum-bs-tabs", ...s.classNames)}>
-          ${legend}${s.tabs.map((tab) => html`<section id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${heading(s.level + 1, { id: `${tab.panelId}__heading`, className: "h5" }, tab.label)}${tab.content}</section>`)}
+          ${legend}${hint}${s.tabs.map((tab) => html`<section id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${heading(s.level + 1, { id: `${tab.panelId}__heading`, className: "h5" }, tab.label)}${tab.content}</section>`)}
         </div>`;
       }
 
       return html`<div class=${cls("datum-bs-tabs", ...s.classNames)}>
-        ${legend}
-        <ul class="nav nav-tabs" role="tablist" aria-labelledby=${ifDefined(s.legend !== undefined ? legendId : undefined)}>
+        ${legend}${hint}
+        <ul class="nav nav-tabs" role="tablist" aria-labelledby=${ifDefined(s.legend !== undefined ? legendId : undefined)} aria-describedby=${ifDefined(s.hint !== undefined ? s.hintId : undefined)}>
           ${s.tabs.map(
             (tab) => html`<li class="nav-item" role="presentation">
               <button

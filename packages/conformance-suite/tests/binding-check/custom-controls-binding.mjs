@@ -244,7 +244,7 @@ export const createBinding = (lit, datum) => {
     heading: (p) =>
       p.title === ""
         ? html`${nothing}`
-        : html`<h2 id=${p.headingId} tabindex="-1">${p.progress ? html`<span>${p.progress}: </span>` : nothing}${p.title}</h2>${p.description ? html`<p>${p.description}</p>` : nothing}`,
+        : html`<h2 id=${p.headingId} tabindex="-1">${p.progress ? html`<span>${p.progress}: </span>` : nothing}${p.title}</h2>${p.description ? html`<p>${p.description}</p>` : nothing}${p.redirected ? html`<p role="status">${p.words("pageRedirected")}</p>` : nothing}`,
     actions: (p) => html`<div class="bc-fixture-actions">
         ${p.back !== undefined ? html`<bc-fixture-button role="button" tabindex="0" style="display:inline-block;padding:.4em 1em;border:1px solid" @click=${() => (p.busy ? undefined : p.back?.())}>${p.backLabel}</bc-fixture-button>` : nothing}
         ${p.next !== undefined ? html`<bc-fixture-action @click=${() => (p.busy ? undefined : p.next?.())}>${p.nextLabel}</bc-fixture-action>` : nothing}
@@ -252,8 +252,11 @@ export const createBinding = (lit, datum) => {
       ${p.checking ? html`<p role="status">${p.checking}</p>` : nothing}`
   };
 
-  // The summary's entries are links of that shape: no words in the native anchor, a click on the host moves focus.
-  const summary = (entries, state) => html`<div role="alert" tabindex="-1" aria-labelledby=${state.headingId}>
+  // The summary's entries are links of that shape: no words in the native anchor, a click on the host moves focus. Its second copy is no alert.
+  const summary = (
+    entries,
+    state
+  ) => html`<div role=${state.echo ? nothing : "alert"} tabindex=${state.echo ? nothing : "-1"} aria-hidden=${state.echo ? "true" : nothing} aria-labelledby=${state.headingId}>
       <h2 id=${state.headingId}>${state.heading}</h2>
       <ul>
         ${state.formEntries.map((entry) => html`<li>${entry.text}</li>`)}${entries.map(

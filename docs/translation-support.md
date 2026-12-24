@@ -93,7 +93,8 @@ The switcher a person uses to change language is drawn by the form itself, in it
 if you or the hosting application prefer, its footer). The form supplies what it offers — the
 supported locales, in their order, each under the label authored for it. Under the default
 look it is a labelled drop-down; a design-system binding can present it its own way (the GC
-Design System binding shows the Government of Canada language toggle). Picking a locale the form does not
+Design System binding shows the Government of Canada language toggle for a form in one
+English and one French locale, and the drop-down for any other set). Picking a locale the form does not
 support is refused by the form, and the control goes back to the language the form is still
 in.
 

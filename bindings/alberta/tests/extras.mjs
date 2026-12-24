@@ -200,7 +200,7 @@ try {
         const callout = block?.querySelector("goa-callout");
         const deep = (root, sel, out = []) => { for (const el of root.querySelectorAll("*")) { if (el.matches(sel)) out.push(el); if (el.shadowRoot) deep(el.shadowRoot, sel, out); } return out; };
         const controls = [...deep(w, "input, textarea, select, fieldset, [role=radiogroup], [role=group]")];
-        const described = controls.find((c) => [...(c.ariaDescribedByElements ?? [])].includes(block) || (c.getAttribute("aria-describedby") ?? "").split(" ").includes(block?.id));
+        const described = controls.find((c) => (c.getAttribute("aria-description") ?? "").includes(callout?.textContent.trim()) || (c.getAttribute("aria-describedby") ?? "").split(" ").includes(block?.id));
         return JSON.stringify({ callout: callout?.getAttribute("type") ?? null, text: callout?.textContent.trim() ?? null, invalid: w.hasAttribute("data-invalid"), described: !!described, error: callout?.getAttribute("type") === "emergency" });
       })()`)
       );
@@ -215,7 +215,7 @@ try {
     }
     const count = JSON.parse(
       await p.ev(
-        `(() => { const w = ${wrap("nick")}; const count = w.querySelector(".datum-goa-count [id]"); const box = w.querySelector("goa-input").shadowRoot.querySelector("input"); return JSON.stringify({ id: count?.id ?? null, described: [...(box.ariaDescribedByElements ?? [])].includes(count) }); })()`
+        `(() => { const w = ${wrap("nick")}; const count = w.querySelector(".datum-goa-count [id]"); const box = w.querySelector("goa-input").shadowRoot.querySelector("input"); return JSON.stringify({ id: count?.id ?? null, described: !!count && box.getAttribute("aria-description").includes(count.textContent.trim()) }); })()`
       )
     );
     say(
@@ -223,6 +223,81 @@ try {
       "NT-count",
       `the count's limit sentence describes the box: ${JSON.stringify(count)}`
     );
+  });
+
+  // ── 3a. what Chromium's accessibility tree says of every type: help, error and notice together, and disabled only while it is ──
+  await probe("AX", async (p) => {
+    const options = [
+      { value: "a", label: "A" },
+      { value: "b", label: "B" }
+    ];
+    const types = ["text", "number", "textarea", "select", "goa-dropdown", "radio", "checkboxes", "checkbox"];
+    const id = (type) => type.replace("goa-", "");
+    const off = { enabledWhen: "off != true" };
+    const def = form(
+      [
+        { id: "off", type: "checkbox", configuration: { label: "Off" } },
+        ...types.map((type) => ({
+          id: id(type),
+          type,
+          rules: off,
+          configuration: { label: type, description: "Some help.", required: true, options }
+        })),
+        { id: "date", type: "date", rules: off, configuration: { label: "Date" } }
+      ],
+      { kinds: { "goa-dropdown": "select" } }
+    );
+    await p.mount({ definition: def, binding: null, stages: types.map((type) => `advice:warning:${id(type)}`) });
+    await p.ev(`__probe.runtime.validate().then(() => __probe.form.updated())`);
+    await p.sleep(700);
+    const cdp = await p.page.context().newCDPSession(p.page);
+    /** The tree's nodes for the controls and groups inside a field. */
+    const nodes = async (field) => {
+      const { result } = await cdp.send("Runtime.evaluate", { expression: wrap(field) });
+      const { node } = await cdp.send("DOM.describeNode", { objectId: result.objectId, depth: -1, pierce: true });
+      const ids = new Set();
+      const walk = (n) => {
+        ids.add(n.backendNodeId);
+        for (const child of [...(n.children ?? []), ...(n.shadowRoots ?? [])]) walk(child);
+      };
+      walk(node);
+      const tree = await cdp.send("Accessibility.getFullAXTree");
+      return tree.nodes.filter(
+        (n) =>
+          ids.has(n.backendDOMNodeId) &&
+          /^(textbox|spinbutton|combobox|radio|radiogroup|checkbox|group)$/i.test(n.role?.value ?? "")
+      );
+    };
+    const disabled = (n) => n.properties?.some((q) => q.name === "disabled" && q.value.value === true) ?? false;
+    for (const type of types) {
+      const said = (await nodes(id(type))).map((n) => n.description?.value ?? "");
+      const whole = said.some((text) => /^Some help\. .*required.* Warning: .*short/i.test(text));
+      say(whole ? "PASS" : "FAIL", `AX-${id(type)}`, `help, error and notice describe it: ${JSON.stringify(said)}`);
+    }
+    const count = async (field) => {
+      // A radio is read from its input: the component hides a disabled one from assistive technology, and the tree does not follow it.
+      if (field === "radio")
+        return p.ev(
+          `(() => { const all = [...${wrap(field)}.querySelectorAll("goa-radio-item")].map((item) => item.shadowRoot.querySelector("input").disabled); return all.filter(Boolean).length + "/" + all.length; })()`
+        );
+      const all = (await nodes(field)).filter((n) => !/group/.test(n.role.value));
+      return `${all.filter(disabled).length}/${all.length}`;
+    };
+    const fields = [...types.map(id), "date"];
+    const seen = {};
+    for (const on of [false, true, false]) {
+      await p.ev(`__probe.runtime.setValue("off", ${on})`);
+      await p.sleep(400);
+      for (const field of fields) (seen[field] ??= []).push(await count(field));
+    }
+    for (const field of fields) {
+      const n = seen[field][0].split("/")[1];
+      say(
+        Number(n) > 0 && seen[field].join() === `0/${n},${n}/${n},0/${n}` ? "PASS" : "FAIL",
+        `DIS-${field}`,
+        `controls reported as disabled while live, disabled by a rule, and live again: ${seen[field].join(", ")}`
+      );
+    }
   });
 
   // ── 3b. a choice settles the answer: a required group's error goes on the click, before focus leaves ──
@@ -394,6 +469,59 @@ try {
       )
     );
     say(r.tables === 1 && r.autoLabel === "Item" && r.fixedLabel === "" ? "PASS" : "FAIL", "GT-01", JSON.stringify(r));
+  });
+
+  // ── 8b. a grid's group is described by its help and error in both layouts; the table names its columns and rows ───────
+  await probe("GD", async (p) => {
+    const lines = (id, layout) => ({
+      id,
+      type: "dataGrid",
+      configuration: {
+        label: id,
+        description: "Up to three.",
+        initialRows: 2,
+        minRows: 1,
+        maxRows: 3,
+        showRowNumbers: true,
+        ...(layout ? { layout } : {})
+      },
+      children: {
+        content: [
+          { id: `${id}Code`, type: "text", configuration: { label: "Code", required: true } },
+          { id: `${id}Note`, type: "text", configuration: { label: "Note" } }
+        ]
+      }
+    });
+    await p.mount({ definition: form([lines("wide", "table"), lines("stacked")]), binding: null });
+    await p.ev(
+      `__probe.runtime.setErrors(["wide", "stacked"].map((id) => ({ code: "host.rows", componentId: id, path: id, message: "One row is short." })))`
+    );
+    await p.sleep(400);
+    const read = JSON.parse(
+      await p.ev(`(() => {
+      const root = __probe.root;
+      const said = (el) => (el.getAttribute("aria-describedby") ?? "").split(" ").map((id) => root.getElementById(id)?.textContent.trim() ?? null);
+      const table = root.querySelector("goa-table table");
+      return JSON.stringify({
+        said: [...root.querySelectorAll(".datum-goa-grid")].map(said),
+        head: [...table.tHead.rows[0].cells].map((cell) => cell.localName + ":" + cell.textContent.trim()),
+        row: [...table.tBodies[0].rows].map((row) => [row.cells[0].localName, row.cells[0].getAttribute("scope")].join(":"))
+      });
+    })()`)
+    );
+    const both = JSON.stringify(["Up to three.", "One row is short."]);
+    say(
+      read.said.length === 2 && read.said.every((words) => JSON.stringify(words) === both) ? "PASS" : "FAIL",
+      "GD-01",
+      `the help and the error describe the table and the stacked grid: ${JSON.stringify(read.said)}`
+    );
+    say(
+      read.head.join() === "td:,th:Code (required),th:Note,th:Actions" && read.row.join() === "th:row,th:row"
+        ? "PASS"
+        : "FAIL",
+      "GD-02",
+      `the headings, the required mark and each row's own heading: ${JSON.stringify([read.head, read.row])}`
+    );
   });
 
   // ── 9. read-only: the dropdown, radios and checkboxes refuse a change; the date's controls are read-only ───────

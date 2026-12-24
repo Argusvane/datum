@@ -44,9 +44,9 @@ disconnects (the form unmounting). The binding adds none of its own and has no `
   removed on disconnect.
 - The error summary's own click handler looks the target up with `document.querySelector`, which cannot see
   into a shadow root; the binding answers the click first (capture) and moves focus itself, so that code never runs.
-- Observers the binding adds: a `MutationObserver` per field on the inner control's `aria-describedby`
-  (`keepDescription`), to keep Datum's notices and count sentence described after the component rewrites the
-  attribute; disconnected when the field leaves.
+- Observers the binding adds: a `MutationObserver` per field on the component's shadow root (`keepDescription`),
+  to keep Datum's notices and count sentence described after the component rewrites the inner control's
+  `aria-describedby` or draws its hint and error anew; disconnected when the field leaves.
 
 ## Markers on <body> or <html>
 

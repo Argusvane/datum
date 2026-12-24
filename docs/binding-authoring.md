@@ -361,6 +361,13 @@ The rules this follows, which hold for every field adapter:
 - **ARIA states.** Write `aria-invalid="true"` only while `state.invalid`, and never `"false"`: a
   design system that colours `[aria-invalid=false]` green would colour every untouched field.
   Take `aria-required` from `state.required`. Warnings and info are `state.notices`, never invalid.
+  Write `disabled` only while `state.disabled`: a browser takes a form-associated custom element with
+  `disabled="false"`, and the controls in it, for disabled (RO-07).
+- **What a person hears.** The help, the error and every notice must all reach the control's
+  description together (ERR-08, ERR-09, NTC-10). When a component keeps its input in a shadow root,
+  ids in the form's tree do not resolve there. Use element reflection (`ariaDescribedByElements`), or
+  put all of the words in `aria-description`, but not both: a browser reads `aria-description` only
+  when nothing else describes the control.
 - **Value as a property.** Write `.value=${live(state.value)}` (likewise `.checked` and
   `.selected`). A value a rule wrote then shows, and another field's redraw does not overwrite a
   value being typed.

@@ -116,6 +116,7 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
   const info = await page.evaluate(
     `bc.load(${JSON.stringify(hostUrl)}, ${JSON.stringify(bindingUrl)}, ${JSON.stringify(assets)})`
   );
+  let cdp;
   const c = {
     page,
     info,
@@ -147,7 +148,9 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
         assets: options.assets,
         expectFailure: options.expectFailure,
         stages: options.stages ?? fixture.stages,
-        sources: fixture.sources
+        sources: fixture.sources,
+        summaryAt: options.summaryAt,
+        holdsServerCheck: fixture.holdsServerCheck
       };
       let outcome;
       try {
@@ -222,6 +225,21 @@ export async function openCase(browser, { hostUrl, bindingUrl, assets, pageLang,
         await page.evaluate("bc.blur()");
         await c.settle();
       }
+    },
+    /** What the browser's accessibility tree says of the element `expr` finds, as `{ description, disabled }`; null outside Chromium, whose tree alone can be asked for. */
+    async ax(expr) {
+      if (browser.name !== "chromium") return null;
+      cdp ??= await page.context().newCDPSession(page);
+      const { result } = await cdp.send("Runtime.evaluate", { expression: expr });
+      if (!result.objectId) throw new Fail(`not found: ${expr}`);
+      const { nodes } = await cdp.send("Accessibility.getPartialAXTree", {
+        objectId: result.objectId,
+        fetchRelatives: false
+      });
+      return {
+        description: nodes[0]?.description?.value ?? "",
+        disabled: nodes[0]?.properties?.some((p) => p.name === "disabled" && p.value.value === true) ?? false
+      };
     },
     active: () => page.evaluate("bc.active()"),
     /** A PNG screenshot of the viewport, base64. */

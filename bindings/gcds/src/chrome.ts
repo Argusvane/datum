@@ -13,7 +13,10 @@ import { busyButton, languageOf, type Hydrating, type Lit } from "./shared.js";
 
 type Hook<K extends keyof LiveBinding> = NonNullable<LiveBinding[K]>;
 
-export function createChrome(lit: Lit): {
+export function createChrome(
+  lit: Lit,
+  datum: Pick<LiveBinding, "languageSwitcher">
+): {
   button: FieldAdapter<ButtonFieldState>;
   summary: Hook<"summary">;
   notice: Hook<"notice">;
@@ -74,6 +77,8 @@ export function createChrome(lit: Lit): {
    * the validator. The errors with no field to go to are text above it.
    * `error-links` is an object keyed by the link's address, so the errors one field has share one
    * link: its first line, then the other messages ("Nickname - Enter a nickname; Too short").
+   * The component is an alert that takes focus, so the second copy of a summary placed at both ends
+   * is hidden from assistive technology; its links still work.
    */
   const linkTexts = (entries: readonly SummaryEntry[]): Record<string, string> => {
     const links = new Map<string, string>();
@@ -83,8 +88,8 @@ export function createChrome(lit: Lit): {
     }
     return Object.fromEntries(links);
   };
-  const summary: Hook<"summary"> = (entries, state) =>
-    html`${state.formEntries.length > 0 ? html`<ul class="datum-gcds-form-errors">${state.formEntries.map((entry) => html`<li>${entry.text}</li>`)}</ul>` : nothing}<gcds-error-summary
+  const summary: Hook<"summary"> = (entries, state) => {
+    const drawn = html`${state.formEntries.length > 0 ? html`<ul class="datum-gcds-form-errors">${state.formEntries.map((entry) => html`<li>${entry.text}</li>`)}</ul>` : nothing}<gcds-error-summary
       heading=${state.heading}
       error-links=${JSON.stringify(linkTexts(entries))}
       listen="false"
@@ -106,6 +111,8 @@ export function createChrome(lit: Lit): {
         capture: true
       }}
     ></gcds-error-summary>`;
+    return state.echo ? html`<div aria-hidden="true">${drawn}</div>` : drawn;
+  };
 
   /**
    * The host's receipt after a delivered submission: a real `<gcds-notice>` (success, info, warning
@@ -133,22 +140,26 @@ export function createChrome(lit: Lit): {
   const page: Hook<"page"> = {
     heading: (p) => html`${p.progress ? html`<gcds-text margin-bottom="0">${p.progress}</gcds-text>` : nothing}
       <gcds-heading tag=${`h${Math.min(6, Math.max(1, p.headingLevel))}`} id=${p.headingId} tabindex="-1" margin-top="0">${p.title}</gcds-heading>
-      ${p.description ? html`<gcds-text>${p.description}</gcds-text>` : nothing}`,
+      ${p.description ? html`<gcds-text>${p.description}</gcds-text>` : nothing}${p.redirected ? html`<gcds-text role="status">${p.words("pageRedirected")}</gcds-text>` : nothing}`,
     // A busy page draws aria-disabled, never disabled, on the host and on the button inside it (busyButton: the component
     // copies the host's only on load and click); the click is dropped here.
     actions: (p) => html`<div class="datum-gcds-page-actions">
       ${p.back ? html`<gcds-button type="button" button-role="secondary" aria-disabled=${p.busy ? "true" : nothing} ${ref(busyButton(p.busy))} @click=${() => (p.busy ? undefined : p.back?.())}>${p.backLabel}</gcds-button>` : nothing}
       ${p.next ? html`<gcds-button type="button" aria-disabled=${p.busy ? "true" : nothing} ${ref(busyButton(p.busy))} @click=${() => (p.busy ? undefined : p.next?.())}>${p.nextLabel}</gcds-button>` : nothing}
-    </div>`
+    </div>${p.checking ? html`<gcds-text role="status" data-journey-checking>${p.checking}</gcds-text>` : nothing}`
   };
 
   /**
    * The real `<gcds-lang-toggle>`: it offers the other of GC Design System's two languages, from
-   * the `lang` it is given. Its link is a page address by design (one page per language); here
+   * the `lang` it is given, so it is drawn only for a form in exactly one English and one French
+   * locale; any other set is Datum's switcher, which lists each one. Its link is a page address by design (one page per language); here
    * the click is answered first and the form switches locale in place, to the form's first
    * supported locale in the other language.
    */
   const languageSwitcher: Hook<"languageSwitcher"> = (state) => {
+    if (!englishAndFrench(state.locales)) {
+      return datum.languageSwitcher?.(state) as ReturnType<Hook<"languageSwitcher">>;
+    }
     const current = languageOf(state.current);
     const other = state.locales.find((entry) => languageOf(entry.code) !== current);
     return html`<gcds-lang-toggle
@@ -170,4 +181,10 @@ export function createChrome(lit: Lit): {
   };
 
   return { button, summary, notice, page, languageSwitcher };
+}
+
+/** Exactly two locales, one English (`en`, `en-*`) and one French (`fr`, `fr-*`): the only pair GC Design System's toggle can offer. */
+function englishAndFrench(locales: ReadonlyArray<{ code: string }>): boolean {
+  const base = locales.map((entry) => entry.code.toLowerCase().split(/[-_]/)[0]);
+  return base.length === 2 && base.includes("en") && base.includes("fr");
 }

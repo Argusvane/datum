@@ -471,6 +471,16 @@ check(
       draw(binding.page.heading({ ...p, headingLevel: 3 })).querySelector("h3#h.ontario-h3") !== null,
       "an h3 under a form at level 3"
     );
+    const status = (view) => draw(view).querySelector("[role=status]")?.textContent;
+    assert(
+      status(binding.page.heading(p)) === undefined && status(binding.page.actions(p)) === undefined,
+      "no status line on a page a person moved to"
+    );
+    assert(
+      status(binding.page.heading({ ...p, redirected: true })) === words("pageRedirected"),
+      "a redirected page says so"
+    );
+    assert(status(binding.page.actions({ ...p, checking: "Checking" })) === "Checking", "the checking line");
     const actions = draw(binding.page.actions({ ...p, busy: true }));
     const buttons = [...actions.querySelectorAll("ontario-button")];
     assert(

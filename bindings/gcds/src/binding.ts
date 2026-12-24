@@ -38,7 +38,7 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => {
   const fields = createFields(lit);
   const { date } = createDate(lit, datum);
   const containers = createContainers(lit);
-  const chrome = createChrome(lit);
+  const chrome = createChrome(lit, datum);
 
   return {
     id: "gcds",

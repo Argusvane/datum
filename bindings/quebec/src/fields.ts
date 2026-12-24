@@ -382,7 +382,7 @@ export function createFields(lit: Lit, datum: LiveBinding) {
               id=${s.id}
               name=${s.name}
               type="checkbox"
-              aria-describedby=${ifDefined(s.hint !== undefined && s.hint !== "" ? s.hintId : undefined)}
+              aria-describedby=${ifDefined(s.hint !== undefined && s.hint !== "" && s.errors.length + s.notices.length === 0 ? s.hintId : undefined)}
               .checked=${live(s.checked)}
               ?disabled=${s.disabled}
               @change=${(event: Event) => {
@@ -393,10 +393,12 @@ export function createFields(lit: Lit, datum: LiveBinding) {
         >${notices(lit, s)}`,
     // qc-checkbox takes no description (its `description` prop is not passed through by the custom element), so the hint is the toolkit's
     // `.qc-description` slotted under the label, in the form's tree, and the checkbox names it by id. Its error is drawn in the component's
-    // own shadow tree, which a slotted control cannot name: the errors and notices are the checkbox's `aria-description`.
+    // own shadow tree, which a slotted control cannot name: with errors or notices, they and the hint are the checkbox's `aria-description`,
+    // which a browser reads only from a control that names no description by id.
     after(field, s) {
       const input = field.querySelector("qc-checkbox > label > input");
-      describeText(input, { errors: [...s.errors, ...s.notices.map((notice) => notice.message)] });
+      const said = [...s.errors, ...s.notices.map((notice) => notice.message)];
+      describeText(input, { hint: said.length > 0 ? s.hint : undefined, errors: said });
     },
     focusTarget: (field) => field.querySelector<HTMLElement>("qc-checkbox input"),
     ready: readyWhen("qc-checkbox", (host) => host.shadowRoot != null && host.querySelector("input") != null)
