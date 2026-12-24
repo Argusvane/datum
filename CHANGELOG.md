@@ -114,12 +114,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Engine: `<datum-form-host>` is gone, with its form texts (`validateLabel`, `printLabel`, `printAnswers`, `printBlank`,
   `printFilled`, `pdfLabel`, `downloadPdfLabel`, `pdfLayoutLabel` and `pdfLayoutAutomatic`) and the `validate`,
   `print` and `pdf` icon names. No published file ever defined the element. A page that wants a Print, Validate or PDF
-  button draws its own beside `<datum-form>` and calls `print()`, `validate()` or `downloadPdf()`.
+  button draws its own beside `<datum-form>` and calls `print()`, `validate()` or `downloadPdf()`. The form text
+  `localeLabel`, which nothing on a form showed, is gone too.
 - Engine: `FormRuntime` no longer takes `pluginRegistry`, `submissionHandlerRegistry`, `serverValidationRunner`,
   `serverServicesProvider`, `semanticStateResolver` or `draftCompatibilityPolicy`. Pass plugins, with the submission
   handlers they contribute, as `pluginPlatform`; run server hooks in `@argusvane/datum-submissions`, which keeps its own
-  `serverValidationRunner`. The `PLUGIN_INITIALIZE_FAILED` event, which only the removed plugin path raised, is gone
-  too, as are the `beforeInitialize` and `afterInitialize` hooks of a plugin platform.
+  `serverValidationRunner`. A submission mode's `serverValidation` now only requires the server's versions in the
+  submission's version context; it runs no check. The `PLUGIN_INITIALIZE_FAILED` event, which only the removed
+  plugin path raised, is gone too, as are the `beforeInitialize` and `afterInitialize` hooks of a plugin platform.
 - The draft format no longer has `state.touched`, a list that was always empty. A draft that still holds one restores
   as before, without it. `FormRuntime`'s state loses `touched` and `validation.lastValidatedAt` with it.
 - Three settings nothing acted on: a slot's `allowNested`, a property editor field's `disabledWhen`, and a data-source

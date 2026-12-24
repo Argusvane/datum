@@ -138,10 +138,10 @@ function ruleContext(node: ComponentNode, context: SemanticResolutionContext): R
 
 /**
  * Produces the per-node {@link SemanticNodeState} the orchestrator feeds into
- * `computeEffectiveNodeState` (through the fold, `core/state/submittable-fold.ts`): evaluates `node.rules` (`visibleWhen` / `enabledWhen` / `readonlyWhen`)
- * against scoped contexts, falling back to configuration flags when a rule is absent. A rule
- * scoped to the server (`run: "server"` or `"server-secret"`) is absent here: the browser
- * leaves it to the kernel.
+ * `computeEffectiveNodeState` (through the fold, `core/state/submittable-fold.ts`): evaluates
+ * `node.rules` (`visibleWhen` / `enabledWhen` / `readonlyWhen`) against scoped contexts, falling
+ * back to configuration flags when a rule is absent. A rule scoped to the server (`run: "server"`
+ * or `"server-secret"`) is absent here: the browser leaves it to the kernel.
  */
 export class RulesSemanticStateResolver {
   public resolve(node: ComponentNode, context: SemanticResolutionContext): SemanticNodeState {

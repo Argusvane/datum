@@ -57,7 +57,6 @@ export interface FormTextCatalog {
   journeysUnavailable?: LocalizedText | undefined;
   /** The Retry button on that alert. */
   retry?: LocalizedText | undefined;
-  localeLabel?: LocalizedText | undefined;
   /** One entry of the error summary; `{{label}}` the field's, `{{message}}` the error's. */
   summaryEntry?: LocalizedText | undefined;
   /** A file row's Remove control, and its accessible name with the file's `{{name}}`. */
@@ -241,7 +240,6 @@ export type EngineFormTextKey =
   | "definitionUnavailable"
   | "journeysUnavailable"
   | "retry"
-  | "localeLabel"
   | "summaryEntry"
   | "fileRemove"
   | "fileRemoveFile"
@@ -361,8 +359,6 @@ export const DEFAULT_FORM_TEXTS: Readonly<Record<EngineFormTextKey, string>> = {
   journeysUnavailable:
     "This form could not be loaded because part of it did not arrive. Check the connection and try again.",
   retry: "Try again",
-  // The locale select's title when the host gives no label.
-  localeLabel: "Form locale",
   summaryEntry: "{{label}}: {{message}}",
   fileRemove: "Remove",
   fileRemoveFile: "Remove {{name}}",

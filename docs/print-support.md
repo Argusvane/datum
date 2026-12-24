@@ -13,7 +13,8 @@ developers. Sections 3 and 6 apply to everyone.
 
 ## The big picture
 
-`print()` opens the browser's print dialog on a document built for paper. That document is not the live form:
+`print()` opens the browser's print dialog on a document built for paper. That document is not the
+live form:
 
 - **A print model.** The form's read-only render output is folded the way the live form is, and
   every answer is put into words: choice labels, dates in the locale's words, "Not answered" for
@@ -474,9 +475,9 @@ binding](binding-authoring.md), section 12, covers writing one.
   binding's print sheet: Datum's hides the form's buttons, tooltips and file pickers. A print the
   form's own `print()` presents happens in its frame and does not change the live form. A host
   that mounts the live renderer itself turns this off with `browserPrint: false` on `mountLive`.
-- **Leave print out.** With the `features` attribute (ADR 0143), a form that omits `print` hides
-  the Print button, `print()` rejects, naming the feature, and the page's own print draws the form
-  as on screen.
+- **Leave print out.** With the `features` attribute (ADR 0143), on a form whose list omits
+  `print`, `print()` rejects, naming the feature, and the page's own print draws the form as on
+  screen.
 - **Build the document without printing it.** `preparePrintDocument(options)` on
   `<datum-form-renderer>` takes the options `print()` takes and returns the document with the model
   it is drawn from and the theme id (`PreparedPrint`), with no frame, no `datum-print` event and no

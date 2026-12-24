@@ -40,8 +40,7 @@ export const BUTTON_ACTION_OPTIONS: ButtonActionOption[] = [
  *
  * Returns the raw string even when it is not a {@link ButtonAction} this build knows: a form
  * authored by a newer builder must still render its buttons, and it is the host's dispatcher
- * — not the renderer — that decides an unknown action is unhandled. Use {@link isButtonAction}
- * where a known action is actually required.
+ * — not the renderer — that decides an unknown action is unhandled.
  */
 export function readButtonAction(configuration: unknown): string | undefined {
   if (!configuration || typeof configuration !== "object" || Array.isArray(configuration)) {

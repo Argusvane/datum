@@ -188,7 +188,6 @@ A category with no key reads `base.other`, so a page that words only `summaryHea
 |---|---|---|---|
 | `languageSwitcher` | `Language` | none | The label of the form's own language switcher. |
 | `languageSelection` | `Language selection` | none | The hidden heading over language links. |
-| `localeLabel` | `Form locale` | none | The name of the builder's form language list. |
 
 ### Help and images
 

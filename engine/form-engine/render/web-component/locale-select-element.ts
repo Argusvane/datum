@@ -1,6 +1,5 @@
 import { HTMLElementBase, canDefineCustomElements } from "./custom-element-base.js";
 import type { LocaleOption } from "../../core/localization/supported-locales.js";
-import { resolveFormText } from "../../core/localization/form-texts.js";
 import { rootStyleMarkup } from "./root-styles.js";
 import { escapeHtml } from "../core/escape-html.js";
 
@@ -15,10 +14,10 @@ const LOCALE_SELECT_STYLES = `
 
 /**
  * Standalone locale switcher: set `.locales` / `.value`, listen for `locale-change`. Renders
- * nothing when `locales` is empty (no host opt-in, no control shown) so it composes safely
- * into any layout; the builder's bar embeds it. The native select is exposed as part
- * `select`, so the page around it can draw it in its own look (the builder's bar draws it as a
- * pill); the rules here are the plain look it has otherwise.
+ * nothing when `locales` is empty (no host opt-in, no control shown) so it composes safely into
+ * any layout; the builder's settings embed it. The `label` attribute names it. The native select
+ * is exposed as part `select`, so the page around it can draw it in its own look (the builder's
+ * bar draws it as a pill); the rules here are the plain look it has otherwise.
  */
 export class DatumLocaleSelectElement extends HTMLElementBase {
   private readonly root: ShadowRoot;
@@ -69,9 +68,7 @@ export class DatumLocaleSelectElement extends HTMLElementBase {
           `<option value="${escapeHtml(entry.code)}"${entry.code === this.current ? " selected" : ""}>${escapeHtml(entry.label)}</option>`
       )
       .join("");
-    const name = escapeHtml(
-      this.getAttribute("label") ?? resolveFormText(undefined, "localeLabel", this.current || "en")
-    );
+    const name = escapeHtml(this.getAttribute("label") ?? "Form language");
     const showLabel = this.hasAttribute("show-label");
     this.root.innerHTML = `
       ${rootStyleMarkup(this.root, "locale-select", LOCALE_SELECT_STYLES)}

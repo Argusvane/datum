@@ -57,7 +57,7 @@ Submission (`submit`, under a `SubmissionMode` of `{ id, validate, sign, serverV
 2. The `beforeSubmit` hooks run, then the `transformValues` transforms run in order over the answers.
 3. When the mode validates, the transformed answers are validated (the flow above, marked as the submission's own). A blocking error ends the submission.
 4. When a sandbox host is configured, the sandbox judges the same transformed answers and its sanitized values become the submission from there on. A blocking error, or a sandbox that fails to run, ends the submission: the sandbox fails closed.
-5. The hidden-value policy is applied, the journey's end check runs, and `assertEnvelopeComplete` requires the version context to be whole.
+5. The hidden-value policy is applied, the journey's end check runs, and `assertEnvelopeComplete` requires the version context to be whole. With `serverValidation` it must hold the server's versions too; that is all the flag does, and no server is asked.
 6. The payload is canonicalized.
 7. Signing runs when the mode or the call asks for it.
 8. `SUBMISSION_COMPLETED` is published, post-acceptance submission handlers run (one that throws is isolated and reported; the submission stays accepted), and then the `afterSubmit` hooks run.
@@ -76,7 +76,7 @@ The engine canonicalizes and serializes the submission and hands the text to an 
 
 The engine depends on no cryptography library; the algorithm, the keys and the trust chain are the provider's. `FormRuntimeDependencies` accepts a default `signingProvider` and several `signingProviders`; a submission names one with `SubmitOptions.signWith`. A submission that must be signed (the mode has `sign: true`, or the call names a provider) and has no usable provider is refused as `signing.providerMissing`, and a provider that fails to sign refuses it as `signing.failed`; a submission is never delivered unsigned by accident.
 
-Participants are declared in the definition through the signature capability (`core/schema/signature.ts`). ADR 0061 covers signatures on PDFs and ADR 0063 covers WebAuthn signatures and the signing format.
+Participants are listed in a signature component's `configuration.participants`. ADR 0061 covers signatures on PDFs and ADR 0063 covers WebAuthn signatures and the signing format.
 
 ### Versions and release gates
 Version ranges (a plugin's `engineRange`, a dependency's `versionRange`) are a small explicit subset of npm semver, implemented in `registry/version-range.ts` with no third-party dependency, with no pre-release or build metadata; the grammar is in `docs/reference/sandbox-abi.md`, "Version ranges".

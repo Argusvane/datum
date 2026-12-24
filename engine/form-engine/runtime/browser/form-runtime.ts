@@ -2921,9 +2921,9 @@ export class FormRuntime {
    * and no event but the recompute's (the fold worked out over the answers as stored, as
    * `validate` and `submit` start). So the answers are judged as stored, not as a transform
    * would change them.
-   * The host's own checks are not asked either — `serverValidation` and the journey's checks
-   * against the host's server — only what runs in the browser and its sandbox; the external
-   * data provider and the data sources are read as a submit reads them.
+   * The journey's checks against the host's server are not asked either, only what runs in the
+   * browser and its sandbox; the external data provider and the data sources are read as a submit
+   * reads them.
    *
    * With `page`, only that journey page's errors are kept (see {@link CheckValuesOptions.page})
    * and the exit path is not checked: what Continue on the page would refuse for.

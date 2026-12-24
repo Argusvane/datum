@@ -104,16 +104,12 @@ describe("form texts (the form's own wording)", () => {
     expect(en.plural("fileAnnounced", 2, { count: 2, names: "a, b" })).toBe("You have selected 2 files: a, b");
   });
 
-  it("carries the loading line's and the locale select's wording", () => {
-    for (const [key, value] of [
-      ["loading", "Loading form…"],
-      ["localeLabel", "Form locale"]
-    ] as const) {
-      expect(resolveFormText(undefined, key, "en")).toBe(value);
-      expect(resolveFormText({ [key]: { default: value, locales: { fr: `${value} fr` } } }, key, "fr")).toBe(
-        `${value} fr`
-      );
-    }
+  it("carries the loading line's wording", () => {
+    const value = "Loading form…";
+    expect(resolveFormText(undefined, "loading", "en")).toBe(value);
+    expect(resolveFormText({ loading: { default: value, locales: { fr: `${value} fr` } } }, "loading", "fr")).toBe(
+      `${value} fr`
+    );
   });
 
   it("lets the page's heading for every count beat a theme's singular, and reads underscored tags as BCP-47", () => {
