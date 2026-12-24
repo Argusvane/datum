@@ -146,8 +146,7 @@ A mode you register with `<datum-builder>.addMode()` is lent the builder's words
   `setTextWords()`.
 - `wordsChanged()`, if the mode has one, is called when the words are lent and whenever either
   property is set, so the mode can word again what it keeps on the page.
-- `textCatalog()` answers the catalog alone. A mode that brings its own keeps it, and `textWords()`
-  then reads that one.
+- A mode that brings its own `textWords()` keeps it.
 
 ---
 

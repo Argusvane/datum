@@ -132,7 +132,7 @@ describe("the PDF mode's shell reads the builder's words", () => {
     });
     expect(bar(added)[2]!.textContent).toBe("Preview PDF");
     // A catalog alone changes no language: the builder's is absent, so English, though the form reads in French.
-    added.textCatalog = () => FR;
+    added.textWords = () => ({ catalog: FR });
     await added.activate!(context(() => undefined));
     await until(() => added.ready);
     expect(bar(added)[2]!.textContent).toBe("Preview PDF");

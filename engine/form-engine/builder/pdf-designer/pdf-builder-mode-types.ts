@@ -6,7 +6,7 @@ import type { DataSourceSet, TranslationCatalog } from "../../core/schema/contra
 import type { FormTranslations } from "../../core/localization/translations.js";
 import type { OutsideDocument } from "../../core/localization/locale-documents.js";
 import type { ValuePathMove } from "../formula/rename.js";
-import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import type {
   PdfConfiguration,
   PdfLayoutDocument,
@@ -116,16 +116,9 @@ export interface PdfBuilderModeOptions {
    */
   formTranslations?(): FormTranslations | undefined;
   /**
-   * The host's builder texts per locale (`BuilderTextCatalog`), read live: the bar's words, the
-   * panels', the findings' and the layouts' rows in Languages come from it in the builder's own
-   * language (`BuilderMode.textWords`), never in `locale`. Absent: the shell hands its own over
-   * when the mode is added (`BuilderMode.textCatalog`).
-   */
-  textCatalog?(): BuilderTextCatalog | undefined;
-  /**
    * The builder's words from the start, read live (`BuilderMode.textWords`): its own language and
-   * catalog. The layouts an unusable seed leaves out are reported in them as the mode is made.
-   * Absent: the shell lends them when the mode is added.
+   * catalog, never `locale`. The layouts an unusable seed leaves out are reported in them as the
+   * mode is made. Absent: the shell lends them when the mode is added.
    */
   textWords?: (() => BuilderTextOptions) | undefined;
   /**

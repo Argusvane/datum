@@ -26,7 +26,6 @@ import {
   addressKey,
   isSafeSegment,
   resolveText,
-  type FormTranslations,
   type TextAddress,
   type TextSources,
   type TranslationPrefix
@@ -38,8 +37,6 @@ import { collectNodes, findNode, walkNodes } from "../../core/tree/walk.js";
 import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./pdf-mode-texts-en.js";
 import type { TranslatableText } from "../controller/builder-controller.js";
-import type { RenamedTextId } from "../controller/translation-rules.js";
-import type { BuilderCommand } from "../history/command-history.js";
 import { asRecord } from "../../core/util/values.js";
 import { readPropertyPath } from "../../core/tree/property-path.js";
 
@@ -360,46 +357,4 @@ export function layoutTextChanges(before: PdfLayoutDocument, after: PdfLayoutDoc
     }
   }
   return changes;
-}
-
-/** The definition's translations as the form's controller holds them now; `undefined` when it has none or is not there. */
-export function formTranslationsOf(form: object | undefined): FormTranslations | undefined {
-  return (form as FormTranslationsAccess | undefined)?.translations?.();
-}
-
-/**
- * Runs `rewrite` over the form's translations as one step of the form's history, when the
- * controller offers it. `alongside` is the layouts' block change composed into the same step and
- * `renamed` the re-keyed ids the change event announces (`BuilderController.rewriteTranslations`).
- * Whether a step was made: none when the map stays as it was.
- */
-export function rewriteFormTranslations(
-  form: object | undefined,
-  rewrite: (map: FormTranslations) => FormTranslations,
-  alongside?: BuilderCommand,
-  renamed?: readonly RenamedTextId[]
-): boolean {
-  return (form as FormTranslationsAccess | undefined)?.rewriteTranslations?.(rewrite, alongside, renamed) === true;
-}
-
-/**
- * The map and how the mode reaches it. The definition's translations live on the form's
- * controller; the PDF mode reads them to word the canvas and the layout names, and rewrites them
- * (one step of the form's history) to prune or move addresses. Reached through this shape, as the
- * journeys mode reaches it, so a form controller that offers neither is simply left alone.
- */
-export interface FormTranslationsAccess {
-  translations?(): FormTranslations | undefined;
-  rewriteTranslations?(
-    rewrite: (map: FormTranslations) => FormTranslations,
-    alongside?: BuilderCommand,
-    renamed?: readonly RenamedTextId[]
-  ): boolean;
-  /** A change the mode already made to its block, as a step of the form's history (`BuilderController.recordStep`). */
-  recordStep?(command: BuilderCommand): void;
-}
-
-/** Records the layouts' block change `command` as a step of the form's history, when the controller offers it. */
-export function recordFormStep(form: object | undefined, command: BuilderCommand): void {
-  (form as FormTranslationsAccess | undefined)?.recordStep?.(command);
 }

@@ -12,7 +12,6 @@ import { renamePdfLayoutConditions } from "./layout-condition-rename.js";
 import { followRenameInLayoutTree } from "./layout-conditions.js";
 import type { PdfBuilderModeOptions } from "./pdf-builder-mode-types.js";
 import type { PdfDesignerModule } from "./pdf-designer-loader.js";
-import { recordFormStep } from "./pdf-layout-texts.js";
 import { refreshReported, setStatus, type LayoutEntry } from "./pdf-layout-entry.js";
 import type { PdfModeModel } from "./pdf-mode-model.js";
 
@@ -86,13 +85,13 @@ export class LayoutRenameFollow {
     // written with no entry, and carried by the step's Undo and Redo. A mode with no form
     // history (a host's own wiring) leaves it a step of each tree's, as nothing else could undo it.
     const form = options.form?.();
-    const recorded = typeof (form as { recordStep?: unknown } | undefined)?.recordStep === "function";
-    const treesChanged = this.followInTrees(from, to, dataPath, { unrecorded: recorded, report: true }).length > 0;
+    const treesChanged =
+      this.followInTrees(from, to, dataPath, { unrecorded: form !== undefined, report: true }).length > 0;
     // The block and the trees as one command of the form's history: heard with the rename, it
     // joins the rename's own entry, so an Undo of the rename takes the conditions and sources
     // back with it, in the catalog and in every built tree.
-    if (recorded && (rewritten.length > 0 || treesChanged)) {
-      recordFormStep(form, this.followFormStep(blockBefore, model.configuration, from, to, dataPath));
+    if (form && (rewritten.length > 0 || treesChanged)) {
+      form.recordStep(this.followFormStep(blockBefore, model.configuration, from, to, dataPath));
     }
     this.host.syncControls();
     for (const id of rewritten) {

@@ -77,7 +77,6 @@ import type { TryCheckProblem } from "../try-it/try-it-types.js";
 import type { JourneyPreviewRuntime, JourneyPreviewRuntimeRequest } from "./journey-builder-mode.js";
 import type { indexJourneyTree, journeyFromTreePlaced } from "./journey-checks.js";
 import type { JourneyFormIndex, pageName } from "./journey-components.js";
-import { formTranslationsOf } from "./journey-texts.js";
 import { tryMapState, type TryMapState } from "./journey-try-map.js";
 import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderPlural, builderText } from "./journey-preview-texts-en.js";
@@ -439,7 +438,7 @@ export function createJourneyPreviewSession(options: JourneyPreviewSessionOption
     builderText(key, params, options.text?.());
   const form = options.form;
   /** The form's own translations: the session's, else the form controller's. */
-  const formTranslations = (): FormTranslations | undefined => options.formTranslations?.() ?? formTranslationsOf(form);
+  const formTranslations = (): FormTranslations | undefined => options.formTranslations?.() ?? form.translations();
   /** What resolves a text of the form's in the language it is previewed in: its translations under the host's catalog. */
   const sources = (): TextSources => ({ translations: formTranslations(), catalog: options.translations?.() });
   /**

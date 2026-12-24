@@ -34,7 +34,7 @@ import type { RenamedTextId } from "../controller/translation-rules.js";
 import type { TranslatableText } from "../controller/builder-controller.js";
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./journey-mode-texts-en.js";
-import { formTranslationsOf, ownNodeIdsOf, rewriteFormTranslations } from "./journey-texts.js";
+import { ownNodeIdsOf } from "./journey-texts.js";
 import { journeyLabel, journeyLabelText, type JourneyTextRow, journeyTranslatableTexts } from "./journey-catalog.js";
 import { asRecord, isRecord } from "../../core/util/values.js";
 import { componentName } from "../component-name.js";
@@ -240,7 +240,7 @@ export class JourneyModeTranslations {
     }
   ): void {
     const form = this.host.form;
-    const current = formTranslationsOf(form);
+    const current = form.translations();
     const id = after?.id ?? before?.id;
     if ((current || this.pruned.size > 0) && id !== undefined) {
       let next: FormTranslations = current ?? {};
@@ -338,8 +338,7 @@ export class JourneyModeTranslations {
         next = block.also(next);
       }
       if (next !== current) {
-        rewriteFormTranslations(
-          form,
+        form.rewriteTranslations(
           () => next,
           block ? this.host.blockCommand(block.before, this.host.model.configuration) : undefined,
           announced
