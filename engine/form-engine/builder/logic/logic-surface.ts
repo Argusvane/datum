@@ -48,7 +48,7 @@ import type { FormDefinition } from "../../core/schema/types.js";
 import { feelName, formulaSignaturesKey, type FormulaFunctionTableSource } from "../formula/feel-functions.js";
 import { FORMULA_EDITOR_STYLES } from "../formula/formula-editor-styles.js";
 import { loadFormulaEditor, type FormulaEditorModule } from "../formula/formula-editor-loader.js";
-import type { BuilderTextCatalog, BuilderTextKey } from "./builder-texts.js";
+import type { BuilderTextKey } from "./builder-texts.js";
 import { LOGIC_EN, areaWords, builderPlural, builderText } from "./logic-texts-en.js";
 import {
   buildLogicModelAndWords,
@@ -433,21 +433,6 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
 
   private canOpen(mode: "form" | "journeys" | "pdf"): boolean {
     return mode === "form" ? false : this.openableValue[mode];
-  }
-
-  /**
-   * The builder's own language for its words (the text catalog's locale), not the form's. The
-   * shell sets this and {@link catalog}; they write the same words as `textLocale` and
-   * `textCatalog`, but repaint on every assignment, as they always have.
-   */
-  public set locale(value: string | undefined) {
-    this.words.locale = value;
-    this.paint();
-  }
-
-  public set catalog(value: BuilderTextCatalog | undefined) {
-    this.words.catalog = value;
-    this.paint();
   }
 
   /** `textLocale` or `textCatalog` moved: the surface draws its words again. */

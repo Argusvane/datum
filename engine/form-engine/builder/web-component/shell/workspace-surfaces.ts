@@ -187,8 +187,11 @@ const logicSurface: LazySurface<LogicSurfaceModule, DatumBuilderLogicElement> = 
       journeys: featureOn(shell.featuresValue, "journeys")
     };
   },
-  // Logic's words go with the formula functions.
-  words: (shell) => applyFormulaFunctions(shell),
+  // Logic lists the wired functions, so it is given them with its words.
+  words: (shell) => {
+    applyPanelTexts(shell);
+    applyFormulaFunctions(shell);
+  },
   afterMount: (shell, element) => {
     feedTestsPins(shell);
     // The selection carries over: its rule opens, when it has one.
