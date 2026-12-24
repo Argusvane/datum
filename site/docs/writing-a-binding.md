@@ -263,7 +263,7 @@ The binding kit runs from the package, offline, against the pinned design system
 ```
 cd bindings/<id>
 npm install
-npm run kit:check       package, build, tokens, binding, equality, behaviour, checks, conformance
+npm run kit:check       package, types, build, tokens, binding, equality, behaviour, checks, conformance
 npm run kit:equality    only the cases that compare your markup with the design system's own
 npm run kit:behaviour   only the behaviour cases (autofill, back and forward, moving the element)
 npm run kit:serve       the reference and the binding side by side
@@ -315,16 +315,17 @@ In the package's `package.json`, `datumBinding` holds:
 | `checks` | Optional: scripts the kit runs for what the shared checks do not assert for this design system. Each exits 0, or 1 for a failure. |
 | `entry` | Optional: the binding module when it is not `src/index.ts` or `src/binding.ts`. |
 
-`kit:check` runs eight steps, in order:
+`kit:check` runs nine steps, in order:
 
 1. `package` (the package block and routes)
-2. `build`
-3. `tokens` (a token contract file, when the package has one)
-4. `binding` (lints the binding object for what the renderer would ignore)
-5. `equality` (your markup against `reference/*.html`)
-6. `behaviour`
-7. `checks`
-8. `conformance`
+2. `types` (the package's `typecheck` script)
+3. `build`
+4. `tokens` (a token contract file, when the package has one)
+5. `binding` (lints the binding object for what the renderer would ignore)
+6. `equality` (your markup against `reference/*.html`)
+7. `behaviour`
+8. `checks`
+9. `conformance`
 
 `--skip` and `--only` take step names. The build fails if the bundle has any import, carries lit-html (lit arrives through `createBinding(lit, datum)`), or is over `budgetKb`.
 

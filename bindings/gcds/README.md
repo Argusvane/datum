@@ -46,11 +46,13 @@ English and French wording is the binding's own pack (`src/texts.ts`): a form's 
 ## Checks
 
 ```
-npm run kit:check          # package, build, tokens, equality (reference/ and tier-2), behaviour, datum-binding-check
+npm run kit:check          # package, types, build, tokens, equality (reference/ and tier-2), behaviour, datum-binding-check
 npm test                   # the token contract (with its negative cases), the PDF theme, the print filled rendition and the panel, run for real
 npm run test:extras        # probes beyond the corpus (number, steps, receipt, plugin, notices, pending, date order, French)
 npm run test:print         # the engine's print fixtures printed under the print theme in Chromium
 npm run test:official-date # datum-binding-check with the official date component drawing every date
 ```
+
+The type check covers the tests too, and `npm test` renders a PDF through the kernel's sources, so both need `packages/pdf-kernel` installed (`npm run setup` from the repository root installs every unit).
 
 Tier-2 baselines are written only with `--update-baseline` and need a person's sign-off in `tests/tier2/baseline/manifest.json` (reviewer, date); until then those cases fail.

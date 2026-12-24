@@ -36,7 +36,7 @@ The package's `exports` point `import` at the TypeScript source (`src/index.ts`)
 ## Checks
 
 ```
-npm run kit:check      # package, build (budgetKb 12), tokens, equality, behaviour, datum-binding-check
+npm run kit:check      # package, types, build (budgetKb 12), tokens, equality, behaviour, datum-binding-check
 npm run checks         # the binding's own browser checks (notices, the script left out, focus, grid, tabs, steps)
 npm run checks:hooks   # the form-level hooks and field details drawn into jsdom (needs the build)
 ```

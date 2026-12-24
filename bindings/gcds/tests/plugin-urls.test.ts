@@ -1,4 +1,4 @@
-// Not type-checked with the package (it uses vitest and the engine's sources): run with the kernel's vitest, `npm run test:plugin-urls`.
+// Run with the engine's vitest, `npm run test:plugin-urls`.
 // The GC Design System plugin's components that take an address from the definition (the header's two, the card's, the link's):
 // an address a browser would run (javascript:, data:, vbscript:, however spelt) is never written into the element; the
 // default a missing address gets stands in. The adapter is drawn into text by a stand-in for lit's html.
@@ -39,7 +39,7 @@ function draw(type: string, configuration: Record<string, unknown>): string {
     model: { node: { id: type, type, configuration } },
     text: (key: string) => (typeof configuration[key] === "string" ? configuration[key] : undefined)
   } as unknown as FieldState;
-  return String(adapter.template(state as never)).replace(/\s+/g, " ");
+  return String(adapter.template(state as never, {} as never)).replace(/\s+/g, " ");
 }
 
 const BAD = [

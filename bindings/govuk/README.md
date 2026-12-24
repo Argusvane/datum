@@ -34,7 +34,7 @@ The package's `exports` point `import` at the TypeScript source (`src/index.ts`)
 ## Checks
 
 ```
-npm run kit:check      # package, build (budgetKb 10), tokens, equality, behaviour, datum-binding-check
+npm run kit:check      # package, types, build (budgetKb 10), tokens, equality, behaviour, datum-binding-check
 npm run reference      # rewrites reference/*.html from the pinned release's Nunjucks macros
 node src/checks.mjs    # the binding's own browser checks (notices, scripts, focus, headings, worked-out line)
 ```

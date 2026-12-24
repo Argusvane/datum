@@ -187,7 +187,7 @@ picture always needs a fresh look, and a case without a sign-off fails.
 ### The binding kit
 
 `packages/datum/binding-kit/` holds the authoring tests (`kit:check` and its steps: package,
-build, tokens, binding lint, equality, behaviour, the package's own checks and
+types, build, tokens, binding lint, equality, behaviour, the package's own checks and
 `datum-binding-check`), and `scripts/new-binding.mjs` scaffolds a package. Everything runs on
 Playwright. The kit's steps and options are in the guide, section 9, and the token contract in
 section 10.

@@ -1,4 +1,4 @@
-// Not type-checked with the package (it uses Node, vitest and the kernel's sources): run with the kernel's vitest, `npm run test:pdf`.
+// Run with the engine's vitest, `npm run test:pdf`.
 // The PDF half of the GCDS package, run for real in Node: the theme resolves,
 // the engine's ladder picks it for the binding's suggestion, the faces convert with the kernel's own
 // WOFF reader, and a form renders to a PDF under it through the in-process kernel with no font warning.

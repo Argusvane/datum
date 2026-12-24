@@ -5,7 +5,7 @@ is [docs/binding-authoring.md](../../../docs/binding-authoring.md); this is the 
 
 | file | what it is |
 |---|---|
-| `check.mjs` | `kit:check`: package block, build, token contract, binding lint (what the renderer would ignore silently), equality, behaviour, the package's own checks (`datumBinding.checks`), `datum-binding-check` |
+| `check.mjs` | `kit:check`: package block, type check, build, token contract, binding lint (what the renderer would ignore silently), equality, behaviour, the package's own checks (`datumBinding.checks`), `datum-binding-check` |
 | `build.mjs` | bundles a package (ES + IIFE) and gates: no imports, no lit-html, `budgetKb` |
 | `equality.mjs` | the drawing against the design system's own markup (`reference/*.html`); tier-2 types against their own baselines |
 | `behaviour.mjs` | back/forward without the page cache, autofill, host element moved in the DOM |

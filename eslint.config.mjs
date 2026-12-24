@@ -81,7 +81,6 @@ export default tseslint.config(
     // without type information.
     files: [
       "**/vitest.config.ts",
-      "bindings/gcds/tests/**/*.ts",
       "integrations/**/*.ts",
       "packages/datum/binding-kit/lib/*.d.mts",
       "packages/quickjs-wasm-host/scripts/**/*.ts",

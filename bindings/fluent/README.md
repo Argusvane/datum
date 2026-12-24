@@ -137,7 +137,7 @@ MIT). No font or image is served: Fluent names system fonts.
 npm install
 npm run typecheck
 npm run kit:build          # ES and IIFE bundles, budget 14 KB gzip
-npm run kit:check          # package, build, tokens, binding, equality, behaviour, checks, conformance
+npm run kit:check          # package, types, build, tokens, binding, equality, behaviour, checks, conformance
 npm run kit:serve          # the reference and the binding side by side (ports 5200-5219)
 ```
 

@@ -1,4 +1,4 @@
-// Not type-checked with the package (it uses vitest and the engine's sources): run with the kernel's vitest, `npm run test:panel`.
+// Run with the engine's vitest, `npm run test:panel`.
 // The GC Design System binding's panel: a section named by a real gcds-heading, its hint the design system's gcds-hint, plain unless the
 // author ticks a look, and the four looks it declares equal to the engine's shared vocabulary. What the browser makes of the CSS is
 // the kit's; this holds the markup (the adapter drawn into text by a stand-in for lit's html) and the declarations.
@@ -49,8 +49,9 @@ const state = (over: Partial<GroupState> = {}): GroupState =>
     locale: "en",
     ...over
   }) as GroupState;
-const draw = (over: Partial<GroupState> = {}): string =>
-  (panel.template(state(over), "<i>fields</i>" as never) as unknown as string).replace(/\s+/g, " ");
+const drawState = (s: GroupState): string =>
+  (panel.template(s, "<i>fields</i>" as never) as unknown as string).replace(/\s+/g, " ");
+const draw = (over: Partial<GroupState> = {}): string => drawState(state(over));
 
 describe("the GC Design System panel", () => {
   it("is a section named by a real gcds-heading one level under the form, the fields in its body", () => {
@@ -86,7 +87,8 @@ describe("the GC Design System panel", () => {
 
   it("keeps a hidden heading as the section's name, visually hidden, and draws no heading for a panel with no name", () => {
     expect(draw({ hideLegend: true })).toContain('<div class="datum-gcds-sr-only"> <gcds-heading');
-    const bare = draw({ legend: undefined });
+    const { legend: _legend, ...unnamed } = state();
+    const bare = drawState(unnamed);
     expect(bare).not.toContain("gcds-heading");
     expect(bare).not.toContain("aria-labelledby");
     expect(bare).toContain('<div class="datum-gcds-panel__body">');

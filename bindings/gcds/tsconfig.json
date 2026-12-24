@@ -13,6 +13,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["src/**/*.ts", "print/**/*.ts", "pdf/**/*.ts", "tests/**/*.ts"],
-  "exclude": ["tests/pdf-theme.test.ts", "tests/print-filled.test.ts", "tests/panel.test.ts", "tests/plugin-urls.test.ts"]
+  "include": ["src/**/*.ts", "print/**/*.ts", "pdf/**/*.ts"]
 }

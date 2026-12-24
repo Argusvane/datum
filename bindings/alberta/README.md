@@ -35,7 +35,7 @@ English is the only language Alberta words its components in; a form's own `text
 ## Checks
 
 ```
-npm run kit:check          # package, build, equality (reference/ and tier-2), behaviour, datum-binding-check
+npm run kit:check          # package, types, build, equality (reference/ and tier-2), behaviour, datum-binding-check
 npm run test:extras        # probes beyond the corpus (plugin types, notices, pending, buttons, date order, receipt, summary, grid, read-only)
 npm run test:page          # a journey page's heading level and buttons
 ```

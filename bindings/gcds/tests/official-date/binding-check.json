@@ -7,7 +7,45 @@
   "scripts": [
     "/node_modules/gcds-components-1.7.0/dist/gcds/gcds.esm.js"
   ],
+  "print": "../../print/index.ts",
+  "pdf": "../../pdf/index.ts",
   "roots": [
     "../.."
+  ],
+  "routes": [
+    {
+      "match": "https://fonts.googleapis.com/css2",
+      "stylesheets": [
+        {
+          "path": "/node_modules/gcds-fonts-1.1.1/fonts/lato/gcds-lato.css",
+          "rebase": {
+            "path/to/file/": "/node_modules/gcds-fonts-1.1.1/fonts/lato/"
+          }
+        },
+        {
+          "path": "/node_modules/gcds-fonts-1.1.1/fonts/noto-sans/gcds-noto-sans.css",
+          "rebase": {
+            "path/to/file/": "/node_modules/gcds-fonts-1.1.1/fonts/noto-sans/"
+          }
+        },
+        {
+          "path": "/node_modules/gcds-fonts-1.1.1/fonts/noto-sans-mono/gcds-noto-sans-mono.css",
+          "rebase": {
+            "path/to/file/": "/node_modules/gcds-fonts-1.1.1/fonts/noto-sans-mono/"
+          }
+        }
+      ]
+    },
+    {
+      "match": "https://cdn.design-system.canada.ca/@gcds-core/fonts@1.1.1/",
+      "files": "/node_modules/gcds-fonts-1.1.1/fonts/"
+    }
+  ],
+  "known": [
+    {
+      "case": "ERR-06",
+      "reason": "gcds-date-input draws the message it is given but names it on neither its fieldset nor its boxes: a box is described by it only when the component's own check marked that box",
+      "since": "2026-12-24"
+    }
   ]
 }
