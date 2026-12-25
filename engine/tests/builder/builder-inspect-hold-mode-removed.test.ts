@@ -9,6 +9,7 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { until } from "../helpers/until.js";
 
 /*
  * In a mode whose inspector edits a form component (a journey's step), the canvas's Delete waits
@@ -22,16 +23,6 @@ defineDatumBuilderElement();
 afterEach(() => {
   document.body.innerHTML = "";
 });
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  while (!check()) {
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 const text = (id: string): ComponentNode => ({ id, type: "text", configuration: { label: id } });
 const tree = (ids: string[]): ComponentNode => ({

@@ -5,6 +5,7 @@ import {
   defineDatumBuilderElement,
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
+import { until } from "../helpers/until.js";
 
 /*
  * A Logic model build that fails (a rule past what the model reads) leaves the Logic workspace
@@ -26,19 +27,6 @@ defineDatumBuilderElement();
 afterEach(() => {
   document.body.innerHTML = "";
 });
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    if (check()) {
-      return;
-    }
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 describe("a Logic model build that fails", () => {
   it("paints the workspace with no rules and one worded error, without a Show them button", async () => {

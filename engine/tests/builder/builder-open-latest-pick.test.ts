@@ -7,6 +7,7 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { until } from "../helpers/until.js";
 
 /*
  * File › Open applies the latest pick only: an earlier file the host checks more slowly asks
@@ -29,16 +30,6 @@ const formRoot = (title: string): ComponentNode => ({
 
 const q = <T extends HTMLElement = HTMLElement>(element: DatumBuilderElement, selector: string): T =>
   element.shadowRoot!.querySelector<T>(selector)!;
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  while (!check()) {
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-}
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 20));
 

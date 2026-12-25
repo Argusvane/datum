@@ -8,6 +8,7 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import { LANGUAGES, languagesRoot, languagesTranslations } from "../fixtures/builder-languages.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The shell shows and hides the Languages surface with its workspace (`shown`, as Print's): once
@@ -21,19 +22,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.body.innerHTML = "";
 });
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    if (check()) {
-      return;
-    }
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement | null =>
   element.shadowRoot!.querySelector<DatumBuilderCanvasElement>(".canvas");

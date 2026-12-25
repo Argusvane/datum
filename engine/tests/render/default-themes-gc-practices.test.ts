@@ -18,6 +18,7 @@ import {
 } from "../../form-engine/render/web-component/form-renderer-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { markupOf, unmountAll } from "../live-datum-parts-kit.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The Datum look against GC Design System's practices: the token sets and the stylesheet as the strings they
@@ -190,19 +191,6 @@ afterEach(() => {
   unmountAll();
   document.body.innerHTML = "";
 });
-
-const wait = (ms = 15) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until<T>(read: () => T | null | undefined | false, tries = 200): Promise<T> {
-  for (let attempt = 0; attempt < tries; attempt += 1) {
-    const value = read();
-    if (value) {
-      return value;
-    }
-    await wait(5);
-  }
-  throw new Error("never became true");
-}
 
 function helpForm(): FormDefinition {
   return {

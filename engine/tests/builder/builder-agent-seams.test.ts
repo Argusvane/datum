@@ -10,6 +10,7 @@ import { CANVAS_CHROME_STYLES } from "../../form-engine/builder/web-component/sh
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { extendBinding } from "../../form-engine/render/live/contract.js";
 import { createDatumBinding } from "../../form-engine/render/live/datum/options.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The shell's seams for the builder agent tools:
@@ -37,19 +38,6 @@ function formRoot(): ComponentNode {
       ]
     }
   };
-}
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    if (check()) {
-      return;
-    }
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 const canvasOf = (element: DatumBuilderElement): DatumBuilderCanvasElement =>

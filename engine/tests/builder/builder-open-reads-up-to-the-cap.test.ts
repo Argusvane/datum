@@ -8,6 +8,7 @@ import {
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { definitionSizeProblem } from "../../form-engine/builder/web-component/shared/definition-size.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The bar's Open reads a chosen file only up to the builder's `maxDefinitionBytes` (2 MiB unless
@@ -42,16 +43,6 @@ function mount(actions: BuilderFileActions, setup?: (element: DatumBuilderElemen
 
 const q = <T extends HTMLElement = HTMLElement>(element: DatumBuilderElement, selector: string): T =>
   element.shadowRoot!.querySelector<T>(selector)!;
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  while (!check()) {
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-}
 
 /** Chooses a file in the shell's hidden picker, as the browser would: files set, then a change. */
 function chooseFile(element: DatumBuilderElement, file: File): void {

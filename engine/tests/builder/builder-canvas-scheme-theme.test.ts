@@ -16,6 +16,7 @@ import { extendBinding, type AdapterEntry, type LiveBinding } from "../../form-e
 import { createDatumBinding } from "../../form-engine/render/live/datum/options.js";
 import { registerBinding } from "../../form-engine/render/live/binding-registry.js";
 import type { DatumFormRendererElement } from "../../form-engine/render/web-component/form-renderer-element.js";
+import { until } from "../helpers/until.js";
 
 /**
  * The canvas draws the form with a design-system binding: the host's (`binding`), or
@@ -202,16 +203,6 @@ describe("the binding picker's entries under the builder's scheme", () => {
 });
 
 describe("the canvas's form element", () => {
-  async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-    const started = Date.now();
-    while (!check()) {
-      if (Date.now() - started > timeoutMs) {
-        throw new Error("until(): condition not met in time");
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  }
-
   it("draws with the controller's binding and scheme, the variant under a dark builder", () => {
     const controller = new BuilderController({ initialRoot: root(), binding: ACME, availableBindings: offered });
     const canvas = document.createElement(DATUM_BUILDER_CANVAS_TAG) as DatumBuilderCanvasElement;
@@ -317,16 +308,6 @@ describe("the canvas's form element", () => {
 });
 
 describe("the View panel's picker in a dark builder", () => {
-  async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-    const started = Date.now();
-    while (!check()) {
-      if (Date.now() - started > timeoutMs) {
-        throw new Error("until(): condition not met in time");
-      }
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  }
-
   it("names the binding the canvas draws, and a choice made there is the light binding's", async () => {
     const element = document.createElement("datum-builder") as DatumBuilderElement;
     element.options = {

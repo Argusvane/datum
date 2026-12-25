@@ -16,6 +16,7 @@ import type {
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { PdfRenderProvider } from "../../form-engine/render/pdf/pdf-provider.js";
 import type { RenderableRuntime } from "../../form-engine/render/core/runtime-render-bridge.js";
+import { until } from "../helpers/until.js";
 
 /**
  * The PDF mode is a thin shell on the page: its designers, page viewer, Preview
@@ -98,13 +99,6 @@ function context(showCanvasSurface: (surface: HTMLElement | undefined) => void) 
     holdForInspector: (run: () => void) => (run(), true)
   };
 }
-
-const until = async (check: () => unknown): Promise<void> => {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
-};
 
 describe("the PDF mode's shell reads the builder's words", () => {
   it("words the bar, the badge, the settings label and the Try it card, English where the catalog says nothing", () => {

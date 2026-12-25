@@ -16,6 +16,7 @@ import {
   parseFormFeatures,
   type DatumFormRendererElement
 } from "../../form-engine/render/web-component/form-renderer-element.js";
+import { until } from "../helpers/until.js";
 
 /*
  * `features` on <datum-form-renderer>: the list, parsed by
@@ -53,17 +54,6 @@ afterEach(() => {
 });
 
 const wait = (ms = 15) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until<T>(read: () => T | null | undefined | false, tries = 100): Promise<T> {
-  for (let attempt = 0; attempt < tries; attempt += 1) {
-    const value = read();
-    if (value) {
-      return value;
-    }
-    await wait(5);
-  }
-  throw new Error("never became true");
-}
 
 function plainForm(): FormDefinition {
   return {

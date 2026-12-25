@@ -8,6 +8,7 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { until } from "../helpers/until.js";
 
 /*
  * Properties a host sets on a `<datum-builder>` before the element is defined (the tag in the
@@ -26,16 +27,6 @@ const formRoot = (): ComponentNode => ({
   configuration: { title: "Set early" },
   children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] }
 });
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  while (!check()) {
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-}
 
 describe("properties set before <datum-builder> is defined", () => {
   it("are applied at upgrade: the form loads, File has Save, and each reads back through its getter", async () => {

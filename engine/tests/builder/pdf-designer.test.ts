@@ -34,6 +34,7 @@ import { FormulaFunctionRegistry } from "../../form-engine/registry/formula-func
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { PDF_DESIGNER_CSS } from "../../form-engine/render/pdf/pdf-designer-styles.js";
 import { designerCanvasHtml, mountDesignerCanvas } from "../fixtures/designer-canvas.js";
+import { until as untilTrue } from "../helpers/until.js";
 
 function form(): ComponentNode {
   return {
@@ -883,13 +884,6 @@ function modeProvider(
     inspect: async () => inspect()
   } as unknown as PdfRenderProvider & { requests: unknown[] };
 }
-
-const untilTrue = async (check: () => unknown): Promise<void> => {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
-};
 
 /** The mode on a shell's page: its overlays in the shell's root, as the shell mounts them, and activated. */
 async function modeOnPage(

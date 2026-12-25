@@ -24,6 +24,7 @@ import {
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { Journey } from "../../form-engine/core/schema/journey.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { until } from "../helpers/until.js";
 
 /*
  * A workspace surface stays on the page behind the workspace shown, its host hidden. A change made
@@ -85,16 +86,6 @@ const rename = (controller: BuilderController, label: string): void =>
 
 const labels = (surface: Surface): string[] =>
   [...surface.shadowRoot!.querySelectorAll<HTMLElement>("[data-data-row]")].map((row) => row.textContent);
-
-async function until(check: () => unknown): Promise<void> {
-  const started = Date.now();
-  while (!check()) {
-    if (Date.now() - started > 4000) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 describe("Data behind another workspace", () => {
   it("draws nothing for a keystroke, a selection or an edit, and the lot once when it is shown again", () => {

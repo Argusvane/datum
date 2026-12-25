@@ -28,6 +28,7 @@ import {
   type DocumentsBuilder
 } from "../fixtures/agent-builder-documents-fakes.js";
 import { okOf, refusalOf, type AgentBuilder } from "../fixtures/agent-builder.js";
+import { until } from "../helpers/until.js";
 
 /**
  * The `documents` tool's body over
@@ -1167,13 +1168,6 @@ function modeLayout(id: string, name: string): PdfGeneratedLayout {
     name,
     root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
   };
-}
-
-async function until(check: () => unknown): Promise<void> {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
 }
 
 /** The real PDF mode on a page (its overlays in a shadow root), activated, its first layout's designer built. */

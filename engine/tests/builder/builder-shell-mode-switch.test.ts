@@ -12,6 +12,7 @@ import {
 import type { PdfGeneratedLayout } from "../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { RenderableRuntime } from "../../form-engine/render/core/runtime-render-bridge.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The shell's mode switches when another choice comes while one is still activating: the
@@ -37,19 +38,6 @@ function formRoot(): ComponentNode {
     configuration: { title: "Intake" },
     children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] }
   };
-}
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    if (check()) {
-      return;
-    }
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 function mount(): DatumBuilderElement {

@@ -21,6 +21,7 @@ import {
   DATUM_FORM_RENDERER_TAG,
   type DatumFormRendererElement
 } from "../../form-engine/render/web-component/form-renderer-element.js";
+import { until } from "../helpers/until.js";
 
 /*
  * A host's or a plugin's own component type is drawn by its definition's adapter:
@@ -32,19 +33,6 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
 });
-
-const wait = (ms = 15) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until<T>(read: () => T | null | undefined | false, tries = 200): Promise<T> {
-  for (let attempt = 0; attempt < tries; attempt += 1) {
-    const value = read();
-    if (value) {
-      return value;
-    }
-    await wait(5);
-  }
-  throw new Error("never became true");
-}
 
 /** Stars as buttons: each press answers the field with its number. */
 const ratingAdapter: FieldAdapter = {

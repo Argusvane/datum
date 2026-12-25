@@ -13,6 +13,7 @@ import {
 } from "../../../form-engine/builder/form-tests/builder-tests-panel.js";
 import type { ComponentNode } from "../../../form-engine/core/schema/types.js";
 import { panelMemoryStore } from "../../../form-engine/builder/web-component/shell/panel-memory.js";
+import { until } from "../../helpers/until.js";
 
 /**
  * Record and Assert this over the real canvas and the real panel. The
@@ -46,16 +47,6 @@ afterEach(() => {
 });
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until(read: () => unknown, what: string): Promise<void> {
-  for (let i = 0; i < 400; i += 1) {
-    if (read()) {
-      return;
-    }
-    await wait(5);
-  }
-  throw new Error(`timed out waiting for ${what}`);
-}
 
 type Panel = HTMLElement & {
   controller?: BuilderController;

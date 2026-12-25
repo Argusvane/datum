@@ -13,6 +13,7 @@ import type { ComponentNode, FormDefinition } from "../../form-engine/core/schem
 import type { PdfTemplateInfo } from "../../form-engine/render/pdf/pdf-abi.js";
 import type { RenderableRuntime } from "../../form-engine/render/core/runtime-render-bridge.js";
 import type { PdfRenderProvider } from "../../form-engine/render/pdf/pdf-provider.js";
+import { until } from "../helpers/until.js";
 
 /**
  * The PDF designer's part of the new-user fixes: the note Suggest mappings leaves, the
@@ -23,13 +24,6 @@ import type { PdfRenderProvider } from "../../form-engine/render/pdf/pdf-provide
 afterEach(() => {
   document.body.innerHTML = "";
 });
-
-const until = async (check: () => unknown): Promise<void> => {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
-};
 
 const FORM: ComponentNode = {
   id: "root",

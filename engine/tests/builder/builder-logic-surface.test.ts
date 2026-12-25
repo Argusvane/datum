@@ -7,6 +7,7 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The Logic editor's working copy against the stored form: a clean copy follows what an undo
@@ -59,19 +60,6 @@ function formRoot(): ComponentNode {
       ]
     }
   };
-}
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    if (check()) {
-      return;
-    }
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 interface LogicSurface extends HTMLElement {

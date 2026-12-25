@@ -17,6 +17,7 @@ import type { JourneyConfiguration } from "../../form-engine/core/schema/journey
 import type { PdfConfiguration, PdfGeneratedLayout } from "../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { RenderableRuntime } from "../../form-engine/render/core/runtime-render-bridge.js";
+import { until } from "../helpers/until.js";
 
 /**
  * The catalog actions of the Journeys and PDF designers over a real form controller: each is one entry of the form's history, whatever else moved with it, and the
@@ -48,13 +49,6 @@ function layout(id: string, name: string): PdfGeneratedLayout {
     }
   };
 }
-
-const until = async (check: () => unknown): Promise<void> => {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
-};
 
 const modes: Array<PdfBuilderMode | JourneyBuilderMode> = [];
 afterEach(() => {

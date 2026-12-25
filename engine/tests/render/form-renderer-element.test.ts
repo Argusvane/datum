@@ -23,6 +23,7 @@ import {
 import { createDatumBinding } from "../../form-engine/render/live/renderer.js";
 import { html, type TemplateResult } from "../../form-engine/render/live/lit.js";
 import { hideConstructedSheets } from "../setup/constructed-sheets.js";
+import { until } from "../helpers/until.js";
 
 /*
  * <datum-form-renderer> on the live renderer: the element mounts its runtime
@@ -38,17 +39,6 @@ afterEach(() => {
 });
 
 const wait = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until<T>(read: () => T | null | undefined | false, tries = 200): Promise<T> {
-  for (let attempt = 0; attempt < tries; attempt += 1) {
-    const value = read();
-    if (value) {
-      return value;
-    }
-    await wait(5);
-  }
-  throw new Error("never became true");
-}
 
 function definitionOf(
   content: ComponentNode[],

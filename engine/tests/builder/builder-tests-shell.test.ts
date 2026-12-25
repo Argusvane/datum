@@ -20,6 +20,7 @@ import {
   readPanelMemory,
   writePanelMemory
 } from "../../form-engine/builder/web-component/shell/panel-memory.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The Tests panel's place in the shell: a strip item behind the `tests`
@@ -96,19 +97,6 @@ function formRoot(): ComponentNode {
     configuration: { title: "Intake" },
     children: { content: [{ id: "fullName", type: "text", configuration: { label: "Full name" } }] }
   };
-}
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    if (check()) {
-      return;
-    }
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 async function mount(setup?: (element: DatumBuilderElement) => void): Promise<DatumBuilderElement> {

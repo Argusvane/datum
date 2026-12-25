@@ -15,6 +15,7 @@ import {
   defineDatumFormRendererElement,
   type DatumFormRendererElement
 } from "../../form-engine/render/web-component/form-renderer-element.js";
+import { until } from "../helpers/until.js";
 
 /*
  * What the element keeps across the repaint a write brings back: the box a person is typing in
@@ -29,17 +30,6 @@ afterEach(() => {
 });
 
 const wait = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until<T>(read: () => T | null | undefined | false, tries = 300): Promise<T> {
-  for (let attempt = 0; attempt < tries; attempt += 1) {
-    const value = read();
-    if (value) {
-      return value;
-    }
-    await wait(5);
-  }
-  throw new Error("never became true");
-}
 
 function definitionOf(content: ComponentNode[], extra: Partial<FormDefinition> = {}): FormDefinition {
   return {

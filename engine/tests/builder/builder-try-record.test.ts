@@ -11,6 +11,7 @@ import {
 import { FormEventType } from "../../form-engine/core/events/event-types.js";
 import { parseComponentPath } from "../../form-engine/core/tree/component-path.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { until } from "../helpers/until.js";
 
 /**
  * Record on the canvas: the Tests panel hands the canvas a listener, the
@@ -69,17 +70,6 @@ function form(): ComponentNode {
       ]
     }
   } as ComponentNode;
-}
-
-async function until<T>(read: () => T, what = "the condition"): Promise<NonNullable<T>> {
-  for (let i = 0; i < 200; i += 1) {
-    const value = read();
-    if (value) {
-      return value as NonNullable<T>;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error(`timed out waiting for ${what}`);
 }
 
 function mount(): { canvas: DatumBuilderCanvasElement; controller: BuilderController; root: ShadowRoot } {

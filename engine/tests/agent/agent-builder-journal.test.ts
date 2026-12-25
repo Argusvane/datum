@@ -26,6 +26,7 @@ import {
   type AgentBuilder,
   type UiStub
 } from "../fixtures/agent-builder.js";
+import { until } from "../helpers/until.js";
 
 /**
  * The builder catalogue's outside journal: every entry kind recorded after its act and reversed through the fake adapters and the
@@ -1004,13 +1005,6 @@ function modeLayout(id: string, name: string): PdfGeneratedLayout {
     name,
     root: { id: "document", type: "pdf-document", configuration: {}, children: { body: [], header: [], footer: [] } }
   };
-}
-
-async function until(check: () => unknown): Promise<void> {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
 }
 
 /** The real PDF mode on a page (its overlays in a shadow root, as the shell mounts them), activated, its first layout's designer built. */

@@ -23,6 +23,7 @@ import type { RenderableRuntime } from "../../form-engine/render/core/runtime-re
 import type { PdfTemplateInfo } from "../../form-engine/render/pdf/pdf-abi.js";
 import type { PdfRenderProvider } from "../../form-engine/render/pdf/pdf-provider.js";
 import { PDF_TEMPLATE_AREAS_SLOT } from "../../form-engine/render/pdf/pdf-template-components.js";
+import { until } from "../helpers/until.js";
 
 /**
  * A layout's texts are strings in the default language; their translations are the definition's
@@ -127,13 +128,6 @@ function mode(
 const read = (map: FormTranslations, address: TextAddress): string | undefined =>
   readTranslation(map, "fr", address)?.text;
 const at = (owner: string, ...path: string[]): TextAddress => ({ kind: "pdf", owner, path });
-
-const until = async (check: () => unknown): Promise<void> => {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
-};
 
 /** Puts the mode on a page of its own (a host element each, so a shadow root is never made twice). */
 async function open(m: ReturnType<typeof mode>): Promise<void> {
