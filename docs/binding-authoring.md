@@ -140,7 +140,7 @@ The binding never imports lit by specifier. `createBinding(lit, datum)` receives
 one lit namespace (`html`, `svg`, `nothing`, `live`, `repeat`, `ifDefined`, `ref`, `unsafeSVG`)
 and Datum's own binding. From the engine, import types and the few functions
 `engine/form-engine/render/live/index.ts` exports for bindings (`headingAt`, `leaveListeners`,
-`monthNamesFor`): they take lit as an argument or need none. A plugin can list its types' settings
+`monthNamesFor`, `readOnlyGuard`): they take lit as an argument or need none. A plugin can list its types' settings
 with `core/schema/property-capability.ts`. The kit build fails if the bundle carries lit-html or
 imports anything.
 
@@ -274,7 +274,8 @@ The write guard drops `input`, `parts`, `commit`, `files` and `remove` whenever 
 interactive or the field is read-only or disabled, and the stored answer is drawn back. A
 read-only radio, checkbox or select takes focus but no change, so read-only never has to mean
 disabled. An adapter with a custom control the generic guards cannot reach (a listbox of buttons)
-adds `guard(field)`, which returns its cleanup.
+adds `guard(field)`, which returns its cleanup: `readOnlyGuard("<tag>", …)` makes one that refuses
+the pointer, the keys and pasted text on the named components while the field is read-only.
 
 Focus is the renderer's. After a check that finds errors, where focus goes is the binding's call,
 `errorFocus`. `"summary"` (the default) focuses the summary, with the tab or step holding the first

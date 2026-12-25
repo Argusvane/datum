@@ -242,35 +242,3 @@ export const readyWhen =
       await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     }
   };
-
-/**
- * Refuses the pointer and the keys that open or change a component while the field is read-only
- * (Tab still moves on): the binding's own guard beside the renderer's (`readOnlyGuardOf` in mount.ts), which knows
- * native radios, checkboxes and selects only. It reads the `data-readonly` the renderer sets on the
- * wrapper.
- */
-export function readOnlyGuard(...tags: string[]): (field: HTMLElement) => () => void {
-  return (field) => {
-    const refuse = (event: Event): void => {
-      if (field.dataset["readonly"] !== "true") {
-        return;
-      }
-      if (event instanceof KeyboardEvent && (event.key === "Tab" || event.key === "Shift")) {
-        return;
-      }
-      if (event.composedPath().some((node) => node instanceof HTMLElement && tags.includes(node.localName))) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    const types = ["mousedown", "click", "keydown"];
-    for (const type of types) {
-      field.addEventListener(type, refuse, true);
-    }
-    return () => {
-      for (const type of types) {
-        field.removeEventListener(type, refuse, true);
-      }
-    };
-  };
-}

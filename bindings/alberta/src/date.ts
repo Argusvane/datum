@@ -18,7 +18,7 @@
  * base, `date`.
  */
 import type { DateFieldState, DateParts, FieldAdapter } from "../../../engine/form-engine/render/live/contract.js";
-import { monthNamesFor } from "../../../engine/form-engine/render/live/index.js";
+import { monthNamesFor, readOnlyGuard } from "../../../engine/form-engine/render/live/index.js";
 import {
   bool,
   detailOf,
@@ -31,7 +31,6 @@ import {
   type Goa,
   type Lit
 } from "./shared.js";
-import { choiceGuard } from "./fields.js";
 
 type PartName = "day" | "month" | "year";
 
@@ -159,7 +158,7 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
         ${noticesOf(lit, s)}
       </fieldset>`;
     },
-    guard: choiceGuard("goa-dropdown"),
+    guard: readOnlyGuard("goa-dropdown"),
     after: (field, s) =>
       showChoice(controlOf(field, "month"), /^\d$/.test(s.parts.month) ? `0${s.parts.month}` : s.parts.month),
     connect: (field) => keepChoice(controlOf(field, "month")),
@@ -210,7 +209,7 @@ export function createDate(lit: Lit): { date: FieldAdapter<DateFieldState>; date
         ></goa-date-picker>`,
         noticesOf(lit, s)
       ),
-    guard: choiceGuard("goa-date-picker"),
+    guard: readOnlyGuard("goa-date-picker"),
     /**
      * The picker says "" until a date is whole, and its parts never leave it (it stops the inner
      * controls' `_change`). A capture listener on its shadow root hears them first and reports the

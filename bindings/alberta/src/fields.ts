@@ -33,6 +33,7 @@ import type {
   TextareaFieldState,
   TextFieldState
 } from "../../../engine/form-engine/render/live/contract.js";
+import { readOnlyGuard } from "../../../engine/form-engine/render/live/index.js";
 import {
   bool,
   boxIn,
@@ -61,39 +62,6 @@ const COMMON = {
 
 const NUMBER_CAPABILITIES = { ...COMMON, prefix: "drawn", suffix: "drawn", placeholder: "drawn" } as const;
 const TEXT_CAPABILITIES = { ...NUMBER_CAPABILITIES, characterCount: "drawn" } as const;
-
-/**
- * Refuses the pointer and the keys that open or change a component while the field is read-only
- * (Tab still moves on). The binding's own guard beside the renderer's (`readOnlyGuardOf` in mount.ts), which knows
- * native radios, checkboxes and selects only: Alberta's items act in their own handlers (a label's
- * click before its input's, a dropdown's list), which only a guard on the component's tag can stop.
- * It reads the `data-readonly` the renderer sets on the wrapper.
- */
-export function choiceGuard(...tags: string[]): (field: HTMLElement) => () => void {
-  return (field) => {
-    const refuse = (event: Event): void => {
-      if (field.dataset["readonly"] !== "true") {
-        return;
-      }
-      if (event instanceof KeyboardEvent && (event.key === "Tab" || event.key === "Shift")) {
-        return;
-      }
-      if (event.composedPath().some((node) => node instanceof HTMLElement && tags.includes(node.localName))) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    const types = ["mousedown", "click", "keydown", "beforeinput"];
-    for (const type of types) {
-      field.addEventListener(type, refuse, true);
-    }
-    return () => {
-      for (const type of types) {
-        field.removeEventListener(type, refuse, true);
-      }
-    };
-  };
-}
 
 /** The element inside a goa-radio-group / goa-checkbox-list that names the group (role radiogroup / group): what a description belongs to. */
 const groupIn = (field: HTMLElement, tag: string): HTMLElement | null =>
@@ -327,7 +295,7 @@ export function createFields(lit: Lit) {
         >`,
         noticesOf(lit, s)
       ),
-    guard: choiceGuard("goa-dropdown"),
+    guard: readOnlyGuard("goa-dropdown"),
     focusTarget: (field) => boxIn(field, "goa-dropdown"),
     after(field, s) {
       const box = boxIn(field, "goa-dropdown");
@@ -406,7 +374,7 @@ export function createFields(lit: Lit) {
         noticesOf(lit, s)
       ),
     // goa-radio-item has no read-only, and its label's own click handler acts before the input's: the item is refused as a whole.
-    guard: choiceGuard("goa-radio-item"),
+    guard: readOnlyGuard("goa-radio-item"),
     after(field, s) {
       const group = groupIn(field, "goa-radio-group");
       describeText(group, s);
@@ -461,7 +429,7 @@ export function createFields(lit: Lit) {
         >`,
         noticesOf(lit, s)
       ),
-    guard: choiceGuard("goa-checkbox"),
+    guard: readOnlyGuard("goa-checkbox"),
     after(field, s) {
       const group = groupIn(field, "goa-checkbox-list");
       describeText(group, s);
@@ -505,7 +473,7 @@ export function createFields(lit: Lit) {
         ></goa-checkbox>`,
         noticesOf(lit, s)
       ),
-    guard: choiceGuard("goa-checkbox"),
+    guard: readOnlyGuard("goa-checkbox"),
     after: (field, s) => describeText(loneBox(field), s),
     focusTarget: (field) =>
       Array.from(

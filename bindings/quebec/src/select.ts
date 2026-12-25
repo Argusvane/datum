@@ -18,6 +18,7 @@
  * property through `live()`.
  */
 import type { FieldAdapter, SelectFieldState } from "../../../engine/form-engine/render/live/contract.js";
+import { readOnlyGuard } from "../../../engine/form-engine/render/live/index.js";
 import {
   cls,
   describeText,
@@ -27,7 +28,6 @@ import {
   formError,
   labelText,
   notices,
-  readOnlyGuard,
   readyWhen,
   type Lit
 } from "./shared.js";

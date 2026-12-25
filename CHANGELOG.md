@@ -184,8 +184,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: `BuilderController.requestRemoveComponents()` takes a list of ids only, no longer a function that answers one.
 - Builder: `DatumBuilderOptions`, the `options` of `<datum-builder>`, no longer has `title`, which nothing read.
 - `datum-security-check`: PAR-06, which no runner ever carried out and every full run listed as skipped or as an
-  expected failure. The vector set is now `2026.12.24-1`. A row of the divergence ledger no longer has `between`: the
-  ledger is about the kernel and the program only, and it is empty.
+  expected failure. The vector set is now `2026.12.24-1`. A row of the divergence ledger no longer has `between`, and
+  `settleAgainstLedger()` no longer takes it: the ledger is about the kernel and the program only, and it is empty.
 - `@argusvane/datum-conformance-suite`: the predicate `elapsedMax`, which no vector used (a vector's `limits` hold its
   time), and the script `binding-check/matrix.mjs`, which no command ran.
 
