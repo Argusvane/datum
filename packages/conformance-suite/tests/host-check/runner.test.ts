@@ -39,7 +39,7 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
 const ALL_N1 = "submissions,submissions-test,forms,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 25 cases of the five capabilities, exit 0, and writes report.json and report.md", async () => {
+  it("passes the 26 cases of the five capabilities, exit 0, and writes report.json and report.md", async () => {
     const good = await host();
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
@@ -54,10 +54,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 25 passed, 0 failed, 0 skipped");
+      expect(result.out).toContain("== PASS: 26 passed, 0 failed, 0 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 25, fail: 0, skip: 0 });
+      expect(report.summary).toMatchObject({ pass: 26, fail: 0, skip: 0 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -78,6 +78,7 @@ describe("datum-host-check against a good host", () => {
         "FRM-02",
         "FRM-03",
         "FRM-04",
+        "FRM-05",
         "AST-01",
         "AST-02",
         "AST-03",
@@ -142,6 +143,20 @@ describe("datum-host-check against a good host", () => {
     const failed = await check(["--endpoint", leaking.url, "--capabilities", "forms", "--only", "FRM-04"]);
     expect(failed.code).toBe(1);
     expect(failed.out).toContain("FAIL FRM-04");
+  });
+
+  it("fails FRM-05 on a host that answers a write as the builder does while it is off", async () => {
+    const writing = await host({
+      fault: (request, response) => {
+        if (request.method !== "PUT") return false;
+        response.writeHead(422, { "Content-Type": "application/json" });
+        response.end('{"errors":[{"code":"definition.id.invalid","message":"No id."}]}');
+        return true;
+      }
+    });
+    const failed = await check(["--endpoint", writing.url, "--capabilities", "forms", "--only", "FRM-05"]);
+    expect(failed.code).toBe(1);
+    expect(failed.out).toContain("FAIL FRM-05");
   });
 
   it("fails FLD-02 on a host without the address limit: every unparseable body is 400 bad_document", async () => {
@@ -653,7 +668,7 @@ describe("the exit codes", () => {
       selectCases(["forms"], [], ["frm-02"])
         .cases.get("forms")
         ?.map((entry) => entry.id)
-    ).toEqual(["FRM-01", "FRM-03", "FRM-04"]);
+    ).toEqual(["FRM-01", "FRM-03", "FRM-04", "FRM-05"]);
   });
 
   it("follows HostTck.Outcome: 1 beats 2, 2 when every case of a capability was skipped, 0 only when each one passed something (KitTest)", () => {
@@ -685,7 +700,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(55);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(70);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");
@@ -712,7 +727,7 @@ describe("the exit codes", () => {
       expect(inconclusive.out + inconclusive.err).not.toMatch(/\n\s+at /);
       const good = await host();
       const passed = await check(["--endpoint", good.url, "--capabilities", "forms", "--out", join(file, "report")]);
-      expect(passed.out).toContain("== PASS: 4 passed");
+      expect(passed.out).toContain("== PASS: 5 passed");
       expect(passed.code).toBe(4);
     } finally {
       rmSync(scratch, { recursive: true, force: true });

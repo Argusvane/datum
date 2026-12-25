@@ -1,9 +1,11 @@
 package com.argusvane.datum.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -14,12 +16,19 @@ import tools.jackson.databind.node.ObjectNode;
  * The passkey endpoints' wire contract, without an authenticator: the signing block a page reads, who may ask for a
  * registration challenge, the challenge's shape, the order of the register refusals (400 {@code passkey.bad_request},
  * 400 {@code passkey.challenge} for a token never issued, 422 {@code passkey.invalid} for a credential that does not
- * verify, then the token is spent), a person's own list, and 404 for a passkey that is not theirs. The host names a
+ * verify, then the token is spent), a person's own list, 404 for a passkey that is not theirs, what each context of
+ * a challenge asks, what a token is bound to, and 503 where passkeys are not set up. The host names a
  * form that asks for a signature ({@link HostTarget#signingForm()}) and makes requests as {@link HostTarget.Who#PERSON}
  * and {@link HostTarget.Who#OTHER_PERSON}. The full ceremony with a software authenticator (register, sign, replay,
  * revoke) stays in the Spring passkeys example, which also implements this contract.
  */
 public interface PasskeysContract extends HostContract {
+
+    /** A credential id no host has stored. */
+    String PASSKEY_ID = "AAAAAAAAAAAAAAAAAAAAAA";
+
+    /** The key of a form no host has. */
+    String NO_SUCH_FORM = "datum-tck-no-such-form";
 
     private String path(String rest) {
         return target().webAuthnPath() + rest;
@@ -44,6 +53,51 @@ public interface PasskeysContract extends HostContract {
         return "{\"form\":\"" + form() + "\",\"context\":\"submit\"}";
     }
 
+    private Reply get(String rest, HostTarget.Who who) {
+        return http().get(path(rest), who, Map.of("Accept", "application/json"));
+    }
+
+    /** The signing block the page reads, as the visitor or the person. */
+    private JsonNode signingBlock(HostTarget.Who who) {
+        Reply page = get("/passkeys?form=" + form(), who);
+        assertThat(page.status()).as(page.toString()).isEqualTo(200);
+        return page.json().path("signing");
+    }
+
+    /** The signing block of a host with passkeys set up; the case is skipped on a host without. */
+    private JsonNode readyBlock() {
+        JsonNode signing = signingBlock(HostTarget.Who.VISITOR);
+        assumeTrue(signing.path("ready").asBoolean(), "passkeys are not set up on this host");
+        return signing;
+    }
+
+    /** A challenge or registration that is refused with this status and code. */
+    private Reply refused(String rest, String json, HostTarget.Who who, int status, String code) {
+        Reply reply = post(rest, json, who);
+        assertThat(reply.status()).as(who + " " + json + " " + reply).isEqualTo(status);
+        assertThat(reply.code()).as(who + " " + json).isEqualTo(code);
+        return reply;
+    }
+
+    /** {@code {form?, context?}} with the members that are not null. */
+    private static String body(String form, String context) {
+        ObjectNode body = TckFixtures.JSON.createObjectNode();
+        if (form != null) {
+            body.put("form", form);
+        }
+        if (context != null) {
+            body.put("context", context);
+        }
+        return body.toString();
+    }
+
+    private static ObjectNode forgedCredential(ObjectNode posted) {
+        ObjectNode credential = posted.putObject("credential");
+        credential.put("id", PASSKEY_ID);
+        credential.putObject("response").put("clientDataJSON", "e30").put("attestationObject", "oA");
+        return posted;
+    }
+
     @Test
     @Order(1601)
     default void aPageReadsTheSigningBlockAndAVisitorHasNoPasskeys() {
@@ -60,17 +114,28 @@ public interface PasskeysContract extends HostContract {
         assertThat(body.path("passkeys")).isEmpty();
         JsonNode signing = body.path("signing");
         assertThat(signing.path("mode").asString()).as(signing.toString()).isIn("required", "optional");
-        assertThat(signing.path("ready").isBoolean()).as(signing.toString()).isTrue();
-        assertThat(signing.path("signIn").isBoolean()).as(signing.toString()).isTrue();
+        for (String member : new String[] {"scope", "placement", "userVerification", "unavailable", "rpId"}) {
+            assertThat(signing.path(member).isString())
+                    .as(member + " in " + signing)
+                    .isTrue();
+        }
+        for (String member : new String[] {"ready", "register", "signIn", "signedIn"}) {
+            assertThat(signing.path(member).isBoolean())
+                    .as(member + " in " + signing)
+                    .isTrue();
+        }
+        assertThat(signing.path("signedIn").asBoolean())
+                .as("a visitor's signedIn")
+                .isFalse();
+        JsonNode own = signingBlock(HostTarget.Who.PERSON);
+        assertThat(own.path("signedIn").asBoolean()).as("a person's signedIn").isTrue();
+        assertThat(own.path("signIn").asBoolean()).as("a person's signIn").isFalse();
     }
 
     @Test
     @Order(1602)
     default void aVisitorMayAskForAChallengeOnlyWhereSigningNeedsNoSignIn() {
-        JsonNode signing = http().send(
-                        "GET", path("/passkeys?form=" + form()), null, null, HostTarget.Who.VISITOR, Map.of())
-                .json()
-                .path("signing");
+        JsonNode signing = readyBlock();
         Reply anonymous = post("/challenge", challengeBody(), HostTarget.Who.VISITOR);
         if (signing.path("signIn").asBoolean()) {
             assertThat(anonymous.status()).as(anonymous.toString()).isEqualTo(403);
@@ -91,16 +156,21 @@ public interface PasskeysContract extends HostContract {
     @Test
     @Order(1603)
     default void aSignedInPersonGetsAChallengeAndTheRegisterRefusalsComeInOrder() {
+        readyBlock();
         Reply challenge = post("/challenge", challengeBody(), HostTarget.Who.PERSON);
         assertThat(challenge.status()).as(challenge.toString()).isEqualTo(200);
         JsonNode options = challenge.json();
-        for (String member : new String[] {"challenge", "token", "expires"}) {
+        for (String member :
+                new String[] {"challenge", "token", "expires", "userVerification", "residentKey", "attestation"}) {
             assertThat(options.path(member).asString())
                     .as(member + " in " + options)
                     .isNotBlank();
         }
         assertThat(options.path("rp").path("id").asString()).isNotBlank();
         assertThat(options.path("user").path("id").asString()).isNotBlank();
+        assertThat(options.path("excludeCredentials").isArray())
+                .as("excludeCredentials in " + options)
+                .isTrue();
         assertThat(options.path("pubKeyCredParams")).isNotEmpty();
 
         Reply unreadable = post(
@@ -113,9 +183,7 @@ public interface PasskeysContract extends HostContract {
         ObjectNode posted = TckFixtures.JSON.createObjectNode();
         posted.put("form", form());
         posted.put("context", "submit");
-        ObjectNode credential = posted.putObject("credential");
-        credential.put("id", "AAAAAAAAAAAAAAAAAAAAAA");
-        credential.putObject("response").put("clientDataJSON", "e30").put("attestationObject", "oA");
+        forgedCredential(posted);
         posted.put("token", "never-issued");
         Reply notIssued = post("/register", posted.toString(), HostTarget.Who.PERSON);
         assertThat(notIssued.status()).as(notIssued.toString()).isEqualTo(400);
@@ -142,13 +210,102 @@ public interface PasskeysContract extends HostContract {
                         Map.of("Accept", "application/json"));
         assertThat(mine.status()).as(mine.toString()).isEqualTo(200);
         assertThat(mine.json().path("passkeys").isArray()).isTrue();
-        Reply notTheirs = http().send(
-                        "DELETE",
-                        path("/passkeys/AAAAAAAAAAAAAAAAAAAAAA"),
-                        null,
-                        null,
-                        HostTarget.Who.OTHER_PERSON,
-                        Map.of("Accept", "application/json"));
-        assertThat(notTheirs.status()).as(notTheirs.toString()).isEqualTo(404);
+        Reply none = get("/passkeys", HostTarget.Who.VISITOR);
+        assertThat(none.status()).as(none.toString()).isEqualTo(200);
+        assertThat(none.json().path("passkeys").toString()).isEqualTo("[]");
+        String route = path("/passkeys/" + PASSKEY_ID);
+        Map<String, String> accept = Map.of("Accept", "application/json");
+        for (Reply reply : List.of(
+                http().send("DELETE", route, null, null, HostTarget.Who.OTHER_PERSON, accept),
+                http().send("DELETE", route, null, null, HostTarget.Who.VISITOR, accept),
+                http().send("POST", route + "/check-challenge", null, null, HostTarget.Who.OTHER_PERSON, accept),
+                post("/passkeys/" + PASSKEY_ID + "/check", "{}", HostTarget.Who.OTHER_PERSON))) {
+            assertThat(reply.status()).as(reply.toString()).isEqualTo(404);
+            assertThat(reply.code()).as(reply.toString()).isEqualTo("passkey.notFound");
+        }
+    }
+
+    @Test
+    @Order(1605)
+    default void aBodyOfAnotherShapeIs400AndAFormThatIsNotSignedIs404() {
+        String form = form();
+        readyBlock();
+        for (String body :
+                new String[] {"[]", "{\"form\":7}", "{\"form\":\"" + form + "\",\"context\":7}", body(null, "submit")
+                }) {
+            refused("/challenge", body, HostTarget.Who.PERSON, 400, "passkey.bad_request");
+        }
+        refused("/challenge", body("a/b", null), HostTarget.Who.PERSON, 404, "form.notFound");
+        refused("/challenge", body(NO_SUCH_FORM, null), HostTarget.Who.PERSON, 404, "signing.off");
+        for (Map.Entry<String, String> asked :
+                Map.of("a%2Fb", "form.notFound", NO_SUCH_FORM, "signing.off").entrySet()) {
+            Reply read = get("/passkeys?form=" + asked.getKey(), HostTarget.Who.PERSON);
+            assertThat(read.status()).as(asked.getKey() + " " + read).isEqualTo(404);
+            assertThat(read.code()).as(asked.getKey()).isEqualTo(asked.getValue());
+        }
+    }
+
+    @Test
+    @Order(1606)
+    default void theContextSaysWhoMayMakeAPasskeyAndHasADefault() {
+        String form = form();
+        JsonNode signing = readyBlock();
+        for (String named : new String[] {"tck", "account"}) {
+            refused("/challenge", body(form, named), HostTarget.Who.PERSON, 403, "signing.context");
+        }
+        refused("/challenge", body(form, "test"), HostTarget.Who.OTHER_PERSON, 403, "signing.context");
+        refused("/challenge", body(null, null), HostTarget.Who.VISITOR, 403, "signing.sign_in");
+        for (String named : new String[] {null, "account"}) {
+            Reply made = post("/challenge", body(null, named), HostTarget.Who.PERSON);
+            assertThat(made.status()).as(named + " " + made).isEqualTo(200);
+        }
+        for (String named : new String[] {null, "amend"}) {
+            if (signing.path("register").asBoolean()) {
+                Reply made = post("/challenge", body(form, named), HostTarget.Who.PERSON);
+                assertThat(made.status()).as(named + " " + made).isEqualTo(200);
+            } else {
+                refused("/challenge", body(form, named), HostTarget.Who.PERSON, 403, "signing.register_off");
+            }
+        }
+    }
+
+    @Test
+    @Order(1607)
+    default void aTokenServesOnlyThePersonAndThePlaceItWasIssuedFor() {
+        String form = form();
+        JsonNode signing = readyBlock();
+        refuseToken(null, null, HostTarget.Who.OTHER_PERSON);
+        if (signing.path("register").asBoolean()) {
+            refuseToken(null, form, HostTarget.Who.PERSON);
+            refuseToken(form, null, HostTarget.Who.PERSON);
+        }
+    }
+
+    /** A token the person was issued for {@code issuedFor} is refused at {@code usedAt} (a form, or null: the account). */
+    private void refuseToken(String issuedFor, String usedAt, HostTarget.Who who) {
+        Reply issued = post("/challenge", body(issuedFor, null), HostTarget.Who.PERSON);
+        assertThat(issued.status()).as(issued.toString()).isEqualTo(200);
+        ObjectNode posted = forgedCredential(TckFixtures.JSON.createObjectNode());
+        posted.put("token", issued.json().path("token").asString());
+        if (usedAt != null) {
+            posted.put("form", usedAt);
+        }
+        refused("/register", posted.toString(), who, 400, "passkey.challenge");
+    }
+
+    @Test
+    @Order(1608)
+    default void aHostWithoutPasskeysSetUpSaysSoBeforeItAsksWhoTheCallerIs() {
+        String form = form();
+        assumeFalse(signingBlock(HostTarget.Who.VISITOR).path("ready").asBoolean(), "passkeys are set up on this host");
+        for (HostTarget.Who who : new HostTarget.Who[] {HostTarget.Who.PERSON, HostTarget.Who.VISITOR}) {
+            for (String rest : new String[] {"/challenge", "/register"}) {
+                for (String body : new String[] {body(form, "submit"), body(null, null)}) {
+                    Reply reply = refused(rest, body, who, 503, "signing.not_set_up");
+                    assertThat(reply.header("Retry-After")).as(reply.toString()).isEmpty();
+                }
+            }
+        }
+        refused("/challenge", body(NO_SUCH_FORM, null), HostTarget.Who.PERSON, 404, "signing.off");
     }
 }

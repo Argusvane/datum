@@ -352,6 +352,18 @@ jobs:
             --person-header "Authorization=Basic $(printf 'ada:ada' | base64)" --other-person-header "Authorization=Basic $(printf 'grace:grace' | base64)" \
             --csrf cookie:XSRF-TOKEN:X-XSRF-TOKEN --out jvm-reports/host-check-passkeys
 
+      # The same example with no relying party named: what a host answers before passkeys are set up (PKY-08, which the
+      # boot above skips).
+      - name: Host check (Node kit), passkeys not set up
+        run: |
+          jar="$(ls integrations/jvm/examples/passkeys/target/*-exec.jar)"
+          setsid nohup java -jar "$jar" --server.port=18090 --datum.webauthn.rp-id= --datum.webauthn.origins= > jvm-reports/passkeys-not-set-up.log 2>&1 &
+          for i in $(seq 1 90); do curl -fsS "http://localhost:18090/api/forms/petition/definition" > /dev/null && break; sleep 2; done
+          curl -fsS -o /dev/null "http://localhost:18090/api/forms/petition/definition"
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18090 --capabilities passkeys --signing-form petition \
+            --person-header "Authorization=Basic $(printf 'ada:ada' | base64)" --other-person-header "Authorization=Basic $(printf 'grace:grace' | base64)" \
+            --csrf cookie:XSRF-TOKEN:X-XSRF-TOKEN --out jvm-reports/host-check-passkeys-not-set-up
+
       # Last, so that it holds what every step above downloaded, and also after a later check failed, as long as the reactor
       # build passed: a cache is never overwritten, so one without the build's dependencies must not take the key. On main
       # alone: a pull request reads main's cache, and a copy saved by one could be read by that pull request only, while

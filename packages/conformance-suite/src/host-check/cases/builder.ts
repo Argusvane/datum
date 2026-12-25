@@ -6,7 +6,19 @@ import {
   type ProbeContext,
   type ProbeOutcome
 } from "../case.js";
-import { check, expectCode, expectEqual, expectHeader, expectMatches, expectStatus, textAt } from "../expect.js";
+import {
+  check,
+  expectCode,
+  expectContains,
+  expectEqual,
+  expectHeader,
+  expectJsonEqual,
+  expectMatches,
+  expectNotContains,
+  expectSet,
+  expectStatus,
+  textAt
+} from "../expect.js";
 import { asString, isRecord, path } from "../json.js";
 import { TransportError, type Reply } from "../http.js";
 import { CSRF_TOKEN, REACHABLE } from "../preflight.js";
@@ -14,12 +26,16 @@ import type { Who } from "../target.js";
 
 /**
  * BLD: the builder's write routes over a form the host lets the PERSON persona build (--build-form;
- * the Java kit's BuilderContract, @Order 1701-1704). Only someone who may build saves (the visitor and
+ * the Java kit's BuilderContract, @Order 1701-1714). Only someone who may build saves (the visitor and
  * the other person are refused 401 or 403 by the host's own security, body unchecked, since the framework owns
  * access refusals; Datum's JSON handlers answer access.denied), a save names its version with If-Match and
  * answers the new ETag, a page that fell behind is told 409 form.outdated, the kernel refuses a risky
  * pattern and a duplicate id (422) before anything is stored, a body whose id is not the key is 422,
- * and creating an id that exists is 409 form.exists. The host's own storage checks stay with the host.
+ * and creating an id that exists is 409 form.exists. The rest holds the parts every host must agree on:
+ * what the author's copy and a save answer, how If-Match is read, where a finding is, what a warning
+ * says, what X-Datum-Locale-Changes may hold, and the translations read and write. A case that stores
+ * something puts the form and its translations back; BLD-07 creates a form with an id of its own, which
+ * stays (there is no route that deletes one). The host's own storage checks stay with the host.
  * Without --build-form the whole group is skipped (the Java assumeTrue), and the host is not touched.
  */
 type Definition = Record<string, unknown>;
@@ -29,6 +45,69 @@ function formOf(context: CaseContext): string {
   if (form === undefined)
     throw new Error("--build-form is missing; the capability's assumption should have skipped the group");
   return form;
+}
+
+const NO_SUCH_FORM = "datum-tck-no-such-form";
+const CHANGES = "X-Datum-Locale-Changes";
+const REMOVED = "X-Datum-Removed-Locales";
+
+const copyOf = (context: CaseContext, key: string): string => context.api(`/forms/${key}/definition?public=false`);
+const translationsOf = (context: CaseContext, key: string): string => context.api(`/forms/${key}/translations`);
+
+/** A JSON write with the headers given. */
+function write(
+  context: CaseContext,
+  method: "POST" | "PUT",
+  url: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+  who: Who = "person"
+): Promise<Reply> {
+  return context.http.send(method, url, {
+    contentType: "application/json",
+    body: JSON.stringify(body),
+    who,
+    headers: { Accept: "application/json", ...headers }
+  });
+}
+
+/** `GET <api>/forms/{form}/translations` as the person: 200 with an ETag. */
+async function loadCatalog(context: CaseContext): Promise<Reply> {
+  const loaded = await context.http.get(translationsOf(context, formOf(context)), "person");
+  expectStatus(loaded, 200, "the translations");
+  expectHeader(loaded, "ETag", undefined, "the translations");
+  return loaded;
+}
+
+/** The names of an object's members, sorted. */
+const members = (value: unknown): string[] => (isRecord(value) ? Object.keys(value).sort() : []);
+
+/** What a refusal refuses with: 422, the code first, one `kernel` place for each error, and a sentence. */
+function expectRefused(reply: Reply, code: string, where: string | undefined): void {
+  expectStatus(reply, 422, code);
+  expectCode(reply, code);
+  const errors = path(reply.json(), "errors") as unknown[];
+  const places = path(reply.json(), "kernel");
+  check(
+    Array.isArray(places) && places.length === errors.length,
+    () => `${code}: kernel does not list one place for each error in ${reply.describe()}`
+  );
+  expectEqual(textAt(places, 0, "code"), code, `${code}: kernel[0].code`);
+  if (where !== undefined) expectEqual(textAt(places, 0, "where"), where, `${code}: kernel[0].where`);
+  check(textAt(errors, 0, "message").trim() !== "", () => `${code}: no message in ${reply.describe()}`);
+}
+
+/** Runs a case that stores something, then puts back the definition and the translations it found. */
+async function puttingBack(context: CaseContext, run: (loaded: Reply) => Promise<void>): Promise<void> {
+  const loaded = await load(context);
+  const catalog = await loadCatalog(context);
+  try {
+    await run(loaded);
+  } finally {
+    const headers = { "If-Match": "*" };
+    await write(context, "PUT", context.api(`/forms/${formOf(context)}`), loaded.json(), headers);
+    await write(context, "PUT", translationsOf(context, formOf(context)), catalog.json(), headers);
+  }
 }
 
 /** `GET <api>/forms/{form}/definition?public=false` as the person, 200 with an ETag (BuilderContract.load). */
@@ -240,6 +319,362 @@ export const BUILDER: CapabilityModule = {
         expectStatus(exists, 409, "creating an id that exists");
         expectCode(exists, "form.exists", "creating an id that exists");
         check(isRecord(loaded.json()), "the loaded definition is an object");
+      }
+    }),
+    hostCase({
+      id: "BLD-05",
+      capability: "builder",
+      order: 1705,
+      oracle: "BuilderContract#everyBuilderRouteRefusesSomeoneWhoMayNotBuildBeforeItLooksForTheForm",
+      expects: `the visitor and the other person get 401 or 403 from GET <api>/forms/<build-form>/definition?public=false, POST <api>/forms and PUT <api>/forms/<build-form>/translations, and from GET ?public=false and PUT of ${NO_SUCH_FORM} (never the 404 that says whether a form exists)`,
+      async run(context) {
+        const form = formOf(context);
+        for (const who of ["visitor", "other-person"] as const) {
+          for (const key of [form, NO_SUCH_FORM]) {
+            expectStatus(await context.http.get(copyOf(context, key), who), [401, 403], `${who}: the copy of ${key}`);
+          }
+          const writes = [
+            ["POST", context.api("/forms")],
+            ["PUT", translationsOf(context, form)],
+            ["PUT", context.api(`/forms/${NO_SUCH_FORM}`)]
+          ] as const;
+          for (const [method, url] of writes) {
+            const refused = await write(context, method, url, {}, {}, who);
+            expectStatus(refused, [401, 403], `${who}: ${method} ${url}`);
+          }
+        }
+      }
+    }),
+    hostCase({
+      id: "BLD-06",
+      capability: "builder",
+      order: 1706,
+      oracle: "BuilderContract#theAuthorsCopyIsWholeAndEarnsA304AndAFormNobodyHasIsNotFound",
+      expects: `after a save of a server-secret rule GET ?public=false holds it, and If-None-Match with its ETag -> 304, the same ETag, an empty body; GET ?public=false, PUT and PUT .../translations of ${NO_SUCH_FORM}, and PUT of <build-form>@1 -> 404 form.notFound`,
+      async run(context) {
+        const form = formOf(context);
+        await puttingBack(context, async (loaded) => {
+          const secret = copy(loaded);
+          content(secret).push({
+            id: "tcksecret",
+            type: "text",
+            configuration: {},
+            rules: { visibleWhen: { run: "server-secret", formula: 'tcksecret != "tck-marker"' } }
+          });
+          expectStatus(await put(context, form, secret, "person", undefined), 200, "the save of a server-secret rule");
+          const whole = await load(context);
+          expectContains(whole.text(), "server-secret", "the author's copy");
+          expectContains(whole.text(), "tck-marker", "the author's copy");
+          const etag = expectHeader(whole, "ETag");
+          const again = await context.http.get(copyOf(context, form), "person", { "If-None-Match": etag });
+          expectStatus(again, 304, "If-None-Match");
+          expectHeader(again, "ETag", etag, "the 304");
+          expectEqual(again.body.length, 0, "the 304's body length");
+        });
+        for (const reply of [
+          await context.http.get(copyOf(context, NO_SUCH_FORM), "person"),
+          await write(context, "PUT", context.api(`/forms/${NO_SUCH_FORM}`), {}),
+          await write(context, "PUT", translationsOf(context, NO_SUCH_FORM), {}),
+          await write(context, "PUT", context.api(`/forms/${form}@1`), {})
+        ]) {
+          expectStatus(reply, 404, "a form nobody has");
+          expectCode(reply, "form.notFound", "a form nobody has");
+        }
+      }
+    }),
+    hostCase({
+      id: "BLD-07",
+      capability: "builder",
+      order: 1707,
+      oracle: "BuilderContract#aCreateAnswersWhereTheFormIsAndWhatWasStored",
+      expects:
+        'POST <api>/forms of a new id with a valid X-Datum-Locale-Changes -> 201, Location <api>/forms/{id}/definition?public=false, ETag "<sha256>", no X-Datum-Removed-Locales, a body with key, version, sha256, savedAt (UTC, to the second), catalog, warnings, kernelWarnings and removedLocales []; a header that is not valid -> 400 bad_document and nothing is stored; an id with a slash -> 422 definition.id.invalid at definition.id',
+      async run(context) {
+        const loaded = await load(context);
+        const id = `datum-tck-${process.hrtime.bigint()}`;
+        const definition: Definition = { ...copy(loaded), id };
+        const forms = context.api("/forms");
+
+        const badHeader = await write(context, "POST", forms, definition, { [CHANGES]: '{"removed":"qaa"}' });
+        expectStatus(badHeader, 400, "a language-changes header that is not valid");
+        expectCode(badHeader, "bad_document");
+        expectStatus(await context.http.get(copyOf(context, id), "person"), 404, "the refused create");
+
+        const created = await write(context, "POST", forms, definition, { [CHANGES]: '{"removed":["qaa"]}' });
+        expectStatus(created, 201, "the create");
+        const location = expectHeader(created, "Location");
+        const where = `${context.target.apiPath}/forms/${id}/definition?public=false`;
+        check(location.endsWith(where), () => `Location is ${JSON.stringify(location)}, expected it to end ${where}`);
+        const body = created.json();
+        expectHeader(created, "ETag", `"${textAt(body, "sha256")}"`);
+        check(created.header(REMOVED) === undefined, () => `a create carries ${REMOVED}: ${created.describe()}`);
+        expectEqual(textAt(body, "key"), id, "key");
+        expectEqual(textAt(body, "version"), textAt(definition, "version"), "version");
+        expectMatches(textAt(body, "savedAt"), /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ/, "savedAt");
+        expectJsonEqual(path(body, "catalog"), {}, "catalog");
+        for (const list of ["warnings", "kernelWarnings"]) {
+          check(Array.isArray(path(body, list)), () => `${list} is not a list in ${created.describe()}`);
+        }
+        expectJsonEqual(path(body, "removedLocales"), [], "removedLocales");
+        const read = await context.http.get(copyOf(context, id), "person");
+        expectStatus(read, 200, "the created form");
+        expectEqual(read.header("ETag"), created.header("ETag"), "the created form's ETag");
+
+        const slashed = await write(context, "POST", forms, { ...definition, id: `${id}/x` });
+        expectRefused(slashed, "definition.id.invalid", "definition.id");
+      }
+    }),
+    hostCase({
+      id: "BLD-08",
+      capability: "builder",
+      order: 1708,
+      oracle: "BuilderContract#ifMatchTakesAStrongTagAListOrAStarAndNoOtherPreconditionIsRead",
+      expects:
+        "PUT of the loaded definition with no If-Match, *, the current ETag, or a list that holds it -> 200; with the current ETag weak, unquoted or followed by text, a quoted *, or an empty value -> 409 form.outdated with the current ETag; If-None-Match, If-Unmodified-Since and If-Modified-Since change nothing",
+      async run(context) {
+        const loaded = await load(context);
+        const etag = expectHeader(loaded, "ETag");
+        const save = (headers: Record<string, string>): Promise<Reply> =>
+          write(context, "PUT", context.api(`/forms/${formOf(context)}`), loaded.json(), headers);
+        for (const value of [undefined, "*", etag, `"other", ${etag}`, `W/${etag} , ${etag},`]) {
+          const saved = await save(value === undefined ? {} : { "If-Match": value });
+          expectStatus(saved, 200, `If-Match: ${value ?? "(absent)"}`);
+          expectEqual(saved.header("ETag"), etag, "the ETag of the same definition");
+        }
+        for (const value of [`W/${etag}`, "", etag.replaceAll('"', ""), '"*"', `"other", W/${etag}`, `${etag} x`]) {
+          const refused = await save({ "If-Match": value });
+          expectStatus(refused, 409, `If-Match: ${value}`);
+          expectCode(refused, "form.outdated", `If-Match: ${value}`);
+          expectEqual(refused.header("ETag"), etag, "the 409's ETag");
+        }
+        const others = await save({
+          "If-None-Match": etag,
+          "If-Unmodified-Since": "Thu, 01 Jan 1970 00:00:00 GMT",
+          "If-Modified-Since": "Fri, 31 Dec 9999 23:59:59 GMT"
+        });
+        expectStatus(others, 200, "the other preconditions");
+      }
+    }),
+    hostCase({
+      id: "BLD-09",
+      capability: "builder",
+      order: 1709,
+      oracle: "BuilderContract#aDefinitionThatIsRefusedSaysWhereAndWhyInTheSamePlaceOnEveryHost",
+      expects:
+        "PUT without a version -> 422 definition.version.invalid at definition.version; without an id -> definition.id.invalid at definition.id; without a schemaVersion -> definition.schemaVersion.invalid at definition.schemaVersion; a 65-character version -> definition.version.tooLong at definition.version; 40 nested groups -> definition.tooDeep; a component with 2,001 options -> option.tooMany at that component; a risky pattern -> a message with the pattern in it; each with a kernel list as long as errors and nothing stored",
+      async run(context) {
+        const loaded = await load(context);
+        const form = formOf(context);
+        const refuse = async (code: string, where: string | undefined, change: (it: Definition) => void) => {
+          const wrong = copy(loaded);
+          change(wrong);
+          const reply = await put(context, form, wrong, "person", undefined);
+          expectRefused(reply, code, where);
+          return reply;
+        };
+        await refuse("definition.version.invalid", "definition.version", (it) => delete it["version"]);
+        await refuse("definition.id.invalid", "definition.id", (it) => delete it["id"]);
+        await refuse(
+          "definition.schemaVersion.invalid",
+          "definition.schemaVersion",
+          (it) => delete it["schemaVersion"]
+        );
+        await refuse("definition.version.tooLong", "definition.version", (it) => (it["version"] = "v".repeat(65)));
+        await refuse("definition.tooDeep", undefined, (it) => {
+          let nested: Definition = { id: "tckdeep", type: "text", configuration: {} };
+          for (let level = 0; level < 40; level += 1) {
+            nested = { id: `tckdeep${level}`, type: "group", configuration: {}, children: { content: [nested] } };
+          }
+          content(it).push(nested);
+        });
+        await refuse("option.tooMany", "root > content > tckmany", (it) => {
+          const options = Array.from({ length: 2001 }, (_, at) => ({ value: `${at}`, label: `${at}` }));
+          content(it).push({ id: "tckmany", type: "select", configuration: { options } });
+        });
+        const risky = await refuse("pattern.risky", "rules:tckfx:visibleWhen", (it) =>
+          content(it).push({
+            id: "tckfx",
+            type: "text",
+            configuration: {},
+            rules: { visibleWhen: { run: "both", formula: 'matches(name, "(a|a?)+")' } }
+          })
+        );
+        expectContains(textAt(risky.json(), "errors", 0, "message"), "(a|a?)+", "the message about the pattern");
+        expectEqual((await load(context)).header("ETag"), loaded.header("ETag"), "the stored form's ETag");
+      }
+    }),
+    hostCase({
+      id: "BLD-10",
+      capability: "builder",
+      order: 1710,
+      oracle: "BuilderContract#aTypeNoComponentDrawsIsSavedWithAWarningInWordsAndItsPlace",
+      expects:
+        "PUT with a component of the type tck-unknown -> 200; one of warnings is a sentence that names tck-unknown; kernelWarnings has { code: component.type.unknown, where: root > content > tckodd } with no other member",
+      async run(context) {
+        await puttingBack(context, async (loaded) => {
+          const odd = copy(loaded);
+          content(odd).push({ id: "tckodd", type: "tck-unknown", configuration: {} });
+          const saved = await put(context, formOf(context), odd, "person", undefined);
+          expectStatus(saved, 200, "the save");
+          const warnings = path(saved.json(), "warnings");
+          check(
+            Array.isArray(warnings) &&
+              warnings.some((it) => typeof it === "string" && it.includes("tck-unknown") && it.includes(" ")),
+            () => `no sentence of warnings names tck-unknown in ${saved.describe()}`
+          );
+          const kernel = path(saved.json(), "kernelWarnings");
+          const own = Array.isArray(kernel)
+            ? kernel.find((it) => textAt(it, "where") === "root > content > tckodd")
+            : undefined;
+          expectJsonEqual(
+            own,
+            { code: "component.type.unknown", where: "root > content > tckodd" },
+            "the kernelWarnings entry of tckodd"
+          );
+        });
+      }
+    }),
+    hostCase({
+      id: "BLD-11",
+      capability: "builder",
+      order: 1711,
+      oracle: "BuilderContract#aLanguageTheFormDropsLosesItsTranslationsAndARenamedOneKeepsThem",
+      expects:
+        "with the languages qaa, qab and qac declared and translated: a save that no longer declares qaa -> X-Datum-Removed-Locales and removedLocales name qaa and the catalogue lost it, with no header sent; X-Datum-Locale-Changes {removed:[qac]} -> the same for qac; {renamed:[{from: qab, to: qad}]} -> the texts are under qad and nothing is listed as removed",
+      async run(context) {
+        const form = formOf(context);
+        await puttingBack(context, async (loaded) => {
+          const speaking = (...codes: string[]): Definition => {
+            const definition = copy(loaded);
+            const localization = isRecord(definition["localization"]) ? definition["localization"] : {};
+            const held = Array.isArray(localization["supportedLocales"]) ? localization["supportedLocales"] : [];
+            const added = codes.map((code) => ({ code, label: code }));
+            return { ...definition, localization: { ...localization, supportedLocales: [...held, ...added] } };
+          };
+          const save = async (definition: Definition, removed: string[], changes?: unknown): Promise<unknown> => {
+            const headers = changes === undefined ? {} : { [CHANGES]: JSON.stringify(changes) };
+            const saved = await write(context, "PUT", context.api(`/forms/${form}`), definition, headers);
+            expectStatus(saved, 200, "the save");
+            expectJsonEqual(path(saved.json(), "removedLocales"), removed, "removedLocales");
+            expectEqual(saved.header(REMOVED), removed.length === 0 ? undefined : removed.join(", "), REMOVED);
+            const catalog = path((await loadCatalog(context)).json(), "catalog");
+            expectJsonEqual(path(saved.json(), "catalog"), catalog, "the catalogue the save answers");
+            return catalog;
+          };
+          await save(speaking("qaa", "qab", "qac"), []);
+          const texts = Object.fromEntries(["qaa", "qab", "qac"].map((code) => [code, { form: { title: code } }]));
+          const held = path((await loadCatalog(context)).json(), "catalog") as Definition;
+          const written = await write(context, "PUT", translationsOf(context, form), { ...held, ...texts });
+          expectStatus(written, 200, "the translations");
+
+          const own = (catalog: unknown): string[] => members(catalog).filter((code) => /^qa[a-d]$/.test(code));
+          expectSet(own(await save(speaking("qab", "qac"), ["qaa"])), ["qab", "qac"], "after qaa was dropped");
+          const second = await save(speaking("qab"), ["qac"], { removed: ["qac"] });
+          expectSet(own(second), ["qab"], "after qac was removed");
+          const third = await save(speaking("qad"), [], { renamed: [{ from: "qab", to: "qad" }] });
+          expectSet(own(third), ["qad"], "after qab was renamed");
+          expectEqual(textAt(third, "qad", "form", "title"), "qab", "the renamed language's text");
+        });
+      }
+    }),
+    hostCase({
+      id: "BLD-12",
+      capability: "builder",
+      order: 1712,
+      oracle: "BuilderContract#languageChangesThatAreNotInTheDocumentedShapeAre400AfterTheShape",
+      expects:
+        "PUT with X-Datum-Locale-Changes that is not JSON, not an object, a null list, a list that is text, a code that is no locale, a code named twice, a rename onto itself, or two renames onto one code -> 400 bad_document and nothing stored; an unknown member is ignored; an id that is not the key is 422 first",
+      async run(context) {
+        const loaded = await load(context);
+        const changed = copy(loaded);
+        changed["version"] = "tck-changes";
+        const url = context.api(`/forms/${formOf(context)}`);
+        for (const value of [
+          "{",
+          "[]",
+          '{"removed":null}',
+          '{"removed":"qaa"}',
+          '{"removed":["not a locale"]}',
+          '{"removed":["qaa","qaa"]}',
+          '{"removed":["qaa"],"renamed":[{"from":"qaa","to":"qab"}]}',
+          '{"renamed":[{"from":"qaa","to":"qaa"}]}',
+          '{"renamed":[{"from":"qaa","to":"qac"},{"from":"qab","to":"qac"}]}'
+        ]) {
+          const refused = await write(context, "PUT", url, changed, { [CHANGES]: value });
+          expectStatus(refused, 400, value);
+          expectCode(refused, "bad_document", value);
+        }
+        const first = await write(context, "PUT", url, { ...changed, id: "tck-other" }, { [CHANGES]: "{" });
+        expectStatus(first, 422, "an id that is not the key beside a header that is not valid");
+        expectEqual((await load(context)).header("ETag"), loaded.header("ETag"), "the stored form's ETag");
+        const ignored = await write(context, "PUT", url, loaded.json(), { [CHANGES]: '{"tck":1}' });
+        expectStatus(ignored, 200, "a member the header does not know");
+      }
+    }),
+    hostCase({
+      id: "BLD-13",
+      capability: "builder",
+      order: 1713,
+      oracle: "BuilderContract#theTranslationsAreReadInTheShapeTheyAreSavedIn",
+      expects:
+        "PUT <api>/forms/<build-form>/translations of { catalog } and of the bare catalogue -> 200 { catalog, savedAt } with an ETag; GET -> { catalog } with the same catalogue and ETag, and 304 for it; If-Match stale, weak, unquoted, empty or the definition's -> 409 form.outdated with the catalogue's ETag; none and * -> 200",
+      async run(context) {
+        const url = translationsOf(context, formOf(context));
+        await puttingBack(context, async (loaded) => {
+          const before = await loadCatalog(context);
+          const first = expectHeader(before, "ETag");
+          expectSet(members(before.json()), ["catalog"], "the members of the read");
+          const held = path(before.json(), "catalog") as Definition;
+          const texts = (title: string): Definition => ({ ...held, qaa: { form: { title } } });
+
+          const wrapped = await write(context, "PUT", url, { catalog: texts("One") }, { "If-Match": first });
+          expectStatus(wrapped, 200, "the wrapped catalogue");
+          expectSet(members(wrapped.json()), ["catalog", "savedAt"], "the members of the save");
+          const etag = expectHeader(wrapped, "ETag");
+          const read = await loadCatalog(context);
+          expectJsonEqual(read.json(), { catalog: path(wrapped.json(), "catalog") }, "the catalogue read back");
+          expectEqual(textAt(read.json(), "catalog", "qaa", "form", "title"), "One", "the saved text");
+          expectEqual(read.header("ETag"), etag, "the read's ETag");
+          const again = await context.http.get(url, "person", { "If-None-Match": etag });
+          expectStatus(again, 304, "If-None-Match");
+
+          const definition = expectHeader(loaded, "ETag");
+          for (const value of [first, definition, `W/${etag}`, etag.replaceAll('"', ""), ""]) {
+            const refused = await write(context, "PUT", url, texts("Lost"), { "If-Match": value });
+            expectStatus(refused, 409, `If-Match: ${value}`);
+            expectCode(refused, "form.outdated", `If-Match: ${value}`);
+            expectEqual(refused.header("ETag"), etag, "the 409's ETag");
+          }
+          expectStatus(await write(context, "PUT", url, texts("Two")), 200, "the bare catalogue, no If-Match");
+          expectStatus(await write(context, "PUT", url, texts("Three"), { "If-Match": "*" }), 200, "If-Match: *");
+          const last = await loadCatalog(context);
+          expectEqual(textAt(last.json(), "catalog", "qaa", "form", "title"), "Three", "the last text");
+        });
+      }
+    }),
+    hostCase({
+      id: "BLD-14",
+      capability: "builder",
+      order: 1714,
+      oracle: "BuilderContract#whatIsNotACatalogueIs422WithAPointerToEachProblem",
+      expects:
+        "PUT .../translations with a text that is a number and a kind that does not exist -> 422, two catalog.invalid errors whose fields are the JSON Pointers /qaa/form/a~1b and /qaa/tck-kind; { catalog, other } -> 422, for only a lone catalog member is unwrapped; [] -> 422 with no field; the stored ETag is unchanged",
+      async run(context) {
+        const url = translationsOf(context, formOf(context));
+        const before = await loadCatalog(context);
+        const refuse = async (body: unknown): Promise<unknown[]> => {
+          const refused = await write(context, "PUT", url, body);
+          expectStatus(refused, 422, JSON.stringify(body));
+          expectSet(codes(refused), ["catalog.invalid"], JSON.stringify(body));
+          return path(refused.json(), "errors") as unknown[];
+        };
+        const two = await refuse({ catalog: { qaa: { form: { "a/b": 7 }, "tck-kind": {} } } });
+        expectSet(two.map((error) => textAt(error, "field")).sort(), ["/qaa/form/a~1b", "/qaa/tck-kind"], "the fields");
+        await refuse({ catalog: { qaa: { form: { title: "x" } } }, other: 1 });
+        const whole = await refuse([]);
+        expectEqual(whole.length, 1, "the errors of a body that is a list");
+        expectNotContains(members(whole[0]).join(" "), "field", "the error about the whole catalogue");
+        expectEqual((await loadCatalog(context)).header("ETag"), before.header("ETag"), "the stored catalogue's ETag");
       }
     })
   ]

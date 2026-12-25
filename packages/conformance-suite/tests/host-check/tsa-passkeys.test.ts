@@ -20,6 +20,8 @@ import type { HostCheckReport } from "../../src/host-check/report.js";
 // rule, so each assertion of the ports is shown to fail when its rule is broken.
 interface Options {
   signIn?: boolean;
+  /** Passkeys are not set up: the block says ready: false and nothing is made. */
+  notSetUp?: boolean;
   broken?:
     | "cookie-not-refused"
     | "no-store-missing"
@@ -32,7 +34,11 @@ interface Options {
     | "octet-accepted"
     | "der-not-a-sequence"
     | "challenge-before-bad-request"
-    | "visitor-gets-challenge";
+    | "visitor-gets-challenge"
+    | "form-off-is-not-found"
+    | "any-context"
+    | "token-of-anyone"
+    | "sign-in-before-set-up";
 }
 
 const DER_SEQ = (...parts: Buffer[]): Buffer => {
@@ -61,7 +67,14 @@ const refuse = (response: ServerResponse, code: number, id: string): void =>
   json(response, code, { errors: [{ code: id, message: id }] });
 
 async function start(options: Options = {}): Promise<{ url: string; server: Server }> {
-  const issued = new Set<string>();
+  const issued = new Map<string, string>();
+  const ready = options.notSetUp !== true;
+  /** The status and code that refuse a form's key, or [0, ""] for the form that is signed. */
+  const formRefusal = (form: string): [number, string] => {
+    if (form.includes("/")) return [404, "form.notFound"];
+    if (form === "sign-me") return [0, ""];
+    return [404, options.broken === "form-off-is-not-found" ? "form.notFound" : "signing.off"];
+  };
   const server = createServer((request, response) => {
     void (async () => {
       const url = new URL(request.url ?? "/", "http://x");
@@ -112,46 +125,77 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
         return void response.end("-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n");
       }
       if (url.pathname === "/api/webauthn/passkeys" && request.method === "GET") {
-        if (url.searchParams.has("form"))
-          return json(response, 200, {
-            passkeys: [],
-            signing: { mode: "required", ready: true, signIn: options.signIn ?? true }
-          });
-        return json(response, 200, { passkeys: who === "person" || options.broken === "other-sees-passkey" ? [] : [] });
-      }
-      if (url.pathname.startsWith("/api/webauthn/passkeys/") && request.method === "DELETE") {
-        return options.broken === "other-sees-passkey"
-          ? json(response, 200, {})
-          : refuse(response, 404, "passkey.not_found");
-      }
-      if (url.pathname === "/api/webauthn/challenge") {
-        if (!request.headers["content-type"]?.startsWith("application/json"))
-          return refuse(response, 415, "request.unsupported_media_type");
-        if (!who)
-          return options.signIn === false || options.broken === "visitor-gets-challenge"
-            ? json(response, 200, { challenge: "c" })
-            : refuse(response, 403, "signing.sign_in");
-        const token = `t${issued.size}`;
-        issued.add(token);
+        const form = url.searchParams.get("form");
+        if (form === null) return json(response, 200, { passkeys: [] });
+        const [status, code] = formRefusal(form);
+        if (status !== 0) return refuse(response, status, code);
         return json(response, 200, {
-          challenge: "c",
-          token,
-          expires: 1,
-          rp: { id: "localhost" },
-          user: { id: "u" },
-          pubKeyCredParams: [{ type: "public-key", alg: -7 }]
+          passkeys: [],
+          signing: {
+            mode: "required",
+            scope: "document",
+            placement: "end",
+            userVerification: "preferred",
+            unavailable: "refuse",
+            rpId: ready ? "localhost" : "",
+            ready,
+            register: true,
+            signIn: who === undefined && (options.signIn ?? true),
+            signedIn: who !== undefined
+          }
         });
       }
-      if (url.pathname === "/api/webauthn/register") {
-        const posted = JSON.parse(body.toString("utf8")) as { credential?: unknown; token?: string };
-        if (
-          options.broken === "challenge-before-bad-request" &&
-          (posted.token === undefined || !issued.has(posted.token))
-        )
+      if (url.pathname.startsWith("/api/webauthn/passkeys/")) {
+        return options.broken === "other-sees-passkey"
+          ? json(response, 200, {})
+          : refuse(response, 404, "passkey.notFound");
+      }
+      if (url.pathname === "/api/webauthn/challenge" || url.pathname === "/api/webauthn/register") {
+        const registering = url.pathname.endsWith("/register");
+        if (!request.headers["content-type"]?.startsWith("application/json"))
+          return refuse(response, 415, "media.unsupported");
+        const posted = JSON.parse(body.toString("utf8")) as {
+          form?: unknown;
+          context?: unknown;
+          credential?: unknown;
+          token?: string;
+        };
+        const { form } = posted;
+        const context = posted.context ?? (form === undefined ? "account" : "submit");
+        const text = (value: unknown): boolean => value === undefined || typeof value === "string";
+        if (Array.isArray(posted) || !text(form) || !text(context) || (form === undefined && context !== "account"))
+          return refuse(response, 400, "passkey.bad_request");
+        const [status, code] = form === undefined ? [0, ""] : formRefusal(form as string);
+        if (status !== 0) return refuse(response, status, code);
+        if (!ready && !(options.broken === "sign-in-before-set-up" && who === undefined))
+          return refuse(response, 503, "signing.not_set_up");
+        const open = options.signIn === false || options.broken === "visitor-gets-challenge";
+        if (who === undefined && (form === undefined || !open)) return refuse(response, 403, "signing.sign_in");
+        if (form !== undefined && context !== "submit" && context !== "amend" && options.broken !== "any-context")
+          return refuse(response, 403, "signing.context");
+        const bound = options.broken === "token-of-anyone" ? "" : `${String(who)} ${String(form)}`;
+        if (!registering) {
+          const token = `t${issued.size}`;
+          issued.set(token, bound);
+          return json(response, 200, {
+            challenge: "c",
+            token,
+            expires: 1,
+            rp: { id: "localhost" },
+            user: { id: "u" },
+            userVerification: "preferred",
+            residentKey: "preferred",
+            excludeCredentials: [],
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }],
+            attestation: "none"
+          });
+        }
+        const mine = posted.token !== undefined && issued.get(posted.token) === bound;
+        if (options.broken === "challenge-before-bad-request" && !mine)
           return refuse(response, 400, "passkey.challenge");
         if (posted.credential === undefined) return refuse(response, 400, "passkey.bad_request");
-        if (posted.token === undefined || !issued.has(posted.token)) return refuse(response, 400, "passkey.challenge");
-        if (options.broken !== "token-reusable") issued.delete(posted.token);
+        if (!mine) return refuse(response, 400, "passkey.challenge");
+        if (options.broken !== "token-reusable") issued.set(posted.token as string, "spent");
         return refuse(response, 422, "passkey.invalid");
       }
       response.writeHead(404).end();
@@ -249,14 +293,28 @@ describe("tsa", () => {
 });
 
 describe("passkeys", () => {
-  it("passes the four cases against a good server that wants a sign-in", async () => {
+  it("passes every case against a good server that wants a sign-in", async () => {
     const result = await run({}, "passkeys", ["--signing-form", "sign-me", ...PERSONAS]);
     expect(result.code, result.out + result.err).toBe(0);
     expect(result.report?.results.map((entry) => `${entry.id}:${entry.status}`)).toEqual([
       "PKY-01:PASS",
       "PKY-02:PASS",
       "PKY-03:PASS",
-      "PKY-04:PASS"
+      "PKY-04:PASS",
+      "PKY-05:PASS",
+      "PKY-06:PASS",
+      "PKY-07:PASS",
+      "PKY-08:SKIP"
+    ]);
+  });
+
+  it("holds a server without passkeys set up to PKY-08 and skips what needs a challenge", async () => {
+    const result = await run({ notSetUp: true }, "passkeys", ["--signing-form", "sign-me", ...PERSONAS]);
+    expect(result.code, result.out + result.err).toBe(0);
+    expect(result.report?.results.filter((entry) => entry.status === "PASS").map((entry) => entry.id)).toEqual([
+      "PKY-01",
+      "PKY-04",
+      "PKY-08"
     ]);
   });
 
@@ -265,22 +323,31 @@ describe("passkeys", () => {
     expect(result.code, result.out + result.err).toBe(0);
   });
 
-  it("without --signing-form skips PKY-01..03 and still runs PKY-04, as the Java HostTck does (exit 0)", async () => {
+  it("without --signing-form runs PKY-04 alone, as the Java HostTck does (exit 0)", async () => {
     const result = await run({}, "passkeys", PERSONAS);
     expect(result.code, result.out + result.err).toBe(0);
     expect(result.report?.results.map((entry) => `${entry.id}:${entry.status}`)).toEqual([
       "PKY-01:SKIP",
       "PKY-02:SKIP",
       "PKY-03:SKIP",
-      "PKY-04:PASS"
+      "PKY-04:PASS",
+      "PKY-05:SKIP",
+      "PKY-06:SKIP",
+      "PKY-07:SKIP",
+      "PKY-08:SKIP"
     ]);
   });
 
   it.each([
     ["challenge-before-bad-request", "PKY-03"],
-    ["visitor-gets-challenge", "PKY-02"]
+    ["visitor-gets-challenge", "PKY-02"],
+    ["form-off-is-not-found", "PKY-05"],
+    ["any-context", "PKY-06"],
+    ["token-of-anyone", "PKY-07"],
+    ["sign-in-before-set-up", "PKY-08"]
   ] as const)("fails %s on %s", async (broken, id) => {
-    const result = await run({ broken }, "passkeys", ["--signing-form", "sign-me", ...PERSONAS]);
+    const notSetUp = broken === "sign-in-before-set-up";
+    const result = await run({ broken, notSetUp }, "passkeys", ["--signing-form", "sign-me", ...PERSONAS]);
     expect(result.code, result.out + result.err).toBe(1);
     expect(result.report?.results.find((entry) => entry.id === id)?.status).toBe("FAIL");
   });

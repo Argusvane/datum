@@ -1,7 +1,7 @@
 """The builder wire gate: the conformance kit against `builder_app.py` under uvicorn.
 
 Boot D: `datum-host-check --capabilities forms,assets,builder --builder-enabled --build-form datum-security-suite
---person-header X-Persona=person --other-person-header X-Persona=other` (BLD-01..04, with FRM-01..03 and AST-01..05 as
+--person-header X-Persona=person --other-person-header X-Persona=other` (BLD-01..14, with FRM-01..03 and AST-01..05 as
 regressions: the public copy stays redacted while the author's route is claimed, the builder files follow the switch).
 The second boot has the builder off: AST-04's builder-off branch passes and a save is the application's 404. Each boot
 is fresh (BLD writes the stored fixture; the repository is memory), with no CSRF middleware and no `--csrf`.
@@ -168,10 +168,7 @@ def test_boot_d_the_builder_cases_pass_with_the_forms_and_assets_regressions(fix
         assert done.returncode == 0, done.stdout + done.stderr
         text = report_text(done, out)
     for case in (
-        "BLD-01",
-        "BLD-02",
-        "BLD-03",
-        "BLD-04",
+        *(f"BLD-{number:02d}" for number in range(1, 15)),
         "FRM-01",
         "FRM-02",
         "FRM-03",
@@ -211,7 +208,7 @@ def test_the_builder_off_boot_passes_ast_04s_builder_off_branch_and_a_save_is_th
         done = kit("--endpoint", f"http://127.0.0.1:{port}", "--capabilities", "forms,assets", "--out", str(out))
         assert done.returncode == 0, done.stdout + done.stderr
         text = report_text(done, out)
-        for case in ("AST-01", "AST-04", "AST-05"):
+        for case in ("AST-01", "AST-04", "AST-05", "FRM-05"):
             assert passed(text, case), case
         assert request(port, "PUT", f"/api/forms/{FORM}", persona=None)[0] == 404
         status, body = request(port, "PUT", f"/api/forms/{FORM}")

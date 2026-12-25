@@ -68,50 +68,207 @@ interface BuilderFaults {
   noTagOnSave?: boolean;
   /** The framework's own refusals: a bare 401 for the visitor, a bare 403 for the other person, no body. */
   frameworkRefusals?: boolean;
+  /** One rule of the builder's routes broken. */
+  broken?:
+    | "form-looked-for-first"
+    | "no-304"
+    | "no-location"
+    | "weak-tag-taken"
+    | "no-kernel-place"
+    | "warning-without-words"
+    | "dropped-language-kept"
+    | "loose-changes"
+    | "bare-translations"
+    | "field-is-a-path";
+}
+
+interface Component {
+  id: string;
+  type: string;
+  configuration?: { options?: unknown[] };
+  children?: { content: Component[] };
+}
+interface Form {
+  id?: string;
+  version?: string;
+  schemaVersion?: string;
+  localization?: { supportedLocales?: { code: string }[] };
+  root: { children: { content: Component[] } };
+}
+type Catalog = Record<string, Record<string, Record<string, unknown>>>;
+interface Changes {
+  removed: string[];
+  renamed: { from: string; to: string }[];
+}
+
+const tagOf = (value: unknown): string => `"${createHash("sha256").update(JSON.stringify(value)).digest("hex")}"`;
+
+/** Whether an If-Match lets a write of the thing with this tag through. */
+function matches(header: string | string[] | undefined, tag: string, weakToo: boolean): boolean {
+  if (header === undefined || header === "*") return true;
+  const members = String(header)
+    .split(",")
+    .map((member) => member.trim());
+  return members.includes(tag) || (weakToo && members.includes(`W/${tag}`));
+}
+
+/** `X-Datum-Locale-Changes` read, or undefined for a value that is not in the documented shape. */
+function changesOf(header: string | string[] | undefined): Changes | undefined {
+  if (header === undefined) return { removed: [], renamed: [] };
+  try {
+    const { removed = [], renamed = [] } = JSON.parse(String(header)) as Partial<Changes>;
+    if (!Array.isArray(removed) || !Array.isArray(renamed) || String(header).startsWith("[")) return undefined;
+    const from = [...removed, ...renamed.map((entry) => entry.from)];
+    const to = renamed.map((entry) => entry.to);
+    const wellFormed = [...from, ...to].every((code) => /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(code));
+    const once = new Set(from).size === from.length && new Set(to).size === to.length;
+    return wellFormed && once && renamed.every((entry) => entry.from !== entry.to) ? { removed, renamed } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The first finding that refuses a definition: its code, its place and its words. */
+function finding(form: Form): [code: string, where: string, message: string] | undefined {
+  if (form.version === undefined) return ["definition.version.invalid", "definition.version", "No version."];
+  if (form.schemaVersion === undefined)
+    return ["definition.schemaVersion.invalid", "definition.schemaVersion", "No schemaVersion."];
+  if (form.version.length > 64) return ["definition.version.tooLong", "definition.version", "Too long."];
+  let depth = 0;
+  let level: Component[] | undefined = form.root.children.content;
+  while (level !== undefined && level.length > 0) {
+    depth += 1;
+    level = level.find((component) => component.children !== undefined)?.children?.content;
+  }
+  if (depth > 32) return ["definition.tooDeep", "definition", "Too deep."];
+  const content = form.root.children.content;
+  if (content.some((component) => (component.configuration?.options?.length ?? 0) > 2000))
+    return ["option.tooMany", "root > content > tckmany", "Too many options."];
+  if (content.some((component) => component.id === "tckfx"))
+    return ["pattern.risky", "rules:tckfx:visibleWhen", "The pattern (a|a?)+ may take very long."];
+  if (content.filter((component) => component.id === "tckdup").length > 1)
+    return ["component.id.duplicate", "root > content > tckdup", "Two components have the id tckdup."];
+  return undefined;
 }
 
 /** A builder host: the person is "Basic person", the other person "Basic other". */
 async function builderHost(faults: BuilderFaults = {}): Promise<string> {
-  let stored: Record<string, unknown> = {
-    id: "intake",
-    version: "1",
-    root: { id: "root", type: "form", configuration: {}, children: { content: [] } }
+  const { broken } = faults;
+  const forms = new Map<string, Form>([
+    ["intake", { id: "intake", version: "1", schemaVersion: "1", root: { children: { content: [] } } } as Form]
+  ]);
+  const catalogs = new Map<string, Catalog>();
+  const refused = (code: string, where: string, message: string) => ({
+    ...err(422, code),
+    body: JSON.stringify({
+      errors: [{ code, message }],
+      ...(broken === "no-kernel-place" ? {} : { kernel: [{ code, where }] })
+    })
+  });
+  const saved = (key: string, form: Form, removed: string[]) => {
+    const odd = form.root.children.content.filter((component) => component.type === "tck-unknown");
+    return {
+      key,
+      version: form.version,
+      sha256: tagOf(form).slice(1, -1),
+      savedAt: "2026-01-02T03:04:05Z",
+      catalog: catalogs.get(key) ?? {},
+      warnings: odd.map(() =>
+        broken === "warning-without-words" ? "component.type.unknown" : "No component draws the type tck-unknown."
+      ),
+      kernelWarnings: odd.map(({ id }) => ({ code: "component.type.unknown", where: `root > content > ${id}` })),
+      removedLocales: removed
+    };
   };
-  const tagOf = (value: unknown): string => `"${createHash("sha256").update(JSON.stringify(value)).digest("hex")}"`;
+
   return start((method, url, headers, body) => {
     if (method === "GET" && url === "/") return { status: 200, body: "hello" };
     const who = headers["authorization"];
-    if (method === "GET" && url === "/api/forms/intake/definition?public=false") {
-      return who === "Basic person" ? ok(stored, { ETag: tagOf(stored) }) : err(403, "access.denied");
+    const key = /^\/api\/forms\/([^/?]+)/.exec(url)?.[1] ?? "";
+    const form = forms.get(key);
+    const bare = faults.frameworkRefusals === true && method === "PUT";
+    if (broken === "form-looked-for-first" && key !== "" && form === undefined) return err(404, "form.notFound");
+    if (who !== "Basic person" && !(faults.visitorMaySave === true && method === "PUT"))
+      return bare ? { status: who === undefined ? 401 : 403, body: "" } : err(403, "access.denied");
+    if (key !== "" && form === undefined) return err(404, "form.notFound");
+
+    if (url.endsWith("/translations")) {
+      const catalog = catalogs.get(key) ?? {};
+      const tag = tagOf(catalog);
+      if (method === "GET") {
+        if (headers["if-none-match"] === tag) return { status: 304, headers: { ETag: tag }, body: "" };
+        return ok(broken === "bare-translations" ? catalog : { catalog }, { ETag: tag });
+      }
+      if (!matches(headers["if-match"], tag, false)) return err(409, "form.outdated", { ETag: tag });
+      const sent = JSON.parse(body.toString("utf8")) as Catalog & { catalog?: Catalog };
+      const next: Catalog = Object.keys(sent).join() === "catalog" ? (sent.catalog as Catalog) : sent;
+      const fields: (string | undefined)[] = [];
+      if (Array.isArray(next)) fields.push(undefined);
+      else {
+        for (const [code, kinds] of Object.entries(next)) {
+          for (const [kind, texts] of Object.entries(kinds)) {
+            if (kind !== "form") fields.push(`/${code}/${kind}`);
+            else
+              for (const [name, text] of Object.entries(texts))
+                if (typeof text !== "string") fields.push(`/${code}/${kind}/${name.replace("/", "~1")}`);
+          }
+        }
+      }
+      if (fields.length > 0) {
+        const errors = fields.map((field) => ({
+          code: "catalog.invalid",
+          message: "x",
+          ...(field === undefined ? {} : { field: broken === "field-is-a-path" ? field.replaceAll("/", ".") : field })
+        }));
+        return { ...err(422, "catalog.invalid"), body: JSON.stringify({ errors }) };
+      }
+      catalogs.set(key, next);
+      return ok({ catalog: next, savedAt: "2026-01-02T03:04:05Z" }, { ETag: tagOf(next) });
     }
-    if (method === "PUT" && url === "/api/forms/intake") {
-      if (who !== "Basic person" && faults.frameworkRefusals === true)
-        return { status: who === undefined ? 401 : 403, body: "" };
-      if (who !== "Basic person" && faults.visitorMaySave !== true) return err(403, "access.denied");
-      if (headers["if-match"] !== tagOf(stored)) return err(409, "form.outdated", { ETag: tagOf(stored) });
-      const definition = JSON.parse(body.toString("utf8")) as {
-        id: string;
-        version: string;
-        root: { children: { content: { id: string; rules?: unknown }[] } };
+
+    if (method === "GET") {
+      const tag = tagOf(form);
+      return headers["if-none-match"] === tag && broken !== "no-304"
+        ? { status: 304, headers: { ETag: tag }, body: "" }
+        : ok(form, { ETag: tag });
+    }
+
+    const sent = JSON.parse(body.toString("utf8")) as Form;
+    const changes =
+      changesOf(headers["x-datum-locale-changes"]) ?? (broken === "loose-changes" ? changesOf(undefined) : undefined);
+    if (method === "POST") {
+      const id = sent.id ?? "";
+      if (id.includes("/")) return refused("definition.id.invalid", "definition.id", "Not an id.");
+      if (changes === undefined) return err(400, "bad_document");
+      if (forms.has(id)) return err(409, "form.exists");
+      forms.set(id, sent);
+      const location = `/api/forms/${id}/definition?public=false`;
+      return {
+        ...ok(saved(id, sent, []), { ETag: tagOf(sent), ...(broken === "no-location" ? {} : { Location: location }) }),
+        status: 201
       };
-      if (definition.id !== "intake") return err(422, "definition.id.mismatch");
-      const content = definition.root.children.content;
-      if (content.some((c) => c.id === "tckfx"))
-        return {
-          status: 422,
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            errors: [{ code: "pattern.risky", message: "x" }],
-            kernel: [{ where: "rules:tckfx:visibleWhen" }]
-          })
-        };
-      if (content.filter((c) => c.id === "tckdup").length > 1) return err(422, "component.id.duplicate");
-      stored = definition;
-      const sha = tagOf(stored).slice(1, -1);
-      return ok({ sha256: sha }, faults.noTagOnSave === true ? {} : { ETag: `"${sha}"` });
     }
-    if (method === "POST" && url === "/api/forms") return err(409, "form.exists");
-    return err(404, "form.notFound");
+
+    const tag = tagOf(form);
+    if (!matches(headers["if-match"], tag, broken === "weak-tag-taken"))
+      return err(409, "form.outdated", { ETag: tag });
+    if (sent.id === undefined) return refused("definition.id.invalid", "definition.id", "No id.");
+    if (sent.id !== key) return refused("definition.id.mismatch", "definition.id", "Another id.");
+    const wrong = finding(sent);
+    if (wrong !== undefined) return refused(...wrong);
+    if (changes === undefined) return err(400, "bad_document");
+    const codes = (of: Form | undefined): string[] =>
+      (of?.localization?.supportedLocales ?? []).map(({ code }) => code);
+    const renamed = new Map(changes.renamed.map(({ from, to }) => [from, to]));
+    const gone = codes(form).filter((code) => !codes(sent).includes(code) && !renamed.has(code));
+    const removed = [...new Set([...(broken === "dropped-language-kept" ? [] : gone), ...changes.removed])];
+    const kept = Object.entries(catalogs.get(key) ?? {}).filter(([code]) => !removed.includes(code));
+    catalogs.set(key, Object.fromEntries(kept.map(([code, kinds]) => [renamed.get(code) ?? code, kinds])));
+    forms.set(key, sent);
+    return ok(saved(key, sent, removed), {
+      ...(faults.noTagOnSave === true ? {} : { ETag: tagOf(sent) }),
+      ...(removed.length === 0 ? {} : { "X-Datum-Removed-Locales": removed.join(", ") })
+    });
   });
 }
 
@@ -129,16 +286,16 @@ const builderArgs = (url: string): string[] => [
 ];
 
 describe("BLD", () => {
-  it("passes the four cases against a host that answers as the builder example does", async () => {
+  it("passes every case against a host that answers as the builder example does", async () => {
     const result = await run(builderArgs(await builderHost()));
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== builder: 4 passed, 0 failed, 0 skipped");
+    expect(result.out).toContain("== builder: 14 passed, 0 failed, 0 skipped");
   });
 
   it("passes BLD-01 when the host's own security refuses with a bare 401 and 403 (framework-first)", async () => {
     const result = await run(builderArgs(await builderHost({ frameworkRefusals: true })));
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== builder: 4 passed, 0 failed, 0 skipped");
+    expect(result.out).toContain("== builder: 14 passed, 0 failed, 0 skipped");
   });
 
   it("fails BLD-01 when a visitor may save", async () => {
@@ -151,6 +308,23 @@ describe("BLD", () => {
     const result = await run(builderArgs(await builderHost({ noTagOnSave: true })));
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(/FAIL BLD-02/);
+  });
+
+  it.each([
+    ["form-looked-for-first", "BLD-05"],
+    ["no-304", "BLD-06"],
+    ["no-location", "BLD-07"],
+    ["weak-tag-taken", "BLD-08"],
+    ["no-kernel-place", "BLD-09"],
+    ["warning-without-words", "BLD-10"],
+    ["dropped-language-kept", "BLD-11"],
+    ["loose-changes", "BLD-12"],
+    ["bare-translations", "BLD-13"],
+    ["field-is-a-path", "BLD-14"]
+  ] as const)("fails a host with the rule %s broken on %s", async (broken, id) => {
+    const result = await run(builderArgs(await builderHost({ broken })));
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toContain(`FAIL ${id}`);
   });
 
   it("skips the whole group without --build-form (exit 2) and touches nothing", async () => {
