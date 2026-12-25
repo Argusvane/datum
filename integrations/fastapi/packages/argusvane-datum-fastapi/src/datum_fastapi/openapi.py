@@ -316,7 +316,8 @@ _TRANSLATIONS_BODY: Final = {
     JSON: {
         "schema": {
             "type": "object",
-            "additionalProperties": {"type": "object", "additionalProperties": {"type": "string"}},
+            "properties": {"catalog": {"type": "object", "additionalProperties": True}},
+            "required": ["catalog"],
         }
     }
 }
@@ -662,8 +663,8 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
     "getFormTranslations": OperationDoc(
         summary="Read a form's translations",
         description=(
-            "Returns the form's translation catalog (locale, then kind, then owner, then property segments), with a "
-            "strong ETag. Answers 304 for a matching `If-None-Match`."
+            "Returns the form's translation catalog (locale, then kind, then owner, then property segments) as "
+            '`{"catalog": catalog}`, with a strong ETag. Answers 304 for a matching `If-None-Match`.'
         ),
         success=_TRANSLATIONS_BODY,
     ),
