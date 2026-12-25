@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import type { FormState } from "../../form-engine/core/state/form-state.js";
 import { buildPdfRenderModel } from "../../form-engine/render/pdf/pdf-render-model.js";
 
 import {
@@ -8,6 +7,7 @@ import {
   renderTemplateText,
   templateSegmentsToRuns
 } from "../../form-engine/render/pdf/template-text.js";
+import { state } from "../helpers/form-state.js";
 
 const values = { firstName: "Ada", lastName: "Lovelace", age: 36, tags: ["x", "y"], nothing: null };
 
@@ -151,15 +151,6 @@ describe("template mappings from a repeating section", () => {
       ]
     }
   } as unknown as ComponentNode;
-  const state = (v: Record<string, unknown>): FormState =>
-    ({
-      values: v,
-      dirty: new Set(),
-      validation: { valid: true },
-      submission: { status: "idle", attempts: 0 },
-      navigation: { mode: "normal", visitedSteps: new Set(), completedSteps: new Set() },
-      locale: "en"
-    }) as unknown as FormState;
   const tpl = { storage: "base64", name: "t.pdf", type: "application/pdf", size: 5, data: "JVBERi0=" };
 
   it("maps one path source per cell, and warns mapping.collection for a collection or a component inside one", async () => {
@@ -211,15 +202,6 @@ describe("template mappings from a data grid", () => {
       ]
     }
   } as unknown as ComponentNode;
-  const state = (v: Record<string, unknown>): FormState =>
-    ({
-      values: v,
-      dirty: new Set(),
-      validation: { valid: true },
-      submission: { status: "idle", attempts: 0 },
-      navigation: { mode: "normal", visitedSteps: new Set(), completedSteps: new Set() },
-      locale: "en"
-    }) as unknown as FormState;
   const tpl = { storage: "base64", name: "t.pdf", type: "application/pdf", size: 5, data: "JVBERi0=" };
 
   it("maps a row's cell by path source, and warns mapping.collection naming the grid, for the grid and for a cell", async () => {

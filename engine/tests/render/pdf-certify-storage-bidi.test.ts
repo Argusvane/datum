@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from "vitest";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import type { FormState } from "../../form-engine/core/state/form-state.js";
 import { validatePdfLayout } from "../../form-engine/core/schema/pdf-layout-read.js";
 import { resolvePdfSignatureConfiguration } from "../../form-engine/core/schema/pdf-signature-configuration.js";
 import { ComponentRegistry } from "../../form-engine/registry/components/component-registry.js";
@@ -17,17 +16,7 @@ import { createPdfRenditionResolver, type PdfRenditionContext } from "../../form
 import type { FileAttachment } from "../../form-engine/core/schema/file-upload.js";
 import { readPdfComponentStyle } from "../../form-engine/render/pdf/pdf-theme-merge.js";
 import { stripAnswerBidi } from "../../form-engine/render/pdf/pdf-values.js";
-
-function state(values: Record<string, unknown>): FormState {
-  return {
-    values,
-    dirty: new Set(),
-    validation: { valid: true },
-    submission: { status: "idle", attempts: 0 },
-    navigation: { mode: "normal", visitedSteps: new Set(), completedSteps: new Set() },
-    locale: "en"
-  };
-}
+import { state } from "../helpers/form-state.js";
 
 const resolver: DataSourceResolver = { resolveDataSource: async () => undefined };
 const PNG1x1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";

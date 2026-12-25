@@ -1,28 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import type { FormState } from "../../form-engine/core/state/form-state.js";
 import type { DataSourceResolver } from "../../form-engine/render/core/component-options.js";
 import { buildPdfRenderModel } from "../../form-engine/render/pdf/pdf-render-model.js";
 import { walkPdfBlocks, runsText, type PdfBlock, type PdfDocument } from "../../form-engine/render/pdf/pdf-document.js";
 import { DEFAULT_PDF_THEME, PLAIN_PDF_THEME, type PdfThemeDefinition } from "../../form-engine/render/pdf/pdf-theme.js";
 import { FIXTURE_FORM } from "../../form-engine/testing/fixture-form.js";
+import { state } from "../helpers/form-state.js";
 
 /**
  * What the render model says about a document under a theme: the field decor, the
  * frame, the markers, the section numbers and bands, the step tag, the lists, the faces — and
  * that a theme asking for none of it produces the blocks it always did.
  */
-function state(values: Record<string, unknown>, locale = "en"): FormState {
-  return {
-    values,
-    dirty: new Set(),
-    validation: { valid: true },
-    submission: { status: "idle", attempts: 0 },
-    navigation: { mode: "normal", visitedSteps: new Set(), completedSteps: new Set() },
-    locale
-  };
-}
 
 const resolver: DataSourceResolver = { resolveDataSource: async () => undefined };
 

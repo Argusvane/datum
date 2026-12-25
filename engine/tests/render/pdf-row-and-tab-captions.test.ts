@@ -1,22 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import type { FormState } from "../../form-engine/core/state/form-state.js";
 import { sourceHash, type FormTranslations } from "../../form-engine/core/localization/translations.js";
 import type { DataSourceResolver } from "../../form-engine/render/core/component-options.js";
 import { buildPdfRenderModel } from "../../form-engine/render/pdf/pdf-render-model.js";
 import { runsText, walkPdfBlocks, type PdfBlock, type PdfDocument } from "../../form-engine/render/pdf/pdf-document.js";
-
-function state(values: Record<string, unknown>, locale = "en"): FormState {
-  return {
-    values,
-    dirty: new Set(),
-    validation: { valid: true },
-    submission: { status: "idle", attempts: 0 },
-    navigation: { mode: "normal", visitedSteps: new Set(), completedSteps: new Set() },
-    locale
-  };
-}
+import { state } from "../helpers/form-state.js";
 
 const resolver: DataSourceResolver = { resolveDataSource: async () => undefined };
 
