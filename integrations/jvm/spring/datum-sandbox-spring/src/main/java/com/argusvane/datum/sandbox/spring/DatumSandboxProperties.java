@@ -3,6 +3,7 @@ package com.argusvane.datum.sandbox.spring;
 import com.argusvane.datum.sandbox.runtime.SandboxSettings;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
 import com.argusvane.datum.springweb.config.SpringResources;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.Duration;
 import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -25,6 +26,9 @@ import org.springframework.util.unit.DataSize;
  * {@link #toSettings()} is what the library reads. The defaults stay literals here so the configuration metadata
  * names them; a test holds them equal to {@link SandboxSettings#defaults()}. {@code datum.runtime.verify-max-bytes} is the PDF
  * verify route's cap and is bound by the PDF binding, under the same key.
+ *
+ * <p>A record component cannot be called {@code wait}, so the two slot waits carry that name twice: {@code @Name} binds it, and
+ * {@code @JsonProperty} is where Actuator's {@code configprops} endpoint finds it.
  *
  * @param engine The engine that runs QuickJS, by the id of its {@code GuestRuntimeProvider} on the class path:
  *     {@code endive} (the default, in-process, the only engine). An id no engine has, or one unavailable here, stops
@@ -141,7 +145,9 @@ public record DatumSandboxProperties(
             @DefaultValue("5s") Duration timeLimit,
             @DefaultValue("32MB") DataSize memory,
             @DefaultValue("0") int concurrency,
-            @Name("wait") @DefaultValue("2s") Duration slotWait) {}
+
+            @JsonProperty("wait") @Name("wait") @DefaultValue("2s")
+            Duration slotWait) {}
 
     /**
      * {@code datum.runtime.pdf.*}: one PDF run (the PDF program).
@@ -155,7 +161,9 @@ public record DatumSandboxProperties(
             @DefaultValue("15s") Duration timeLimit,
             @DefaultValue("256MB") DataSize memory,
             @DefaultValue("0") int concurrency,
-            @Name("wait") @DefaultValue("2s") Duration slotWait) {}
+
+            @JsonProperty("wait") @Name("wait") @DefaultValue("2s")
+            Duration slotWait) {}
 
     /**
      * {@code datum.runtime.diagnostics.*}: what the sandbox tells an operator about its runs. The run trace and the failed-run

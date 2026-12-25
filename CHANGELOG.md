@@ -129,6 +129,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `properties.getPath()` (a slot wait is `slotWait()`), and nothing can set a value on one, or make one with no
   arguments: start from the settings instead, `properties.toSettings().toBuilder()` or `TsaSettings.defaults().toBuilder()`.
   A group with nothing under it (`datum.tsa.flood:` alone in `application.yml`) now reads as not set; it stopped the start.
+  Actuator's `configprops` endpoint no longer lists `datum.runtime.verify-max-bytes` when it is not set.
 
 ### Removed
 

@@ -10,10 +10,16 @@ import com.argusvane.datum.sandbox.runtime.SandboxSettings;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.actuate.context.properties.ConfigurationPropertiesReportEndpoint;
+import org.springframework.boot.actuate.endpoint.Show;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.util.unit.DataSize;
 
 /**
@@ -105,6 +111,38 @@ class SandboxPropertiesTest {
                         "datum.runtime.pdf.wait",
                         "datum.runtime.startup-budget");
     }
+
+    /** Actuator's configprops endpoint finds a record's value by the property's name, and leaves out one it cannot find. */
+    @Test
+    void theConfigpropsEndpointListsTheSlotWaitsUnderTheirPropertyName() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(PropertiesOnly.class)
+                .withPropertyValues("datum.runtime.pdf.wait=4s")
+                .run(context -> {
+                    ConfigurationPropertiesReportEndpoint endpoint =
+                            new ConfigurationPropertiesReportEndpoint(List.of(), Show.ALWAYS);
+                    endpoint.setApplicationContext(context);
+                    Map<String, Object> runtime = endpoint.configurationPropertiesWithPrefix("datum.runtime")
+                            .getContexts()
+                            .get(context.getId())
+                            .getBeans()
+                            .values()
+                            .iterator()
+                            .next()
+                            .getProperties();
+                    assertThat(runtime.get("pdf"))
+                            .asInstanceOf(InstanceOfAssertFactories.MAP)
+                            .containsEntry("wait", "PT4S")
+                            .doesNotContainKey("slotWait");
+                    assertThat(runtime.get("validation"))
+                            .asInstanceOf(InstanceOfAssertFactories.MAP)
+                            .containsEntry("wait", "PT2S")
+                            .doesNotContainKey("slotWait");
+                });
+    }
+
+    @EnableConfigurationProperties(DatumSandboxProperties.class)
+    static class PropertiesOnly {}
 
     @Test
     void aNegativeWarmUpOrGraceStopsTheStartNamingTheProperty() {
