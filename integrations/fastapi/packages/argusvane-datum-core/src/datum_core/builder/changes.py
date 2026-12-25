@@ -12,12 +12,14 @@ __all__ = ["MAX_LOCALES", "LocaleChanges", "is_locale_code"]
 
 MAX_LOCALES: Final = 64
 """At most this many locales are named by one set of changes (a catalog holds at most 64 locales)."""
+_MAX_CODE: Final = 190
+"""The longest locale code, in characters."""
 _LOCALE: Final = re.compile(r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*")
 
 
 def is_locale_code(code: object) -> bool:
-    """Whether `code` is a locale code of the catalog's grammar: two to eight letters, then subtags of one to eight."""
-    return isinstance(code, str) and _LOCALE.fullmatch(code) is not None
+    """Whether `code` is a locale code of the catalog's grammar: letters, then subtags, 190 characters at most."""
+    return isinstance(code, str) and len(code) <= _MAX_CODE and _LOCALE.fullmatch(code) is not None
 
 
 def _check(code: object) -> None:

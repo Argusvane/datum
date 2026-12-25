@@ -1,22 +1,24 @@
 """The host's own reading of a definition's shape (`DefinitionShape`): what the kernel would never be asked.
 
-Run before any hook or guest, and again on what the customizers left. A value that is not an object is refused; then
-the raw and component depth (`assert_shallow`, iterative); then the version's length, the root, every component's id and
-type, and the sandbox ABI's floors: 10,000 components, 2000 options a component and 50,000 in all. At most 200 problems
-are reported. The walk is iterative and stops once a floor is passed, so a hostile tree costs one bounded pass.
+Run before any hook or guest, and again on what the customizers left. A value that is not an object is refused; then the
+raw and component depth (`assert_shallow`, iterative); then the id, version and schemaVersion (each text that is not
+blank), the version's length, the root, every component's id and type, and the sandbox ABI's floors: 10,000 components,
+2000 options a component and 50,000 in all. At most 200 problems are reported. The walk is iterative and stops once a
+floor is passed, so a hostile tree costs one bounded pass.
 
-A problem's message is fixed words; its field is where it is (`definition`, `root`, or `root > slot > id` as the kernel
-writes a location, an id longer than 64 characters named by its position).
+A problem's message is a sentence for the author (`describe`, which words the kernel's findings too); its field is where
+it is (`definition`, `definition.version`, `root`, or `root > slot > id` as the kernel writes a location, an id longer
+than 64 characters named by its position).
 """
 
-from collections.abc import Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, cast
 
 from datum_core.builder.outcomes import Refused
 from datum_core.hooks import HookProblem
 from datum_sandbox.json import JsonValue
-from datum_sandbox.protocol import DefinitionTooDeepError, assert_shallow
+from datum_sandbox.protocol import MAX_COMPONENT_DEPTH, DefinitionTooDeepError, assert_shallow
 
 __all__ = [
     "MAX_COMPONENTS",
@@ -24,7 +26,10 @@ __all__ = [
     "MAX_OPTIONS_IN_ALL",
     "MAX_PROBLEMS",
     "MAX_VERSION_LENGTH",
+    "describe",
     "read_shape",
+    "too_deep",
+    "unknown_types",
     "version_of",
 ]
 
@@ -44,6 +49,7 @@ TOO_DEEP: Final = "definition.tooDeep"
 _WHOLE: Final = "definition"
 _ID_LABEL: Final = 64
 _SLOT_LABEL: Final = 32
+_UNDRAWN_TYPES: Final = frozenset({"journey-field", "journey-value"})
 
 
 def version_of(definition: Mapping[str, JsonValue] | object) -> str:
@@ -81,6 +87,96 @@ def _refused(*problems: HookProblem) -> Refused:
     return Refused(REFUSED, problems[:MAX_PROBLEMS])
 
 
+def describe(code: str, where: str, message: str = "") -> str:  # noqa: PLR0911 - one return per sentence
+    """Word a finding for the author.
+
+    The builder's own sentences for what the host reads itself and for the size limits; for any other code the kernel's
+    message and where it is, so a code this host does not know never reads as nothing.
+    """
+    match code:
+        case "definition.id.invalid" | "definition.version.invalid" | "definition.schemaVersion.invalid":
+            return f'The definition needs a "{code.split(".")[1]}" string.'
+        case "definition.version.tooLong":
+            return f"The version may be at most {MAX_VERSION_LENGTH} characters."
+        case "definition.root.type":
+            return 'The root component must have type "form".'
+        case "definition.tooDeep":
+            return (
+                f"Components nest more than {MAX_COMPONENT_DEPTH} levels deep (at {where}): the validator reads at most"
+                f" {MAX_COMPONENT_DEPTH}."
+            )
+        case "definition.tooManyComponents":
+            return (
+                f"The definition has more than {MAX_COMPONENTS} components: a form may have at most {MAX_COMPONENTS}."
+            )
+        case "option.tooMany":
+            return (
+                f"The component at {where} has more than {MAX_OPTIONS} inline options: put long lists in a data source."
+            )
+        case "option.total.tooMany":
+            return f"The definition has more than {MAX_OPTIONS_IN_ALL} inline options in all."
+        case _:
+            return f"{message or code} (at {where})" if where else message or code
+
+
+def _problem(code: str, where: str) -> HookProblem:
+    return HookProblem(where, code, describe(code, where))
+
+
+def too_deep(error: DefinitionTooDeepError) -> Refused:
+    """Refuse a definition nested too deeply, naming where; the guard's error is the cause."""
+    if error.where == _WHOLE:
+        problem = HookProblem(
+            _WHOLE, TOO_DEEP, f"The definition is nested more than {error.limit} levels deep as JSON."
+        )
+    else:
+        problem = _problem(TOO_DEEP, error.where)
+    return Refused(TOO_DEEP, (problem,), error)
+
+
+def unknown_types(definition: Mapping[str, object], known: Collection[str]) -> list[str]:
+    """List, sorted, the component types a definition uses that are not in `known`.
+
+    A journey page's own components count; its references (`journey-field`) and worked-out values (`journey-value`) draw
+    no type of their own.
+    """
+    used: set[str] = set()
+    root = definition.get("root")
+    if isinstance(root, dict):
+        used |= _types([cast("dict[str, object]", root)])
+    used |= _types(_page_components(definition.get("journey"))) - _UNDRAWN_TYPES
+    return sorted(used - set(known))
+
+
+def _types(starts: Iterable[Mapping[str, object]]) -> set[str]:
+    found: set[str] = set()
+    stack = [_Component(start, 1, None, "", "") for start in starts]
+    while stack:
+        top = stack.pop()
+        held = top.node.get("type")
+        if isinstance(held, str):
+            found.add(held)
+        stack.extend(_children(top))
+    return found
+
+
+def _members(value: object, name: str) -> list[dict[str, object]]:
+    """List the objects of the list `value[name]`; empty when it is no such list."""
+    listed = cast("dict[str, object]", value).get(name) if isinstance(value, dict) else None
+    if not isinstance(listed, list):
+        return []
+    return [cast("dict[str, object]", item) for item in cast("list[object]", listed) if isinstance(item, dict)]
+
+
+def _page_components(journey: object) -> list[dict[str, object]]:
+    return [
+        component
+        for one in _members(journey, "journeys")
+        for page in _members(one, "pages")
+        for component in _members(page, "components")
+    ]
+
+
 def read_shape(value: object) -> Refused | None:
     """Refuse a definition whose shape the host reads as wrong, or answer None (the kernel judges the rest).
 
@@ -93,21 +189,23 @@ def read_shape(value: object) -> Refused | None:
     try:
         assert_shallow(definition)
     except DefinitionTooDeepError as error:
-        problem = HookProblem(_WHOLE, TOO_DEEP, "The definition is nested too deeply.")
-        return Refused(TOO_DEEP, (problem,), error)
+        return too_deep(error)
     problems: list[HookProblem] = []
+    for name in ("id", "version", "schemaVersion"):
+        held = definition.get(name)
+        if not isinstance(held, str) or not held.strip():
+            problems.append(_problem(f"{_WHOLE}.{name}.invalid", f"{_WHOLE}.{name}"))
     version = definition.get("version")
     if isinstance(version, str) and len(version) > MAX_VERSION_LENGTH:
-        problems.append(
-            HookProblem(_WHOLE, "definition.version.tooLong", f"A version is at most {MAX_VERSION_LENGTH} characters.")
-        )
+        problems.append(_problem("definition.version.tooLong", "definition.version"))
     root = definition.get("root")
     if not isinstance(root, dict):
-        problems.append(HookProblem(_WHOLE, "definition.root.missing", "A form definition has a root component."))
+        problems.append(HookProblem(_WHOLE, "definition.root.missing", 'The definition needs a "root" component.'))
         return _refused(*problems)
     if root.get("type") != "form":
-        problems.append(HookProblem("root", "definition.root.type", "The root component is a form."))
-    problems.extend(_components(cast("Mapping[str, object]", root)))
+        problems.append(_problem("definition.root.type", "root"))
+    else:
+        problems.extend(_components(cast("Mapping[str, object]", root)))
     return _refused(*problems) if problems else None
 
 
@@ -122,33 +220,25 @@ def _components(root: Mapping[str, object]) -> list[HookProblem]:
         if top.parent is not None:
             count += 1
         if count > MAX_COMPONENTS:
-            problems.append(
-                HookProblem(
-                    _WHOLE, "definition.tooManyComponents", f"A form holds at most {MAX_COMPONENTS} components."
-                )
-            )
+            problems.append(_problem("definition.tooManyComponents", _WHOLE))
             break
         node = top.node
         component_id, component_type = node.get("id"), node.get("type")
         if not isinstance(component_id, str) or not component_id:
-            problems.append(HookProblem(top.where(), "component.id.invalid", "A component has an id of text."))
+            at = top.where()
+            problems.append(HookProblem(at, "component.id.invalid", f"A component at {at} has no id."))
         if not isinstance(component_type, str) or not component_type:
-            problems.append(HookProblem(top.where(), "component.type.invalid", "A component has a type of text."))
+            at = top.where()
+            problems.append(HookProblem(at, "component.type.invalid", f"A component at {at} has no type."))
         configuration = node.get("configuration")
         options = cast("dict[str, object]", configuration).get("options") if isinstance(configuration, dict) else None
         if isinstance(options, list):
             listed = len(cast("list[object]", options))
             options_in_all += listed
             if listed > MAX_OPTIONS:
-                problems.append(
-                    HookProblem(top.where(), "option.tooMany", f"A component lists at most {MAX_OPTIONS} options.")
-                )
+                problems.append(_problem("option.tooMany", top.where()))
             if options_in_all > MAX_OPTIONS_IN_ALL:
-                problems.append(
-                    HookProblem(
-                        _WHOLE, "option.total.tooMany", f"A form lists at most {MAX_OPTIONS_IN_ALL} options in all."
-                    )
-                )
+                problems.append(_problem("option.total.tooMany", _WHOLE))
                 break
         stack.extend(_children(top))
     return problems

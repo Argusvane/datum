@@ -190,6 +190,11 @@ def deep_form(levels: int) -> dict[str, Any]:
     return {"fr": {"form": tree}}
 
 
+def deep_owner(levels: int) -> dict[str, Any]:
+    """An owner's tree nested `levels` keys deep, its leaf text last."""
+    return {"fr": {"components": {"name": deep_form(levels)["fr"]["form"]}}}
+
+
 BAD: list[tuple[str, Any]] = [
     ("list", []),
     ("text", "text"),
@@ -210,7 +215,9 @@ BAD: list[tuple[str, Any]] = [
     ("text is a number", {"fr": {"form": {"title": 7}}}),
     ("text is null", {"fr": {"form": {"title": None}}}),
     ("text over 16 KiB", {"fr": {"form": {"title": "x" * 16385}}}),
-    ("13 levels under a kind", deep_form(13)),
+    ("13 branches below the form", deep_form(14)),
+    ("13 branches below an owner", deep_owner(14)),
+    ("locale over 190", {"fr" + "-subtags1" * 21: {"form": {"title": "x"}}}),
     ("65 locales", {f"x{chr(97 + n // 26)}{chr(97 + n % 26)}": {"form": {"title": "x"}} for n in range(65)}),
 ]
 
@@ -226,9 +233,10 @@ def test_a_value_that_is_not_a_catalog_is_refused_catalog_invalid_and_nothing_is
         assert rig.translations.inner.read(FORM) is None
 
 
-def test_twelve_levels_under_a_kind_are_not_too_many() -> None:
+@pytest.mark.parametrize("deepest", [deep_form(13), deep_owner(13)], ids=["form", "owner"])
+def test_twelve_branches_below_the_form_or_an_owner_are_not_too_many(deepest: Any) -> None:
     with started_builder() as rig:
-        outcome = rig.service.save_translations(FORM, deep_form(12), expected_etag=EMPTY, principal=None)
+        outcome = rig.service.save_translations(FORM, deepest, expected_etag=EMPTY, principal=None)
         assert isinstance(outcome, CatalogSaved)
 
 
@@ -340,6 +348,33 @@ def test_a_removed_locale_loses_its_top_level_key() -> None:
         stored = rig.translations.inner.read(FORM)
         assert stored is not None
         assert stored.catalog == at("un")
+
+
+def speaking(*codes: str, version: str = "1") -> dict[str, Any]:
+    """The form declaring these languages."""
+    return {
+        **definition(version=version),
+        "localization": {"supportedLocales": [{"code": code, "label": code} for code in codes]},
+    }
+
+
+def test_a_locale_the_definition_no_longer_declares_goes_without_being_named() -> None:
+    with started_builder(seed=[speaking("en", "fr", "de")]) as rig:
+        put(rig, both(at("un"), at("eins", "de"), at("uno", "it")))
+        outcome = rig.save(speaking("en", "fr", version="2"))
+        assert isinstance(outcome, Saved)
+        assert outcome.removed_locales == ("de",)
+        assert outcome.catalog == both(at("un"), at("uno", "it"))  # a locale the form never declared stays
+
+
+def test_a_declared_locale_that_was_renamed_is_moved_and_not_reported_removed() -> None:
+    with started_builder(seed=[speaking("en", "fr", "de")]) as rig:
+        put(rig, both(at("un"), at("eins", "de")))
+        changes = LocaleChanges(removed=("de",), renamed=(("fr", "fr-CA"),))
+        outcome = rig.save(speaking("en", "fr-CA", version="2"), changes=changes)
+        assert isinstance(outcome, Saved)
+        assert outcome.removed_locales == ("de",)
+        assert outcome.catalog == at("un", "fr-CA")
 
 
 def test_a_renamed_locale_keeps_its_wording_under_the_new_code_and_is_not_reported_removed() -> None:

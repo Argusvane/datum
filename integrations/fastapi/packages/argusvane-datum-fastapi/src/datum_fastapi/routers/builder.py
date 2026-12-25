@@ -28,7 +28,6 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from datum_core.builder import BuilderOutcome, LocaleChanges, Malformed
 from datum_core.builder import NotFound as FormNotFound
-from datum_core.builder.catalog import CATALOG_KINDS
 from datum_core.forms import Served, TranslationsServed, parse_form_key
 from datum_core.http import (
     HttpAnswer,
@@ -76,20 +75,9 @@ def _plain_key(key: str) -> bool:
 
 
 def _catalog_of(document: JsonValue) -> JsonValue:
-    """Return the catalog a body carries: `{"catalog": catalog}` unwrapped, else the body itself.
-
-    A body whose one member is `catalog` holding an object of objects is the wrapped form (the page sends it), unless
-    that inner object's keys are all kinds (`form`, `components`, ...): then `catalog` is a locale code and the body is
-    a bare catalog. The two readings of `{"catalog": {}}` are the same empty catalog.
-    """
-    if isinstance(document, dict) and len(document) == 1:
-        inner = document.get(_CATALOG)
-        if (
-            isinstance(inner, dict)
-            and all(isinstance(entry, dict) for entry in inner.values())
-            and not (inner and all(key in CATALOG_KINDS for key in inner))
-        ):
-            return inner
+    """Return the catalog a body carries: `{"catalog": catalog}` unwrapped when that is the only member."""
+    if isinstance(document, dict) and len(document) == 1 and _CATALOG in document:
+        return document[_CATALOG]
     return document
 
 
@@ -145,8 +133,12 @@ async def _definition_etag(datum: "Datum", key: str) -> str | None:
 
 
 def _changes(request: Request) -> LocaleChanges | Malformed:
-    """Return the language changes a write carries (judged by the service after the shape when malformed)."""
-    return read_locale_changes(request.headers.get(LOCALE_CHANGES_HEADER))
+    """Return the language changes a write carries (judged by the service after the shape when malformed).
+
+    Repeated field lines are one value joined with commas, as RFC 9110 combines them, so a second line is never ignored.
+    """
+    lines = request.headers.getlist(LOCALE_CHANGES_HEADER)
+    return read_locale_changes(", ".join(lines) if lines else None)
 
 
 @privileged

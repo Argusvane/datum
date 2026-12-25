@@ -156,7 +156,7 @@ def assert_shallow(definition: Mapping[str, JsonValue]) -> None:
     where = component_too_deep(definition.get("root"), definition.get("journey"))
     if where is not None:
         raise DefinitionTooDeepError(
-            MAX_COMPONENT_DEPTH, f"The definition has components nested too deeply (at {where})."
+            MAX_COMPONENT_DEPTH, f"The definition has components nested too deeply (at {where}).", where=where
         )
 
 

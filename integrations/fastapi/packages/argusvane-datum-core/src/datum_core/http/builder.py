@@ -8,7 +8,8 @@ Every answer is `Cache-Control: no-store`. `ETag` rides the 200, the 201 and the
 tag, never a hash in the body) and not `form.exists`; `Location` the 201; `X-Datum-Removed-Locales` the save 200 only.
 No answer is a 412 or a 304. A code no row lists (a `Refused` or an `Unavailable` carrying one) is the 500 `internal`
 answer, logged by code alone, the same gate as the submissions answers. No answer carries a reason, a cause's words,
-a hash outside the `ETag`, a key, or a definition's text; a 500 carries no field or message.
+a hash outside the `ETag` or a key, and a 500 carries no field or message. A 422 carries the finding's
+sentence, which may quote the kernel's message about a rule: its reader is the author who wrote the rule.
 
 The write-side evaluation of `If-Match` (`if_match_answer`, `if_match_expected`) lives in `datum_core.http.conditional`
 and is re-exported here; `read_locale_changes` reads the bounded `X-Datum-Locale-Changes` header.
@@ -24,6 +25,7 @@ import json
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any, Final, assert_never, cast
 
 from datum_core.builder import (
@@ -109,7 +111,8 @@ _REFUSED_CODES: Final = frozenset(
     {"definition.refused", "definition.tooDeep", "definition.tooCostly", "catalog.invalid"}
 )
 """The four codes a `Refused` may carry (the first code of its body is a finding's, so its row names none)."""
-_ONE_ERROR_CODES: Final = frozenset({"definition.tooDeep", "definition.tooCostly"})
+_KERNEL_LIST_CODES: Final = frozenset({"definition.refused", "definition.tooDeep"})
+"""The codes whose body lists where each finding is; a definition too costly to check has no place to name."""
 _UNAVAILABLE_CODES: Final = {row.code for row in BUILDER_ROWS[Unavailable] if row.code is not None}
 
 
@@ -134,7 +137,7 @@ def builder_answer(  # noqa: PLR0911, PLR0912 - one arm per outcome variant
         case Saved():
             return _saved(outcome, api_base)
         case CatalogSaved(_, etag, catalog, saved_at):
-            body: dict[str, JsonValue] = {"catalog": _catalog(catalog), "savedAt": saved_at.isoformat()}
+            body: dict[str, JsonValue] = {"catalog": _catalog(catalog), "savedAt": _instant(saved_at)}
             return HttpAnswer(200, {"Content-Type": JSON, _ETAG: etag, "Cache-Control": NO_STORE}, _dump(body))
         case Outdated(current_sha256, _):
             return _refusal(_row(Outdated), modes, etag=f'"{current_sha256}"')
@@ -175,6 +178,11 @@ def _dump(document: Mapping[str, JsonValue]) -> bytes:
     return json.dumps(document, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
 
 
+def _instant(moment: datetime) -> str:
+    """Write an instant as the wire does: UTC, to the second, `Z`."""
+    return moment.astimezone(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
 def _catalog(catalog: CatalogView) -> dict[str, JsonValue]:
     return cast("dict[str, JsonValue]", copy.deepcopy(catalog))
 
@@ -184,7 +192,7 @@ def _saved(outcome: Saved, api_base: str) -> HttpAnswer:
         "key": outcome.key,
         "version": outcome.version,
         "sha256": outcome.sha256,
-        "savedAt": outcome.saved_at.isoformat(),
+        "savedAt": _instant(outcome.saved_at),
         "catalog": _catalog(outcome.catalog),
         "warnings": list(outcome.warnings),
         "kernelWarnings": _kernel(outcome.kernel_warnings),
@@ -238,8 +246,6 @@ def _refused(outcome: Refused, modes: dict[str, Any]) -> HttpAnswer:
         )
         return _no_store(internal_answer(**modes))
     status = _row(Refused).status
-    if outcome.code in _ONE_ERROR_CODES:
-        return _no_store(errors_answer(status, [(None, outcome.code, None)], **modes))
     items: list[ErrorItem]
     if outcome.code == "catalog.invalid":
         # The catalog's 422 is closed: every item carries the listed code, the messages stay.
@@ -249,7 +255,7 @@ def _refused(outcome: Refused, modes: dict[str, Any]) -> HttpAnswer:
     else:
         items = _items(outcome.errors) or [(None, outcome.code, None)]
     reply = errors_answer(status, items, **modes)
-    if outcome.code == "definition.refused":
+    if outcome.code in _KERNEL_LIST_CODES:
         reply = _with(reply, {"kernel": _kernel(outcome.errors)})
     return _no_store(reply)
 

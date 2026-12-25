@@ -679,7 +679,14 @@ def test_the_locale_changes_header_moves_the_catalog_and_the_removed_locales_com
     assert reply.status_code == 200
     assert [part.strip() for part in reply.headers["x-datum-removed-locales"].split(",")] == ["de"]
     assert reply.json()["catalog"] == kept
-    assert client.get(f"/api/forms/{FORM}/translations").json() == kept
+    assert client.get(f"/api/forms/{FORM}/translations").json() == {"catalog": kept}
+
+
+def test_a_second_locale_changes_line_is_never_ignored(client: TestClient, parts: Parts) -> None:
+    lines = [*WRITE.items(), ("X-Datum-Locale-Changes", '{"removed":["de"]}'), ("X-Datum-Locale-Changes", "{")]
+    reply = client.put(f"/api/forms/{FORM}", content=body_of(definition(FORM, "2")), headers=lines)
+    assert (reply.status_code, error_code(reply)) == (400, "bad_document")
+    assert parts.stored().definition["version"] == "1"
 
 
 @pytest.mark.parametrize("value", ["not json", "[]", '{"removed":"de"}', '{"removed":["not a locale"]}', "x" * 9000])
@@ -815,20 +822,21 @@ def test_a_catalog_is_saved_with_the_etag_of_the_catalog_and_read_back_by_the_pu
     assert reply.json()["catalog"] == NAME_FR
     assert reply.headers["cache-control"] == NO_STORE
     read = client.get(f"/api/forms/{FORM}/translations")
-    assert read.json() == NAME_FR
+    assert read.json() == {"catalog": NAME_FR}  # the builder page reads the `catalog` member
     assert read.headers["etag"] == reply.headers["etag"] != first_etag
 
 
 def test_the_bare_catalog_is_accepted_as_well_as_the_wrapped_one(client: TestClient) -> None:
     assert put_catalog(client, {"fr": {"form": {"title": "A"}}}).status_code == 200
     assert put_catalog(client, {"catalog": {"fr": {"form": {"title": "B"}}}}).status_code == 200
-    assert client.get(f"/api/forms/{FORM}/translations").json() == {"fr": {"form": {"title": "B"}}}
+    assert client.get(f"/api/forms/{FORM}/translations").json() == {"catalog": {"fr": {"form": {"title": "B"}}}}
 
 
-def test_a_bare_catalog_whose_only_locale_is_named_catalog_is_not_taken_for_a_wrapper(client: TestClient) -> None:
-    bare = {"catalog": {"form": {"title": "B"}}}
-    assert put_catalog(client, bare).status_code == 200
-    assert client.get(f"/api/forms/{FORM}/translations").json() == bare
+def test_a_body_is_unwrapped_only_when_catalog_is_its_one_member(client: TestClient) -> None:
+    reply = put_catalog(client, {"catalog": NAME_FR, "entries": 1})
+    assert (reply.status_code, error_code(reply)) == (422, "catalog.invalid")
+    assert [item.get("field") for item in reply.json()["errors"]] == ["/catalog/fr", "/entries"]
+    assert client.get(f"/api/forms/{FORM}/translations").json() == {"catalog": {}}
 
 
 def test_a_refused_catalog_names_the_offence_as_a_json_pointer_in_the_items(client: TestClient) -> None:
