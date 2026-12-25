@@ -5,15 +5,7 @@ import { runFormTestScenarios } from "../../form-engine/core/form-tests/form-tes
 import type { FormTestScenarioResult } from "../../form-engine/core/form-tests/form-test-types.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
-import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
-import {
-  createFormTestRuntimeDriver,
-  type FormTestRuntimeFactory
-} from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
-import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
+import { createFormTestRuntimeDriver } from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import { createFormTestKernelDriver } from "../../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 import {
   InProcessWasmHostAdapter,
@@ -24,18 +16,7 @@ import {
   WASM_ABI_VERSION,
   stableStringify
 } from "../../form-engine/validation/wasm/wasm-validation-host.js";
-
-const makeRuntime: FormTestRuntimeFactory = (definition, givens) => {
-  const modes = new SubmissionModeRegistry();
-  modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, {
-    submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-    journeyEngine: EagerJourneyEngine,
-    wasmValidationHost: createInProcessWasmValidationHost([]),
-    ...givens
-  });
-};
+import { makeRuntime } from "../helpers/form-test-runtime.js";
 
 const FORM = {
   id: "nonscalar",

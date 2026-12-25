@@ -6,36 +6,15 @@ import type {
   FormTestStepResult
 } from "../../../form-engine/core/form-tests/form-test-types.js";
 import type { FormDefinition } from "../../../form-engine/core/schema/types.js";
-import { SubmissionModeRegistry } from "../../../form-engine/core/submission/submission-modes.js";
 import { acceptNewBehaviour, testsLiteral } from "../../../form-engine/builder/form-tests/tests-accept.js";
-import { FormRuntime } from "../../../form-engine/runtime/browser/form-runtime.js";
-import {
-  runFormTestsOnRuntime,
-  type FormTestRuntimeFactory,
-  type FormTestRuntimeGivens
-} from "../../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
-import { EagerJourneyEngine } from "../../../form-engine/runtime/browser/journey-engine-eager.js";
-import { createFieldConstraintsStage } from "../../../form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../../form-engine/validation/core/validation-pipeline.js";
-import { createInProcessWasmValidationHost } from "../../../form-engine/validation/wasm/in-process-host.js";
+import { runFormTestsOnRuntime } from "../../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import { FORM_TESTS_FIXTURE } from "../../form-tests/fixtures/form-tests-fixture.js";
+import { makeRuntime } from "../../helpers/form-test-runtime.js";
 
 // Accept new behaviour. The point of the feature is that the rewritten
 // line is true of the form as it is, so every rewrite below is run: the source goes through the
 // browser runtime, the step fails, the line is accepted, and the new source passes on the same
 // form. The step data is what the runtime really reports, not a guess.
-
-const makeRuntime: FormTestRuntimeFactory = (definition: FormDefinition, givens: FormTestRuntimeGivens) => {
-  const modes = new SubmissionModeRegistry();
-  modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, {
-    submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-    journeyEngine: EagerJourneyEngine,
-    wasmValidationHost: createInProcessWasmValidationHost([]),
-    ...givens
-  });
-};
 
 const NONE = "given journey = none";
 

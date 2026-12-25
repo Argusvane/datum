@@ -10,15 +10,7 @@ import type {
   FormTestScenarioResult
 } from "../../form-engine/core/form-tests/form-test-types.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
-import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
-import {
-  createFormTestRuntimeDriver,
-  type FormTestRuntimeFactory
-} from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
-import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
+import { createFormTestRuntimeDriver } from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import {
   InProcessWasmHostAdapter,
   createInProcessWasmValidationHost
@@ -29,6 +21,7 @@ import {
   WASM_ABI_VERSION,
   stableStringify
 } from "../../form-engine/validation/wasm/wasm-validation-host.js";
+import { makeRuntime } from "../helpers/form-test-runtime.js";
 
 /*
  * The `change <field>` test line: a Check answers page's Change link. Played on the
@@ -37,18 +30,6 @@ import {
  */
 
 const neq = (name: string, value: string): string => `${name} != ${JSON.stringify(value)}`;
-
-const makeRuntime: FormTestRuntimeFactory = (definition, givens) => {
-  const modes = new SubmissionModeRegistry();
-  modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, {
-    submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-    journeyEngine: EagerJourneyEngine,
-    wasmValidationHost: createInProcessWasmValidationHost([]),
-    ...givens
-  });
-};
 
 /** about (name, kind) -> extra (detail, only when kind is "other") -> check. */
 function form(review: Record<string, unknown> = {}): FormDefinition {

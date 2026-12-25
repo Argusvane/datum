@@ -2,18 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { FormTestScenarioResult } from "../../form-engine/core/form-tests/form-test-types.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
-import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
 import {
   createFormTestRuntimeDriver,
   runFormTestsOnRuntime,
   type FormTestRuntimeFactory,
   type FormTestRuntimeGivens
 } from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
-import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
-import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
-import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
 import {
   FORM_TESTS_CLOCK_FIXTURE,
   FORM_TESTS_FAILING_SCENARIO,
@@ -21,23 +15,12 @@ import {
   FORM_TESTS_FIXTURE_SCENARIOS,
   fixtureWithTests
 } from "./fixtures/form-tests-fixture.js";
+import { makeRuntime } from "../helpers/form-test-runtime.js";
 
 // The browser runtime's driver for form tests: the fixture corpus played on
 // a headless FormRuntime wired as a host wires one (the field-constraints stage, a `submit`
 // mode, the in-process sandbox, the eager journey engine), the givens spread into its
 // dependencies.
-
-const makeRuntime: FormTestRuntimeFactory = (definition: FormDefinition, givens: FormTestRuntimeGivens) => {
-  const modes = new SubmissionModeRegistry();
-  modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, {
-    submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-    journeyEngine: EagerJourneyEngine,
-    wasmValidationHost: createInProcessWasmValidationHost([]),
-    ...givens
-  });
-};
 
 /** One test block run on the main fixture (or another form), with the result of its one scenario. */
 async function runOne(

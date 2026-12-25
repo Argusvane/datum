@@ -5,25 +5,16 @@ import { runFormTestScenarios } from "../../form-engine/core/form-tests/form-tes
 import type { FormTestScenarioResult } from "../../form-engine/core/form-tests/form-test-types.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
-import {
-  createFormTestRuntimeDriver,
-  type FormTestRuntimeFactory
-} from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
+import { createFormTestRuntimeDriver } from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { runKernel } from "../../form-engine/validation/wasm/portable-kernel.js";
-import {
-  InProcessWasmHostAdapter,
-  createInProcessWasmValidationHost
-} from "../../form-engine/validation/wasm/in-process-host.js";
+import { InProcessWasmHostAdapter } from "../../form-engine/validation/wasm/in-process-host.js";
 import {
   JsonWasmAbi,
   WASM_ABI_VERSION,
   stableStringify
 } from "../../form-engine/validation/wasm/wasm-validation-host.js";
+import { makeRuntime } from "../helpers/form-test-runtime.js";
 
 /**
  * Any type may sit in a data grid's row, directly or inside a container:
@@ -99,18 +90,6 @@ describe("checks reach a grid's fields through any container, and a grid inside 
     expect(stage(root, values)).toEqual([...expected].sort());
   });
 });
-
-const makeRuntime: FormTestRuntimeFactory = (definition, givens) => {
-  const modes = new SubmissionModeRegistry();
-  modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, {
-    submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-    journeyEngine: EagerJourneyEngine,
-    wasmValidationHost: createInProcessWasmValidationHost([]),
-    ...givens
-  });
-};
 
 const sandbox = new InProcessWasmHostAdapter().instantiate([], new JsonWasmAbi());
 

@@ -5,18 +5,13 @@ import { runFormTestScenarios } from "../../form-engine/core/form-tests/form-tes
 import type { FormTestScenario, FormTestScenarioResult } from "../../form-engine/core/form-tests/form-test-types.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import type { ComponentNode, FormDefinition } from "../../form-engine/core/schema/types.js";
-import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
 import {
   createFormTestRuntimeDriver,
-  type FormTestRuntimeFactory,
   type FormTestRuntimeGivens
 } from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
-import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
 import { createFormTestKernelDriver } from "../../form-engine/runtime/form-tests/form-test-kernel-driver.js";
+import { makeRuntime } from "../helpers/form-test-runtime.js";
 
 /**
  * A form test's `expect f required` reads the hidden-field rule as submit holds it: a hidden
@@ -84,18 +79,6 @@ function definitionOver(node: ComponentNode, journey: boolean): FormDefinition {
     ...(journey ? { journey: { journeys: [{ id: "j", pages: [{ id: "one", components: ["gate", node.id] }] }] } } : {})
   } as FormDefinition;
 }
-
-const makeRuntime: FormTestRuntimeFactory = (definition: FormDefinition, givens: FormTestRuntimeGivens) => {
-  const modes = new SubmissionModeRegistry();
-  modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, {
-    submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-    journeyEngine: EagerJourneyEngine,
-    wasmValidationHost: createInProcessWasmValidationHost([]),
-    ...givens
-  });
-};
 
 const kernelHost = createInProcessWasmValidationHost();
 const ENVELOPE = {
