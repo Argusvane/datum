@@ -138,8 +138,11 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => ({
 
 The binding never imports lit by specifier. `createBinding(lit, datum)` receives the renderer's
 one lit namespace (`html`, `svg`, `nothing`, `live`, `repeat`, `ifDefined`, `ref`, `unsafeSVG`)
-and Datum's own binding. Import types only from the engine. The kit build fails if the bundle
-carries lit-html or imports anything.
+and Datum's own binding. From the engine, import types and the few functions
+`engine/form-engine/render/live/index.ts` exports for bindings (`headingAt`, `leaveListeners`,
+`monthNamesFor`): they take lit as an argument or need none. A plugin can list its types' settings
+with `core/schema/property-capability.ts`. The kit build fails if the bundle carries lit-html or
+imports anything.
 
 A host registers the binding once per page, with the design system's files:
 

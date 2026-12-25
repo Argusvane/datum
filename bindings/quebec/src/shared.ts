@@ -245,7 +245,7 @@ export const readyWhen =
 
 /**
  * Refuses the pointer and the keys that open or change a component while the field is read-only
- * (Tab still moves on): the binding's own guard beside the renderer's (`read-only.ts`), which knows
+ * (Tab still moves on): the binding's own guard beside the renderer's (`readOnlyGuardOf` in mount.ts), which knows
  * native radios, checkboxes and selects only. It reads the `data-readonly` the renderer sets on the
  * wrapper.
  */

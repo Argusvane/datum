@@ -20,10 +20,9 @@
 import type {
   CapabilityDefinition,
   ComponentDefinition,
-  FormPlugin,
-  PropertyEditorField
+  FormPlugin
 } from "../../../engine/form-engine/core/schema/contracts.js";
-import { mergeConfiguration } from "../../../engine/form-engine/core/schema/merge-configuration.js";
+import { flag, property, text, words } from "../../../engine/form-engine/core/schema/property-capability.js";
 import type { FieldAdapter, FieldState } from "../../../engine/form-engine/render/live/contract.js";
 import { createDate, GCDS_DATE_TYPE } from "./date.js";
 import { isSafeAddress, languageOf, readyOf, type Lit } from "./shared.js";
@@ -36,22 +35,6 @@ const GROUP = "GC Design System";
 /** The binding the types belong to: the builder offers them only while it draws the canvas. */
 const BINDING = "gcds";
 
-const property = (
-  id: string,
-  field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }
-): CapabilityDefinition => ({
-  id,
-  version: "1.0.0",
-  configureEditor: () => ({ fields: [{ id, propertyPath: id, ...field }] }),
-  apply: mergeConfiguration
-});
-
-const text = (id: string, label: string, description?: string): CapabilityDefinition =>
-  property(id, { type: "text", label, ...(description !== undefined ? { description } : {}) });
-const words = (id: string, label: string, description?: string): CapabilityDefinition =>
-  property(id, { type: "localized-text", label, ...(description !== undefined ? { description } : {}) });
-const flag = (id: string, label: string, description?: string): CapabilityDefinition =>
-  property(id, { type: "boolean", label, ...(description !== undefined ? { description } : {}) });
 const choice = (
   id: string,
   label: string,

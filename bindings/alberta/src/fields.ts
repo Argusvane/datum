@@ -64,7 +64,7 @@ const TEXT_CAPABILITIES = { ...NUMBER_CAPABILITIES, characterCount: "drawn" } as
 
 /**
  * Refuses the pointer and the keys that open or change a component while the field is read-only
- * (Tab still moves on). The binding's own guard beside the renderer's (`read-only.ts`), which knows
+ * (Tab still moves on). The binding's own guard beside the renderer's (`readOnlyGuardOf` in mount.ts), which knows
  * native radios, checkboxes and selects only: Alberta's items act in their own handlers (a label's
  * click before its input's, a dropdown's list), which only a guard on the component's tag can stop.
  * It reads the `data-readonly` the renderer sets on the wrapper.

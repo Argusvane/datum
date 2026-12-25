@@ -15,10 +15,9 @@
 import type {
   CapabilityDefinition,
   ComponentDefinition,
-  FormPlugin,
-  PropertyEditorField
+  FormPlugin
 } from "../../../engine/form-engine/core/schema/contracts.js";
-import { mergeConfiguration } from "../../../engine/form-engine/core/schema/merge-configuration.js";
+import { flag, text, words } from "../../../engine/form-engine/core/schema/property-capability.js";
 import { createDate, ONTARIO_DATE_TYPE } from "./date.js";
 import type { Lit } from "./shared.js";
 
@@ -29,23 +28,6 @@ const GROUP = "Ontario Design System";
 
 /** The binding the types belong to: the builder offers them only while it draws the canvas. */
 const BINDING = "ontario";
-
-const property = (
-  id: string,
-  field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }
-): CapabilityDefinition => ({
-  id,
-  version: "1.0.0",
-  configureEditor: () => ({ fields: [{ id, propertyPath: id, ...field }] }),
-  apply: mergeConfiguration
-});
-
-const text = (id: string, label: string, description?: string): CapabilityDefinition =>
-  property(id, { type: "text", label, ...(description !== undefined ? { description } : {}) });
-const words = (id: string, label: string, description?: string): CapabilityDefinition =>
-  property(id, { type: "localized-text", label, ...(description !== undefined ? { description } : {}) });
-const flag = (id: string, label: string, description?: string): CapabilityDefinition =>
-  property(id, { type: "boolean", label, ...(description !== undefined ? { description } : {}) });
 
 /** The usual editor set for a value-bearing field. */
 const fieldCapabilities = (): CapabilityDefinition[] => [
