@@ -632,10 +632,10 @@ dependencies -> existence (404) -> media type (415) -> size (413) -> If-Match (4
 | Stage | Hook | Refusal on the wire |
 |---|---|---|
 | existence (save), the media type, the size, the precondition | `FormDefinitionRepository` | 404 `form.notFound`, 415 `unsupported_media_type`, 413 `bad_document`, 409 `form.outdated` (current `ETag`) |
-| strict JSON, the repository is writable, the shape, the id, the language changes, finite numbers | | 400 `bad_document`, 501 `forms.readOnly`, 422 `definition.refused` (`definition.id.mismatch`, `definition.id.invalid`, `definition.number.nonFinite`), 409 `form.exists` (create) |
+| strict JSON, the repository is writable, the shape, the id, the language changes, finite numbers | | 400 `bad_document`, 501 `forms.readOnly`, 422 `definition.refused` (`definition.id.mismatch`, `definition.id.invalid`, `definition.version.invalid`, `definition.schemaVersion.invalid`, `definition.number.nonFinite`), 409 `form.exists` (create) |
 | customize | `BuilderSaveCustomizer` | `invalid`: 422 `definition.refused`, each problem a finding; `forbidden` 403, `conflict` 409 with the errors body; a throw, or a changed `id`, 500 `internal` |
 | the kernel's check | `Sandbox` | 422 `definition.refused` (the kernel's codes), `definition.tooDeep`, `definition.tooCostly`; 503 `server.unavailable` |
-| validate (every validator, the verdict in `BuilderSaveCandidate`) | `BuilderSaveValidator` | errors: 422 `definition.refused`, every error a finding; a `HookRefusedError`: its kind; a throw: 500 `internal`. Warnings ride in the 200 |
+| validate (every validator, the verdict in `BuilderSaveCandidate`) | `BuilderSaveValidator` | errors: 422 `definition.refused`, every error a finding; a `HookRefusedError`: its kind; a throw: 500 `internal`. Warnings ride in the 200's `warnings`, after the kernel's |
 | the store | `FormDefinitionRepository`, `TranslationCatalogStore`, `DefinitionSnapshotStore` | 409 `form.outdated` (raced) |
 | the effect | | 200 (201 with `Location` for a create), the `ETag` of what was stored: the customized definition |
 
@@ -643,8 +643,10 @@ Only `If-Match` is read: an absent one and `*` are the unconditional save. A cre
 precondition. The default repository is read-only, so the builder needs a writable one (`MemoryFormDefinitionRepository`
 for development, or your own `WritableFormDefinitionRepository`): `create` and compare-and-set `replace` return `None` on
 a refusal, never an exception. The same hooks run for `BuilderService` callers outside HTTP. The translations write
-(`PUT /forms/{key}/translations`) takes the catalog bare or as `{"catalog": ...}` against the catalog's `ETag` and has no
-hook. Every builder answer is `Cache-Control: no-store`. A write is one tracked call of the runner (the hooks, the
+(`PUT /forms/{key}/translations`) takes the catalog bare or as `{"catalog": ...}` (unwrapped only when `catalog` is the one member) against the catalog's
+`ETag` and has no hook; the read answers `{"catalog": ...}`. A save removes from the catalog the languages the stored
+definition declared and the new one does not, and those `X-Datum-Locale-Changes` names. A 422 carries the kernel's own
+message, for its reader is the author. Every builder answer is `Cache-Control: no-store`. A write is one tracked call of the runner (the hooks, the
 kernel's check, the store, the saved event), so a client that leaves after the body was read cancels nothing.
 
 ### Submissions: `POST /submissions`, `/submissions/validate`, `/submissions/test`
@@ -1197,7 +1199,7 @@ traced; every one is held by a test in the library that applies it and by the co
 | a form key of 1 to 128 letters, digits, dots, hyphens or underscores (`id@version` names a version) | `datum_core.forms.keys` (the one rule every route and service asks) | the URL segment |
 | a submitted document nested at most 64 deep, and so a validation context's `values` and `document` and the answers `render_submission` prints, however the call came (`datum_sandbox.protocol.MAX_DOCUMENT_DEPTH`) | `SubmissionService`, `Sandbox.validate`, `PdfService.render_submission` | security suite REC-04; a context past it is `DefinitionTooDeepError` before any guest starts, answers past it a `Malformed` outcome |
 | at most 10,000 components, 2000 options a component and 50,000 in all, 200 problems, a 64-character version | `datum_core.builder.shape` | the builder contract |
-| a translation catalog of at most 10,000 entries, 64 locales of change, 16 KiB of text, 190 characters of key, 12 levels | `datum_core.builder.catalog` | the translations contract |
+| a translation catalog of at most 10,000 entries, 64 locales of change, 16 KiB of text, 190 characters of key, 12 levels below the form or an owner | `datum_core.builder.catalog` | the translations contract |
 | PDF slots `min(2, CPUs)` by default and a wait of at most 10 s | `ProgramLimits` | the PDF pool and the 503 `server.busy` contract |
 | a verify request names at most 64 certificates of 16 KiB | `datum_core.pdf.request` | the PDF program's caps |
 | the seal key rules: RSA PKCS#1 v1.5 (2048 bits or more) or ECDSA P-256/P-384, SHA-256; an ECDSA value as DER or raw `r\|\|s` | `datum_core.pdf.signer` | the PDF program's `pdf.sign` |

@@ -48,11 +48,11 @@ Nothing is stored on any refusal, and the answers come in this order:
 | 401 | `unauthorized` (Spring Security, with `DatumSecurityResponses`; `WWW-Authenticate: Basic`) | not signed in |
 | 403 | `access.denied` (Spring Security, with `DatumSecurityResponses`) | no CSRF token, or signed in but not a form admin |
 | 415 / 413 | `unsupported_media_type` / `bad_document` | not JSON, or over `datum.builder.max-definition-size` |
-| 409 | `form.outdated` | someone saved since the page loaded (`ETag` and `currentSha256` name the current one) |
+| 409 | `form.outdated` | someone saved since the page loaded, or `If-Match` is not a strong tag (`ETag` names the current one) |
 | 400 | `bad_document` | not strict JSON (an unpaired surrogate escape is not JSON either), or a bad `X-Datum-Locale-Changes` header |
-| 422 | each finding's own, in `errors[].code` and `kernel[].code` (for example `pattern.risky`, `component.id.duplicate`, `definition.id.mismatch`) | the shape, an id that is not the form's, or the sandbox kernel's verdict (`kernel` lists code, where and limit); there is no top-level `code` |
-| 422 | `definition.tooDeep` / `definition.tooCostly` (top-level `code`) | components nest too deep, or the kernel could not check it within its budget |
-| 503 | `server.unavailable` (top-level `code`) | the kernel could not answer: the form is not saved unchecked |
+| 422 | each finding's own, in `errors[].code` and `kernel[].code` (for example `pattern.risky`, `component.id.duplicate`, `definition.id.mismatch`) | the shape, an id that is not the form's, or the sandbox kernel's verdict (`errors[].message` says it in words, `kernel` lists code and where) |
+| 422 | `definition.tooDeep` / `definition.tooCostly` (`errors[].code`) | components nest too deep, or the kernel could not check it within its budget |
+| 503 | `server.unavailable` | the kernel could not answer: the form is not saved unchecked |
 
 A save answers `ETag` (the hash of what is stored, the one `GET .../definition?public=false` answers) and, when the
 definition dropped languages, `X-Datum-Removed-Locales`; its locale leaves the translation catalog in the same save
