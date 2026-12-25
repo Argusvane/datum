@@ -7,7 +7,8 @@
 import type { CanvasMoveHost } from "../../drag-drop/move-ui.js";
 import type { BuilderTextKey } from "../../logic/builder-texts.js";
 import { treeViewDescendants, type NestedTreeNodeView } from "../../tree-editor/nested-tree-view.js";
-import { placeMarker, deleteConfirmHtml } from "../builder-shared.js";
+import { placeMarker } from "../shared/drop-zones.js";
+import { deleteConfirmHtml } from "../shared/markup.js";
 import { builderModalUp, showBuilderModal } from "../shared/modal-place.js";
 import { isRendered } from "../shared/rendered.js";
 import { describeDelete, DATUM_BUILDER_PROPERTIES_TAG } from "./panel-shared.js";
@@ -138,12 +139,12 @@ function openDeleteConfirm(canvas: CanvasInternals, componentId: string): void {
   const host = canvas.root.querySelector<HTMLElement>("[data-canvas-prompt]");
   const pending =
     controller && !controller.isFixedNode(componentId)
-      ? describeDelete(controller, componentId, canvas.wordsFor(undefined))
+      ? describeDelete(controller, componentId, canvas.words.options())
       : undefined;
   if (!host || !controller || !pending) {
     return;
   }
-  host.innerHTML = deleteConfirmHtml(pending, canvas.wordsFor(undefined));
+  host.innerHTML = deleteConfirmHtml(pending, canvas.words.options());
   canvas.deleteConfirmFor = { controller, componentId, described: JSON.stringify(pending) };
   const dialog = host.querySelector<HTMLDialogElement>("dialog")!;
   showBuilderModal(dialog);
@@ -164,7 +165,7 @@ export function syncDeleteConfirm(canvas: CanvasInternals, stale = false): void 
   const controller = canvas.ctrl;
   if (!stale && controller === shown.controller) {
     const id = shown.componentId;
-    const now = controller.isFixedNode(id) ? undefined : describeDelete(controller, id, canvas.wordsFor(undefined));
+    const now = controller.isFixedNode(id) ? undefined : describeDelete(controller, id, canvas.words.options());
     if (now && JSON.stringify(now) === shown.described) {
       return;
     }

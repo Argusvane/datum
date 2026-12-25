@@ -16,7 +16,7 @@ import type { BuilderMode, BuilderTrySession, CanvasSurfaceOptions } from "../sh
 import type { PdfConfiguration } from "../../../core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
 import { walkNodes } from "../../../core/tree/walk.js";
-import type { BuilderTextKey, BuilderTextOptions } from "../../logic/builder-texts.js";
+import type { BuilderTextKey } from "../../logic/builder-texts.js";
 import {
   SEAMLESS_FRAME_ID,
   readFormChromeConfiguration,
@@ -58,15 +58,9 @@ import type {
   TryShowingGiven,
   TrySubmitOutcome
 } from "../../try-it/try-it-types.js";
-import {
-  builderTokens,
-  declaredSlotsByComponent,
-  firstInSlots,
-  slotEmptyHintsByComponent,
-  esc,
-  CANVAS_PANEL_STYLES,
-  CANVAS_CHROME_STYLES
-} from "../builder-shared.js";
+import { builderTokens, CANVAS_PANEL_STYLES, CANVAS_CHROME_STYLES } from "../shared/styles.js";
+import { declaredSlotsByComponent, firstInSlots, slotEmptyHintsByComponent } from "../shared/drop-zones.js";
+import { esc } from "../shared/markup.js";
 import { rovingToolbar } from "../shared/toolbar-roving.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import { guardRemoteImages, remoteImageCreationScope } from "../shared/remote-images.js";
@@ -1333,6 +1327,8 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       const icons = this.iconSet();
       const t = (key: BuilderTextKey, params?: Record<string, string | number>): string =>
         esc(this.words.text(key, params));
+      // `data-canvas-bar` is the row along the sheet's top edge: the preview widths and a mode's worded tools at
+      // its start (folded behind one button on a narrow canvas), the steps at its middle, the zoom at its end.
       this.root.innerHTML = `
         ${rootStyleMarkup(this.root, "panel", `${builderTokens()}${CANVAS_PANEL_STYLES}${TRY_PANEL_PLACE_STYLES}`)}
         ${adoptRootStyles(this.root, "icons", icons.css) ? "" : `<style data-icon-css>${icons.css ?? ""}</style>`}
@@ -1341,7 +1337,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
           <p class="sr-only" aria-live="polite" data-canvas-announce></p>
           <div class="canvas-bar-zone" data-canvas-bar-zone>
             <div class="canvas-bar" data-canvas-bar role="toolbar" aria-label="${t("canvas.bar")}">
-              <!-- The row along the sheet's top edge: the preview widths and a mode's worded tools at its start (folded behind one button on a narrow canvas), the steps at its middle, the zoom at its end. -->
               <button type="button" class="canvas-tool canvas-more" data-canvas-more aria-expanded="false" aria-controls="canvas-more-pop" aria-label="${t("canvas.previewWidth")}" data-tip="${t("canvas.previewWidth")}">${strokeIcon("M5 12h.01M12 12h.01M19 12h.01")}</button>
               <span class="canvas-more-pop" id="canvas-more-pop" data-canvas-more-pop>
               <span class="canvas-devices" data-canvas-devices role="group" aria-label="${t("canvas.previewWidth")}">${DEVICE_WIDTHS.map(
@@ -2148,15 +2143,6 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
     return binding;
   }
 
-  /** The words options: the builder's own locale and catalog when the host set them, else English. */
-  private wordsFor(fallbackLocale: string | undefined): BuilderTextOptions {
-    const locale = this.words.locale ?? fallbackLocale;
-    return {
-      ...(locale !== undefined ? { locale } : {}),
-      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
-    };
-  }
-
   /**
    * The shell is built once, so a change of the builder's words relabels its static controls in
    * place (the dynamic ones, such as the zoom readout and the selection bar, are written again
@@ -2256,7 +2242,7 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
       declaredSlots,
       ...(emptyHints ? { emptyHints } : {}),
       icons,
-      words: this.wordsFor(undefined),
+      words: this.words.options(),
       ...(liveTypes.length > 0 ? { liveTypes: new Set(liveTypes) } : {}),
       ...(tags ? { tags } : {}),
       ...(regionOwner

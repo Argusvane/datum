@@ -37,15 +37,6 @@ import {
   type FormulaFunctionRow
 } from "../../formula/feel-functions.js";
 import { printFormulaTokens } from "../../formula/feel-print.js";
-import {
-  ruleBoxDescription,
-  ruleFeedbackHtml,
-  type FormulaFieldView,
-  type InspectorNoteView,
-  type RuleHtmlOptions,
-  type RuleReadsToken,
-  type RuleView
-} from "../builder-shared.js";
 import { isEvaluableExpression } from "../../../core/expressions/condition-shape.js";
 import { kernelFoldHoldsOwnAnswer } from "../../../core/state/submittable-fold.js";
 import { holdsData } from "../../../core/tree/data-scope.js";
@@ -56,7 +47,19 @@ import { clashNotesOf, refreshFooterLive } from "./inspector-problems.js";
 import { loadChunk } from "../../retrying-import.js";
 import { attrSelector, cssAttrValue } from "../shared/selectors.js";
 import { requiredRuleLine } from "../../property-editor/required-rule-model.js";
-import { followRequiredRule, setOrRemove, type RequiredRuleView } from "../shared/inspector-fields.js";
+import {
+  followRequiredRule,
+  setOrRemove,
+  type RequiredRuleView,
+  ruleBoxDescription,
+  ruleFeedbackHtml,
+  type FormulaFieldView,
+  type InspectorNoteView,
+  type RuleHtmlOptions,
+  type RuleReadsToken,
+  type RuleView
+} from "../shared/inspector-fields.js";
+import { reportLoadFailure } from "../shared/load-failure.js";
 
 /**
  * Why a "Required when" on `node` would never be enforced, or `undefined` where the
@@ -174,7 +177,7 @@ export function ruleDescriptorsFor(
     return applicableRuleDescriptors(nodeType);
   }
   const rules = controller.draftRules(nodeId);
-  const read = requiredWhenGap(controller, node, nodeId, panel.wordsFor(undefined)) === undefined;
+  const read = requiredWhenGap(controller, node, nodeId, panel.words.options()) === undefined;
   const offersRequired = read || Boolean(rules?.requiredWhen);
   // A calculation or a default only on a node that holds data — or one it already
   // carries, which stays under a note saying it is never worked out, so it can be taken off.
@@ -448,13 +451,7 @@ function ensureFormulaEditorModule(panel: InspectorInternals): void {
 function formulaEditorFailed(panel: InspectorInternals, cause: unknown): void {
   panel.formulaEditorLoad = "failed";
   panel.paint();
-  panel.dispatchEvent(
-    new CustomEvent("datum-error", {
-      bubbles: true,
-      composed: true,
-      detail: { code: "file.unavailable", message: panel.words.text("shell.load.failed.formula"), cause }
-    })
-  );
+  reportLoadFailure(panel, panel.words.text("shell.load.failed.formula"), cause);
 }
 
 /**
@@ -498,7 +495,7 @@ function formulaContext(panel: InspectorInternals, nodeId: string | undefined): 
     fields,
     functions,
     signatures,
-    words: panel.wordsFor(undefined),
+    words: panel.words.options(),
     ...(source ? { scopes: [] } : {})
   };
   panel.formulaContextMemo = { nodeId, context };
@@ -872,13 +869,7 @@ function logicModelNow(panel: InspectorInternals): LogicModelModule | undefined 
         // The rules stay worded as printed formulas; the host hears once per burst.
         if (!panel.logicModelReported) {
           panel.logicModelReported = true;
-          panel.dispatchEvent(
-            new CustomEvent("datum-error", {
-              bubbles: true,
-              composed: true,
-              detail: { code: "file.unavailable", message: panel.words.text("shell.load.failed.reads"), cause }
-            })
-          );
+          reportLoadFailure(panel, panel.words.text("shell.load.failed.reads"), cause);
         }
       }
     );
@@ -913,7 +904,7 @@ export function requiredRuleView(
   }
   const parsed = analyseFormula(panel, nodeId, state.text, true).parsed;
   const logic = logicModelNow(panel);
-  const words = panel.wordsFor(undefined);
+  const words = panel.words.options();
   const signatures = formulaContext(panel, nodeId).signatures;
   return {
     line: requiredRuleLine({
@@ -948,7 +939,7 @@ export function refreshRequiredRuleLive(panel: InspectorInternals, nodeId: strin
     return;
   }
   const view = requiredRuleView(panel, controller, nodeId);
-  if (view && followRequiredRule(panel.root, view.line, panel.wordsFor(undefined))) {
+  if (view && followRequiredRule(panel.root, view.line, panel.words.options())) {
     panel.forgetMarkup();
   }
 }

@@ -38,8 +38,6 @@ export function closeDialog(dialog: HTMLDialogElement): void {
 
 const esc = escapeHtml;
 
-export { sameTemplate, sameTemplateSource, templateProvenance } from "./pdf-template-source.js";
-
 /** A handle on the builder's words given; English when none are. */
 function builderWords(text: BuilderTextOptions | undefined): BuilderWords {
   const words = new BuilderWords();
@@ -52,8 +50,6 @@ function builderWords(text: BuilderTextOptions | undefined): BuilderWords {
 function optionLabel(option: PdfTemplateOption, locale: string): string {
   return resolveLocalizedText(option.label, locale) ?? option.id;
 }
-
-export { PDF_DESIGNER_PANEL_STYLES } from "./pdf-panel-styles.js";
 
 // --- the Preview dialog -------------------------------------------------------------------
 

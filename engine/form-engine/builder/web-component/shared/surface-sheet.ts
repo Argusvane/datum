@@ -10,7 +10,7 @@
  * with `builder-sheet-change` from the surface, whether the editor is up: a phone draws it as a
  * sheet over the shell's bars, and the shell dims and stills them.
  */
-import { composingKey } from "../builder-shared.js";
+import { composingKey } from "../../composing-key.js";
 import { attachSheetGestures } from "../shell/sheet-gestures.js";
 
 export interface SurfaceSheetOptions {
@@ -55,11 +55,6 @@ export class SurfaceSheet {
   private reported = false;
 
   public constructor(private readonly o: SurfaceSheetOptions) {}
-
-  /** Whether the sheet is up as a phone sheet now. */
-  public get isActive(): boolean {
-    return this.active;
-  }
 
   /**
    * Runs after each paint; `open` says whether the surface has an editor to show. A change of

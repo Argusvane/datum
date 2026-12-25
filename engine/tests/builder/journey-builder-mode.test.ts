@@ -33,7 +33,7 @@ import type {
 import type { TryPanelView } from "../../form-engine/builder/try-it/try-it-types.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
-import { renameJourneyReferences } from "../../form-engine/builder/journey-designer/journey-references.js";
+import { renameJourneyReferences } from "../../form-engine/builder/journey-designer/journey-config-rename.js";
 import {
   validateJourneyShape,
   type Journey,
@@ -1186,36 +1186,6 @@ describe("the journeys' texts for the Languages workspace", () => {
   });
 });
 
-describe("Remove missing", () => {
-  it("takes the questions whose component the form no longer has off the journey, in one undo", async () => {
-    const { form, mode, changes } = await activated();
-    const controller = mode.controller;
-    // Nothing is missing yet.
-    expect(await mode.removeMissing()).toBe(false);
-    form.remove("consent");
-    changes.length = 0;
-    expect(await mode.removeMissing()).toBe(true);
-    expect(mode.journey?.pages[2]?.components).toEqual(["submit"]);
-    expect(changes.map((change) => change.reason)).toEqual(["remove"]);
-    controller.undo();
-    expect(mode.journey?.pages[2]?.components).toEqual(["consent", "submit"]);
-    controller.redo();
-    expect(await mode.removeMissing()).toBe(false);
-  });
-
-  it("waits for the unsaved-changes prompt, and removes what is missing once it is answered", async () => {
-    const { mode } = await activated();
-    const controller = mode.controller;
-    const question = pages(controller)[0]!.children?.[JOURNEY_CONTENT_SLOT]?.[0] as ComponentNode;
-    controller.select(question.id);
-    controller.setDraftProperty(question.id, "componentId", "ghost");
-    expect(await mode.removeMissing()).toBe(false);
-    expect(controller.unsavedChangesPrompt()).toMatchObject({ componentId: question.id, action: "remove" });
-    controller.answerUnsavedChangesPrompt("save");
-    expect(mode.journey?.pages[0]?.components).toEqual(["contactMethod"]);
-  });
-});
-
 describe("the designer's chunk", () => {
   afterEach(() => {
     vi.doUnmock(DESIGNER_MODULE);
@@ -2217,7 +2187,7 @@ describe("a journey with nodes of its own", () => {
     expect(claimed("third")).toBe(true);
   });
 
-  it("takes off references and worked-out values whose form component is gone, with the questions, in one undo step", async () => {
+  it("offers Remove for each question at the top of a step and each worked-out value whose form field is gone, and none for a question in an own layout", async () => {
     const mixed = JSON.parse(
       JSON.stringify({
         id: "mixed",
@@ -2251,22 +2221,39 @@ describe("a journey with nodes of its own", () => {
     ) as Journey;
     const { form, mode, changes } = await opened({ journeys: [mixed] });
     const controller = mode.controller;
-    expect(await mode.removeMissing()).toBe(false);
-    form.remove("name");
+    const removals = () =>
+      (mode.findings?.() ?? []).flatMap((entry) => entry.fixes).filter((fix) => fix.id === "remove");
+    expect(removals()).toEqual([]);
     form.remove("annual_income");
     form.remove("approved_amount");
-    expect(await mode.removeMissing()).toBe(true);
+    form.remove("name");
+    // One Remove for the question and one for the worked-out value, each its own undo step.
+    expect(removals()).toHaveLength(2);
+    removals()[0]!.run();
+    expect(removals()).toHaveLength(1);
+    removals()[0]!.run();
+    // The question inside the grid is still a finding, on the grid, with nothing to run.
+    const unknown = (mode.findings?.() ?? []).filter((entry) => entry.id.includes("page.unknown-component"));
+    expect(unknown.map((entry) => ({ id: entry.id, fixes: entry.fixes }))).toEqual([
+      { id: "node:box:page.unknown-component:0", fixes: [] }
+    ]);
     const written = mode.journeyConfiguration?.journeys?.[0] as Journey;
     expect(written.pages[0]?.components).toEqual([
       {
         id: "box",
         type: "grid",
         configuration: { columns: 2 },
-        children: { content: [{ type: "journey-field", configuration: { componentId: "email" } }] }
+        children: {
+          content: [
+            { type: "journey-field", configuration: { componentId: "email" } },
+            { type: "journey-field", configuration: { componentId: "name" } }
+          ]
+        }
       }
     ]);
     expect(written.pages[1]?.components).toEqual([{ id: "m1", type: "number", configuration: { label: "Month 1" } }]);
     expect(changes.at(-1)?.reason).toBe("remove");
+    controller.undo();
     controller.undo();
     expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[0])).toBe(JSON.stringify(mixed));
   });

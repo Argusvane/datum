@@ -61,16 +61,9 @@ import {
 } from "../../core/localization/locale-documents.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import type { ValuePathMove } from "../formula/rename.js";
-import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderPlural, builderText } from "./pdf-mode-texts-en.js";
-import {
-  formTranslationsOf,
-  layoutTextChanges,
-  pdfLayoutTexts,
-  pdfOutsideTexts,
-  rewriteFormTranslations,
-  setPdfLayoutDefaults
-} from "./pdf-layout-texts.js";
+import { layoutTextChanges, pdfLayoutTexts, pdfOutsideTexts, setPdfLayoutDefaults } from "./pdf-layout-texts.js";
 import {
   readPdfLayoutCondition,
   type PdfConfiguration,
@@ -214,7 +207,6 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
   /** The Form panel's PDF group on the form's own tab: the order in words, read-only. */
   public readonly formSettings: BuilderFormSettings;
 
-  public textCatalog: (() => BuilderTextCatalog | undefined) | undefined;
   public textWords: (() => BuilderTextOptions) | undefined;
 
   private readonly options: PdfBuilderModeOptions;
@@ -305,7 +297,6 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       throw new Error("createPdfBuilderMode needs a DOM");
     }
     this.options = options;
-    this.textCatalog = options.textCatalog ? () => options.textCatalog?.() : undefined;
     this.textWords = options.textWords;
     this.model = new PdfModeModel(this.seed(), options.layoutId);
     this.pairLayouts(options.pdfAssigned === true);
@@ -776,12 +767,13 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     }
     this.formSteps.stepped(() => {
       apply();
-      rewriteFormTranslations(
-        this.options.form?.(),
-        (map) => moveTranslations(map, { kind: "pdf", owner: id }, { kind: "pdf", owner: layout.id }),
-        undefined,
-        [{ kind: "pdf", from: id, to: layout.id }]
-      );
+      this.options
+        .form?.()
+        ?.rewriteTranslations(
+          (map) => moveTranslations(map, { kind: "pdf", owner: id }, { kind: "pdf", owner: layout.id }),
+          undefined,
+          [{ kind: "pdf", from: id, to: layout.id }]
+        );
     });
   }
 
@@ -852,7 +844,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         "layouts",
         this.model.selected()?.id === id ? pdfLayoutsOf(next)[0]?.id : undefined
       );
-      rewriteFormTranslations(this.options.form?.(), (map) => this.pruneHeld(map, { kind: "pdf", owner: id }));
+      this.options.form?.()?.rewriteTranslations((map) => this.pruneHeld(map, { kind: "pdf", owner: id }));
     });
   }
 
@@ -874,7 +866,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     // The copy and its wording are one step of the form's history.
     this.formSteps.stepped(() => {
       this.applyConfiguration(copied.configuration, copied.layout, "layouts", select ? copied.layout.id : undefined);
-      rewriteFormTranslations(this.options.form?.(), (map) => copyTranslations(map, "pdf", id, copied.layout.id));
+      this.options.form?.()?.rewriteTranslations((map) => copyTranslations(map, "pdf", id, copied.layout.id));
     });
     return copied.layout;
   }
@@ -929,8 +921,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
         // moves that is a step of the form's history, and it holds the catalog's change too, so its
         // Undo takes back the whole change (a restore), never the wording alone.
         const defaults = this.defaultsOf(pdfLayoutsOf(next).filter((candidate) => came.includes(candidate.id)));
-        rewriteFormTranslations(
-          this.options.form?.(),
+        this.options.form?.()?.rewriteTranslations(
           (map) =>
             this.restoreHeld(
               gone.reduce((pruned, layoutId) => this.pruneHeld(pruned, { kind: "pdf", owner: layoutId }), map),
@@ -1248,7 +1239,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 
   /** The definition's translations as the form holds them now: the option, else the form's controller. */
   private formMap(): FormTranslations | undefined {
-    return this.options.formTranslations?.() ?? formTranslationsOf(this.options.form?.());
+    return this.options.formTranslations?.() ?? this.options.form?.()?.translations();
   }
 
   /** What a layout's name and a component's label are worded from: the definition's map and the host's catalog. */
@@ -1334,7 +1325,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
 
   /** What the mode, its designers and its controllers word themselves with: the builder's words as the shell lends them; English without a shell. */
   private words(): BuilderTextOptions {
-    return this.textWords?.() ?? { catalog: this.textCatalog?.() };
+    return this.textWords?.() ?? {};
   }
 
   public wordsChanged(): void {
@@ -1778,8 +1769,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
           // The layout and its wording are one step of the form's history, as the designer's own
           // Undo restores the layout too: neither double-restores (`restoreHeld` writes only where
           // the map lacks the entry, and the block is carried, not replaced).
-          rewriteFormTranslations(
-            this.options.form?.(),
+          this.options.form?.()?.rewriteTranslations(
             (map) =>
               this.restoreHeld(
                 move.reduce(

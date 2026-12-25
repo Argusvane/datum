@@ -26,7 +26,6 @@ export * from "./tree-editor/tree-editor.js";
 export * from "./tree-editor/slot-constraints.js";
 export * from "./tree-editor/nested-tree-view.js";
 export * from "./property-editor/editor-composer.js";
-export * from "./property-editor/component-editor-context.js";
 export * from "./property-editor/inspector-model.js";
 export * from "./property-editor/css-classes.js";
 export * from "./property-editor/rules-model.js";

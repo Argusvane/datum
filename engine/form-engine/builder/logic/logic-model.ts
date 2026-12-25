@@ -1030,11 +1030,6 @@ export function ruleFormulaText(source: unknown): string {
   return expression !== undefined ? printFormula(expression) : "";
 }
 
-/** Whether a stored rule is text (a string or the object form with a formula) rather than a tree. */
-export function ruleStoredAsText(source: unknown): boolean {
-  return ruleText(source) !== undefined;
-}
-
 // --- the walk ------------------------------------------------------------------------------
 
 const FORM_RULE_KINDS: Record<string, LogicRuleKind> = {
@@ -1232,7 +1227,6 @@ function formRule(node: ComponentNode, ruleKey: string, source: unknown, context
     ruleKey,
     expression,
     formula: text ?? (expression !== undefined ? printFormula(expression) : ""),
-    storedAsText: text !== undefined,
     run,
     group: groupOf(groupId, context),
     sentence: formRuleTokens(
@@ -1381,7 +1375,6 @@ function journeyRules(journey: Journey, context: WordContext, editable: boolean)
         ruleKey: "when",
         expression: routeWhen,
         formula: ruleFormulaText(route.when),
-        storedAsText: ruleStoredAsText(route.when),
         run: "both",
         group,
         sentence: routeTokens(target, route.when, routeWhen, context),
@@ -1412,7 +1405,6 @@ function pdfRules(definition: FormDefinition, context: WordContext): LogicRule[]
       ruleKey: "when",
       expression: layoutWhen,
       formula: ruleFormulaText(layout.when),
-      storedAsText: ruleStoredAsText(layout.when),
       run: "both",
       group,
       sentence: ruleSentence(

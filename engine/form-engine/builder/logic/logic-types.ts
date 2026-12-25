@@ -102,11 +102,9 @@ export interface LogicRule {
   expression: Expression | undefined;
   /**
    * The rule as the editor opens it: the stored formula (bare or in the object form), else the
-   * tree printed with ids (`feel-print.ts`). A `hide` rule's text is still the whole rule.
+   * tree printed with ids (`feel-print.ts`), written back as text when edited. A `hide` rule's text is still the whole rule.
    */
   formula: string;
-  /** Whether the rule is stored as text (a string or the object form); a tree opens printed and is written back as text when edited. */
-  storedAsText: boolean;
   /** Where the rule runs (`both` when it says nothing); journeys and layouts keep their own sides. */
   run: RunScope;
   group: LogicGroup;

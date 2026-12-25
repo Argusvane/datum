@@ -42,8 +42,6 @@ describe("the data model file import checks the size before reading", () => {
     });
     const importer = new DataModelImporter({
       controller: () => controller,
-      canBuild: () => true,
-      selectsRows: () => false,
       scope: () => undefined,
       paint: () => undefined,
       announce: (text) => said.push(text),
@@ -95,8 +93,6 @@ describe("two files chosen one after the other", () => {
     } as unknown as ParentNode;
     const importer = new DataModelImporter({
       controller: () => controller,
-      canBuild: () => true,
-      selectsRows: () => false,
       scope: () => scope,
       paint: () => undefined,
       announce: () => undefined,

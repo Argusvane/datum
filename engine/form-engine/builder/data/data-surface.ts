@@ -19,13 +19,9 @@ import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController, BuilderChangeReason } from "../controller/builder-controller.js";
 import type { BuilderTextKey } from "../logic/builder-texts.js";
 import { areaWords } from "./data-texts-en.js";
-import {
-  builderTokens,
-  composingKey,
-  esc,
-  unsavedChangesPromptHtml,
-  unsavedAnswerOf
-} from "../web-component/builder-shared.js";
+import { builderTokens } from "../web-component/shared/styles.js";
+import { composingKey } from "../composing-key.js";
+import { esc, unsavedChangesPromptHtml, unsavedAnswerOf } from "../web-component/shared/markup.js";
 import { SURFACE_SHEET_STYLES, SurfaceSheet } from "../web-component/shared/surface-sheet.js";
 import { mountJsonViewerAfter } from "../web-component/shared/json-viewer-loader.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
@@ -89,9 +85,6 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
   private readonly importer = new DataModelImporter({
     controller: () => this.ctrl,
     words: () => this.words,
-    canBuild: () => true,
-    // Behind a modal dialog the canvas cannot follow a selection: the rows only list.
-    selectsRows: () => false,
     scope: () => this.importDialog(),
     paint: () => this.paintImport(),
     announce: (text) => {
@@ -343,7 +336,8 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
       mountJsonViewerAfter(
         source,
         { label: this.t(this.view === "schema" ? "data.json.schema.label" : "data.json.example.label") },
-        () => undefined
+        () => undefined,
+        this.words
       );
     }
     const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");

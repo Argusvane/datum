@@ -880,13 +880,11 @@ describe("the leave guard beside the Logic surface's", () => {
   it("stacks its guard, so Logic's stays in the slot after an Apply", () => {
     const controller = languagesController();
     mountLogic(controller);
-    const logicGuard = controller.leaveGuardInForce();
-    expect(logicGuard).toBeDefined();
     const { root } = mount(controller);
     type(cell(root, KIND), "Genre");
     expect(controller.leaveGuardSubject()).toBe("languages-texts");
     q(root, "[data-languages-apply]").click();
-    expect(controller.leaveGuardInForce()).toBe(logicGuard);
+    expect(controller.leaveGuardSubject()).toBe("logic-rule");
     expect(controller.hasPendingLeaveGuard()).toBe(false);
   });
 
@@ -898,10 +896,9 @@ describe("the leave guard beside the Logic surface's", () => {
     expect(controller.hasPendingLeaveGuard()).toBe(true);
     expect(controller.leaveGuardSubject()).toBe("languages-texts");
     // Gone from the page, it takes only its own guard away.
-    const logicGuard = controller.leaveGuardInForce();
     surface.remove();
     expect(controller.hasPendingLeaveGuard()).toBe(false);
-    expect(controller.leaveGuardInForce()).toBe(logicGuard);
+    expect(controller.leaveGuardSubject()).toBe("logic-rule");
   });
 });
 

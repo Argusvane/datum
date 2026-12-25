@@ -139,7 +139,6 @@ describe("rule sentences", () => {
       { kind: "value", text: "5" }
     ]);
     expect(calculate.formula).toBe("employees * 10 + 5");
-    expect(calculate.storedAsText).toBe(true);
     expect(calculate.run).toBe("both");
     expect(text(ruleById(model.rules, "form:fee:defaultValue").sentence)).toBe("Start Fee at 0");
     const filter = ruleById(model.rules, "form:province:filter");
@@ -419,7 +418,6 @@ describe("formula rules", () => {
   it("opens a string rule as its text and words it as a sentence", () => {
     const agent = ruleById(model.rules, "form:agent:visibleWhen");
     expect(agent.formula).toBe('structure in ("partnership", "corp")');
-    expect(agent.storedAsText).toBe(true);
     expect(agent.expression).toEqual(or(eq("structure", "partnership"), eq("structure", "corp")));
     expect(text(agent.sentence)).toBe("Show Registered agent when Business structure is Partnership or Corporation");
     expect(agent.reads).toEqual(["structure"]);

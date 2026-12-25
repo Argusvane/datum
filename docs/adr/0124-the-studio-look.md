@@ -22,8 +22,8 @@ The builder also paints text and glyphs on `--db-accent`: pressed and selected c
 
    The dark palette (`STUDIO_DARK_TOKENS`) is a change of values only: every colour is a semantic token, and no rule mixes a literal white or black (ADR 0157).
 
-2. **One token list.** `engine/form-engine/builder/web-component/shared/studio-tokens.ts` holds every token as `{ name, value, tier, group, what }`, and both the shell (`wrapperStyles()`) and every panel (`builderTokens()`) print it. The values meet HDR floors and WCAG 2.2 AA, each pair measured: surfaces at least 1.15:1 apart, card outlines at least 2:1 against the card, input borders 3:1, dividers 1.5:1, text 4.5:1. The backdrop (`--db-backdrop` #EDEFF2, `--db-backdrop-dot` #D2D6DC) is decorative and holds no contrast floor.
-   - **Tiers.** `public` is the contract a host or a host theme may set and rely on across versions (the seven tokens are listed in [the builder guide](../reference/builder.md), The look and its dark scheme; a test pins the list). `theme` is every other colour, type, radius, elevation, layer, motion and size value: a theme may set them, but they can change between versions.
+2. **One token list.** `engine/form-engine/builder/web-component/shared/studio-tokens.ts` holds every token as a name and its light value, what each is for in a comment beside it, and both the shell (`wrapperStyles()`) and every panel (`builderTokens()`) print it. The values meet HDR floors and WCAG 2.2 AA, each pair measured: surfaces at least 1.15:1 apart, card outlines at least 2:1 against the card, input borders 3:1, dividers 1.5:1, text 4.5:1. The backdrop (`--db-backdrop` #EDEFF2, `--db-backdrop-dot` #D2D6DC) is decorative and holds no contrast floor.
+   - **Tiers.** Seven tokens are the contract a host or a host theme may set and rely on across versions (listed in [the builder guide](../reference/builder.md), The look and its dark scheme; a test pins that each is declared). The rest are every other colour, type, radius, elevation, layer, motion and size value: a theme may set them, but they can change between versions.
    - **Names.** Semantic, by role and not by value: `db-surface`, `db-surface-sunken`, `db-line-card`, `db-line-input`, `db-ink-muted`, `db-selected`, `db-focus`, status `-soft` / `-line` pairs, and type, space, radius, shadow, z and motion scales. A theme sets a role, so a name outlives the value behind it.
    - **Layout values are not tokens.** The shell's layout values are set by the shell or a host's layout, never by a theme.
    - **Coverage.** Exact coverage is the contract: a test reads every `var(--db-*)` in the builder's styles and fails on a name that is neither a token nor a layout value, so a token a theme could miss fails before it ships.
@@ -56,7 +56,7 @@ The builder also paints text and glyphs on `--db-accent`: pressed and selected c
 
 11. **Selection feedback stays literal on purpose.** The `2px solid` selection outline, the `1px dashed` hover and drop-zone outlines, and the accent bar on a pending translation are the builder telling the author what is selected, not chrome a theme dresses.
 
-12. **`--db-accent-ink` is the colour of anything painted on the accent.** It is a `public`-tier token beside `--db-accent` (default `#fff` in the light look, `#0f1114` in the dark one), and every rule that paints text or an icon on the accent reads it. A test refuses a literal white next to an accent background in the builder's styles.
+12. **`--db-accent-ink` is the colour of anything painted on the accent.** It is a contract token beside `--db-accent` (default `#fff` in the light look, `#0f1114` in the dark one), and every rule that paints text or an icon on the accent reads it. A test refuses a literal white next to an accent background in the builder's styles.
 
 13. **The accent and its ink are held at 4.5:1.** The ink is text, so the floor is WCAG 1.4.3's 4.5:1, not the 3:1 non-text floor. A test holds the default look's accent and ink at that ratio, and the dark look's palette is drawn to the same floor. A theme that sets its accent sets its ink with it; a theme that leaves the ink unset keeps white.
 
@@ -69,7 +69,7 @@ The builder also paints text and glyphs on `--db-accent`: pressed and selected c
 
 ## Consequences
 
-- One look to maintain. A host that wants another registers a builder theme against the public tier, or the full theme tier at its own risk.
+- One look to maintain. A host that wants another registers a builder theme against the seven contract tokens, or every token at its own risk.
 - Token names are the look's public interface: a host theme sets them by name, so a change to a name reaches every host.
 - The look depends on `load-fonts` for its face; hosts that leave it off see the system face.
 - Any builder theme controls border weight, corner treatment and the code face, and owns the ink on its accent. A host theme with a light accent sets a dark ink.

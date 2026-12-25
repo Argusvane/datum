@@ -15,7 +15,7 @@ import {
   type BuilderChangeReason,
   type BuilderIdRow
 } from "../../controller/builder-controller.js";
-import { builderText, type BuilderTextKey, type BuilderTextOptions } from "../../logic/builder-texts.js";
+import { builderText, type BuilderTextKey } from "../../logic/builder-texts.js";
 import { supportedLocaleCodes } from "../../../core/localization/supported-locales.js";
 import { INLINE_OPTIONS_PROPERTY } from "../../../core/schema/inline-options.js";
 import type { DefinitionBudget } from "../../definition-budget.js";
@@ -55,31 +55,24 @@ import { cssClassTokens } from "../../property-editor/css-classes.js";
 import { renderIcon } from "../../../render/icons/icon-set.js";
 import {
   aboutRowsOf,
-  builderTokens,
-  deleteConfirmHtml,
-  discardChangesPromptHtml,
   hasStyleSections,
-  hasHelpToggle,
   hiddenPartChoices,
   sectionDrawn,
   sectionSummaryHtml,
   STYLE_SECTION_IDS,
   styleOptionRows,
-  unsavedChangesPromptHtml,
-  OPTIONS_ROW_STYLES,
-  type TranslationCoverageEntry,
-  translationCoverageOf,
-  translationPointerText,
   problemCountText,
   problemText,
   propertiesPanelHtml,
-  esc,
-  type InspectorTab,
-  PROPERTIES_STYLES,
-  INSPECTOR_STUB_STYLES,
-  type OptionsEditorRow,
-  type OptionsEditorView
-} from "../builder-shared.js";
+  type InspectorTab
+} from "../shared/properties-panel.js";
+import { builderTokens, OPTIONS_ROW_STYLES, PROPERTIES_STYLES, INSPECTOR_STUB_STYLES } from "../shared/styles.js";
+import {
+  hasHelpToggle,
+  type TranslationCoverageEntry,
+  translationCoverageOf,
+  translationPointerText
+} from "../shared/inspector-fields.js";
 import type { JsonViewer } from "../shared/json-viewer.js";
 import type { FormulaEditorModule } from "../../formula/formula-editor-loader.js";
 import { DATA_KEY_PROPERTY } from "../../../core/tree/data-scope.js";
@@ -103,7 +96,15 @@ import { findTreeNode, describeDelete, describeUnsavedChanges, type FormulaFunct
 import { BuilderPanelElement, PANEL_TITLE_STYLES } from "./panel-element.js";
 import { loadedDialogs, openDialog } from "./inspector-dialogs-loader.js";
 import { syncOpenLarger, textEditorStands } from "./inspector-open-larger.js";
-import type { TextEditorView } from "../shared/markup.js";
+import {
+  type TextEditorView,
+  deleteConfirmHtml,
+  discardChangesPromptHtml,
+  unsavedChangesPromptHtml,
+  esc,
+  type OptionsEditorRow,
+  type OptionsEditorView
+} from "../shared/markup.js";
 import {
   fieldFormulaViews,
   liftFormulaEditors,
@@ -791,15 +792,6 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
    */
   public formulaReferenceHref: string | undefined;
 
-  /** The words options: the builder's own locale and catalog when the host set them, else English. */
-  private wordsFor(fallbackLocale: string | undefined): BuilderTextOptions {
-    const locale = this.words.locale ?? fallbackLocale;
-    return {
-      ...(locale !== undefined ? { locale } : {}),
-      ...(this.words.catalog ? { catalog: this.words.catalog } : {})
-    };
-  }
-
   /**
    * The plugin functions the host wired (`FormulaFunctionRegistry`, or anything with its
    * `table()` and `signatures()`): listed with the built-ins in the editor's Function menu and
@@ -906,7 +898,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       subject !== undefined &&
       model.sections.some((section) => section.fields.some((field) => field.propertyPath === PATTERN_PRESET_PATH));
     if (hasFormat) {
-      model = rewordPatternPreset(model, subject, this.wordsFor(undefined));
+      model = rewordPatternPreset(model, subject, this.words.options());
     }
     if (advancedFields && headerFooter) {
       return model;
@@ -988,7 +980,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     if (!controller || id === undefined || !node || !shown) {
       return undefined;
     }
-    const words = this.wordsFor(undefined);
+    const words = this.words.options();
     const text = (key: BuilderTextKey): string => builderText(key, undefined, words);
     const isRoot = id === controller.rootId();
     const parts = this.inspectorParts();
@@ -1193,7 +1185,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     heading.insertAdjacentHTML(
       "beforeend",
-      sectionSummaryHtml(sectionSummary(buildInspectorIndex(input), this.tab, id), this.wordsFor(undefined))
+      sectionSummaryHtml(sectionSummary(buildInspectorIndex(input), this.tab, id), this.words.options())
     );
   }
 
@@ -2114,7 +2106,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const found = find?.found;
     // Read by the parts above the tab (a mode's findings, choices and actions), drawn while a search is.
     this.findShownValue = found !== undefined;
-    const words = this.wordsFor(undefined);
+    const words = this.words.options();
     const hints = node ? inspectorHints(node, words).map((hint) => hint.message) : undefined;
     // While searching, of the lines above the sections only one that carries a button stays: the
     // suggested format. The line naming what draws the component goes too.
@@ -2147,7 +2139,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                 parts: this.inspectorParts(),
                 managedSettings: this.managedSettingsValue,
                 tab: this.tab,
-                words: this.wordsFor(undefined),
+                words: this.words.options(),
                 splitStyle: this.inspectorTabs().some((entry) => entry.id === "style"),
                 problems,
                 idEditable: !!controller && !isRoot,
@@ -2245,7 +2237,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                   ? {
                       formulaSettings: {
                         value: formulaErrorsOf(controller.draftProperty(controller.rootId(), "formulaErrors")),
-                        texts: this.wordsFor(undefined)
+                        texts: this.words.options()
                       }
                     }
                   : {}),
@@ -2255,7 +2247,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
                       assistantsSettings: {
                         value: assistantsChoiceOf(controller.draftProperty(controller.rootId(), "agentTools")),
                         managed: this.managedSettingsValue.includes("agentTools"),
-                        texts: this.wordsFor(undefined)
+                        texts: this.words.options()
                       }
                     }
                   : {}),
@@ -2418,7 +2410,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     }
     const pending =
       this.pendingDeleteId && this.deleteHeld?.()
-        ? describeDelete(controller, this.pendingDeleteId, this.wordsFor(undefined))
+        ? describeDelete(controller, this.pendingDeleteId, this.words.options())
         : undefined;
     if (this.pendingDeleteId && !pending) {
       this.pendingDeleteId = undefined;
@@ -2510,8 +2502,8 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
         </div>
         ${footerHtml(this.internals, controller, committedId, node, isRoot, problems)}
         <div class="sr-status" role="status" aria-live="polite" data-inspector-status></div>
-        ${prompt ? unsavedChangesPromptHtml(prompt, this.wordsFor(undefined)) : deleteConfirmHtml(pending, this.wordsFor(undefined))}${discardChangesPromptHtml(discarding, this.wordsFor(undefined))}
-        ${dialogs && this.optionsEditor ? dialogs.optionsEditorHtml({ ...this.optionsEditor, words: this.wordsFor(undefined) }) : ""}${dialogs && this.textEditor ? dialogs.textEditorHtml(this.textEditor, this.wordsFor(undefined)) : ""}${dialogs?.optionsDiscardHtml(this.internals) ?? ""}
+        ${prompt ? unsavedChangesPromptHtml(prompt, this.words.options()) : deleteConfirmHtml(pending, this.words.options())}${discardChangesPromptHtml(discarding, this.words.options())}
+        ${dialogs && this.optionsEditor ? dialogs.optionsEditorHtml({ ...this.optionsEditor, words: this.words.options() }) : ""}${dialogs && this.textEditor ? dialogs.textEditorHtml(this.textEditor, this.words.options()) : ""}${dialogs?.optionsDiscardHtml(this.internals) ?? ""}
       </div>`;
     if (markup === this.shownMarkup()) {
       // Nothing this panel draws moved. The Form panel sits on the root while an author
@@ -2794,7 +2786,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
       nodeId !== undefined ? panelProblems(this.internals, this.ctrl, nodeId, this.ctrl.inspectorModel(nodeId)) : [];
     const first = problems[0];
     if (first) {
-      const words = this.wordsFor(undefined);
+      const words = this.words.options();
       this.goToProblem(
         first.target,
         this.words.text("panel.notSaved", {
@@ -2895,7 +2887,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const status = this.root.querySelector<HTMLElement>("[data-inspector-status]");
     if (status) {
       const problem = panelProblems(this.internals, controller, nodeId, model).find((entry) => entry.target === target);
-      status.textContent = announcement ?? (problem ? problemText(problem, this.wordsFor(undefined)) : "");
+      status.textContent = announcement ?? (problem ? problemText(problem, this.words.options()) : "");
     }
   }
 
@@ -2921,7 +2913,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     const problems = panelProblems(this.internals, controller, nodeId, controller.inspectorModel(nodeId));
     const problem = problems.find((entry) => entry.target === target) ?? problems[0];
     if (problem) {
-      this.goToProblem(problem.target, problemText(problem, this.wordsFor(undefined)));
+      this.goToProblem(problem.target, problemText(problem, this.words.options()));
     }
   }
 
@@ -2947,7 +2939,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // The line under the select says what the new choice does, whether or not the panel repaints.
     const hint = this.root.querySelector<HTMLElement>("[data-formula-errors-hint]");
     if (hint) {
-      hint.textContent = formulaErrorsHint(choice, this.wordsFor(undefined));
+      hint.textContent = formulaErrorsHint(choice, this.words.options());
     }
   }
 
@@ -2965,7 +2957,7 @@ export class DatumBuilderPropertiesElement extends BuilderPanelElement {
     // The line under the select says what the new choice means, whether or not the panel repaints.
     const hint = this.root.querySelector<HTMLElement>("[data-agent-tools-hint]");
     if (hint) {
-      hint.textContent = assistantsHint(choice, this.wordsFor(undefined));
+      hint.textContent = assistantsHint(choice, this.words.options());
     }
   }
 

@@ -9,7 +9,7 @@
  */
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { BuilderController, InsertComponentsResult } from "../controller/builder-controller.js";
-import { esc } from "../web-component/builder-shared.js";
+import { esc } from "../web-component/shared/markup.js";
 import { childrenOf, type DataModel, type DataModelNode, type DataModelNote } from "../data-model/data-model.js";
 import { dataModelFromForm } from "../data-model/from-form.js";
 import {
@@ -28,8 +28,6 @@ import { areaWords } from "./data-texts-en.js";
 // same module, so a field they build from a sample is the one Add missing fields builds here.
 import { dataModelClassifier, dataModelGenerateOptions, formDataModel } from "./data-model-plan.js";
 import { hold, holds, newest, whileHeld, type Ticket } from "../held.js";
-
-export { formDataModel } from "./data-model-plan.js";
 
 /** Detail of `builder-data-model-apply`: what a build did. */
 export interface BuilderDataModelApplyDetail {
@@ -62,7 +60,7 @@ export const DATA_MODEL_IMPORT_STYLES = `
   .dm-toolbar { display: flex; gap: var(--db-space-2); align-items: center; flex-wrap: wrap; }
   .dm-toolbar > * { min-width: 0; }
   /* The boxes are the shared ones (the 14px text box, the focus ring); the paste box adds its height and the code face. */
-  .dm-body input[type="search"]::placeholder, .dm-input::placeholder { color: var(--db-ink-subtle); }
+  .dm-input::placeholder { color: var(--db-ink-subtle); }
   .dm-input { width: 100%; min-height: 140px; resize: vertical; font-family: var(--db-font-mono); line-height: 1.45; white-space: pre; overflow: auto; }
   .dm-input[aria-invalid="true"] { border-color: var(--db-danger-line); }
   .dm-label { display: inline-flex; align-items: center; gap: var(--db-space-2); font-size: var(--db-text-sm); font-weight: 500; color: var(--db-ink-muted); }
@@ -71,8 +69,7 @@ export const DATA_MODEL_IMPORT_STYLES = `
   .dm-results { display: flex; flex-direction: column; gap: var(--db-space-2); min-height: 0; }
   .dm-counts { margin: 0; font-size: var(--db-text-sm); color: var(--db-ink); }
   .dm-rows { list-style: none; margin: 0; padding: 0; }
-  .dm-rows li[hidden] { display: none; }
-  /* A place per row, over a divider; nested places indent. The selected component's row takes the selected tint. */
+  /* A place per row, over a divider; nested places indent. */
   .dm-row {
     padding-block: var(--db-space-2); padding-inline: calc(var(--dm-depth, 0) * 14px + var(--db-space-1)) var(--db-space-1);
     border-bottom: var(--db-border-w) solid var(--db-line-divider);
@@ -82,10 +79,6 @@ export const DATA_MODEL_IMPORT_STYLES = `
     font-family: var(--db-font-mono); font-size: var(--db-text-sm); color: var(--db-ink);
     word-break: break-all; background: none; border: none; padding: 0; text-align: start;
   }
-  button.dm-key { min-height: 24px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--db-line-divider); text-underline-offset: 2px; border-radius: var(--db-radius-xs); }
-  button.dm-key:hover { color: var(--db-accent-text); text-decoration-color: currentColor; }
-  button.dm-key:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
-  .dm-row[aria-current="true"] { background: var(--db-accent-soft); border-radius: var(--db-radius-sm); }
   /* Chips: the sunken well, muted; New in the accent tint, a problem in the error wash, approximate in the warning wash. */
   .dm-chip {
     display: inline-flex; align-items: center;
@@ -102,7 +95,6 @@ export const DATA_MODEL_IMPORT_STYLES = `
   .dm-note--warning { color: var(--db-warn); }
   .dm-model-notes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--db-space-1); }
   .dm-actions { display: flex; gap: var(--db-space-2); flex-wrap: wrap; align-items: center; }
-  .dm-note-line { margin: 0; font-size: var(--db-text-sm); color: var(--db-ink-muted); }
   .dm-only summary { min-height: 24px; cursor: pointer; font-size: var(--db-text-sm); font-weight: 600; color: var(--db-ink-muted); letter-spacing: .02em; }
   .dm-only summary:focus-visible { outline: 2px solid var(--db-focus); outline-offset: 2px; }
   .dm-status-line { margin: 0; font-size: var(--db-text-sm); color: var(--db-ink); }
@@ -163,14 +155,6 @@ export function dataModelNotesHtml(notes: readonly DataModelNote[] | undefined):
   return `<ul class="dm-notes">${notes.map((note) => `<li class="dm-note dm-note--${note.level}">${esc(note.message)}</li>`).join("")}</ul>`;
 }
 
-/** What a row's filter matches: its path, label, component and kind. */
-export function dataModelSearchText(node: DataModelNode, words: BuilderWords = ENGLISH_WORDS): string {
-  return [node.path, node.label, node.componentId, node.componentType, dataModelKindText(node, words)]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-}
-
 export function isDataModelProblem(note: DataModelNote): boolean {
   return note.code === "duplicate-path" || note.code === "path-conflict" || note.code === "invalid-key";
 }
@@ -198,7 +182,6 @@ export function* dataModelPlaces(model: DataModel): Generator<{ node: DataModelN
   yield* walk(model.root, 0);
 }
 
-/** A form's place as a row; with `selectable`, its key is a button that selects its component. */
 /**
  * Indents the rows drawn under `container` by their depth (the `--dm-depth` the row's padding
  * reads). Through the CSSOM once they are in the page, not a `style` attribute in the markup,
@@ -210,17 +193,8 @@ export function applyDataModelDepths(container: ParentNode): void {
   }
 }
 
-export function dataModelRowHtml(
-  node: DataModelNode,
-  depth: number,
-  selectable: boolean,
-  selected: string | undefined,
-  words: BuilderWords = ENGLISH_WORDS
-): string {
-  const canSelect = selectable && node.componentId !== undefined;
-  const key = canSelect
-    ? `<button type="button" class="dm-key" data-model-select="${esc(node.componentId!)}" title="${esc(words.text("dataModel.select", { id: node.componentId! }))}">${esc(node.key)}</button>`
-    : `<code class="dm-key">${esc(node.key)}</code>`;
+/** A form's place as a row. */
+export function dataModelRowHtml(node: DataModelNode, depth: number, words: BuilderWords = ENGLISH_WORDS): string {
   const problem = node.notes?.some(isDataModelProblem) ?? false;
   let required = "";
   if (node.required) {
@@ -238,8 +212,8 @@ export function dataModelRowHtml(
   } else if (node.implicit) {
     type = `<span class="dm-text">${esc(words.text("dataModel.noContainer"))}</span>`;
   }
-  return `<li class="dm-row" data-model-row="${esc(node.path)}" data-model-search="${esc(dataModelSearchText(node, words))}" data-dm-depth="${depth}"${node.componentId !== undefined && node.componentId === selected ? ' aria-current="true"' : ""}>
-      <div class="dm-line">${key}<span class="dm-chip${problem ? " dm-chip--problem" : ""}">${esc(dataModelKindText(node, words))}</span>${required}${node.label ? `<span class="dm-text">${esc(node.label)}</span>` : ""}${id}${type}</div>
+  return `<li class="dm-row" data-model-row="${esc(node.path)}" data-dm-depth="${depth}">
+      <div class="dm-line"><code class="dm-key">${esc(node.key)}</code><span class="dm-chip${problem ? " dm-chip--problem" : ""}">${esc(dataModelKindText(node, words))}</span>${required}${node.label ? `<span class="dm-text">${esc(node.label)}</span>` : ""}${id}${type}</div>
       ${dataModelNotesHtml(node.notes)}
     </li>`;
 }
@@ -309,10 +283,6 @@ export interface DataModelImporterHost {
   controller(): BuilderController | undefined;
   /** The builder's words, in the locale and catalog the host set; English when a host sets none. */
   words?(): BuilderWords;
-  /** Whether a build may run: on the form's own controller only. */
-  canBuild(): boolean;
-  /** Whether the rows of what is on the form only select their component (the panel's do, beside the canvas). */
-  selectsRows(): boolean;
   /** Where the frame ({@link DataModelImporter.frameHtml}) is drawn. */
   scope(): ParentNode | null | undefined;
   /** A repaint: the host calls {@link DataModelImporter.sync} and redraws the results if they changed. */
@@ -385,18 +355,6 @@ export class DataModelImporter {
       this.readCache = { key, result: readDataModelInput(this.readText, this.readAsValue, this.words) };
     }
     return this.readCache.result;
-  }
-
-  /** The text's model laid over the form's; none until the text reads. */
-  public comparison(): DataModelComparison | undefined {
-    const controller = this.host.controller();
-    const read = this.result();
-    if (!controller || !read?.ok) {
-      return undefined;
-    }
-    return compareDataModels(formDataModel(controller), read.model, {
-      hasType: (type) => controller.hasComponentType(type)
-    });
   }
 
   // --- drawing --------------------------------------------------------------------
@@ -474,12 +432,9 @@ export class DataModelImporter {
     }
     const read = this.result();
     const form = formDataModel(controller);
-    const canBuild = this.host.canBuild();
     const key = JSON.stringify([
       "import",
       this.words.locale ?? "",
-      canBuild,
-      this.host.selectsRows(),
       this.confirmingReplace,
       this.readAsValue,
       this.readText,
@@ -509,7 +464,7 @@ export class DataModelImporter {
     const only =
       formOnly.length > 0
         ? `<details class="dm-only"><summary>${esc(w.text("data.import.onFormOnly", { count: formOnly.length }))}</summary><ul class="dm-rows">${formOnly
-            .map((entry) => dataModelRowHtml(entry.form!, 0, this.host.selectsRows(), undefined, w))
+            .map((entry) => dataModelRowHtml(entry.form!, 0, w))
             .join("")}</ul></details>`
         : "";
     return {
@@ -544,7 +499,7 @@ export class DataModelImporter {
       // Why a new place is approximate or left out: what its mapping says.
       notes.push(...mappingFor(node, (type) => controller.hasComponentType(type), entry.path.includes("[]")).notes);
     }
-    return `<li class="dm-row" data-model-row="${esc(entry.path)}" data-model-entry-status="${entry.status}" data-model-search="${esc(dataModelSearchText(node, w))}" data-dm-depth="${entry.depth}">
+    return `<li class="dm-row" data-model-row="${esc(entry.path)}" data-model-entry-status="${entry.status}" data-dm-depth="${entry.depth}">
         <div class="dm-line"><code class="dm-key">${esc(node.key)}</code><span class="dm-chip">${esc(dataModelKindText(node, w))}</span>${statusChip}${fit}${required}${node.label ? `<span class="dm-text">${esc(node.label)}</span>` : ""}${hidden}</div>
         ${dataModelNotesHtml(notes)}
       </li>`;
@@ -552,9 +507,6 @@ export class DataModelImporter {
 
   private actionsHtml(controller: BuilderController, form: DataModel, comparison: DataModelComparison): string {
     const w = this.words;
-    if (!this.host.canBuild()) {
-      return `<p class="dm-note-line">${esc(w.text("data.import.onlyTab"))}</p>`;
-    }
     if (this.confirmingReplace) {
       const content = controller.snapshot().children?.content ?? [];
       const kept = trailingButtonCount(content);
@@ -764,7 +716,7 @@ export class DataModelImporter {
   private apply(action: BuilderDataModelApplyDetail["action"]): void {
     const controller = this.host.controller();
     const read = this.result();
-    if (!controller || !read?.ok || !this.host.canBuild()) {
+    if (!controller || !read?.ok) {
       return;
     }
     const model = read.model;

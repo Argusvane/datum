@@ -36,8 +36,7 @@ import type { TranslationCatalog } from "../../core/schema/contracts.js";
 import { supportedLocaleCodes, supportedLocaleOptions } from "../../core/localization/supported-locales.js";
 import {
   listTranslations,
-  readFormTranslationsReport,
-  type DroppedTranslations,
+  readFormTranslations,
   type FormTranslations,
   type TextAddress
 } from "../../core/localization/translations.js";
@@ -66,7 +65,6 @@ import {
   type InspectorModel,
   type InspectorModelOptions
 } from "../property-editor/inspector-model.js";
-import { createComponentEditorContext } from "../property-editor/component-editor-context.js";
 import { BuilderWords, type BuilderTextCatalog } from "../logic/builder-texts.js";
 import type { UnownedRead } from "../logic/unowned-reads.js";
 import { composePropertyEditor } from "../property-editor/editor-composer.js";
@@ -165,57 +163,36 @@ import type {
 import { setRules, setProperty, setPropertyUnrecorded, setProperties } from "./controller-writes.js";
 
 // What leans on a component: the delete confirmation lists it, and Remove can clear it in one step.
-export { dependentLines, dependentsHeading, dependentsOf, withoutDependents } from "./dependents.js";
-export type {
-  Dependent,
-  DependentsSource,
-  JourneyDependent,
-  PdfDependent,
-  RuleDependent,
-  WithoutDependents
-} from "./dependents.js";
+export { dependentLines, dependentsHeading } from "./dependents.js";
 
 // The options, events and values the controller takes and gives live in controller-types.ts.
 export type {
   TranslatableText,
-  LocalizationActions,
   BuilderComponentType,
   BuilderTypeInfo,
   BuilderLocaleOption,
   BuilderBindingOption,
-  BuilderBindingChoice,
   FormIdentity,
   BuilderControllerOptions,
   BuilderNote,
   BuilderIdRow,
   BuilderRootSetting,
   BuilderChangeReason,
-  AddComponentInit,
   InsertComponentEntry,
-  InsertComponentsOptions,
   BuilderProblem,
   CanvasRegionOwner,
-  CanvasStepper,
   CanvasViewTools,
   InsertComponentsResult,
   BuilderMoveTarget,
   BuilderMoveToResult,
-  HeldActionKind,
   UnsavedChangesPrompt,
   UnsavedChangesDecision,
-  LeaveGuardSubject,
   LeaveGuard,
-  BuilderRename,
   BuilderRenameStepped,
   BuilderRenameNote,
   LocaleChanges,
   BuilderChangeEvent
 } from "./controller-types.js";
-export {
-  normalizeFormIdentity,
-  normalizeTestsConfiguration,
-  normalizeLocalizationConfiguration
-} from "./controller-form-settings.js";
 import {
   bindingClassChoices,
   bindingClassVocabulary,
@@ -405,8 +382,6 @@ export class BuilderController {
   private historyStepToAnnounce: "undo" | "redo" | undefined;
   /** Where the data the last edit moved went, carried on its change event (see {@link BuilderChangeEvent.dataMoved}). */
   private dataMovedToAnnounce: ValuePathMove[] | undefined;
-  /** What the last load of the translations map left out ({@link translationsDropped}). */
-  private translationsDroppedValue: DroppedTranslations = { count: 0, first: [] };
   /** The formulas the last rename left as written (see {@link renameNotes}); replaced by the next rename that re-seats a component. */
   private renameNotesValue: readonly BuilderRenameNote[] = [];
   /** The host's translation catalog, when the builder was lent one: frame labels resolve through it as the form does. */
@@ -1126,27 +1101,16 @@ export class BuilderController {
   }
 
   /**
-   * What the last load of the map (the `translations` option, {@link replaceTranslations}) left
-   * out: how many values and the addresses of the first few (locale, kind, owner, then property
-   * segments; `[]` is the map itself). A key that differs from a declared language only in case
-   * or `_` against `-` is not left out: it is filed under the declared spelling. For a host to
-   * say what a file it opened lost; the form loads, and a Save writes what was kept.
+   * `value` through the tolerant reader against the declared languages: a key that differs from one
+   * only in case or `_` against `-` is filed under the declared spelling.
    */
-  public translationsDropped(): DroppedTranslations {
-    return this.translationsDroppedValue;
-  }
-
-  /** `value` through the tolerant reader against the declared languages, its report kept. */
   private loadTranslations(value: unknown): FormTranslations | undefined {
-    const { translations, dropped } = readFormTranslationsReport(value, supportedLocaleCodes(this.localizationValue));
-    this.translationsDroppedValue = dropped;
-    return translations;
+    return readFormTranslations(value, supportedLocaleCodes(this.localizationValue));
   }
 
   /**
-   * Replaces the whole map (read through the tolerant reader, against the declared languages, see
-   * {@link translationsDropped}). A host loading or mirroring it
-   * passes `silent`: stored, announced to no one, no history (a mode's own controller keeps such
+   * Replaces the whole map (read through the tolerant reader, against the declared languages). A host
+   * loading or mirroring it passes `silent`: stored, announced to no one, no history (a mode's own controller keeps such
    * a mirror of the form's map). Without `silent` it is an edit of the form like any other: one
    * undo step, announced as one `change`.
    */
@@ -1710,11 +1674,6 @@ export class BuilderController {
     }
   }
 
-  /** The builder's own colour scheme, as the shell last reported it. */
-  public previewScheme(): "light" | "dark" {
-    return this.previewSchemeValue;
-  }
-
   /**
    * The classes the chosen binding declares (`LiveBinding.cssClasses`) that apply to a component,
    * for the inspector's Style tab: a toggle each, or one choice among the classes of a group.
@@ -2201,10 +2160,6 @@ export class BuilderController {
     return this.editor.componentTree().rootId();
   }
 
-  public isRootSelected(): boolean {
-    return this.selectedId === this.rootId();
-  }
-
   public selectedComponentId(): string | undefined {
     return this.selectedId;
   }
@@ -2438,7 +2393,11 @@ export class BuilderController {
 
   /** Reads a component's committed configuration value at `propertyPath` (dot notation). */
   public getProperty(componentId: string, propertyPath: string): unknown {
-    return createComponentEditorContext(this.editor, componentId).get(propertyPath);
+    const tree = this.editor.componentTree();
+    if (!tree.find(componentId)) {
+      throw new Error(`Component not found: ${componentId}`);
+    }
+    return tree.getConfigurationValue(componentId, propertyPath);
   }
 
   // --- draft editing -------------------------------------------------------
@@ -2520,11 +2479,6 @@ export class BuilderController {
     }
     draft.rules = rules && Object.keys(rules).length > 0 ? structuredClone(rules) : undefined;
     this.emitChange("edit", meta);
-  }
-
-  /** The pending id for `componentId`, which is its committed id until one is typed. */
-  public draftId(componentId: string): string {
-    return this.drafts.get(componentId)?.id ?? componentId;
   }
 
   /**
@@ -2835,15 +2789,6 @@ export class BuilderController {
         this.stackedLeaveGuards.splice(at, 1);
       }
     };
-  }
-
-  /**
-   * The guard in the slot {@link setLeaveGuard} fills (the Logic surface's while connected), the
-   * stacked ones aside. A second editor stacks with {@link pushLeaveGuard} rather than chaining
-   * over this one, because a surface clears the slot whole when it goes.
-   */
-  public leaveGuardInForce(): LeaveGuard | undefined {
-    return this.leaveGuard;
   }
 
   /** The prompt the author must answer before the held action runs, if one is up. */
@@ -3176,34 +3121,28 @@ export class BuilderController {
 
   /**
    * {@link removeComponents} through the unsaved-edits guard, as a palette click goes through
-   * it. `componentIds` may be a function, so what goes is decided against the tree as it stands
-   * when the removal actually runs — after the author has saved or discarded what was held.
-   *
-   * Listed ids are known up front, so a draft of what they take away (the selected component
-   * deleted from the canvas, or one inside a deleted container) is not asked about: it goes
-   * with its component. Only a draft of something that stays holds the removal.
+   * it. A draft of what the listed ids take away (the selected component deleted from the
+   * canvas, or one inside a deleted container) is not asked about: it goes with its component.
+   * Only a draft of something that stays holds the removal.
    * `removeReferences` removes each listed component with what names it, as {@link remove}
    * does with the option (one undo entry per component).
    */
   public requestRemoveComponents(
-    componentIds: readonly string[] | (() => readonly string[]),
+    componentIds: readonly string[],
     options: { onResult?: (removed: string[]) => void; removeReferences?: boolean } = {}
   ): boolean {
-    let vanishing: Set<string> | undefined;
-    if (typeof componentIds !== "function") {
-      const tree = this.editor.componentTree();
-      vanishing = new Set(
-        componentIds.flatMap((id) => {
-          const node = id === this.rootId() || this.isFixedNode(id) ? undefined : tree.find(id);
-          return node ? collectIds(node) : [];
-        })
-      );
-    }
+    const tree = this.editor.componentTree();
+    const vanishing = new Set(
+      componentIds.flatMap((id) => {
+        const node = id === this.rootId() || this.isFixedNode(id) ? undefined : tree.find(id);
+        return node ? collectIds(node) : [];
+      })
+    );
     return holdUnlessClean(
       this.internals,
       "remove",
       (follow) => {
-        const ids = typeof componentIds === "function" ? componentIds() : componentIds.map((id) => follow(id));
+        const ids = componentIds.map((id) => follow(id));
         const removed = options.removeReferences
           ? removeEachWithReferences(this.internals, ids)
           : this.removeComponents(ids);

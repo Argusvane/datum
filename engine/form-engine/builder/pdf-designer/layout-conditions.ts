@@ -40,7 +40,6 @@ import { eachPdfTreeNode, pdfNodeSites, pdfRowCollectionAt } from "../references
 import { renameBinding, renameInExpressionTree } from "../references/rewrite-pdf.js";
 
 export { renamePdfLayoutConditions } from "./layout-condition-rename.js";
-export type { PdfRenameUnparsed } from "../references/rewrite-pdf.js";
 import { conditionInWords } from "../property-editor/condition-words.js";
 import { ruleExpression } from "../property-editor/rule-source.js";
 import type { InspectorChoice } from "../property-editor/inspector-model.js";

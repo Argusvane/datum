@@ -12,9 +12,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Added
 
-- Builder: a mode of your own (`addMode()`) is lent the builder's words: `textWords()` answers its language and
-  catalog, beside `textCatalog()`, and `wordsChanged()`, when the mode has one, is called when they change. The
-  Journeys and PDF modes take `textWords` as an option too.
 - `@argusvane/datum-submissions`: a PDF renderer of your own (`SubmissionPdfRenderer`) is given the options of the
   form's data sources, by component id, as `optionSnapshot`.
 - FastAPI: a `PdfService` you build yourself takes `data_sources`, a `DataSourceService`, for the labels
@@ -42,6 +39,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   summary at both ends of the form is announced once (SUM-06), a tab set's help is drawn (TAB-06), a journey page says
   when it is shown in place of a refused one (JNY-07) and while Continue waits for a check (JNY-08), and the language
   switcher reaches every language (I18N-06). A binding of your own may fail them on its first run.
+- Builder: a mode of your own (`addMode()`) is lent the builder's words: `textWords()` answers its language and
+  catalog, and `wordsChanged()`, when the mode has one, is called when they change. The Journeys and PDF modes take
+  `textWords` as an option too.
 
 ### Changed
 
@@ -114,6 +114,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   delivery and a check (SUB-09). The database scripts `V200__datum_submissions.sql` and
   `V201__datum_submissions.sql`, which made and dropped a table nothing used, are gone: recreate any development
   database that ran them.
+- Engine: a builder mode is no longer lent `textCatalog()`, and `createJourneyBuilderMode` and `createPdfBuilderMode` no
+  longer take it. `textWords()` answers the builder's language and catalog together. The builder's own `textCatalog`
+  property stays.
 
 ### Removed
 
@@ -154,6 +157,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Python hosts: `SnapshotNotRecordedError` (`datum_core.forms`), `jcs_digest` (`datum_core.canonical.jcs`) and
   `Datum.busy_answer()`, which nothing used. A snapshot store of your own that raised `SnapshotNotRecordedError` can
   raise any exception: the builder logs it and the save stands, as before.
+- A component type's `propertyEditor`, and what a capability's `configureEditor` answers, no longer have `features` or
+  `render` in their types. The builder never read either. `fields`, `sections` and `mode` are unchanged.
+- Engine: `TreeEditor` no longer has `removeProperty`, `replaceConfiguration` and `editComponent`, which the builder never
+  called.
+- Builder: a Journeys mode has no `removeMissing()`: a question whose form field is gone is removed from its finding or
+  on the canvas.
+- Builder: the texts `common.stay`, `common.none`, `data.import.onlyTab` and `dataModel.select`, which nothing in the
+  builder showed. A translation that still holds them is just not read, so you can remove them from your `textCatalog`.
+- Engine: `createTemplateMappingEditor()` and `templateSchematicHtml()`, which the PDF guide offered to hosts though no
+  published file exported them, and these `BuilderController` members, which only tests read: `previewScheme()`,
+  `isRootSelected()`, `draftId()`, `leaveGuardInForce()` and `translationsDropped()`.
+- Builder: `BuilderController.requestRemoveComponents()` takes a list of ids only, no longer a function that answers one.
+- Builder: `DatumBuilderOptions`, the `options` of `<datum-builder>`, no longer has `title`, which nothing read.
 
 ### Fixed
 
@@ -475,6 +491,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   each worker. On Linux a run there had no time limit; on macOS the worker crashed. A new sandbox in such a worker is
   refused too, where its start never ended. Its `stats()`, `slot_limit()`, `pdf_kernel` and `pdf_runnable` answer there as
   a sandbox that is down does, where they could wait for ever or say that a PDF can be made.
+- Form builder: the message that the JSON editor didn't load can be translated (`shell.load.failed.json`). It was always
+  English.
 
 ### Security
 

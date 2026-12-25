@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildNestedTreeView, flattenNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
+import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
 import { sourceHash } from "../../form-engine/core/localization/translations.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { ParentConstraintsResolver } from "../../form-engine/builder/tree-editor/slot-constraints.js";
@@ -131,14 +131,5 @@ describe("buildNestedTreeView", () => {
 
     // No label at all still falls back to the node id, in any locale.
     expect(fr.slots[0]?.children[1]?.label).toBe("untitled");
-  });
-
-  it("flattens to parent/slot/index rows in document order", () => {
-    const rows = flattenNestedTreeView(buildNestedTreeView(root, resolver));
-    expect(rows.map((r) => [r.node.id, r.parentId, r.slotId, r.index])).toEqual([
-      ["name", "root", "content", 0],
-      ["section", "root", "content", 1],
-      ["street", "section", "body", 0]
-    ]);
   });
 });

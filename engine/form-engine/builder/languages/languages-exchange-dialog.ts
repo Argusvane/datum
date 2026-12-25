@@ -19,7 +19,7 @@ import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { languageCodeProblem, withLanguageAdded } from "../controller/language-edits.js";
 import type { BuilderTextKey, BuilderWords } from "../logic/builder-texts.js";
-import { esc } from "../web-component/builder-shared.js";
+import { esc } from "../web-component/shared/markup.js";
 import { isRtlLocale } from "../../core/localization/localized-text.js";
 import { sourceHash } from "../../core/localization/translations.js";
 import type { LocalizationConfiguration } from "../../core/schema/types.js";

@@ -2,7 +2,6 @@ import type {
   CapabilityDefinition,
   PropertyEditorContribution,
   PropertyEditorDefinition,
-  PropertyEditorFeature,
   PropertyEditorField,
   PropertyEditorSection
 } from "../../core/schema/contracts.js";
@@ -11,17 +10,14 @@ export interface ComposedPropertyEditor {
   mode: "default" | "extend" | "replace" | "none";
   fields: PropertyEditorField[];
   sections: PropertyEditorSection[];
-  features: PropertyEditorFeature[];
-  render?: PropertyEditorDefinition["render"];
 }
 
 function mergeContributions(
   contributions: PropertyEditorContribution[]
-): Pick<ComposedPropertyEditor, "fields" | "sections" | "features"> {
-  const merged: Pick<ComposedPropertyEditor, "fields" | "sections" | "features"> = {
+): Pick<ComposedPropertyEditor, "fields" | "sections"> {
+  const merged: Pick<ComposedPropertyEditor, "fields" | "sections"> = {
     fields: [] as PropertyEditorField[],
-    sections: [] as PropertyEditorSection[],
-    features: [] as PropertyEditorFeature[]
+    sections: [] as PropertyEditorSection[]
   };
 
   for (const contribution of contributions) {
@@ -30,9 +26,6 @@ function mergeContributions(
     }
     if (contribution.sections) {
       merged.sections.push(...contribution.sections);
-    }
-    if (contribution.features) {
-      merged.features.push(...contribution.features);
     }
   }
 
@@ -60,9 +53,7 @@ export function composePropertyEditor(
     return {
       mode,
       fields: [...(componentEditor?.fields ?? [])],
-      sections: [...(componentEditor?.sections ?? [])],
-      features: [...(componentEditor?.features ?? [])],
-      render: componentEditor?.render
+      sections: [...(componentEditor?.sections ?? [])]
     };
   }
 
@@ -70,8 +61,7 @@ export function composePropertyEditor(
     return {
       mode,
       fields: capabilityContributions.fields,
-      sections: capabilityContributions.sections,
-      features: capabilityContributions.features
+      sections: capabilityContributions.sections
     };
   }
 
@@ -79,8 +69,6 @@ export function composePropertyEditor(
   return {
     mode,
     fields: [...capabilityContributions.fields, ...(componentEditor?.fields ?? [])],
-    sections: [...capabilityContributions.sections, ...(componentEditor?.sections ?? [])],
-    features: [...capabilityContributions.features, ...(componentEditor?.features ?? [])],
-    render: componentEditor?.render
+    sections: [...capabilityContributions.sections, ...(componentEditor?.sections ?? [])]
   };
 }

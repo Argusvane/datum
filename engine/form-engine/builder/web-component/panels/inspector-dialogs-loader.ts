@@ -13,6 +13,7 @@ import { formLoad, hold, holds, newest } from "../../held.js";
 import { builderModalUp } from "../shared/modal-place.js";
 import { isRendered } from "../shared/rendered.js";
 import type { InspectorInternals } from "./inspector-shared.js";
+import { reportLoadFailure } from "../shared/load-failure.js";
 
 export type InspectorDialogsModule = typeof import("./inspector-dialogs.js");
 
@@ -112,13 +113,7 @@ export function openDialog(
     (dialogs) => latest() && same() && openOnce(panel, open, dialogs),
     (cause: unknown) => {
       if (latest()) {
-        panel.dispatchEvent(
-          new CustomEvent("datum-error", {
-            bubbles: true,
-            composed: true,
-            detail: { code: "file.unavailable", message: panel.words.text("shell.load.failed.dialog"), cause }
-          })
-        );
+        reportLoadFailure(panel, panel.words.text("shell.load.failed.dialog"), cause);
       }
       return false;
     }

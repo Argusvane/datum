@@ -304,8 +304,6 @@ export interface JourneyDesigner {
   questionCount(): number;
   /** What `journey` asks on no page (`unassignedMembers`), over the form as it stands. */
   unassigned(journey: Journey): string[];
-  /** The questions of a journey's tree whose form component the form no longer has: what "Remove missing" removes. */
-  missingQuestions(tree: ComponentNode): string[];
   /**
    * The journey a new one starts as: one empty questions step titled
    * "Step 1" in the builder's words, with no fields. Its step id is the first `step-n` no
@@ -1130,7 +1128,6 @@ export function createJourneyDesigner(context: JourneyDesignerContext): JourneyD
     form,
     questionCount,
     unassigned,
-    missingQuestions: (tree) => journeyMissingQuestions(form(), tree),
     fromForm: ({ id, name, shape, title, titleFrom, titleOrigins }) =>
       journeyFromForm(context.formRoot(), {
         id,

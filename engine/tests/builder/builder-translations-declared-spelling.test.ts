@@ -7,8 +7,7 @@ import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 /**
  * A translations map loaded into the builder (a host's options, `replaceTranslations`) is read
  * against the languages the form declares: a key spelled another way (`FR`, `fr_ca`) is filed
- * under the declared spelling once, at load, with no step of the history, and what the reader
- * left out is kept as the load's report.
+ * under the declared spelling once, at load, with no step of the history.
  */
 
 const root = (): ComponentNode => ({
@@ -21,7 +20,7 @@ const root = (): ComponentNode => ({
 const entry = (text: string) => ({ components: { name: { label: { text, source: "" } } } });
 
 describe("a loaded translations map takes the declared spelling", () => {
-  it("from the options: keys renamed to the declared codes, no undo step, the dropped entries reported", () => {
+  it("from the options: keys renamed to the declared codes and no undo step", () => {
     const ctrl = new BuilderController({
       initialRoot: root(),
       localization: { defaultLocale: "en", supportedLocales: [{ code: "en" }, { code: "fr" }, { code: "fr-CA" }] },
@@ -30,7 +29,6 @@ describe("a loaded translations map takes the declared spelling", () => {
     expect(Object.keys(ctrl.translations() ?? {}).sort()).toEqual(["fr", "fr-CA"]);
     expect(ctrl.translations()?.fr?.components?.name?.label?.text).toBe("Nom");
     expect(ctrl.canUndo()).toBe(false);
-    expect(ctrl.translationsDropped()).toEqual({ count: 1, first: [["de", "components", "name", "label"]] });
   });
 
   it("through replaceTranslations, silent or as an edit", () => {
@@ -40,7 +38,6 @@ describe("a loaded translations map takes the declared spelling", () => {
     });
     ctrl.replaceTranslations({ FR: entry("Nom") } as never, { silent: true });
     expect(Object.keys(ctrl.translations() ?? {})).toEqual(["fr"]);
-    expect(ctrl.translationsDropped()).toEqual({ count: 0, first: [] });
     ctrl.replaceTranslations({ Fr: entry("Prénom") } as never);
     expect(ctrl.translations()?.fr?.components?.name?.label?.text).toBe("Prénom");
     expect(ctrl.canUndo()).toBe(true);

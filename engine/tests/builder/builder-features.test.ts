@@ -1,13 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BUILDER_FEATURES,
-  BUILDER_FEATURE_SUMMARY,
   BUILDER_OPT_IN_FEATURES,
   builderSides,
   featureOn,
-  isOptInBuilderFeature,
   normalizeBuilderFeatures,
-  optInFeatureOn,
   panelAllowed,
   parseBuilderFeatures,
   resetBuilderFeatureWarnings,
@@ -45,7 +42,7 @@ describe("parseBuilderFeatures", () => {
     expect(parseBuilderFeatures(null)).toBeUndefined();
     for (const feature of BUILDER_FEATURES) {
       // Every part but the opt-in ones, which an absent list never switches on.
-      expect(featureOn(undefined, feature), feature).toBe(!isOptInBuilderFeature(feature));
+      expect(featureOn(undefined, feature), feature).toBe(feature !== "agent");
     }
   });
 
@@ -75,8 +72,6 @@ describe("parseBuilderFeatures", () => {
 
   it("switches the opt-in agent token on only when the list names it", () => {
     expect(BUILDER_OPT_IN_FEATURES).toEqual(["agent"]);
-    expect(isOptInBuilderFeature("agent")).toBe(true);
-    expect(isOptInBuilderFeature("pdf")).toBe(false);
     expect(listed("all agent")).toEqual([...BUILDER_FEATURES]);
     expect(listed("agent")).toEqual(["agent"]);
     expect(listed("minimal agent")).toEqual(["agent"]);
@@ -84,10 +79,6 @@ describe("parseBuilderFeatures", () => {
     expect(featureOn(undefined, "agent")).toBe(false);
     expect(featureOn(parseBuilderFeatures("all"), "agent")).toBe(false);
     expect(featureOn(parseBuilderFeatures("all agent"), "agent")).toBe(true);
-    expect(optInFeatureOn(undefined, "agent")).toBe(false);
-    expect(optInFeatureOn(parseBuilderFeatures("all"), "agent")).toBe(false);
-    expect(optInFeatureOn(parseBuilderFeatures("agent"), "agent")).toBe(true);
-    expect(optInFeatureOn(parseBuilderFeatures("all agent"), "agent")).toBe(true);
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -155,13 +146,6 @@ describe("parseBuilderFeatures", () => {
       "agent"
     ]);
   });
-
-  it("words every token in the summary, the opt-in one as such", () => {
-    expect(Object.keys(BUILDER_FEATURE_SUMMARY).sort()).toEqual([...BUILDER_FEATURES].sort());
-    expect(BUILDER_FEATURE_SUMMARY.agent).toBe(
-      "the agent tools (WebMCP) over the builder, a lazy chunk; opt-in, not part of all"
-    );
-  });
 });
 
 describe("normalizeBuilderFeatures", () => {
@@ -223,14 +207,12 @@ describe("what each part owns", () => {
     expect(workspaceAllowed(parseBuilderFeatures("-print"), "print")).toBe(false);
     expect(workspaceAllowed(parseBuilderFeatures("-print"), "pdf")).toBe(true);
     expect(normalizeBuilderFeatures("pdf print")).toBe("pdf print");
-    expect(BUILDER_FEATURE_SUMMARY.print).toMatch(/Print workspace/);
   });
 
   it("ties the Tests panel to its part, and the minimal preset leaves it off", () => {
     expect(panelAllowed(parseBuilderFeatures("minimal"), "tests")).toBe(false);
     expect(panelAllowed(parseBuilderFeatures("tests"), "tests")).toBe(true);
     expect(panelAllowed(undefined, "tests")).toBe(true);
-    expect(BUILDER_FEATURE_SUMMARY.tests).toBe("the Tests panel");
   });
 
   it("ties Header & footer and Variables to their parts", () => {

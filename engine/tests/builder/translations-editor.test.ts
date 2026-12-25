@@ -8,7 +8,8 @@ import {
   defineBuilderPanels,
   type DatumBuilderPropertiesElement
 } from "../../form-engine/builder/web-component/builder-panels.js";
-import { propertiesPanelHtml, translationPointerHtml } from "../../form-engine/builder/web-component/builder-shared.js";
+import { propertiesPanelHtml } from "../../form-engine/builder/web-component/shared/properties-panel.js";
+import { translationPointerHtml } from "../../form-engine/builder/web-component/shared/inspector-fields.js";
 import {
   addressOf,
   writeTranslation,

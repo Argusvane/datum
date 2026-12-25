@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
-  addressFromRowKey,
   cellEditable,
   cellStatus,
   cellText,
@@ -22,8 +21,6 @@ import {
   type LanguagesRow,
   type LanguagesRowsInput
 } from "../../form-engine/builder/languages/languages-model.js";
-import * as languageEdits from "../../form-engine/builder/controller/language-edits.js";
-import * as model from "../../form-engine/builder/languages/languages-model.js";
 import { BuilderController, type TranslatableText } from "../../form-engine/builder/controller/builder-controller.js";
 import { addressOf, type TranslationCatalog } from "../../form-engine/core/localization/translations.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
@@ -253,35 +250,10 @@ describe("the Languages rows", () => {
 });
 
 describe("row keys", () => {
-  it("round-trips an address, escaping slashes and percents, never splitting on a dot", () => {
-    const addresses = [
-      addressOf.form("title"),
-      addressOf.formMessage("journey.exit"),
-      addressOf.option("contact", "a/b", "label"),
-      addressOf.message("fullName", "100%.min"),
-      addressOf.pdf("copy", ["nodes", "n1", "text"])
-    ];
-    for (const address of addresses) {
-      const key = rowKey(address);
-      expect(addressFromRowKey(key)).toEqual(address);
-    }
+  it("escapes slashes and percents in a segment", () => {
     expect(rowKey(addressOf.option("contact", "a/b", "label"))).toBe("components/contact/options/a%2Fb/label");
+    expect(rowKey(addressOf.message("fullName", "100%.min"))).toBe("components/fullName/messages/100%25.min");
     expect(rowKey(addressOf.form("title"))).toBe("form/title");
-  });
-
-  it("refuses a string that names no address", () => {
-    for (const bad of [
-      "",
-      "title",
-      "colours/x/y",
-      "components/x",
-      "components//label",
-      "components/__proto__/label",
-      "components/a/%zz",
-      "form"
-    ]) {
-      expect(addressFromRowKey(bad)).toBeUndefined();
-    }
   });
 });
 
@@ -448,22 +420,6 @@ describe("the languages", () => {
     const rows = languagesRows(inputOf(controller()));
     expect(promotedTextCount(rows, "es")).toBe(2);
     expect(promotedTextCount(rows, "de")).toBe(0);
-  });
-
-  it("re-exports the controller's language arithmetic rather than keeping a copy", () => {
-    for (const name of [
-      "languageCodeProblem",
-      "languageRenameProblem",
-      "withLanguageAdded",
-      "withLanguageRemoved",
-      "withLanguageLabel",
-      "withLanguageRenamed",
-      "withDefaultLanguage",
-      "defaultAfterRemoval",
-      "effectiveDefaultLocale"
-    ] as const) {
-      expect(model[name]).toBe(languageEdits[name]);
-    }
   });
 });
 

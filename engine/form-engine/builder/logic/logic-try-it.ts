@@ -17,7 +17,7 @@ import type { BuilderController } from "../controller/builder-controller.js";
 import type { FormulaFunctionTableSource } from "../formula/feel-functions.js";
 import { formulaFieldKind, type FormulaField } from "../formula/formula-fields.js";
 import { BuilderPreviewRuntime, type BuilderPreviewRuntimeOptions } from "../preview/builder-preview-runtime.js";
-import { esc } from "../web-component/builder-shared.js";
+import { esc } from "../web-component/shared/markup.js";
 import type { BuilderTextOptions } from "./builder-texts.js";
 import type { LogicFormReads } from "./logic-form-reads.js";
 import { pluginFunctionsOf, signaturesOf } from "./logic-formula-box.js";

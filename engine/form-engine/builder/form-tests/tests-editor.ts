@@ -60,6 +60,7 @@ import { tags } from "@lezer/highlight";
 
 import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import { snapshotHistory } from "../web-component/shared/editor-history.js";
+import { addSuggestFooter, onceAfterUpdate } from "../web-component/shared/editor-updates.js";
 import { skipString } from "../web-component/shared/editor-stream.js";
 import { builderText } from "./tests-editor-texts-en.js";
 import type { TESTS_EDITOR_EN } from "./tests-editor-texts-en.js";
@@ -857,35 +858,17 @@ export const mountTestsEditor: MountTestsEditor = (parent, options) => {
   root.style.setProperty("--tests-line-h", `${String(TESTS_LINE_PX)}px`);
   parent.appendChild(root);
 
-  // The edit is handed over once CodeMirror's update is done, not from inside it; a burst
-  // within one task is handed over once (the formula editor's rule).
-  let handOver = false;
-  const changed = (): void => {
-    if (handOver) {
-      return;
+  const changed = onceAfterUpdate(() => {
+    if (!destroyed) {
+      options.onChange(view.state.doc.toString());
     }
-    handOver = true;
-    queueMicrotask(() => {
-      handOver = false;
-      if (!destroyed) {
-        options.onChange(view.state.doc.toString());
-      }
-    });
-  };
+  });
 
   /** The suggestions popover's footer line, once the popover is in the DOM. */
   const addFooter = (): void => {
-    if (destroyed) {
-      return;
+    if (!destroyed) {
+      addSuggestFooter(view.dom, text("tests.complete.footer"));
     }
-    const tooltip = view.dom.querySelector(".cm-tooltip-autocomplete");
-    if (tooltip === null || tooltip.querySelector(".t-suggest-footer") !== null) {
-      return;
-    }
-    const footer = doc.createElement("div");
-    footer.className = "t-suggest-footer";
-    footer.textContent = text("tests.complete.footer");
-    tooltip.appendChild(footer);
   };
 
   /** Enter: a new line indented like this one, and two spaces under the `test` header. */

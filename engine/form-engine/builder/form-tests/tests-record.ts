@@ -89,12 +89,6 @@ export function recordStep(event: TestsRecordEvent, naming?: TestsNaming): Tests
   }
 }
 
-/** {@link recordStep}'s line, or `undefined` when the event writes none. */
-export function recordLine(event: TestsRecordEvent, naming?: TestsNaming): string | undefined {
-  const step = recordStep(event, naming);
-  return "line" in step ? step.line : undefined;
-}
-
 // --- Assert this --------------------------------------------------------------------------------
 
 /**

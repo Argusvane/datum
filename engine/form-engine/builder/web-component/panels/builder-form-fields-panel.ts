@@ -19,7 +19,8 @@ import { writeDragPayload } from "../../drag-drop/html5-drag-drop.js";
 import type { BuilderChangeReason } from "../../controller/builder-controller.js";
 import type { BuilderModeFormFieldRow, BuilderModeFormFields } from "../shell/builder-modes.js";
 import { BuilderPanelElement } from "../builder-panels.js";
-import { builderTokens, esc } from "../builder-shared.js";
+import { builderTokens } from "../shared/styles.js";
+import { esc } from "../shared/markup.js";
 
 export const DATUM_BUILDER_FORM_FIELDS_TAG = "datum-builder-form-fields";
 

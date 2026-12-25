@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  BuilderController,
-  normalizeLocalizationConfiguration
-} from "../../form-engine/builder/controller/builder-controller.js";
+import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
+import { normalizeLocalizationConfiguration } from "../../form-engine/builder/controller/controller-form-settings.js";
 import { standardFieldCapabilities } from "../../form-engine/registry/capabilities/field-capabilities.js";
 import type { ComponentDefinition } from "../../form-engine/core/schema/contracts.js";
 import {

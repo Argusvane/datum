@@ -10,10 +10,8 @@
  * below either (`journeyTextAddress`), or a page-only node under its own id
  * (`components › <node id> ›`), the way the renderer resolves it.
  */
-import type { BuilderCommand } from "../history/command-history.js";
-import { writeTextInConfiguration, type RenamedTextId } from "../controller/translation-rules.js";
+import { writeTextInConfiguration } from "../controller/translation-rules.js";
 import { setPathValue, type OutsideDefaultEdit } from "../../core/localization/locale-documents.js";
-import type { FormTranslations } from "../../core/localization/translations.js";
 import { PRESENTATION_REFERENCE_TYPE, type Journey, type JourneyConfiguration } from "../../core/schema/journey.js";
 import { JOURNEY_TEXT_FIELDS } from "./journey-catalog.js";
 import { isRecord } from "../../core/util/values.js";
@@ -139,44 +137,6 @@ export function setJourneyDefaults(
     }
   }
   return landed ? next : configuration;
-}
-
-/**
- * What the Journeys mode asks of the form's controller to reach the definition's translations:
- * the committed map (`translations`), and one undo step on the form's history that
- * runs a pure rewrite over it (`rewriteTranslations`: a prune, a move, a copy). Reached through this
- * shape so the journey code names only what it uses, and leaves the map alone on a controller
- * without them.
- */
-export interface FormTranslationsAccess {
-  translations?(): FormTranslations | undefined;
-  rewriteTranslations?(
-    update: (map: FormTranslations) => FormTranslations,
-    alongside?: BuilderCommand,
-    renamed?: readonly RenamedTextId[]
-  ): boolean;
-  /** A change the mode already made to its block, as a step of the form's history (`BuilderController.recordStep`). */
-  recordStep?(command: BuilderCommand): void;
-}
-
-/** The definition's translations as the form holds them now; `undefined` when it has none. */
-export function formTranslationsOf(form: object): FormTranslations | undefined {
-  return (form as FormTranslationsAccess).translations?.();
-}
-
-/**
- * Runs `rewrite` over the form's translations as one step of the form's history, when the
- * controller offers it. `alongside` is the journeys' block change composed into the same step
- * and `renamed` the re-keyed ids the change event announces (`BuilderController.rewriteTranslations`).
- * Whether a step was made: none when the map stays as it was.
- */
-export function rewriteFormTranslations(
-  form: object,
-  rewrite: (map: FormTranslations) => FormTranslations,
-  alongside?: BuilderCommand,
-  renamed?: readonly RenamedTextId[]
-): boolean {
-  return (form as FormTranslationsAccess).rewriteTranslations?.(rewrite, alongside, renamed) === true;
 }
 
 /**

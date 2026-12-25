@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  BuilderController,
-  dependentsOf,
-  type BuilderChangeEvent
-} from "../../form-engine/builder/controller/builder-controller.js";
-import { withoutDependents } from "../../form-engine/builder/controller/dependents.js";
+import { BuilderController, type BuilderChangeEvent } from "../../form-engine/builder/controller/builder-controller.js";
+import { withoutDependents, dependentsOf } from "../../form-engine/builder/controller/dependents.js";
 import { moveValuePathsInTests, renameInTests } from "../../form-engine/builder/form-tests/tests-rename.js";
 import {
   pluckKeyEdits,

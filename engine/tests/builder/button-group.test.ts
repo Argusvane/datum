@@ -47,7 +47,7 @@ import {
   groupPaletteEntries,
   paletteGlyphName,
   paletteGroupForEntry
-} from "../../form-engine/builder/web-component/builder-shared.js";
+} from "../../form-engine/builder/web-component/shared/markup.js";
 
 /**
  * A `button-group` is a layout container for buttons. It draws a wrapping row the

@@ -578,7 +578,7 @@ describe("the larger box on a phone", () => {
 
 describe("the larger box's buttons on a phone", () => {
   it("measure 44px there, as the buttons of the panel's questions do", async () => {
-    const { PROPERTIES_STYLES } = await import("../../../engine/form-engine/builder/web-component/builder-shared.js");
+    const { PROPERTIES_STYLES } = await import("../../../engine/form-engine/builder/web-component/shared/styles.js");
     const element = await opened("notes", "description");
     keystroke(large(element), "Changed.");
     pressed(large(element), "Escape");

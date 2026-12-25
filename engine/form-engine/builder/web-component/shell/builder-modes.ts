@@ -12,7 +12,7 @@
  * a mode edits. The form is the primary mode, always present; the PDF designer registers another.
  */
 import type { BuilderController, BuilderRootSetting, TranslatableText } from "../../controller/builder-controller.js";
-import type { BuilderTextCatalog, BuilderTextOptions } from "../../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../../logic/builder-texts.js";
 import type { OutsideDocument } from "../../../core/localization/locale-documents.js";
 import type { InspectorChoice } from "../../property-editor/inspector-model.js";
 import type { RuleDescriptor } from "../../property-editor/rules-model.js";
@@ -625,14 +625,8 @@ export interface BuilderMode {
    */
   translatableTexts?(words?: BuilderTextOptions): TranslatableText[] | undefined;
   /**
-   * The builder's own words per locale, read live (`<datum-builder>.textCatalog`): assigned by
-   * the shell when the mode is added, unless the mode was given its own in its options. The
-   * catalog of {@link textWords}.
-   */
-  textCatalog?: (() => BuilderTextCatalog | undefined) | undefined;
-  /**
    * What the mode words itself with, read live: the builder's language (`<datum-builder>.textLocale`,
-   * absent for English) and the catalog of {@link textCatalog}. Assigned by the shell when the mode
+   * absent for English) and the host's catalog (`textCatalog`). Assigned by the shell when the mode
    * is added, unless the mode has its own. A mode hands it to the designer it loads and to its
    * controllers (`BuilderController.setTextWords`). The language the form is previewed in resolves
    * the form's content only: labels, the documents' names.

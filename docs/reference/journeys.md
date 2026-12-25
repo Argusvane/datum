@@ -425,12 +425,14 @@ the fix to the author. Focus follows each fix ("Ask differently here…" to the 
 value" to the step that held it, "Fill a form field…" to the "Fills form field" box, "Ask it here" to the field it
 placed, "Make it optional on the form" to the field on the Form tab); when a fix takes away the control that held
 focus, focus goes to the next finding, else the panel's active tab. "Ask it here" and the Form fields panel insert
-before the step's closing buttons. "Remove" on a question whose form component is gone also takes off the
-references inside own layouts and the worked-out values whose form field is gone, in the same undo step, and "Ask
-it here" never numbers a new question under the node id of a deleted reference written as an object. An input two
-required calculations read offers one "Make … optional on the form" per calculation, each named. A worked-out
-value with no field or no expression yet, and a blank "Fills form field", are left out of the journey as written,
-as a route with no target is, since either would fail the shape check and stop the journey from being saved.
+before the step's closing buttons. Each question at the top of a step whose form component is gone, and each
+worked-out value whose form field is gone, has its own "Remove" and its own undo step. The finding for such a
+question inside a layout of the journey's own sits on the layout and offers no "Remove": the question is taken off
+on the canvas. "Ask it here" never numbers a new question under the node id of a deleted reference written as an
+object. An input two required calculations read offers one "Make … optional on the form" per calculation, each
+named. A worked-out value with no field or no expression yet, and a blank "Fills form field", are left out of
+the journey as written, as a route with no target is, since either would fail the shape check and stop the
+journey from being saved.
 
 A page, a route or a journey inside a node of the journey's own is never written: the journey is refused, said as
 a shape problem is. Internal ids in the designer's tree are numbered around the form's ids, every own id and every

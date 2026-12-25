@@ -88,7 +88,6 @@ export const DATA_EN = {
   "dataModel.kind.file": "file",
   "dataModel.kind.null": "null",
   "dataModel.kind.any": "any",
-  "dataModel.select": "Select {id}",
   "dataModel.required": "required",
   "dataModel.requiredWhen": "required when a rule says",
   "dataModel.idLabel": "id {id}",
@@ -128,7 +127,6 @@ export const DATA_EN = {
   "data.import.chip.notBuilt": "Not built",
   "data.import.chip.approxTitle": "Stored in a nearby shape",
   "data.import.chip.approx": "≈ approximate",
-  "data.import.onlyTab": "Adding fields changes the form: open the form's tab.",
   "data.import.replace.label": "Replace the form's contents",
   "data.import.confirm.lead":
     "Replace the form's contents with components built from this model? The form's title, header and footer{buttons} stay; {goes}, with everything inside them.",

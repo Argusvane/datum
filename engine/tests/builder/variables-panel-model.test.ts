@@ -7,9 +7,9 @@ import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/neste
 import {
   buildVariablesModel,
   builtInFunctionRows,
-  feelPath,
   type VariableGroup
 } from "../../form-engine/builder/variables/builder-variables-panel.js";
+import { feelName } from "../../form-engine/builder/formula/feel-functions.js";
 
 /**
  * A form with every shape the panel must describe: a plain field, a field in a data-scoping
@@ -228,12 +228,12 @@ describe("the Variables panel's model", () => {
   });
 
   it("copies a field as the formula spells it: bare when the grammar reads one name, backticked when not", () => {
-    expect(feelPath("fullName")).toBe("fullName");
-    expect(feelPath("first-name")).toBe("first-name");
-    expect(feelPath("row.qty")).toBe("row.qty");
-    expect(feelPath("full name")).toBe("`full name`");
-    expect(feelPath("2nd")).toBe("`2nd`");
-    expect(feelPath("in")).toBe("`in`");
+    expect(feelName("fullName")).toBe("fullName");
+    expect(feelName("first-name")).toBe("first-name");
+    expect(feelName("row.qty")).toBe("row.qty");
+    expect(feelName("full name")).toBe("`full name`");
+    expect(feelName("2nd")).toBe("`2nd`");
+    expect(feelName("in")).toBe("`in`");
     const tree: ComponentNode = {
       id: "root",
       type: "form",

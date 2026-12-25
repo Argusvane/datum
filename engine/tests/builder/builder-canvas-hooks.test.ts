@@ -14,7 +14,7 @@ import {
   markDropZones,
   zoneInsertion,
   zoneItems
-} from "../../form-engine/builder/web-component/builder-shared.js";
+} from "../../form-engine/builder/web-component/shared/drop-zones.js";
 import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { html, render } from "../../form-engine/render/live/lit.js";

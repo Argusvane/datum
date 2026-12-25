@@ -12,7 +12,7 @@ import type { RenderHostRuntime } from "../../render/web-component/form-renderer
 import type { OutsideDocument } from "../../core/localization/locale-documents.js";
 import type { BuilderController, BuilderChangeReason, TranslatableText } from "../controller/builder-controller.js";
 import type { BuilderMode, BuilderModeAddOptions, BuilderModeTryIt } from "../web-component/shell/builder-modes.js";
-import type { BuilderTextCatalog, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextOptions } from "../logic/builder-texts.js";
 import type { DuplicateJourneyOptions, JourneyOpensAs } from "./journey-catalog.js";
 import type { JourneyMapLayout } from "../journey-map/journey-map-preferences.js";
 import type { JourneyAddChoice } from "./journey-designer.js";
@@ -104,13 +104,6 @@ export interface JourneyBuilderModeOptions {
   journeyId?: string | undefined;
   /** The host's catalog, for journey names and labels keyed there. */
   translations?(): TranslationCatalog | undefined;
-  /**
-   * The builder's own words per locale (`<datum-builder>.textCatalog`), read live: the designer,
-   * its map, try session and checks, and the rows listed for the Languages workspace use it.
-   * Absent: the shell hands its own over when the mode is added (`BuilderMode.textCatalog`). The
-   * language is the builder's own (`BuilderMode.textWords`).
-   */
-  textCatalog?: (() => BuilderTextCatalog | undefined) | undefined;
   /**
    * The builder's words from the start, read live (`BuilderMode.textWords`): its own language and
    * catalog. Absent: the shell lends them when the mode is added.
@@ -266,12 +259,6 @@ export interface JourneyBuilderMode extends BuilderMode {
    * anything was placed now (`false` too when the unsaved-edits prompt holds it).
    */
   addUnassigned(): Promise<boolean>;
-  /**
-   * Not on the bar (each such question's finding offers "Remove"); kept as the mode's API. Takes the questions whose form component the form no longer has off the journey on the
-   * page — one undo entry, through the unsaved-edits prompt. Whether anything was removed now
-   * (`false` too when the prompt holds it).
-   */
-  removeMissing(): Promise<boolean>;
   /**
    * Every journey's texts for the Languages workspace (`BuilderMode.translatableTexts`): names,
    * wording and page titles, then each page's own nodes' texts, written or not, each with its

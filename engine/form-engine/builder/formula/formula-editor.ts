@@ -83,6 +83,7 @@ import {
   type FormulaSnippet
 } from "./feel-functions.js";
 import { snapshotHistory } from "../web-component/shared/editor-history.js";
+import { addSuggestFooter, onceAfterUpdate } from "../web-component/shared/editor-updates.js";
 import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
 import { skipString } from "../web-component/shared/editor-stream.js";
 import { isKnownFormulaPath, type FormulaField } from "./formula-fields.js";
@@ -953,21 +954,11 @@ export function mountFormulaEditor(
     return { parsed: analysis.parsed, problems: analysis.problems };
   };
 
-  // The edit is handed over once CodeMirror's update is done, not from inside it; a burst
-  // within one task is handed over once (the JSON viewer's rule).
-  let handOver = false;
-  const changed = (): void => {
-    if (handOver) {
-      return;
+  const changed = onceAfterUpdate(() => {
+    if (!destroyed) {
+      options.onChange(view.state.doc.toString(), stateOf());
     }
-    handOver = true;
-    queueMicrotask(() => {
-      handOver = false;
-      if (!destroyed) {
-        options.onChange(view.state.doc.toString(), stateOf());
-      }
-    });
-  };
+  });
 
   let committed = options.text;
   const commit = (): void => {
@@ -1138,17 +1129,9 @@ export function mountFormulaEditor(
 
   /** The suggestions popover's footer line, once the popover is in the DOM. */
   function addFooter(): void {
-    if (destroyed) {
-      return;
+    if (!destroyed) {
+      addSuggestFooter(view.dom, text("editor.suggest.footer"));
     }
-    const tooltip = view.dom.querySelector(".cm-tooltip-autocomplete");
-    if (tooltip === null || tooltip.querySelector(".f-suggest-footer") !== null) {
-      return;
-    }
-    const footer = doc.createElement("div");
-    footer.className = "f-suggest-footer";
-    footer.textContent = text("editor.suggest.footer");
-    tooltip.appendChild(footer);
   }
 
   /*

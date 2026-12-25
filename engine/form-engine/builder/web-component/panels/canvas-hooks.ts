@@ -30,7 +30,7 @@
  *
  * A slot that holds components has no element drawn for it: the canvas finds where the binding
  * put its components after each draw and marks that element as the slot's drop zone
- * ({@link markDropZones} in builder-shared.ts), so a design system's container keeps its own
+ * ({@link markDropZones} in shared/drop-zones.ts), so a design system's container keeps its own
  * markup on the canvas.
  *
  * The only module of the builder that draws with lit: the renderer's one copy (render/live/lit.ts).

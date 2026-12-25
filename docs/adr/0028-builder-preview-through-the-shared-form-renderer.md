@@ -21,7 +21,7 @@ The canvas also has to be editable: a field is selected by a click, dragged by a
 
    The hooks are set only while editing. Previewing and Try it set `canvasHooks = undefined`, so the form is drawn exactly as a person sees it. While the hooks are set the renderer keeps empty containers in the fold, so an empty group, tab or step can take a drop.
 
-3. **Drop zones are found, not drawn.** A slot that holds components has no element of its own in a binding's markup. After each draw `markDropZones` (`builder/web-component/builder-shared.ts`) marks the smallest element holding a slot's drawn components (through the renderer's wrappers, `[data-component-id]` and `[data-container-id]`); the root's zone is the `<form>` (`data-db-root`).
+3. **Drop zones are found, not drawn.** A slot that holds components has no element of its own in a binding's markup. After each draw `markDropZones` (`builder/web-component/shared/drop-zones.ts`) marks the smallest element holding a slot's drawn components (through the renderer's wrappers, `[data-component-id]` and `[data-container-id]`); the root's zone is the `<form>` (`data-db-root`).
 
    A slot whose components share their element with another slot is left unmarked, and a drop there lands in the container around it. So a design system's container keeps its own markup on the canvas.
 
@@ -37,7 +37,7 @@ The canvas also has to be editable: a field is selected by a click, dragged by a
 
 8. **After each draw,** `painted()` queues the canvas's pass: the edit-mode Tab order (`applyEditInertness`), the drop zones (`markZones`, which calls `markDropZones`) and the sheet colour (`syncSheetColour`, ADR 0163).
 
-9. **Where a drag over the canvas lands** (`dropZoneOnPath` in `builder-shared.ts`):
+9. **Where a drag over the canvas lands** (`dropZoneOnPath` in `shared/drop-zones.ts`):
    1. the nearest drop zone on the event's composed path;
    2. else the one zone a container's own chrome wraps: a PDF page band's label and padding, a tab panel's padding, a card's heading, a group's legend. An element wrapping several zones (a grid's columns, the PDF page's three bands, the form root) is ambiguous and skipped, and a node's grip and type chip count only for the zone around the node;
    3. else, anywhere over the canvas, the root's first declared slot: `content` for a form, `body` for a PDF document.

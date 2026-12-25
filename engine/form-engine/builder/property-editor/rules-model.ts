@@ -232,31 +232,6 @@ function withValidWhen(descriptors: readonly RuleDescriptor[]): readonly RuleDes
   return [...descriptors.slice(0, at), VALID_WHEN_DESCRIPTOR, ...descriptors.slice(at)];
 }
 
-// --- values as typed ---------------------------------------------------------------------
-
-/**
- * `"true"` / `"false"` become booleans and a numeric string becomes a number, so a comparison
- * against a checkbox or a number field is typed the way the evaluator expects. Anything else
- * stays a string. Ordering comparisons (`gt`…`lte`) coerce numerically in the evaluator
- * regardless, so only equality is sensitive to this. Kept for the Logic model's value boxes.
- */
-export function parseConditionValue(raw: string): string | number | boolean | null {
-  const text = raw.trim();
-  if (text === "true") {
-    return true;
-  }
-  if (text === "false") {
-    return false;
-  }
-  if (text === "null") {
-    return null;
-  }
-  if (text !== "" && Number.isFinite(Number(text))) {
-    return Number(text);
-  }
-  return raw;
-}
-
 // --- raw expression JSON ---------------------------------------------------
 
 const EXPRESSION_KINDS = new Set(["literal", "path", "unary", "binary", "logical", "arithmetic", "call", "if"]);

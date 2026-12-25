@@ -45,8 +45,10 @@ import type { PreparedPrint } from "../../render/print/document.js";
 import type { TestsEntryModel, TestsRunner } from "../form-tests/tests-model.js";
 import { areaWords } from "./print-texts-en.js";
 import { printStyles } from "./print-styles.js";
-import { builderTokens, composingKey, esc, inspectorSectionRowsHtml } from "../web-component/builder-shared.js";
-import { followChoice } from "../web-component/shared/inspector-fields.js";
+import { builderTokens } from "../web-component/shared/styles.js";
+import { composingKey } from "../composing-key.js";
+import { esc } from "../web-component/shared/markup.js";
+import { followChoice, inspectorSectionRowsHtml } from "../web-component/shared/inspector-fields.js";
 import {
   asksForLineBreak,
   followGrowingText,

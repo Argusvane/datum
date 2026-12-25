@@ -128,32 +128,3 @@ export function treeViewLabels(view: NestedTreeNodeView): Map<string, string> {
   });
   return labels;
 }
-
-/** Flattens a nested view to `{ node, parentId, slotId, index, depth }` rows in document order. */
-export interface NestedTreeRow {
-  node: ComponentNode;
-  parentId: string;
-  slotId: string;
-  index: number;
-  depth: number;
-}
-
-export function flattenNestedTreeView(view: NestedTreeNodeView): NestedTreeRow[] {
-  const rows: NestedTreeRow[] = [];
-  const walk = (parent: NestedTreeNodeView): void => {
-    for (const slot of parent.slots) {
-      slot.children.forEach((child, index) => {
-        rows.push({
-          node: child.node,
-          parentId: parent.id,
-          slotId: slot.slotId,
-          index,
-          depth: child.depth
-        });
-        walk(child);
-      });
-    }
-  };
-  walk(view);
-  return rows;
-}

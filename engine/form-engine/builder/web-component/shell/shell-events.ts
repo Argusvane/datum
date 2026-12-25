@@ -3,7 +3,7 @@
  * matched along the event's path and handed to what it names. Functions over the builder
  * element, which listens and calls them.
  */
-import { composingKey } from "../builder-shared.js";
+import { composingKey } from "../../composing-key.js";
 import { isWorkspace } from "./workspace-ids.js";
 import { STRIP_PANEL_IDS } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";

@@ -128,6 +128,7 @@ export function applyPanelTexts(shell: ShellInternals): void {
     shell.chromePanelEl,
     shell.dataEl,
     shell.languagesEl,
+    shell.logicEl,
     shell.printEl,
     shell.overviewEl,
     shell.paletteEl,
@@ -155,8 +156,6 @@ export function applyFormulaFunctions(shell: ShellInternals): void {
   if (shell.logicEl) {
     shell.logicEl.formulaFunctions = source;
     shell.logicEl.referenceHref = shell.formulaReferenceHrefValue;
-    shell.logicEl.locale = shell.textLocaleValue;
-    shell.logicEl.catalog = shell.textCatalogValue;
   }
   if (parts.propertiesEl) {
     shell.propertiesEl.formulaFunctions = source;

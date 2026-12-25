@@ -26,7 +26,8 @@ import { usablePanel, panelOff } from "./features.js";
 import { showScenarioOnCanvas, syncTestsPanelFeatures } from "./tests-wiring.js";
 import { drawnParts, hostPanels, hostStripItems } from "./shell-dom.js";
 import { syncPhone } from "./phone-tier.js";
-import { failedCard, reportFailure } from "./workspace-surfaces.js";
+import { failedCard } from "./workspace-surfaces.js";
+import { reportLoadFailure } from "../shared/load-failure.js";
 import { feedVariablesFunctions } from "./words-and-glyphs.js";
 import { hold } from "./held-facts.js";
 import { focusRests } from "../shared/resting-focus.js";
@@ -359,7 +360,11 @@ export function lazyPanelFailed(
     showWiredPanelFailure(shell, id, host, cause);
   }
   // The host hears it too (absent-code resilience); Retry, or opening the panel again, fetches anew.
-  reportFailure(shell, `${shell.words.text(`shell.load.failed.${id}`)} ${shell.words.text("shell.load.check")}`, cause);
+  reportLoadFailure(
+    shell,
+    `${shell.words.text(`shell.load.failed.${id}`)} ${shell.words.text("shell.load.check")}`,
+    cause
+  );
 }
 
 /** The alert beside a panel that wired but threw: shown while that panel is the open one, gone with the markup. */

@@ -1183,12 +1183,12 @@ export function journeyFieldPlaceholder(node: ComponentNode, field: PropertyEdit
 }
 
 /**
- * What "Remove missing" takes off the pages, in tree order: the questions of `tree` whose form
- * component the form no longer has (deleted, or never there) — at the top of a page, and inside
- * a layout of the journey's own — and the worked-out values whose form field is gone.
+ * The nodes whose form component the form no longer has (deleted, or never there), in tree
+ * order: the questions of `tree`, at the top of a page and inside a layout of the journey's own,
+ * and the worked-out values whose form field is gone. A finding placed on one of these nodes
+ * offers "Remove"; the finding for a question inside a layout sits on the layout and offers none.
  * A question with no component chosen yet, or a worked-out value with no field, is not missing
- * anything, and one naming the form itself is a finding of its own. The controller removes them
- * as one undo step; one inside another it removes goes with it.
+ * anything, and one naming the form itself is a finding of its own.
  */
 export function journeyMissingQuestions(form: JourneyFormIndex, tree: ComponentNode): string[] {
   const missing: string[] = [];

@@ -23,7 +23,6 @@ import type {
 } from "./journey-designer.js";
 import { JOURNEY_PAGE_TYPE, JOURNEY_PAGES_SLOT } from "./journey-mode-model.js";
 import type { JourneyEntry } from "./journey-mode-entry.js";
-import { formTranslationsOf } from "./journey-texts.js";
 import type { JourneyBuilderModeOptions, JourneyPreviewRuntime } from "./journey-builder-mode-types.js";
 
 /**
@@ -268,7 +267,7 @@ export class JourneyTryRunner {
         form: this.host.options.form,
         ...(previewRuntime ? { runtime: previewRuntime } : {}),
         translations: () => this.host.options.translations?.(),
-        formTranslations: () => formTranslationsOf(this.host.options.form),
+        formTranslations: () => this.host.options.form.translations(),
         seed: plainAnswers(),
         typed: plain()?.state().dirty,
         onUpdate: () => {
@@ -468,7 +467,7 @@ export class JourneyTryRunner {
           form: this.host.options.form,
           ...(previewRuntime ? { runtime: previewRuntime } : {}),
           translations: () => this.host.options.translations?.(),
-          formTranslations: () => formTranslationsOf(this.host.options.form),
+          formTranslations: () => this.host.options.form.translations(),
           seed: answers,
           onError: (message, cause) => this.host.options.onError?.(message, cause)
         });

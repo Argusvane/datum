@@ -167,28 +167,9 @@ export interface PropertyEditorSection {
   hideWhenEmpty?: boolean;
 }
 
-export interface PropertyEditorFeature {
-  id: string;
-  label: LocalizedText;
-  isAvailable(context: PropertyEditorContext): boolean;
-  execute?(context: PropertyEditorContext): void;
-  render?(context: PropertyEditorContext): unknown;
-}
-
 export interface PropertyEditorContribution {
   fields?: PropertyEditorField[];
   sections?: PropertyEditorSection[];
-  features?: PropertyEditorFeature[];
-}
-
-export type ComponentUpdater = (configuration: Record<string, unknown>) => void;
-
-export interface ComponentEditorContext {
-  component: ComponentNode;
-  get<T>(path: string): T | undefined;
-  set<T>(path: string, value: T): void;
-  remove(path: string): void;
-  update(updater: ComponentUpdater): void;
 }
 
 export interface PluginDependency {
@@ -388,8 +369,6 @@ export interface PropertyEditorDefinition {
   mode: "default" | "extend" | "replace" | "none";
   fields?: PropertyEditorField[];
   sections?: PropertyEditorSection[];
-  features?: PropertyEditorFeature[];
-  render?(context: ComponentEditorContext): unknown;
 }
 
 /**

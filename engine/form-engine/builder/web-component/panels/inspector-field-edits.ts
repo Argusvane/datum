@@ -21,7 +21,7 @@ import {
   valueMapWithout,
   type InspectorField
 } from "../../property-editor/inspector-model.js";
-import { FILE_CHOICE_NONE, FILE_CHOICE_UPLOAD } from "../builder-shared.js";
+import { FILE_CHOICE_NONE, FILE_CHOICE_UPLOAD } from "../shared/inspector-fields.js";
 import type { InspectorInternals } from "./inspector-shared.js";
 import { formLoad, hold, newest } from "../../held.js";
 
@@ -97,7 +97,7 @@ export async function applyFileEdit(
     file.name,
     file.size,
     panel.embedBudget?.(bytesOf(envelope) - (replaced?.storage === "base64" ? bytesOf(replaced) : 0)),
-    panel.wordsFor(undefined)
+    panel.words.options()
   );
   if (heavy !== undefined) {
     refuse(heavy);

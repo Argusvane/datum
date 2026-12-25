@@ -10,7 +10,7 @@ import {
   PANEL_BOX_STYLES,
   SHARED_PATTERN_STYLES,
   TIP_STYLES
-} from "../builder-shared.js";
+} from "../shared/styles.js";
 import { PANEL_DRAWER_WIDTHS } from "./panel-memory.js";
 import { studioTokenDeclarations, studioTokenRules } from "../shared/studio-tokens.js";
 import { PHONE_SHELL_STYLES } from "./phone-styles.js";
@@ -263,7 +263,7 @@ ${Object.entries(PANEL_DRAWER_WIDTHS)
 ${FOCUS_AND_SELECT_STYLES}
     /* The file actions' confirmation: the look of the panels' unsaved-changes prompt. */
 ${CONFIRM_STYLES}
-    /* The shared patterns (builder-shared.ts), for the shell's own panels and the modes' overlays. */
+    /* The shared patterns (shared/styles.ts), for the shell's own panels and the modes' overlays. */
 ${SHARED_PATTERN_STYLES}
 ${ICON_BUTTON_STYLES}
 ${TIP_STYLES}

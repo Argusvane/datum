@@ -8,9 +8,9 @@ import {
   type IdentityPanelOptions,
   type ModeSettingsGroupView,
   type PanelGroup,
-  type PropertiesPanelOptions,
-  type RulesTabOptions
-} from "../../form-engine/builder/web-component/builder-shared.js";
+  type PropertiesPanelOptions
+} from "../../form-engine/builder/web-component/shared/properties-panel.js";
+import type { RulesTabOptions } from "../../form-engine/builder/web-component/shared/inspector-fields.js";
 import type { InspectorEntryTab } from "../../form-engine/builder/property-editor/inspector-index-model.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 

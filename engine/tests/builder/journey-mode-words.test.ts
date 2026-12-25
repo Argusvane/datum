@@ -86,7 +86,7 @@ async function open(preview: string, words: () => BuilderTextOptions, journey: J
       }
     }
   });
-  const mode = createJourneyBuilderMode({ form, journey, textCatalog: () => words().catalog, textWords: words });
+  const mode = createJourneyBuilderMode({ form, journey, textWords: words });
   modes.push(mode);
   const host = document.createElement("div");
   document.body.append(host);

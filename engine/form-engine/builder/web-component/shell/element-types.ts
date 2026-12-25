@@ -2,34 +2,45 @@
  * The builder element's public types: its options, the detail of its change event, its layouts
  * and panels, and what a host hands it for files, saving, translations and an assistant. Apart
  * from the element so the modules that make up the shell can name them without reaching for
- * the element's own file, which re-exports every one.
+ * the element's own file.
  */
-import type { ComponentDefinition, DataSourceSet, TranslationCatalog } from "../../../core/schema/contracts.js";
-import type { ComponentNode, LocalizationConfiguration } from "../../../core/schema/types.js";
+import type { TranslationCatalog } from "../../../core/schema/contracts.js";
+import type { ComponentNode } from "../../../core/schema/types.js";
 import type { ValuePathMove } from "../../formula/rename.js";
-import type { DataSourceResolver } from "../../../render/core/component-options.js";
-import type { AdapterEntry, LiveAssets, LiveBinding } from "../../../render/live/contract.js";
 import type {
   BuilderChangeReason,
   BuilderComponentType,
+  BuilderControllerOptions,
   BuilderRenameStepped,
-  BuilderBindingOption,
-  FormIdentity,
   LocaleChanges,
   TranslatableText
 } from "../../controller/builder-controller.js";
-import type { HostValidationCode } from "../../property-editor/inspector-model.js";
 import type { IconSet } from "../../../render/icons/icon-set.js";
-import type { FormTranslations } from "../../../core/localization/translations.js";
 import type { DatumBuilderCanvasElement } from "../builder-panels.js";
 
 export type DatumBuilderComponentType = BuilderComponentType;
 
-export interface DatumBuilderOptions {
-  title?: string;
-  componentTypes?: DatumBuilderComponentType[];
-  initialRoot?: ComponentNode;
-  componentDefinitions?: ComponentDefinition[];
+/** What the element hands its controller, each as `BuilderControllerOptions` documents it, and the icon set. */
+export interface DatumBuilderOptions extends Pick<
+  BuilderControllerOptions,
+  | "componentTypes"
+  | "initialRoot"
+  | "componentDefinitions"
+  | "locale"
+  | "localization"
+  | "translations"
+  | "identity"
+  | "binding"
+  | "assets"
+  | "availableBindings"
+  | "canvasComponents"
+  | "sheetWidth"
+  | "dataSourceResolver"
+  | "dataSources"
+  | "rowsCap"
+  | "dataSourceIds"
+  | "validationCodes"
+> {
   /**
    * The icon set the builder's chrome — the bar, the activity strip, the palette, the drag
    * grips — is drawn from. Unset, the default set: whatever the page registered
@@ -37,85 +48,6 @@ export interface DatumBuilderOptions {
    * theme's CSS; names it leaves out fall back to the engine's drawings.
    */
   icons?: IconSet | undefined;
-  /** Locale used to resolve `LocalizedText` labels in the canvas and inspector. Defaults to `"en"`. */
-  locale?: string;
-  /**
-   * The `FormDefinition.localization` of the form being edited — like `initialRoot`, an
-   * *initial* value. The properties panel's Form selection edits it; read the authored
-   * result back from the `localization` getter (or `controller.localization()`) on each
-   * `builder-change` and persist it on the definition beside `root`. The bar's locale
-   * switcher offers the locales it declares, under their labels.
-   * Removing a language (in Languages) deletes its translations from the definition's
-   * `translations` map in the same undo step. A host keeping per-locale data of its own (a
-   * translation catalog) does not hear of removals and renames as they happen (Undo would then
-   * lose its data): it reads the net change since the form was loaded or last saved when it
-   * saves, from `localeChangesSinceSave()` or the `localeChanges` handed to `fileActions.save`,
-   * applies it to its catalog, and the builder starts counting again from there.
-   */
-  localization?: LocalizationConfiguration | undefined;
-  /**
-   * The `FormDefinition.translations` of the form being edited — an *initial* value
-   * like `localization`: the controller holds the map from then on, the Languages workspace edits
-   * it, and the host reads the authored result back from `controller.translations()` on each
-   * `builder-change` and persists it on the definition beside `root`.
-   */
-  translations?: FormTranslations | undefined;
-  /**
-   * The definition's `id`, `version` and `schemaVersion` — like `localization`, an *initial*
-   * value the Form selection's Identity section edits; read the authored result back from
-   * the `identity` getter on each `builder-change` and persist it on the definition. Leave
-   * it out and the builder shows no Identity section: the identity stays the host's.
-   */
-  identity?: FormIdentity | undefined;
-  /**
-   * The design-system binding the canvas draws the form with — pass the same one (and the same
-   * {@link assets}) the host's form element draws with, and the canvas matches it: a binding,
-   * the id of one registered on the page (`registerBinding`), or nothing for Datum's own. A
-   * design-system stylesheet that cannot be fetched draws the form element's alert in the
-   * canvas's place.
-   */
-  binding?: LiveBinding | string | undefined;
-  /** The design system's files, as the host serves them to its form element. */
-  assets?: LiveAssets | undefined;
-  /**
-   * The bindings the View panel's picker offers (`"datum"` for Datum's own): choosing one draws
-   * the canvas with it and emits `builder-binding-change` with its id. Nothing is written into
-   * the form or its PDF layouts. With one entry or none there is no picker.
-   */
-  availableBindings?: BuilderBindingOption[];
-  /**
-   * Adapters by component type laid over the canvas's binding (`extendBinding`): how a tree of
-   * the host's own types draws on the canvas. The designers set theirs on their own controllers.
-   */
-  canvasComponents?: Readonly<Record<string, AdapterEntry>> | undefined;
-  /**
-   * Lets the tree fix the sheet's width (see `BuilderControllerOptions.sheetWidth`): called
-   * with the previewed root on every repaint, the CSS pixel width it returns sizes the form on
-   * the sheet and puts the bar's width picker and the sheet's drag grips away. The PDF designer
-   * sets it so the page previews at its paper width.
-   */
-  sheetWidth?: ((root: ComponentNode) => number | undefined) | undefined;
-  /** Resolves `select` options in the canvas preview (see `BuilderControllerOptions`). */
-  dataSourceResolver?: DataSourceResolver | undefined;
-  /**
-   * The host's wiring-time data sources (`defineDataSources`): previewed on the canvas ahead
-   * of `dataSourceResolver`, and listed by the inspector's Data source picker.
-   */
-  dataSources?: DataSourceSet | undefined;
-  /**
-   * The host's cap on the rows a data grid or a repeating section may hold (see
-   * `BuilderControllerOptions.rowsCap`): what the canvas, Try it and the form's tests run under.
-   * A positive safe integer; absent, 500. Never written to the definition.
-   */
-  rowsCap?: number | undefined;
-  /** Further source ids for the picker — ones registered on the runtime, which the builder cannot see. */
-  dataSourceIds?: string[];
-  /**
-   * Validation codes the page knows about beyond the engine's own — the keys of its `messages`
-   * catalog, the codes its server or sandboxed rules return — offered in the messages editor
-   * after the engine's. A bare code, or `{ code, label }` for a hint on hover.
-   */
-  validationCodes?: HostValidationCode[];
 }
 
 export interface DatumBuilderChangeDetail {

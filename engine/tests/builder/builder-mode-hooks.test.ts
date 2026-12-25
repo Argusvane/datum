@@ -540,24 +540,18 @@ describe("removeComponents takes several components away in one undo step", () =
     expect(ctrl.getProperty("q3", "componentId")).toBe("gone");
   });
 
-  it("waits behind the unsaved-edits prompt, deciding what goes once it has been answered", () => {
+  it("waits behind the unsaved-edits prompt, and runs once it has been answered", () => {
     const ctrl = withQuestions();
     ctrl.select("q1");
     ctrl.setDraftProperty("q1", "componentId", "gone");
     const results: string[][] = [];
-    const missing = (): string[] =>
-      (ctrl.snapshot().children?.pages ?? []).flatMap((entry) =>
-        (entry.children?.content ?? [])
-          .filter((node) => (node.configuration as { componentId?: string }).componentId === "gone")
-          .map((node) => node.id)
-      );
-    expect(ctrl.requestRemoveComponents(missing, { onResult: (ids) => results.push(ids) })).toBe(false);
+    expect(ctrl.requestRemoveComponents(["q2", "q3"], { onResult: (ids) => results.push(ids) })).toBe(false);
     expect(ctrl.unsavedChangesPrompt()).toMatchObject({ componentId: "q1", action: "remove" });
     expect(results).toEqual([]);
-    // Saved first, so the question the draft pointed at the missing component goes too.
     ctrl.answerUnsavedChangesPrompt("save");
-    expect(results).toEqual([["q1", "q2", "q3"]]);
-    expect(questionIds(ctrl)).toEqual(["q4"]);
+    expect(results).toEqual([["q2", "q3"]]);
+    expect(questionIds(ctrl)).toEqual(["q1", "q4"]);
+    expect(ctrl.getProperty("q1", "componentId")).toBe("gone");
   });
 });
 

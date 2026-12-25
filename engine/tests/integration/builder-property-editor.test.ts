@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { RegistryBackedTreeEditor } from "../../form-engine/builder/tree-editor/tree-editor.js";
 import { ComponentRegistry } from "../../form-engine/registry/components/component-registry.js";
-import { buildNestedTreeView, flattenNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
+import { buildNestedTreeView } from "../../form-engine/builder/tree-editor/nested-tree-view.js";
 import { buildInspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
-import { createComponentEditorContext } from "../../form-engine/builder/property-editor/component-editor-context.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { ComponentDefinition, PropertyEditorDefinition } from "../../form-engine/core/schema/contracts.js";
 
@@ -44,8 +43,8 @@ describe("builder + property editor integration", () => {
     editor.move("b", "group", "body", 0);
 
     const view = buildNestedTreeView(editor.snapshot(), editor.constraintsResolver());
-    const rows = flattenNestedTreeView(view);
-    expect(rows.filter((r) => r.parentId === "group").map((r) => r.node.id)).toEqual(["b", "a"]);
+    const group = view.slots.flatMap((slot) => slot.children).find((child) => child.id === "group")!;
+    expect(group.slots.flatMap((slot) => slot.children).map((child) => child.id)).toEqual(["b", "a"]);
   });
 
   it("rejects a slot-incompatible add / a max-exceeding add", () => {
@@ -83,7 +82,7 @@ describe("builder + property editor integration", () => {
       "required"
     ]);
 
-    createComponentEditorContext(editor, "field").set("label", "Full name");
+    editor.setProperty("field", "label", "Full name");
     expect(editor.componentTree().getConfigurationValue("field", "label")).toBe("Full name");
     // Routed through a command -> undoable.
     editor.undo();

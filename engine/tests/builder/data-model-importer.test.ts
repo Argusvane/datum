@@ -68,8 +68,6 @@ function harness(controller: BuilderController, overrides: Partial<DataModelImpo
   const said: string[] = [];
   const importer = new DataModelImporter({
     controller: () => controller,
-    canBuild: () => true,
-    selectsRows: () => false,
     scope: () => undefined,
     paint: () => undefined,
     announce: (text) => said.push(text),
@@ -81,6 +79,9 @@ function harness(controller: BuilderController, overrides: Partial<DataModelImpo
 
 /** A button as the importer reads one: its data attributes. */
 const button = (name: string): HTMLElement => ({ dataset: { [name]: "" } }) as unknown as HTMLElement;
+/** What the results say of the sample's place at `path`: its row's status. */
+const rowStatus = (importer: DataModelImporter, path: string): string | undefined =>
+  importer.results().html.split(`data-model-row="${path}" data-model-entry-status="`)[1]?.split('"')[0];
 const ids = (controller: BuilderController): string[] =>
   (controller.snapshot().children?.content ?? []).map((node) => node.id);
 
@@ -90,7 +91,6 @@ describe("the shared data model import", () => {
     const { importer } = harness(controller);
     importer.setText(JSON.stringify({ name: "Ada", phone: "555-0100", email: "ada@example.com" }));
     expect(importer.result()).toMatchObject({ ok: true, readAs: "sample" });
-    expect(importer.comparison()?.counts).toMatchObject({ new: 2, present: 1 });
     const { html } = importer.results();
     expect(html).toContain("3 places, 2 new, 1 on the form.");
     expect(html).toContain("Add missing fields (2)");
@@ -147,7 +147,7 @@ describe("the shared data model import", () => {
     expect(controller.unsavedChangesPrompt()).toMatchObject({ componentId: "name", action: "add" });
   });
 
-  it("offers Build form on an empty form, and no build where it may not build", () => {
+  it("offers Build form on an empty form", () => {
     const empty = new BuilderController({
       initialRoot: { id: "root", type: "form", configuration: {}, children: { content: [] } },
       componentDefinitions: DEFINITIONS
@@ -155,11 +155,6 @@ describe("the shared data model import", () => {
     const { importer } = harness(empty);
     importer.setText(JSON.stringify({ name: "Ada" }));
     expect(importer.results().html).toContain("data-model-build");
-
-    const elsewhere = harness(controllerWith("name"), { canBuild: () => false }).importer;
-    elsewhere.setText(JSON.stringify({ phone: "x" }));
-    expect(elsewhere.results().html).toContain("open the form&#39;s tab");
-    expect(elsewhere.results().html).not.toContain("data-model-add");
   });
 
   it("reads a host's own types through the classifier it now imports: a value-holding one is on the form, one holding nothing is not", () => {
@@ -185,8 +180,8 @@ describe("the shared data model import", () => {
     });
     const { importer } = harness(controller);
     importer.setText(JSON.stringify({ stars: 4, flair: "x", mood: "ok" }));
-    expect(importer.comparison()?.byPath.get("stars")?.status).toBe("present");
-    expect(importer.comparison()?.byPath.get("flair")?.status).toBe("new");
+    expect(rowStatus(importer, "stars")).toBe("present");
+    expect(rowStatus(importer, "flair")).toBe("new");
     expect(importer.results().html).toContain("3 places, 2 new, 1 on the form.");
   });
 
@@ -265,7 +260,7 @@ describe("the shared data model import", () => {
     expect(grid.collection).toEqual({ collectionPath: "dependants" });
     expect(grid.children!.content!.map((node) => node.id)).toEqual(["given", "born", "age"]);
     // The form then describes the list as it did the sample: rows at the path, its fields below.
-    expect(importer.comparison()?.entries.find((entry) => entry.path === "dependants[].age")?.status).toBe("present");
+    expect(rowStatus(importer, "dependants[].age")).toBe("present");
     controller.undo();
     expect(ids(controller)).toEqual(["fullName"]);
   });

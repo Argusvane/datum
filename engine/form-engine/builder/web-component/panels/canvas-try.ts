@@ -15,13 +15,14 @@ import type { CanvasScenarioShowing, TestsRecordListener, TestsShowingGivens } f
 import type { ComponentNode } from "../../../core/schema/types.js";
 import { FormEventType } from "../../../core/events/event-types.js";
 import type { TryItController } from "../../try-it/try-it-types.js";
-import { esc } from "../builder-shared.js";
+import { esc } from "../shared/markup.js";
 import { kernelJsonAnswers } from "../../../core/state/submittable-fold.js";
 import { authorCalendarDay } from "../../author-day.js";
 import { buildValuePaths } from "../../../core/tree/data-scope.js";
 import type { CanvasTryForm } from "./canvas-element.js";
 import type { CanvasInternals } from "./canvas-shared.js";
 import { walkNodes } from "../../../core/tree/walk.js";
+import { reportLoadFailure } from "../shared/load-failure.js";
 
 /**
  * Value path -> the data source id its component's options come from (`configuration.data.sourceId`),
@@ -129,13 +130,7 @@ function tryLoadFailedWith(
   }
   canvas.tryLoadFailed = true;
   renderTryPanel(canvas);
-  canvas.dispatchEvent(
-    new CustomEvent("datum-error", {
-      bubbles: true,
-      composed: true,
-      detail: { code: "file.unavailable", message: canvas.words.text("canvas.tryLoadFailed"), cause }
-    })
-  );
+  reportLoadFailure(canvas, canvas.words.text("canvas.tryLoadFailed"), cause);
   return undefined;
 }
 

@@ -141,7 +141,7 @@ describe("the formula editor", () => {
       ".f-str",
       ".f-op",
       ".f-fn",
-      ".f-suggest-footer",
+      ".suggest-footer",
       ".f-help .help",
       ".f-menu"
     ]) {

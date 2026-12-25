@@ -4,8 +4,8 @@
  * editor's title bar, and a section opened or folded. The inspector calls `bindClicks` where it
  * binds its other listeners, handing itself over as an {@link InspectorInternals}.
  */
-import type { InspectorTab } from "../builder-shared.js";
-import { unsavedAnswerOf } from "../builder-shared.js";
+import type { InspectorTab } from "../shared/properties-panel.js";
+import { unsavedAnswerOf } from "../shared/markup.js";
 import type { BuilderOpenModeDetail } from "../shell/builder-modes.js";
 import { removesReferences, type BuilderOpenPanelDetail } from "./panel-shared.js";
 import { loadedDialogs, openDialog } from "./inspector-dialogs-loader.js";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PROPERTIES_STYLES } from "../../form-engine/builder/web-component/builder-shared.js";
+import { PROPERTIES_STYLES } from "../../form-engine/builder/web-component/shared/styles.js";
 import { printStyles } from "../../form-engine/builder/print/print-styles.js";
 
 /** The declarations every rule for `selector` inside a forced-colors block of `css` gives it, whitespace folded. */

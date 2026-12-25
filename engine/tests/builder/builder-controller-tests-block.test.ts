@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  BuilderController,
-  normalizeTestsConfiguration
-} from "../../form-engine/builder/controller/builder-controller.js";
+import { BuilderController } from "../../form-engine/builder/controller/builder-controller.js";
+import { normalizeTestsConfiguration } from "../../form-engine/builder/controller/controller-form-settings.js";
 import type { FormTestConfiguration } from "../../form-engine/core/form-tests/form-test-types.js";
 
 /**
@@ -107,22 +105,6 @@ describe("the tests block on the controller", () => {
     expect(ctrl.tests()).toEqual(ONE);
   });
 
-  it("lets a second editor read the leave guard in force, to chain over it", () => {
-    const ctrl = controller();
-    expect(ctrl.leaveGuardInForce()).toBeUndefined();
-    const guard = {
-      pending: () => true,
-      subject: () => ({ kind: "rule" }),
-      save: () => true,
-      discard: () => undefined
-    } as unknown as Parameters<BuilderController["setLeaveGuard"]>[0];
-    ctrl.setLeaveGuard(guard);
-    expect(ctrl.leaveGuardInForce()).toBe(guard);
-    expect(ctrl.hasPendingLeaveGuard()).toBe(true);
-    ctrl.setLeaveGuard(undefined);
-    expect(ctrl.leaveGuardInForce()).toBeUndefined();
-  });
-
   it("stacks a guard over the slot: the slot's owner cannot drop it, a leave asks it first and Save saves all that hold edits", () => {
     const ctrl = controller();
     const guard = (id: string, pending: boolean, saves = true) => ({
@@ -155,12 +137,13 @@ describe("the tests block on the controller", () => {
     // A refusal stops the leave.
     release();
     const refusing = guard("tests-panel", true, false);
-    ctrl.pushLeaveGuard(refusing);
+    const releaseRefusing = ctrl.pushLeaveGuard(refusing);
     ctrl.requestLeave(() => (left += 1));
     ctrl.answerUnsavedChangesPrompt("save");
     expect(left).toBe(2);
     expect(logic.save).toHaveBeenCalledTimes(1);
     // Released, the slot's guard is the one asked again.
-    expect(ctrl.leaveGuardInForce()).toBe(logic);
+    releaseRefusing();
+    expect(ctrl.leaveGuardSubject()).toBe("logic");
   });
 });

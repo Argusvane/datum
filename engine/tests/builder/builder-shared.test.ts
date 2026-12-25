@@ -1,34 +1,39 @@
 import { describe, expect, it } from "vitest";
 
+import { CANVAS_PANEL_STYLES } from "../../form-engine/builder/web-component/shared/styles.js";
 import {
-  CANVAS_PANEL_STYLES,
   assetChoiceOf,
-  computeInsertionIndex,
-  declaredSlotsByComponent,
-  deleteConfirmHtml,
-  groupPaletteEntries,
   idHelpText,
-  insertionAxisForLayout,
-  inspectorFooterHtml,
-  paletteGlyphName,
-  paletteGroupForEntry,
-  paletteGroupsHtml,
-  paletteHtml,
-  paletteIconHtml,
-  propertiesPanelHtml,
   hasHelpToggle,
-  hasStyleSections,
   inspectorSectionRowsHtml,
-  STYLE_SECTION_IDS,
   ruleFieldOptions,
   ruleBoxDescription,
   ruleFeedbackHtml,
   savedAsHelpText,
-  slotEmptyHintsByComponent,
-  treeTabHtml,
-  type PropertiesPanelOptions,
   type RulesTabOptions
-} from "../../form-engine/builder/web-component/builder-shared.js";
+} from "../../form-engine/builder/web-component/shared/inspector-fields.js";
+import {
+  computeInsertionIndex,
+  declaredSlotsByComponent,
+  slotEmptyHintsByComponent
+} from "../../form-engine/builder/web-component/shared/drop-zones.js";
+import {
+  deleteConfirmHtml,
+  groupPaletteEntries,
+  paletteGlyphName,
+  paletteGroupForEntry,
+  paletteGroupsHtml,
+  paletteHtml,
+  paletteIconHtml
+} from "../../form-engine/builder/web-component/shared/markup.js";
+import {
+  inspectorFooterHtml,
+  propertiesPanelHtml,
+  hasStyleSections,
+  STYLE_SECTION_IDS,
+  treeTabHtml,
+  type PropertiesPanelOptions
+} from "../../form-engine/builder/web-component/shared/properties-panel.js";
 import { identitySectionMarkup, modeSectionMarkup, rulesTabMarkup } from "./panel-groups.js";
 import type { InspectorControl, InspectorModel } from "../../form-engine/builder/property-editor/inspector-model.js";
 import { buildRuleEditorState } from "../../form-engine/builder/property-editor/rules-model.js";
@@ -64,11 +69,6 @@ describe("computeInsertionIndex", () => {
     expect(computeInsertionIndex(rects, 5, "horizontal")).toBe(0);
     expect(computeInsertionIndex(rects, 35, "horizontal")).toBe(2);
     expect(computeInsertionIndex(rects, 100, "horizontal")).toBe(3);
-  });
-
-  it("maps a container's layout to the axis its children flow along", () => {
-    expect(insertionAxisForLayout("stack")).toBe("vertical");
-    expect(insertionAxisForLayout("grid")).toBe("horizontal");
   });
 });
 

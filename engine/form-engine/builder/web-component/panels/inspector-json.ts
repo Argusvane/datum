@@ -7,7 +7,7 @@
  */
 import { BuilderController } from "../../controller/builder-controller.js";
 import type { ComponentNode } from "../../../core/schema/types.js";
-import type { JsonEditView } from "../builder-shared.js";
+import type { JsonEditView } from "../shared/properties-panel.js";
 import type { JsonViewer, JsonViewerOptions } from "../shared/json-viewer.js";
 import { mountJsonViewerAfter } from "../shared/json-viewer-loader.js";
 import {
@@ -121,14 +121,15 @@ export function mountJsonViewer(
         }
       }
     : { label: panel.words.text("inspector.jsonReadOnly") };
-  mountJsonViewerAfter(source, options, (viewer) => {
+  const mounted = (viewer: JsonViewer): void => {
     if (previous && previous.nodeId === nodeId) {
       viewer.scrollTop = previous.scrollTop;
     }
     const host = viewer.dom.parentElement ?? viewer.dom;
     panel.jsonViewer = { viewer, nodeId, host };
     describeJsonViewer(source, viewer);
-  });
+  };
+  mountJsonViewerAfter(source, options, mounted, panel.words);
 }
 
 /** The editor says what its textarea says: whether the text applies, and the message that says why not. */

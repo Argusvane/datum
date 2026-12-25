@@ -22,7 +22,7 @@ avoid a given library must be able to leave it out.
    Print / PDF row), and palette names, one per kind of component, with `component` for a type
    nothing names. Names say where a glyph
    goes, not what it looks like, so a host mapping its own library knows what each is for. The
-   table from component *types* to palette names (`paletteGlyphName` in `builder-shared.ts`,
+   table from component *types* to palette names (`paletteGlyphName` in `shared/markup.ts`,
    with vendor-prefix tail matching: `gcds-link` → `content-link`, `tel` → `field-phone`) is the
    engine's, so a set never sees a host's type names. Every shipped set draws every name the
    chrome uses.

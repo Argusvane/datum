@@ -30,7 +30,8 @@ import type { ShellInternals } from "./shell-internals.js";
 import { enterWorkspace } from "./workspaces.js";
 import { setPanel, switchPanel, ensureLazyPanel } from "./strip-panel-state.js";
 import { panelOff } from "./features.js";
-import { canvasPutAway, reportFailure } from "./workspace-surfaces.js";
+import { canvasPutAway } from "./workspace-surfaces.js";
+import { reportLoadFailure } from "../shared/load-failure.js";
 import { hold, newest, offered, testsTurn, whileHeld } from "./held-facts.js";
 
 /**
@@ -308,7 +309,7 @@ export function feedTestsPins(shell: ShellInternals): void {
   loadTestsPanel().then(
     (module) => settle(testsPinsFrom(shell, module, tests)),
     (cause: unknown) =>
-      reportFailure(
+      reportLoadFailure(
         shell,
         `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
         cause
@@ -416,7 +417,7 @@ function queueTestsRewrite(
       }
       rewrite(module, shell.formulaFunctionsValue?.signatures() ?? []);
     } catch (cause) {
-      reportFailure(
+      reportLoadFailure(
         shell,
         `${shell.words.text("shell.load.failed.tests")} ${shell.words.text("shell.load.check")}`,
         cause

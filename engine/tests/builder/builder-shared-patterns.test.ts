@@ -10,7 +10,7 @@ import {
   SHARED_PATTERN_STYLES,
   TIP_STYLES,
   builderTokens
-} from "../../form-engine/builder/web-component/builder-shared.js";
+} from "../../form-engine/builder/web-component/shared/styles.js";
 import { STUDIO_TOKENS } from "../../form-engine/builder/web-component/shared/studio-tokens.js";
 
 const SHELL_SOURCE = readFileSync(
@@ -110,7 +110,7 @@ describe("the shared patterns (builder UX unification)", () => {
   });
 
   it("gives menus and popovers the 14px corner", () => {
-    expect(STUDIO_TOKENS.find((entry) => entry.name === "db-radius-lg")?.value).toBe("14px");
+    expect(new Map(STUDIO_TOKENS).get("db-radius-lg")).toBe("14px");
     /** The corner of the rule for `selector` that draws one (a selector may have a layout-only rule too). */
     const corner = (css: string, selector: string): string | undefined => {
       for (let at = css.indexOf(`${selector} {`); at >= 0; at = css.indexOf(`${selector} {`, at + 1)) {
@@ -138,8 +138,8 @@ describe("the shared patterns (builder UX unification)", () => {
   });
 
   it("declares the editor column's bounds as size tokens", () => {
-    const entry = (name: string) => STUDIO_TOKENS.find((candidate) => candidate.name === name);
-    expect(entry("db-editor-min")).toMatchObject({ value: "300px", group: "size", tier: "theme" });
-    expect(entry("db-editor-max")).toMatchObject({ value: "360px", group: "size", tier: "theme" });
+    const tokens = new Map(STUDIO_TOKENS);
+    expect(tokens.get("db-editor-min")).toBe("300px");
+    expect(tokens.get("db-editor-max")).toBe("360px");
   });
 });

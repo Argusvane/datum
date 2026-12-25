@@ -21,7 +21,7 @@ A form is a `ComponentNode` tree (`core/schema/types.ts`), held by `ComponentTre
 ### The engine is layered, and the core imports no upper layer
 The folders under `engine/form-engine` are layers, lowest first: `core` (the expression evaluator and its dependency graphs in `core/rules`), `registry`, `data`, `persistence`, `validation`, `render`, `plugins`, `runtime`, the parity harness (`validation/parity`), `verification`, the form's custom element (`render/web-component`), `builder`, `agent` and `testing`. A file imports its own layer and the layers below it, never one above. The barrels `package.json` exports are the package's entry points: they re-export from any layer, and nothing inside the engine imports them.
 
-Everything under `core` is therefore independent of React, the DOM and every layer above it. Anything the core shares with a higher layer lives in the core and the higher layer imports it; so does anything two layers share. `npm run lint:arch` (`engine/scripts/check-architecture-boundaries.mjs`) holds the order: it fails on an import up the order, on a file in a folder the order does not place, on an icon-library import anywhere in the engine, and (`check-unused-exports.mjs`) on an exported function, class or constant that no shipped code names, the builder's aside. It runs first in `npm run ci`.
+Everything under `core` is therefore independent of React, the DOM and every layer above it. Anything the core shares with a higher layer lives in the core and the higher layer imports it; so does anything two layers share. `npm run lint:arch` (`engine/scripts/check-architecture-boundaries.mjs`) holds the order: it fails on an import up the order, on a file in a folder the order does not place, on an icon-library import anywhere in the engine, and (`check-unused-exports.mjs`) on an exported function, class or constant that no shipped code names. It runs first in `npm run ci`.
 
 ### Environments have explicit privileges
 Code runs in one of three places: the browser (`runtime/browser`), the WASM sandbox (`validation/wasm`) and a server (`runtime/server`, `validation/server`). Each is handed what it may use and nothing else:
@@ -114,7 +114,7 @@ Accessibility is computed from semantic inputs, not from renderer-local state, s
 The rules a binding follows for assistive technology are in ADR 0162 (what the contract demands of every binding) and ADR 0163 (what the Datum binding does).
 
 ### Builder edits are commands
-Every change the builder makes to a definition is a `BuilderCommand` with `execute` and `undo` (`builder/history/command-history.ts`) and is run by `TreeEditor` (`builder/tree-editor/tree-editor.ts`): `ADD_COMPONENT`, `REMOVE_COMPONENT`, `MOVE_COMPONENT`, `SET_PROPERTY`, `REMOVE_PROPERTY` and `REPLACE_CONFIGURATION`, plus the commands for rules, whole-component edits and children, and `CompositeCommand` for several as one entry (all-or-nothing).
+Every change the builder makes to a definition is a `BuilderCommand` with `execute` and `undo` (`builder/history/command-history.ts`) and is run by `TreeEditor` (`builder/tree-editor/tree-editor.ts`): `ADD_COMPONENT`, `REMOVE_COMPONENT`, `MOVE_COMPONENT`, `SET_PROPERTY`, `SET_RULES` and `EDIT_COMPONENT` (configuration and rules as one step), plus the command for children, and `CompositeCommand` for several as one entry (all-or-nothing).
 
 `CommandHistory` keeps the done and undone stacks; running a new command clears what could be redone. `TreeEditor` publishes a mutation event for each execute, undo and redo, so undo history, audit and collaboration hang on one stream. The tree exposes location lookup and nested configuration path get, set and remove, and the builder has no other way to write to it, which keeps the behavior renderer-agnostic and testable without a DOM.
 
@@ -123,14 +123,14 @@ A builder feature keeps its state and decisions in a model (`*-model.ts`) and dr
 Whether an add or a move is valid comes from the component's own definition: `canAcceptInSlot` (`builder/tree-editor/slot-constraints.ts`) resolves the parent's slots through the component registry (`createParentConstraintsResolverFromRegistry`) and rejects a child that breaks `multiple`, `max` or `allowedTypes`, a child placed in a leaf, and a form placed inside another component. A type the registry does not know is unconstrained until it is registered.
 
 ### The property editor is composed from capabilities
-`composePropertyEditor` (`builder/property-editor/editor-composer.ts`) builds a component's editor from the capabilities it declares, each contributing fields, sections and features through `configureEditor`. A component's own `PropertyEditorDefinition` has a `mode`:
+`composePropertyEditor` (`builder/property-editor/editor-composer.ts`) builds a component's editor from the capabilities it declares, each contributing fields and sections through `configureEditor`. A component's own `PropertyEditorDefinition` has a `mode`:
 
 - `default`: the capabilities' contributions only.
 - `extend`: the capabilities' contributions followed by the component's additions.
 - `replace`: the component's editor only.
 - `none`: no editor.
 
-The editor changes configuration through `ComponentEditorContext` (`get`, `set`, `remove`, `update`), which routes every write through the `TreeEditor`'s commands when one is supplied, so an edit is part of undo and redo history and never touches renderer state.
+The properties panel edits a draft the `BuilderController` holds, and a Save writes it through the `TreeEditor`'s commands, so an edit is part of undo and redo history and never touches renderer state.
 
 Reasoning: a component gets a useful editor by declaring what it can do, a complex component can replace it entirely, and either way the write path is the one the history already covers.
 

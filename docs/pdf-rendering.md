@@ -1836,10 +1836,7 @@ the fill must neither overwrite nor build a field beside): the button says what 
 and drops any hold it caused, so no field can land unmapped later.
 
 `createPdfTemplateDesigner()` in `builder/pdf-designer/pdf-template-designer.ts` builds the tree
-and folds it back; `createTemplateMappingEditor()` in `template-mode.ts` remains the DOM-free
-model for a host drawing its own table, and `templateSchematicHtml()` in the same file draws one
-SVG sheet per inspected page with a box per field (`data-field` carries the name, so a host can
-select a row from a box). Page indices are 1-based on both sides of the join: the inspection's
+and folds it back. Page indices are 1-based on both sides of the join: the inspection's
 `pages[].index` and each field's `page`.
 
 The layouts are the documents of the bar. The document label's menu

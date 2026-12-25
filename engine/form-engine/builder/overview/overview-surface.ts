@@ -10,7 +10,8 @@
  */
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
 import type { BuilderController } from "../controller/builder-controller.js";
-import { builderTokens, esc } from "../web-component/builder-shared.js";
+import { builderTokens } from "../web-component/shared/styles.js";
+import { esc } from "../web-component/shared/markup.js";
 import { canDefineCustomElements } from "../../render/web-component/custom-element-base.js";
 import { BuilderControllerElement } from "../web-component/controller-element.js";
 import { journeyPageFormIds } from "../../core/schema/journey.js";
@@ -27,6 +28,7 @@ import { ruleExpression } from "../property-editor/rule-source.js";
 import { treeViewLabels } from "../tree-editor/nested-tree-view.js";
 import { loadChunk } from "../retrying-import.js";
 import { walkNodes } from "../../core/tree/walk.js";
+import { reportLoadFailure } from "../web-component/shared/load-failure.js";
 
 export const DATUM_BUILDER_OVERVIEW_TAG = "datum-builder-overview";
 
@@ -424,13 +426,7 @@ export class DatumBuilderOverviewElement extends BuilderControllerElement {
         this.diagnoseFailed = signature;
         // Said, not silent: the status reads "Couldn't check" and the host hears it.
         this.paint();
-        this.dispatchEvent(
-          new CustomEvent("datum-error", {
-            bubbles: true,
-            composed: true,
-            detail: { code: "file.unavailable", message: this.words.text("overview.checkFailedEvent"), cause }
-          })
-        );
+        reportLoadFailure(this, this.words.text("overview.checkFailedEvent"), cause);
       }
     );
   }

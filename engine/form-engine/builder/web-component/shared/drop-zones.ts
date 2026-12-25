@@ -43,11 +43,6 @@ export function computeInsertionIndex(
   return nodeRects.length;
 }
 
-/** The flow axis a container's drop zone lays its children out along. */
-export function insertionAxisForLayout(kind: "stack" | "grid"): InsertionAxis {
-  return kind === "stack" ? "vertical" : "horizontal";
-}
-
 /**
  * The drop zone a drag is aimed at, from the event's composed path (target first).
  *

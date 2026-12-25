@@ -108,7 +108,6 @@ export interface InspectorInternals extends HTMLElement {
   toggleInspectorMenu: DatumBuilderPropertiesElement["toggleInspectorMenu"];
   toggleSetOnly: DatumBuilderPropertiesElement["toggleSetOnly"];
   readonly words: DatumBuilderPropertiesElement["words"];
-  wordsFor: DatumBuilderPropertiesElement["wordsFor"];
   readonly workingController: DatumBuilderPropertiesElement["workingController"];
   writeBoxLive: DatumBuilderPropertiesElement["writeBoxLive"];
   writeStyleLive: DatumBuilderPropertiesElement["writeStyleLive"];

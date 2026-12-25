@@ -18,7 +18,7 @@ import {
   styleOptionRows,
   type PanelEntry,
   type PropertiesPanelOptions
-} from "../../form-engine/builder/web-component/builder-shared.js";
+} from "../../form-engine/builder/web-component/shared/properties-panel.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { AGENT_BUILDER_DEFINITIONS } from "../fixtures/agent-builder-definitions.js";
 

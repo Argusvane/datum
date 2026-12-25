@@ -26,7 +26,7 @@ import {
   type FormulaEditorOptions,
   type FormulaEditorState
 } from "../formula/formula-textarea.js";
-import { esc } from "../web-component/builder-shared.js";
+import { esc } from "../web-component/shared/markup.js";
 import type { BuilderTextOptions } from "./builder-texts.js";
 import { VALUE_KINDS } from "./logic-rule-kinds.js";
 import { builderText } from "./logic-texts-en.js";

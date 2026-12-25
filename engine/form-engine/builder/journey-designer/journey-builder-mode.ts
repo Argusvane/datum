@@ -130,11 +130,11 @@ import type {
   BuilderPrintSession
 } from "../web-component/shell/builder-modes.js";
 import { holdsFocus } from "../web-component/shared/focus-key.js";
-import type { BuilderTextCatalog, BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
+import type { BuilderTextKey, BuilderTextOptions } from "../logic/builder-texts.js";
 import { builderText } from "./journey-mode-texts-en.js";
 import { registerLogicJourneyHost } from "../logic/logic-journey-host.js";
 import { appliedStep, formStepsOnPage } from "../history/form-steps-on-page.js";
-import { formTranslationsOf, rewriteFormTranslations, setJourneyDefaults } from "./journey-texts.js";
+import { setJourneyDefaults } from "./journey-texts.js";
 import {
   addJourney,
   canonicalJourneyConfiguration,
@@ -382,12 +382,10 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
   private authoringLoad: Promise<void> | undefined;
   private disposed = false;
 
-  public textCatalog: (() => BuilderTextCatalog | undefined) | undefined;
   public textWords: (() => BuilderTextOptions) | undefined;
 
   constructor(options: JourneyBuilderModeOptions) {
     this.options = options;
-    this.textCatalog = options.textCatalog;
     this.textWords = options.textWords;
     this.given = options.journey;
     this.model = new JourneyModeModel(options.journey, options.journeyId);
@@ -1409,7 +1407,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
             if (from !== undefined && made !== undefined) {
               const source = from;
               const target = made;
-              rewriteFormTranslations(this.options.form, (map) => copyTranslations(map, "components", source, target));
+              this.options.form.rewriteTranslations((map) => copyTranslations(map, "components", source, target));
             }
           }
         }
@@ -1516,24 +1514,6 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
     return placed;
   }
 
-  public async removeMissing(): Promise<boolean> {
-    const designer = await this.ensureDesigner();
-    const selected = this.model.selected();
-    const entry = selected ? this.entries.get(selected.id) : undefined;
-    if (!entry?.built) {
-      return false;
-    }
-    const controller = entry.controller;
-    let removed = false;
-    // Decided when the removal runs: after a draft the prompt held it for is saved or discarded.
-    controller.requestRemoveComponents(() => designer.missingQuestions(controller.snapshot()), {
-      onResult: (ids) => {
-        removed = ids.length > 0;
-      }
-    });
-    return removed;
-  }
-
   /**
    * Every journey's texts as committed, whether or not its designer was ever opened: listing
    * needs no designer, so a host's catalog has them before the Journeys tab is.
@@ -1559,7 +1539,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** What resolves a text of the form's in {@link locale}: the definition's translations under the host's catalog. */
   private sources(): TextSources {
-    return { translations: formTranslationsOf(this.options.form), catalog: this.options.translations?.() };
+    return { translations: this.options.form.translations(), catalog: this.options.translations?.() };
   }
 
   /** The form's title as written (its default-language string), for a one-page journey's page title; none when the form has none. */
@@ -2641,7 +2621,7 @@ class JourneyBuilderModeImpl implements JourneyBuilderMode {
 
   /** What the mode, its designer and its controllers word themselves with: the builder's words as the shell lends them; English without a shell. */
   private words(): BuilderTextOptions {
-    return this.textWords?.() ?? { catalog: this.textCatalog?.() };
+    return this.textWords?.() ?? {};
   }
 
   /** The canvas: the journey's map or its step, or, with no journey, the empty state in its place. */

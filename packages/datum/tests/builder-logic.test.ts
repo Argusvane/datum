@@ -850,10 +850,27 @@ describe("the Logic workspace", () => {
     expect(logic(element).querySelector(".formula-editor .f-field")!.getAttribute("title")).toBe("subscribe");
   });
 
+  it("opens in the builder's language, and follows a change of it", async () => {
+    const element = document.createElement("datum-form-builder");
+    element.definition = sampleDefinition();
+    element.textCatalog = { fr: { "logic.newRule": "Nouvelle règle" }, es: { "logic.newRule": "Nueva regla" } };
+    element.textLocale = "fr";
+    document.body.append(element);
+    await until(() => element.builder?.shadowRoot?.querySelector("datum-builder-canvas"));
+    element.builder!.setWorkspace("logic");
+    await until(() => surface(element)?.querySelector("[data-logic-rule]"));
+    const newRule = (): string => logic(element).querySelector("[data-logic-new]")!.textContent!;
+    expect(newRule()).toBe("Nouvelle règle");
+    element.textLocale = "es";
+    expect(newRule()).toBe("Nueva regla");
+    element.textLocale = undefined;
+    expect(newRule()).toBe("New rule");
+  });
+
   it("draws every word from the builder text catalog in its locale, with Try it under a row label", async () => {
     const element = await mountInLogic();
-    const logicEl = surfaceElement(element)! as LogicSurface & { locale: string | undefined; catalog: unknown };
-    logicEl.catalog = {
+    const logicEl = surfaceElement(element)! as LogicSurface & { textLocale: string | undefined; textCatalog: unknown };
+    logicEl.textCatalog = {
       xx: {
         "logic.newRule": "Nouvelle règle",
         "logic.kind.show": "Afficher un champ",
@@ -880,7 +897,7 @@ describe("the Logic workspace", () => {
         "formula.err.expectedValue": "Valeur manquante."
       }
     };
-    logicEl.locale = "xx";
+    logicEl.textLocale = "xx";
     expect(logic(element).querySelector("[data-logic-new]")!.textContent).toBe("Nouvelle règle");
     expect(logic(element).querySelector('[data-logic-new-kind="hide"] strong')!.textContent).toBe("Masquer un champ");
     expect(logic(element).querySelector('[data-logic-filter="all"] .filter-count')!.getAttribute("aria-label")).toBe(

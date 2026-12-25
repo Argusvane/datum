@@ -7,12 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { kernelParseFormTests } from "../../../form-engine/core/form-tests/form-test-parse.js";
 import { formulaFunctionSignatures } from "../../../form-engine/core/expressions/function-table.js";
-import {
-  assertLines,
-  changedFields,
-  recordLine,
-  recordStep
-} from "../../../form-engine/builder/form-tests/tests-record.js";
+import { assertLines, changedFields, recordStep } from "../../../form-engine/builder/form-tests/tests-record.js";
 import { createTestsNaming } from "../../../form-engine/builder/form-tests/tests-words.js";
 import type {
   TestsAssertField,
@@ -22,6 +17,12 @@ import type {
 import { FORM_TESTS_FIXTURE } from "../../form-tests/fixtures/form-tests-fixture.js";
 
 const naming = createTestsNaming(FORM_TESTS_FIXTURE.root, FORM_TESTS_FIXTURE);
+
+/** The line `event` is recorded as; none when it writes none. */
+const recordLine = (...args: Parameters<typeof recordStep>): string | undefined => {
+  const step = recordStep(...args);
+  return "line" in step ? step.line : undefined;
+};
 
 /** The statement a line parses to inside a scenario, with no problem. */
 function parsed(line: string): unknown {

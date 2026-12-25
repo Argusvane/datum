@@ -9,11 +9,10 @@ import {
   chromeListAt,
   chromePartAt,
   chromePartIds,
-  chromePartPath,
   createChromePart,
-  nextChromePartId,
-  propertiesPanelHtml
-} from "../../form-engine/builder/web-component/builder-shared.js";
+  nextChromePartId
+} from "../../form-engine/builder/web-component/shared/markup.js";
+import { propertiesPanelHtml } from "../../form-engine/builder/web-component/shared/properties-panel.js";
 import type { FormChromePart } from "../../form-engine/core/schema/form-chrome.js";
 import type { ComponentNode, LocalizationConfiguration } from "../../form-engine/core/schema/types.js";
 
@@ -111,8 +110,6 @@ describe("chrome parts editor — working copy helpers", () => {
     expect(chromePartAt(PARTS, "1.0")).toBeUndefined();
     expect(chromePartAt(PARTS, "9")).toBeUndefined();
     expect(chromePartAt(PARTS, "x")).toBeUndefined();
-    expect(chromePartPath("chrome.header", "0.1")).toBe("chrome.header.0.parts.1");
-    expect(chromePartPath("chrome.footer", "2")).toBe("chrome.footer.2");
   });
 
   it("creates an empty part of every type the picker offers", () => {

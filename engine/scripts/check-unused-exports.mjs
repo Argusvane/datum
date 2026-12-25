@@ -4,11 +4,11 @@ import { join, resolve } from "node:path";
 
 /**
  * Refuses a function, class or constant the engine exports and no shipped code names: one that
- * only its own declaration spells, or only tests and docs. The builder is not covered. A name that
- * only a comment mentions, or that reaches a caller through `export *` alone, counts as unused.
+ * only its own declaration spells, or only tests and docs. A name that only a comment mentions, or
+ * that reaches a caller through `export *` alone, counts as unused.
  */
 const repoRoot = resolve(process.cwd(), "..");
-const checked = /^engine\/form-engine\/(?!builder\/).*\.ts$/;
+const checked = /^engine\/form-engine\/.*\.ts$/;
 const code = /\.(ts|tsx|mts|js|mjs|cjs)$/;
 // This file is left out too: its allow list would count as a use.
 const notShipped =
@@ -30,7 +30,22 @@ const allowed = new Map([
   [
     "evaluateReleaseGates",
     "the release-gate tests of the engine, the QuickJS host and the PDF kernel evaluate through it"
-  ]
+  ],
+  // The builder's.
+  ["resetRemoteImageConfirmations", "forgets the author's agreements between tests"],
+  ["resetBuilderFeatureWarnings", "forgets the warnings said between tests"],
+  ["clearPanelMemory", "forgets the remembered layout between tests"],
+  ["collectReferences", "every reference of a definition, which the reference coverage test reads"],
+  ["REFERENCE_KIND_FIELDS", "the schema fields behind each reference kind, which the coverage test reads"],
+  ["renamePathsInFormula", "one rename in a formula, which the rename tests go through"],
+  ["renameJourneyReferences", "a rename in one journey, which the rename tests go through"],
+  ["journeyTreeRenames", "a rename in a whole designer tree, which the rename tests go through"],
+  ["journeyOwnRenames", "a rename of a journey's own node in a whole tree, which the rename tests go through"],
+  ["journeyReferencesComponent", "whether a journey names a component, which the reference tests go through"],
+  ["languagesRows", "the rows of the Languages workspace, which its tests go through"],
+  ["missingPrintSlotBindings", "a form's blank print placeholders, which the reference tests go through"],
+  ["checkAnswers", "Try it's worded problems, which its tests go through"],
+  ["followStepSelection", "the step canvas's selection route, which its tests go through"]
 ]);
 
 const files = execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 1 << 28 })

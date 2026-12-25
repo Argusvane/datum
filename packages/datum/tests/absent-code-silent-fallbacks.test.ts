@@ -66,7 +66,7 @@ function journeyDefinition(): FormDefinition {
 }
 
 describe("the JSON editor's chunk is missing", () => {
-  it("keeps the plain box and tells the host once per burst, from the box itself", async () => {
+  it("keeps the plain box and tells the host once per burst, from the box itself, in its words", async () => {
     // The builder's index imports the editor statically, so a fresh copy of the loader is made over a
     // mocked editor module whose first load throws (how a missing file looks to import()).
     const editorPath = "../../../engine/form-engine/builder/web-component/shared/json-viewer.ts";
@@ -84,6 +84,10 @@ describe("the JSON editor's chunk is missing", () => {
     });
     const { mountJsonViewerAfter } =
       await import("../../../engine/form-engine/builder/web-component/shared/json-viewer-loader.js");
+    const { BuilderWords } = await import("../../../engine/form-engine/builder/logic/builder-texts.js");
+    const words = new BuilderWords();
+    words.locale = "fr";
+    words.catalog = { fr: { "shell.load.failed.json": "L'éditeur JSON n'a pas été chargé." } };
     const wrap = document.createElement("div");
     const first = document.createElement("pre");
     first.textContent = '{"a":1}';
@@ -97,8 +101,8 @@ describe("the JSON editor's chunk is missing", () => {
     };
     document.addEventListener("datum-error", listen);
     const mounted = vi.fn();
-    mountJsonViewerAfter(first, {} as never, mounted);
-    mountJsonViewerAfter(second, {} as never, mounted);
+    mountJsonViewerAfter(first, {} as never, mounted, words);
+    mountJsonViewerAfter(second, {} as never, mounted, words);
     await settle();
     expect(mounted).not.toHaveBeenCalled();
     // The fallback is the JSON as it was: shown, not hidden, and the textarea still takes typing.
@@ -106,10 +110,10 @@ describe("the JSON editor's chunk is missing", () => {
     expect(second.hidden).toBe(false);
     expect(first.textContent).toBe('{"a":1}');
     expect(heard).toHaveLength(1);
-    expect(heard[0]!.message).toContain("JSON editor");
+    expect(heard[0]!.message).toBe("L'éditeur JSON n'a pas été chargé.");
     expect(heard[0]!.cause).toBeInstanceOf(Error);
     // The next open asks again (no cached rejection) and gets the editor.
-    mountJsonViewerAfter(first, {} as never, mounted);
+    mountJsonViewerAfter(first, {} as never, mounted, words);
     await until(() => mounted.mock.calls.length === 1);
     expect(asked).toBe(2);
     expect(first.hidden).toBe(true);

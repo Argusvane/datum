@@ -43,29 +43,17 @@ import {
 // The cell rules and the language list are the leaf's (`languages-cells.ts`): the pointer line
 // in the eager builder entry counts with the same functions, while this model stays a lazy chunk.
 export {
-  cellStatusOf,
   coverageOf,
   languageEntries,
   translationColumns,
   type CellStatus,
   type LanguageCoverage,
-  type LanguageEntry,
-  type LanguagesCell
+  type LanguageEntry
 } from "./languages-cells.js";
 
 // The one copy of the language-list arithmetic (the controller's actions run it; the surface
 // asks it for the problem to show before it calls an action).
-export {
-  defaultAfterRemoval,
-  effectiveDefaultLocale,
-  languageCodeProblem,
-  languageRenameProblem,
-  withDefaultLanguage,
-  withLanguageAdded,
-  withLanguageLabel,
-  withLanguageRemoved,
-  withLanguageRenamed
-} from "../controller/language-edits.js";
+export { defaultAfterRemoval, effectiveDefaultLocale } from "../controller/language-edits.js";
 
 /**
  * Where a text comes from, as the group rail names it. `texts` holds the engine's own words
@@ -153,12 +141,6 @@ function escapeSegment(segment: string): string {
   return ESCAPES.reduce((text, [raw, escaped]) => text.split(raw).join(escaped), segment);
 }
 
-function unescapeSegment(segment: string): string | undefined {
-  // Only the two escapes this module writes are valid: a stray `%` is a key from somewhere else.
-  const bad = segment.replace(/%25|%2F/g, "").includes("%");
-  return bad ? undefined : segment.replace(/%2F/g, "/").replace(/%25/g, "%");
-}
-
 /**
  * A stable string for an address — `kind/owner/path…`, each segment with `%` and `/` escaped
  * (`form/title`, `components/contact/options/email/label`) — what the pending edits, the cells
@@ -169,27 +151,6 @@ function unescapeSegment(segment: string): string | undefined {
 export function rowKey(address: TextAddress): string {
   const segments = address.kind === "form" ? address.path : [address.owner ?? "", ...address.path];
   return [address.kind, ...segments.map(escapeSegment)].join("/");
-}
-
-/** The address a {@link rowKey} names, or `undefined` for a string that is not one (an unknown kind, an unsafe or empty segment). */
-export function addressFromRowKey(key: string): TextAddress | undefined {
-  const [kind, ...parts] = key.split("/");
-  if (!(TRANSLATION_KINDS as readonly string[]).includes(kind ?? "")) {
-    return undefined;
-  }
-  const segments: string[] = [];
-  for (const part of parts) {
-    const segment = unescapeSegment(part);
-    if (segment === undefined || !isSafeSegment(segment)) {
-      return undefined;
-    }
-    segments.push(segment);
-  }
-  if (kind === "form") {
-    return segments.length > 0 ? { kind: "form", path: segments } : undefined;
-  }
-  const [owner, ...path] = segments;
-  return owner !== undefined && path.length > 0 ? { kind: kind as TranslationKind, owner, path } : undefined;
 }
 
 // --- building the rows -----------------------------------------------------------------------

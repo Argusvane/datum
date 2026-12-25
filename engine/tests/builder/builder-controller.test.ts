@@ -152,10 +152,10 @@ describe("BuilderController", () => {
       configuration: { title: "Customer Intake" },
       children: { content: [] }
     });
-    expect(ctrl.isRootSelected()).toBe(false);
+    expect(ctrl.selectedComponentId()).toBeUndefined();
 
     ctrl.select(ctrl.rootId());
-    expect(ctrl.isRootSelected()).toBe(true);
+    expect(ctrl.selectedComponentId()).toBe("root");
     expect(ctrl.selectedNode()?.type).toBe("form");
 
     const fields = ctrl.inspectorModel()?.sections[0]?.fields ?? [];
@@ -1352,7 +1352,6 @@ describe("BuilderController — unsaved changes prompt", () => {
     // and that panel names it.
     ctrl.select(undefined);
     expect(ctrl.selectedComponentId()).toBeUndefined();
-    expect(ctrl.isRootSelected()).toBe(false);
     expect(ctrl.editedNode()).toBeUndefined();
     expect(ctrl.inspectorModel()).toBeUndefined();
     expect(ctrl.editedNode(ctrl.rootId())?.type).toBe("form");

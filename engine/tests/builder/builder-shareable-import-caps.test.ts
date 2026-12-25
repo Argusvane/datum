@@ -121,7 +121,7 @@ describe("a hostile sample's keys reach the data-model results as text", () => {
     if (!read.ok) return;
     const host = document.createElement("div");
     for (const { node, depth } of dataModelPlaces(read.model)) {
-      host.insertAdjacentHTML("beforeend", dataModelRowHtml(node, depth, false, undefined));
+      host.insertAdjacentHTML("beforeend", dataModelRowHtml(node, depth));
     }
     expect(host.querySelector("[data-pwn], img")).toBeNull();
     expect(host.innerHTML).toContain("&lt;img");
