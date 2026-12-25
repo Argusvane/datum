@@ -1,5 +1,6 @@
 package com.argusvane.datum.springweb.config;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
@@ -18,6 +19,9 @@ import org.springframework.core.io.Resource;
  * datum.bindings.pdf-themes.gcds=classpath:/pdf/gcds.json   # the theme object of every suggested PDF theme but datum-pdf
  * </pre>
  *
+ * <p>A record component cannot be called {@code default}, so the property carries that name twice: {@code @Name} binds
+ * it, and {@code @JsonProperty} is where Actuator's {@code configprops} endpoint finds it.
+ *
  * <p>The catalog starts with the binding the bundles carry ({@code datum}, suggesting {@code datum-pdf}, the
  * engine's own PDF look). A PDF of a form carries its binding's PDF theme as the request's host
  * theme, below the render call's and the layout's own; {@code host.json} publishes the same table to the page glue,
@@ -30,7 +34,9 @@ import org.springframework.core.io.Resource;
  */
 @ConfigurationProperties(prefix = "datum.bindings")
 public record DatumBindingsProperties(
-        @Name("default") @DefaultValue("datum") String defaultBinding,
+        @JsonProperty("default") @Name("default") @DefaultValue("datum")
+        String defaultBinding,
+
         Map<String, String> routes,
         Map<String, Registered> catalog,
         Map<String, Resource> pdfThemes) {

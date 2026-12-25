@@ -194,6 +194,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- Spring Boot: Actuator's `configprops` endpoint lists `datum.bindings.default`. It left the value out.
 - Browser assistants: `try_it` reads and writes a design system's or a plugin's field as the field it is based on, as
   the form's own tools do. It took a mapped date, number or checkbox as text, so `5` was written as `"5"`, `true` as
   `"true"`, and any words were accepted as a date.

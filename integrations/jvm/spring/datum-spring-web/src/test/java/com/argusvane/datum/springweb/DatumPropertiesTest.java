@@ -2,14 +2,20 @@ package com.argusvane.datum.springweb;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.springweb.config.DatumBindingsProperties;
 import com.argusvane.datum.springweb.config.DatumProperties;
 import com.argusvane.datum.web.WebSettings;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.actuate.context.properties.ConfigurationPropertiesReportEndpoint;
+import org.springframework.boot.actuate.endpoint.Show;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.util.unit.DataSize;
 
 class DatumPropertiesTest {
@@ -154,4 +160,30 @@ class DatumPropertiesTest {
                 .isFalse();
         assertThat(settings.assets().path()).isEqualTo("/static/datum");
     }
+
+    /** Actuator's configprops endpoint finds a record's value by the property's name, and leaves out one it cannot find. */
+    @Test
+    void theConfigpropsEndpointListsTheDefaultBindingUnderItsPropertyName() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(BindingsOnly.class)
+                .withPropertyValues("datum.bindings.default=gcds")
+                .run(context -> {
+                    ConfigurationPropertiesReportEndpoint endpoint =
+                            new ConfigurationPropertiesReportEndpoint(List.of(), Show.ALWAYS);
+                    endpoint.setApplicationContext(context);
+                    Map<String, Object> bindings = endpoint.configurationPropertiesWithPrefix("datum.bindings")
+                            .getContexts()
+                            .get(context.getId())
+                            .getBeans()
+                            .values()
+                            .iterator()
+                            .next()
+                            .getProperties();
+                    assertThat(bindings).containsEntry("default", "gcds").doesNotContainKey("defaultBinding");
+                });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(DatumBindingsProperties.class)
+    static class BindingsOnly {}
 }
