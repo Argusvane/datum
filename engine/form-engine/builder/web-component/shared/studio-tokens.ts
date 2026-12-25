@@ -20,7 +20,7 @@
 /** Each custom property, without its leading dashes (`db-accent`), and its value. */
 export const STUDIO_TOKENS: readonly (readonly [name: string, value: string])[] = [
   // --- Colour -------------------------------------------------------------------------------------
-  // The page behind the cards (surface 1.15:1): decorative, so it holds no contrast floor; board A's soft grey.
+  // The page behind the cards (surface 1.15:1): decorative, so it holds no contrast floor.
   ["db-backdrop", "#edeff2"],
   // The backdrop's dot grid (decorative).
   ["db-backdrop-dot", "#d2d6dc"],
