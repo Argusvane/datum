@@ -17,6 +17,9 @@ public abstract class NotSetUpContract extends PasskeysSupport {
         assertThat(post("/challenge", body(null, null), "ada").code())
                 .as("ahead of time too")
                 .isEqualTo("signing.not_set_up");
+        assertThat(post("/challenge", body(null, null), null).code())
+                .as("not set up is judged before who asks")
+                .isEqualTo("signing.not_set_up");
         assertThat(post("/register", body("petition", "submit"), null).code()).isEqualTo("signing.not_set_up");
     }
 
