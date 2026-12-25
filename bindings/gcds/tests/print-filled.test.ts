@@ -1,4 +1,4 @@
-// Not type-checked with the package (it uses vitest and the engine's sources): run with the kernel's vitest, `npm run test:print-filled`.
+// Run with the engine's vitest, `npm run test:print-filled`.
 // The GCDS print theme's `filled` rendition as markup: the paper form's boxes with the answers written in. What
 // the browser makes of the sheet (no clipping, the fonts) is `npm run test:print`'s; this holds the markup and the rules.
 import { describe, expect, it } from "vitest";
@@ -70,7 +70,7 @@ async function modelOf(
   rendition: "answers" | "blank" | "filled",
   locale?: string,
   long?: string,
-  city: string | undefined = "tor"
+  city = "tor"
 ): Promise<PrintModel> {
   const modes = new SubmissionModeRegistry();
   modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
@@ -81,9 +81,7 @@ async function modelOf(
   runtime.setValue("name", long ?? "Ada Lovelace");
   runtime.setValue("weight", 70);
   runtime.setValue("born", "2026-03-15");
-  if (city !== undefined) {
-    runtime.setValue("city", city);
-  }
+  runtime.setValue("city", city);
   runtime.setValue("items[0].qty", 3);
   runtime.setValue("items[0].sku", "A-1");
   runtime.addRow("items");

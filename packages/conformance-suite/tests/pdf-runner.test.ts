@@ -12,6 +12,7 @@ import type { Report, VectorResult } from "../src/report/model.js";
 import { REPORT_SCHEMA } from "../src/report/schema.js";
 import { VECTORS, matchesSelector } from "../src/vectors/index.js";
 import {
+  activeContentMutant,
   bidiKeepingMutant,
   currentKernel,
   literalFilespecMutant,
@@ -156,6 +157,20 @@ describe.skipIf(text === undefined)("the built program in packages/pdf-kernel/di
     });
     expect(statusOf(run.results, "OUT-06")).toBe("FAIL");
     expect(statusOf(run.results, "OUT-07")).toBe("PASS");
+  }, 300_000);
+
+  it("a program whose output opens with a script FAILs the active-content vector, and the untouched one passes it", async () => {
+    const settings = { program, enforceAbi: false, catalogue: VECTORS, only: ["OUT-02"] };
+    const control = await runPdfVectors({ ...settings, provider: currentKernel() });
+    expect(statusOf(control.results, "OUT-02")).toBe("PASS");
+    const mutant = await activeContentMutant(text as string);
+    try {
+      const run = await runPdfVectors({ ...settings, provider: mutant.provider });
+      expect(statusOf(run.results, "OUT-02")).toBe("FAIL");
+      expect(run.results.find((r) => r.id === "OUT-02")?.notes).toMatch(/OpenAction|JavaScript|JS/);
+    } finally {
+      mutant.dispose();
+    }
   }, 300_000);
 });
 

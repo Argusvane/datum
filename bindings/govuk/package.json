@@ -34,7 +34,7 @@
     ]
   },
   "scripts": {
-    "build": "node ./src/build.mjs",
+    "build": "node ../../packages/datum/binding-kit/build.mjs --binding govuk",
     "typecheck": "tsc --noEmit",
     "reference": "node ./reference/generate.mjs",
     "kit:check": "node ../../packages/datum/binding-kit/check.mjs --binding govuk",

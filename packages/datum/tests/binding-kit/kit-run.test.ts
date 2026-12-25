@@ -1,24 +1,13 @@
 // @vitest-environment node
 // The kit run for real: Chromium through Playwright, the reference and the binding on the pinned
-// GOV.UK release. Skipped where Playwright has no Chromium (the usual CI case).
+// GOV.UK release. Skipped where Playwright has no Chromium (CI runs it in the `binding govuk` job).
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { hasChromium } from "../../../conformance-suite/tests/binding-check/helpers.js";
 import { KIT, REPO, load } from "./load.js";
-
-const chromium = ((): string | undefined => {
-  try {
-    const path = (
-      createRequire(import.meta.url)("playwright") as { chromium: { executablePath(): string } }
-    ).chromium.executablePath();
-    return existsSync(path) ? path : undefined;
-  } catch {
-    return undefined;
-  }
-})();
 
 const quiet = (): { lines: string[]; log: (line: string) => void } => {
   const lines: string[] = [];
@@ -30,7 +19,7 @@ const quiet = (): { lines: string[]; log: (line: string) => void } => {
   };
 };
 
-describe.skipIf(chromium === undefined)("kit run (Chromium)", () => {
+describe.skipIf(!hasChromium())("kit run (Chromium)", () => {
   it("equality: a GOV.UK reference case equals what the binding draws (a case marked known is reported, never failed)", async () => {
     const { runEquality } = await load(join(KIT, "equality.mjs"));
     const out = quiet();

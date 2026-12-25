@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { available } from "../../conformance-suite/tests/helpers/requires.js";
 
 import { afterAll, describe, expect, it } from "vitest";
 
@@ -394,59 +395,60 @@ describe("build-types: no private package left in a declaration", () => {
   });
 });
 
-// The real tarball of this package: needs a built dist (npm run build), which the CI job makes after
-// its tests; `npm run pack:check` runs the same check there.
-describe.skipIf(!existsSync(join(packageRoot, "dist", "datum-form.js")))(
-  "@argusvane/datum: the files npm would pack",
-  () => {
-    it("carries the bundles, the types, the licence texts and the notices, and nothing it must not", () => {
-      execFileSync(process.execPath, [join(packageRoot, "..", "..", "scripts", "npm", "prepack.mjs")], {
-        cwd: packageRoot
-      });
-      const info = dryRunPack(packageRoot) as {
-        files: Array<{ path: string; size: number }>;
-        size: number;
-        unpackedSize: number;
-      };
-      const paths = new Set(info.files.map((file) => file.path));
-      for (const path of [
-        "package.json",
-        "LICENSE",
-        "NOTICE",
-        "README.md",
-        "dist/datum-form.js",
-        "dist/datum-builder.js",
-        "dist/datum-engine.js",
-        "dist/datum-webauthn.js",
-        "dist/datum-webauthn.LICENSE.txt",
-        "dist/datum-form.LICENSE.txt",
-        "dist/datum-builder.LICENSE.txt",
-        "dist/fonts/LICENSE",
-        "dist/pdfjs/LICENSE",
-        "dist/types/packages/datum/src/form.d.ts"
-      ]) {
-        expect(paths.has(path), path).toBe(true);
-      }
-      expect(packProblems(packageRoot, info.files)).toEqual([]);
-      expect(
-        [...paths].filter((path) => path.startsWith("src/") || path.startsWith("fonts/") || path.startsWith("tests/"))
-      ).toEqual([]);
-      // About 11 MB packed with the PDF module's fonts and pdf.js's data: a jump past these budgets is a decision.
-      expect(info.size).toBeLessThan(14 * 1024 * 1024);
-      expect(info.unpackedSize).toBeLessThan(36 * 1024 * 1024);
-      console.log(sizeReport("@argusvane/datum", info.files, info.size));
-    }, 120_000);
-
-    it("the manifest's exports all name built files", () => {
-      const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
-      expect(manifest.private).toBe(false);
-      expect(manifest.dependencies).toBeUndefined();
-      for (const target of entryTargets(manifest)) {
-        expect(existsSync(join(packageRoot, target)), target).toBe(true);
-      }
-    });
-  }
+// The real tarball of this package: needs a built dist (npm run build), so CI runs this file in the datum job, after its build.
+const built = available(
+  "build",
+  existsSync(join(packageRoot, "dist", "datum-form.js")),
+  "run `npm run build` in packages/datum"
 );
+describe.skipIf(!built)("@argusvane/datum: the files npm would pack", () => {
+  it("carries the bundles, the types, the licence texts and the notices, and nothing it must not", () => {
+    execFileSync(process.execPath, [join(packageRoot, "..", "..", "scripts", "npm", "prepack.mjs")], {
+      cwd: packageRoot
+    });
+    const info = dryRunPack(packageRoot) as {
+      files: Array<{ path: string; size: number }>;
+      size: number;
+      unpackedSize: number;
+    };
+    const paths = new Set(info.files.map((file) => file.path));
+    for (const path of [
+      "package.json",
+      "LICENSE",
+      "NOTICE",
+      "README.md",
+      "dist/datum-form.js",
+      "dist/datum-builder.js",
+      "dist/datum-engine.js",
+      "dist/datum-webauthn.js",
+      "dist/datum-webauthn.LICENSE.txt",
+      "dist/datum-form.LICENSE.txt",
+      "dist/datum-builder.LICENSE.txt",
+      "dist/fonts/LICENSE",
+      "dist/pdfjs/LICENSE",
+      "dist/types/packages/datum/src/form.d.ts"
+    ]) {
+      expect(paths.has(path), path).toBe(true);
+    }
+    expect(packProblems(packageRoot, info.files)).toEqual([]);
+    expect(
+      [...paths].filter((path) => path.startsWith("src/") || path.startsWith("fonts/") || path.startsWith("tests/"))
+    ).toEqual([]);
+    // About 11 MB packed with the PDF module's fonts and pdf.js's data: a jump past these budgets is a decision.
+    expect(info.size).toBeLessThan(14 * 1024 * 1024);
+    expect(info.unpackedSize).toBeLessThan(36 * 1024 * 1024);
+    console.log(sizeReport("@argusvane/datum", info.files, info.size));
+  }, 120_000);
+
+  it("the manifest's exports all name built files", () => {
+    const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
+    expect(manifest.private).toBe(false);
+    expect(manifest.dependencies).toBeUndefined();
+    for (const target of entryTargets(manifest)) {
+      expect(existsSync(join(packageRoot, target)), target).toBe(true);
+    }
+  });
+});
 
 describe("release pack: the folder it writes into and the INTEGRITY file", () => {
   const scratch = () => mkdtempSync(join(tmpdir(), "release-pack-"));

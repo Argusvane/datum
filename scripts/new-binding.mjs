@@ -85,7 +85,7 @@ The ${designSystem} binding for Datum: it draws Datum's components in ${designSy
 
 \`\`\`
 npm install
-npm run kit:check        # package, build, tokens, binding, equality, behaviour, datum-binding-check
+npm run kit:check        # package, types, build, tokens, binding, equality, behaviour, datum-binding-check
 npm run kit:serve        # the reference and the binding side by side (ports 5200-5219)
 \`\`\`
 

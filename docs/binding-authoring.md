@@ -71,7 +71,7 @@ scripts run in, rather than by its id. The scaffold writes its scripts that way.
 `@argusvane/datum-engine` devDependency and the kit paths are relative to this checkout, so the kit runs from
 a checkout of this repository (section 9).
 
-A fresh scaffold's `kit:check` passes the package, build, binding, checks and conformance steps.
+A fresh scaffold's `kit:check` passes the package, types, build, binding, checks and conformance steps.
 Equality and behaviour exit 2, "nothing asserted", until a reference case replaces the skipped
 placeholder in `reference/` and an adapter exists.
 
@@ -1000,7 +1000,7 @@ compares them with their own accepted screenshots (section 9).
 The kit lives in `packages/datum/binding-kit/` and runs from the package:
 
 ```
-npm run kit:check        package, build, tokens, binding, equality, behaviour, checks, conformance
+npm run kit:check        package, types, build, tokens, binding, equality, behaviour, checks, conformance
 npm run kit:build        the ES and IIFE bundles, with the import, lit-html and budgetKb gates
 npm run kit:equality     only the equality cases          (--only a,b   --report dir   --update-baseline   --list)
 npm run kit:behaviour    only the behaviour cases         (--only BF-01,AF-01)

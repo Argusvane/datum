@@ -18,7 +18,7 @@
   repo-relative path, optional, and `kind: "dependency"` for a Maven dependency the jar declares and does not
   repackage; a row without a kind names files the jar carries); written into each module's `META-INF/NOTICE`
   under the repository's own copyright line.
-- Runtime pin: `npm run jvm:pin-runtime [-- v0.16.2]` rewrites the `qjs.*` properties
+- Runtime pin: `npm run shared:pin-runtime [-- v0.16.2]` rewrites the `qjs.*` properties
   between the `datum:qjs begin/end` comments of `libs/datum-sandbox-endive/pom.xml` from the repository's pinned qjs
   release (version, the official quickjs-ng download URL and its sha256), and the FastAPI host's `runtime.json` with
   them: both server hosts run the same module, and the FastAPI script tests fail while the two pins disagree.

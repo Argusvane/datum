@@ -2,7 +2,7 @@ name: Install the web components
 description: >-
   Installs every file: dependency packages/datum is built and tested from (the engine,
   the QuickJS host, the PDF kernel and its bundled program) and then its own dependencies, without
-  building it. A plugin package installs this first: its tests and its build run from
+  building it. The CI jobs of packages/datum use it as it is, or through build-datum. A plugin package installs this first: its tests and its build run from
   packages/datum's sources and node_modules (@argusvane/datum/scripts/plugin-build.mjs). The
   packages/datum package depends on no binding and no plugin, so none is installed here.
   Expects Node to be set up already.

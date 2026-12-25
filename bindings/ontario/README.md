@@ -37,7 +37,7 @@ The package's `exports` point `import` at the TypeScript source (`src/binding.ts
 ## Checks
 
 ```
-npm run kit:check         # package, build (budgetKb 14), equality, behaviour, tests/checks.mjs, datum-binding-check
+npm run kit:check         # package, types, build (budgetKb 14), equality, behaviour, tests/checks.mjs, datum-binding-check
 npm run checks            # the binding's own browser checks (notices, descriptions, count, number, dates, steps)
 npm run checks:hooks      # the form-level hooks and adapter answers drawn into jsdom (needs the build)
 npm run test:official-date   # datum-binding-check with the official date drawing every `date`

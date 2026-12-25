@@ -70,11 +70,9 @@ test("pin-runtime.mjs writes both pins unless one target is named", () => {
   assert.equal(parseArgs(["--target", "jvm", "v0.16.2"]).target, "jvm");
   assert.equal(parseArgs(["--target=fastapi"]).target, "fastapi");
   assert.throws(() => parseArgs(["--target", "python"]), /--target must be jvm, fastapi or all/);
-  // The npm scripts name no target, so each writes both.
+  // The npm script names no target, so it writes both.
   const scripts = JSON.parse(
     readFileSync(join(import.meta.dirname, "..", "..", "..", "..", "package.json"), "utf8")
   ).scripts;
-  for (const name of ["jvm:pin-runtime", "fastapi:pin-runtime"]) {
-    assert.match(scripts[name], /pin-runtime\.mjs$/, name);
-  }
+  assert.match(scripts["shared:pin-runtime"], /pin-runtime\.mjs$/);
 });

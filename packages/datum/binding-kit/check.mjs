@@ -6,6 +6,8 @@
 //
 // Steps, in order:
 //   package      datumBinding is complete ({ id, designSystem, release, bundle, global, budgetKb })
+//   types        the package's own `typecheck` script (tsc --noEmit): the build drops the types without checking them, so a
+//                change of the engine's binding contract shows here in every binding it breaks                (packages only)
 //   build        the bundle builds, imports nothing, carries no lit-html, fits budgetKb      (packages only)
 //   tokens       tokens.json against the pinned release's CSS                  (where the package has one)
 //   equality     the drawing against the design system's own markup (reference/, tests/tier2/)  (packages only)
@@ -37,7 +39,7 @@ export const USAGE = `kit:check: everything the binding kit asks of a binding
 Usage
   node binding-kit/check.mjs --binding <datum | id | package path> [options]
 
-  --skip <steps>      steps to leave out: package, build, tokens, binding, equality, behaviour, checks, conformance
+  --skip <steps>      steps to leave out: package, types, build, tokens, binding, equality, behaviour, checks, conformance
   --only <steps>      run only these steps
   --update-baseline   write candidate tier-2 baselines (never a sign-off) during equality
   --report <dir>      equality.json, behaviour.json and conformance/ (report.json, junit.xml, report.html)
@@ -45,12 +47,14 @@ Usage
   --port <n>          first port to try (default: the first free one of 5200-5219)
 Exit: 0 pass; else the most serious step's code (4 internal, 3 preflight, 1 failed, 2 usage or nothing asserted).`;
 
-const STEPS = ["package", "build", "tokens", "binding", "equality", "behaviour", "checks", "conformance"];
+const STEPS = ["package", "types", "build", "tokens", "binding", "equality", "behaviour", "checks", "conformance"];
 
-/** Runs one of the package's own check scripts with node, its output passed to `log`; resolves to its exit code. */
-function runScript(file, args, cwd, log) {
+const npm = process.platform === "win32" ? "npm.cmd" : "npm";
+
+/** Runs one of the package's own commands, its output passed to `log`; resolves to its exit code. */
+function runCommand(command, args, cwd, log) {
   return new Promise((resolveExit) => {
-    const child = spawn(process.execPath, [file, ...args], { cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command, args, { cwd, stdio: ["ignore", "pipe", "pipe"], shell: command.endsWith(".cmd") });
     let rest = "";
     const pass = (chunk) => {
       const lines = (rest + chunk).split("\n");
@@ -100,6 +104,17 @@ export async function runCheck(binding, options = {}) {
         log(`  FAIL ${routingProblem}`);
       }
       record("package", pkg.problems.length === 0 && pkg.entry && !routingProblem ? 0 : 1);
+    }
+  }
+  if (wanted("types") && !pkg.isDatum) {
+    if (!pkg.manifest?.scripts?.typecheck) record("types", 0, "the package has no typecheck script");
+    else {
+      const code = await runCommand(npm, ["run", "--silent", "typecheck"], pkg.dir, log);
+      // tsc exits 1 or 2 when it finds errors; 127 is a shell that found no tsc.
+      if (code === 127)
+        log("  FAIL no tsc: run npm install in the package (typescript is a devDependency of every binding)");
+      const exit = { 0: 0, 1: 1, 2: 1, 127: 3 }[code] ?? 4;
+      record("types", exit, pkg.manifest.scripts.typecheck);
     }
   }
   if (wanted("build") && !pkg.isDatum) {
@@ -200,7 +215,7 @@ export async function runCheck(binding, options = {}) {
       for (const script of scripts) {
         const file = join(pkg.dir, script);
         const code = existsSync(file)
-          ? await runScript(file, ["--port", String(await pickPort(options.port))], pkg.dir, log)
+          ? await runCommand(process.execPath, [file, "--port", String(await pickPort(options.port))], pkg.dir, log)
           : (log(`  FAIL ${script}: no such file`), 1);
         const mapped = code === 0 || code === 1 ? code : 4;
         log(`  ${script}: ${mapped === 0 ? "ok" : `exit ${code}`}`);

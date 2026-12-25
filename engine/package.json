@@ -72,7 +72,6 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.builder-models.json",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -81,11 +80,6 @@
     "check:traceability": "node ./scripts/gen-feature-matrix.mjs --check",
     "docs:agent-tools": "node ./scripts/gen-agent-tools-reference.mjs",
     "docs:agent-tools:check": "node ./scripts/gen-agent-tools-reference.mjs --check",
-    "test:integration": "vitest run tests/integration",
-    "test:parity": "vitest run tests/integration/parity.test.ts tests/core/both-sides-invariants.test.ts",
-    "gates:collect": "node ./scripts/collect-gate-inputs.mjs",
-    "gates:evaluate": "node ./scripts/evaluate-gates.mjs",
-    "gates": "npm run build && npm run gates:collect && npm run gates:evaluate",
     "builder-texts:template": "vite-node ./scripts/builder-texts-template.ts --",
     "bench:feel": "vite-node ./scripts/bench-feel.mjs --",
     "test:features": "node ./feature-coverage/run.mjs",

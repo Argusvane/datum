@@ -82,7 +82,7 @@ function render() {
     "- **partial**: the core exists and is unit-tested, but key behaviour is not wired.",
     "- **contract only**: exported and unit-tested, never invoked outside tests.",
     "",
-    "Every non-PDF subsystem is enforced in CI (`npm run ci` and `npm run gates` in `engine/`).",
+    "Every non-PDF subsystem is enforced in CI (`npm run ci` in `engine/`).",
     "",
     "| Feature | Engine | Evidence | Notes |",
     "|---|---|---|---|"

@@ -1,4 +1,4 @@
-// Not type-checked with the package (it uses Node and the engine's sources): bundled for Node by print-check.mjs.
+// Bundled for Node by print-check.mjs.
 // Builds every print fixture of the engine (engine/print-fixtures: one form per class of paper bug) through the
 // renderer's own print path, under the GCDS print theme and, beside it, the basic theme, for each rendition (answers, blank, filled).
 import { EagerJourneyRenderKit } from "../../../engine/form-engine/render/core/journey-render-kit-eager.js";

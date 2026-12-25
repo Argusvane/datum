@@ -62,7 +62,7 @@ def test_a_missing_copy_is_refused_naming_the_setting(tmp_path: Path) -> None:
 def test_the_built_in_pin_is_the_one_runtime_json_ships() -> None:
     record = json.loads((resources.files(datum_qjs_wasm) / _qjs.PIN).read_text(encoding="utf-8"))
     assert (record["sha256"], record["qjsVersion"]) == (_qjs.PINNED_SHA256, _qjs.PINNED_VERSION), (
-        "a pin bump updates runtime.json (npm run fastapi:pin-runtime) and PINNED_SHA256 and PINNED_VERSION in _qjs.py"
+        "a pin bump updates runtime.json (npm run shared:pin-runtime) and PINNED_SHA256 and PINNED_VERSION in _qjs.py"
     )
     assert pinned() == shipped_pin()
 

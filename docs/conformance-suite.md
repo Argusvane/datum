@@ -309,7 +309,7 @@ The root scripts are `conformance-suite:build`, `conformance-suite:typecheck`, `
 
 ## Adding a vector
 
-Put it in the class file under `packages/conformance-suite/src/vectors/` with `vector({...})`, add it to that class's array, and give it: a new id (ids are never reused), a title that states the expected result, a severity and attacker, `provenance` (the tests that cover it; the lint requires each path to exist and each test name to occur in its file) and, for an S1 vector, a mutation test in `tests/mutation-programs.test.ts` (the real program with the guard removed must FAIL it). A vector blocked by an open item is registered `pending` with `blockedBy`, and is made `enforced` when the item lands. Regenerate the golden file with `npm run golden:write` only when the bytes legitimately change, and bump the vector set in `src/version.ts`.
+Put it in the class file under `packages/conformance-suite/src/vectors/` with `vector({...})`, add it to that class's array, and give it: a new id (ids are never reused), a title that states the expected result, a severity and attacker, `provenance` (the tests that cover it; the lint requires each path to exist and each test name to occur in its file) and, for an S1 vector, a mutation test in `tests/mutation-programs.test.ts`, or in `tests/pdf-runner.test.ts` for a PDF output (OUT) vector (the real program with the guard removed must FAIL it). A vector blocked by an open item is registered `pending` with `blockedBy`, and is made `enforced` when the item lands. Regenerate the golden file with `npm run golden:write` only when the bytes legitimately change, and bump the vector set in `src/version.ts`.
 
 ## Known gaps
 

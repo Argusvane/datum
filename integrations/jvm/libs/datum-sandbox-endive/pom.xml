@@ -13,7 +13,7 @@
   <name>datum-sandbox-endive</name>
   <description>Datum Endive runtime: GuestRuntime over the precompiled QuickJS class. Declares no runner.</description>
   <properties>
-    <!-- datum:qjs begin (rewritten by npm run jvm:pin-runtime from the quickjs-ng release's published sha256; review the diff) -->
+    <!-- datum:qjs begin (rewritten by npm run shared:pin-runtime from the quickjs-ng release's published sha256; review the diff) -->
     <qjs.version>0.16.2</qjs.version>
     <qjs.sha256>d2939e98c808e8b9f4164cd0d7b0398cbc0121ddf52862bcd92157d923e461cc</qjs.sha256>
     <qjs.size>1566956</qjs.size>

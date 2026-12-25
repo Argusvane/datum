@@ -18,7 +18,7 @@ Datum is not affiliated with or endorsed by the Gouvernement du QuÃ©bec. The QuÃ
 
 ```
 npm install
-npm run kit:check      # package, build, equality, behaviour, the package's own checks, datum-binding-check
+npm run kit:check      # package, types, build, equality, behaviour, the package's own checks, datum-binding-check
 npm run reference      # rewrite reference/*.html
 npm test               # tests/extras.mjs
 ```

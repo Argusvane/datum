@@ -68,14 +68,16 @@ export const AREAS = {
     ...WEB_COMPONENT_ACTIONS
   ],
   // Every `binding <id>` row and the Firefox and WebKit rows: the bindings, the kit in
-  // packages/datum, the engine and the conformance suite's binding-check.
+  // packages/datum, the engine, the conformance suite's binding-check, and the PDF kernel GCDS's tests render through,
+  // and the scaffold the kit's browser tests start from.
   bindings: [
     ...SELF,
     "bindings/",
     "packages/datum/",
+    "scripts/new-binding.mjs",
     "scripts/with-lock.mjs",
     "packages/conformance-suite/",
-    ...ENGINE
+    ...PDF_KERNEL
   ],
   // feature-coverage installs the engine and nothing else.
   featureCoverage: [...SELF, ...ENGINE],
@@ -88,12 +90,14 @@ export const AREAS = {
   submissions: [...SELF, ...SUBMISSIONS],
   // The suite's tests read the shared endpoint catalogue and fixtures, the JVM host-test-kit
   // sources, the generated agent-tools reference and the writer of the program banner the banner test reads.
+  // tests/docs-and-ci.test.ts reads the composite actions the jobs use.
   // The qjs-wasi runner's tests read the FastAPI host's engine pin, the script that fetches the module and its run script.
   conformanceSuite: [
     ...SELF,
     "packages/conformance-suite/",
     ...NPM_RELEASE,
     ...SUBMISSIONS,
+    ".github/actions/",
     "integrations/shared/",
     "integrations/jvm/libs/",
     "integrations/jvm/tck/",
@@ -162,7 +166,11 @@ export const AREAS = {
   datum: [
     ...SELF,
     ...WEB_COMPONENTS,
+    ".github/actions/install-datum/",
     "bindings/",
+    // What says whether a test's browser or build is there (the kit's tests and the built files' import it).
+    "packages/conformance-suite/tests/helpers/",
+    "packages/conformance-suite/tests/binding-check/helpers.ts",
     "docs/reference/",
     "THIRD_PARTY_NOTICES.md",
     "integrations/jvm/scripts/notices.json",
@@ -188,16 +196,18 @@ export const AREAS = {
     ...WEB_COMPONENT_ACTIONS,
     ".github/actions/build-plugin-packages/"
   ],
-  // conformance-suite-artifacts: the suite's command over the built sandbox program.
-  conformanceSuiteArtifacts: [...SELF, "packages/conformance-suite/", ...WEB_COMPONENTS, ...WEB_COMPONENT_ACTIONS],
-  // packages and plugin <package>: the plugin packages over the installed web components.
-  plugins: [
+  // conformance-suite-artifacts: the suite's command over the built sandbox program, and the suite's tests that need a
+  // browser or a build (they pack the package, and run the reference submissions server).
+  conformanceSuiteArtifacts: [
     ...SELF,
-    "plugins/",
+    "packages/conformance-suite/",
+    "packages/submissions/",
+    ...NPM_RELEASE,
     ...WEB_COMPONENTS,
-    ".github/actions/install-datum/",
-    ".github/actions/install-package/"
-  ]
+    ...WEB_COMPONENT_ACTIONS
+  ],
+  // packages and plugin <package>: the plugin packages over the installed web components.
+  plugins: [...SELF, "plugins/", ...WEB_COMPONENTS, ".github/actions/install-datum/"]
 };
 
 export const outputName = (area) => area.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);

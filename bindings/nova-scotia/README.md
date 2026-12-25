@@ -47,7 +47,7 @@ The package's `exports` point `import` at the TypeScript source (`src/index.ts`)
 ## Checks
 
 ```
-npm run kit:check      # package, build, equality, behaviour, datum-binding-check
+npm run kit:check      # package, types, build, equality, behaviour, datum-binding-check
 npm test               # build, tests/checks.mjs (browser), tests/hooks.mjs (form-level hooks), reference/generate.mjs --check
 npm run reference      # rewrite reference/*.html from reference/generate.mjs
 ```

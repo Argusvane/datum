@@ -81,7 +81,7 @@ Participants are listed in a signature component's `configuration.participants`.
 ### Versions and release gates
 Version ranges (a plugin's `engineRange`, a dependency's `versionRange`) are a small explicit subset of npm semver, implemented in `registry/version-range.ts` with no third-party dependency, with no pre-release or build metadata; the grammar is in `docs/reference/sandbox-abi.md`, "Version ranges".
 
-Cross-environment parity is a release gate, not a convention. `evaluateReleaseGates` (`verification/release-gates.ts`) names the checks (vector parity across the browser, sandbox and server adapters, the performance budgets, the sandbox isolation and plugin failure isolation checks, and PDF render determinism), a release is blocked when any fails, and CI runs it; `docs/releasing.md`, "The engine's release gates", lists them.
+Cross-environment parity is a release gate, not a convention. `evaluateReleaseGates` (`verification/release-gates.ts`) names the checks (vector parity across the browser, sandbox and server adapters, the performance budgets, the sandbox isolation and plugin failure isolation checks, and PDF render determinism), a release is blocked when any fails, and the engine's tests evaluate it on real inputs in CI whenever the engine changes (`tests/verification/release-gates-real-inputs.test.ts`); `docs/releasing.md`, "The engine's release gates", lists them.
 
 ### Plugins install before they initialize, and fail alone
 `PluginRegistry` holds plugins by id and version and orders them by dependency (`resolveDependencyOrder`; a cycle is an error). `PluginPlatform.installAndInitialize` (`plugins/platform/plugin-platform.ts`) goes through them in that order:

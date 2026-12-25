@@ -35,7 +35,6 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && mkdir -p dist/src/worker && cp src/worker/quickjs-worker.mjs dist/src/worker/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

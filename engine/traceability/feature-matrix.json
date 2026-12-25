@@ -96,7 +96,7 @@
         "engine/tests/validation/test-vectors.test.ts",
         "engine/tests/integration/parity.test.ts"
       ],
-      "note": "Runs in `npm run gates` and the integration tests; a host does not call it."
+      "note": "Runs in the release-gate and integration tests; a host does not call it."
     },
     {
       "feature": "Submission model — canonical envelope, manifest completeness",
@@ -564,12 +564,10 @@
       "engineEvidence": [
         "engine/form-engine/verification/release-gates.ts",
         "engine/form-engine/verification/gate-inputs.ts",
-        "engine/scripts/collect-gate-inputs.mjs",
-        "engine/scripts/evaluate-gates.mjs",
         "engine/tests/verification/release-gates.test.ts",
         "engine/tests/verification/release-gates-real-inputs.test.ts"
       ],
-      "note": "`npm run gates` in CI exits nonzero on failure."
+      "note": "`npm test` in `engine/` collects the real inputs and fails when a gate does; the QuickJS host's and the PDF kernel's tests do the same with the real sandbox and PDF provider."
     },
     {
       "feature": "Localization — locale as runtime state, non-reset on switch, submission language, draft persistence",
