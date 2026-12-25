@@ -152,6 +152,15 @@ class BuilderApiTest {
         return out;
     }
 
+    /** The {@code field} of each error, null for an error without one. */
+    static List<String> fields(ErrorResponse response) {
+        List<String> out = new ArrayList<>();
+        for (Object item : errors(response)) {
+            out.add(DatumJson.mapper().valueToTree(item).path("field").stringValue(null));
+        }
+        return out;
+    }
+
     static String firstMessage(ErrorResponse response) {
         return DatumJson.mapper()
                 .valueToTree(((List<?>) response.body().get("errors")).get(0))
@@ -250,8 +259,12 @@ class BuilderApiTest {
         void aFormulaProblemUnderWarnIsSaved() {
             ObjectNode definition = BuilderFixtures.unknownBrowserFunction();
             kernel.answer(definition, BuilderFixtures.capturedAnswer("browserFunctionUnderWarn"));
-            assertThat(put(definition).status()).isEqualTo(200);
+            FormsReply reply = put(definition);
+            assertThat(reply.status()).isEqualTo(200);
             assertThat(repository.saves()).isEqualTo(1);
+            JsonNode warning = json(reply).get("kernelWarnings").get(0);
+            assertThat(warning.propertyNames()).containsExactly("code", "where");
+            assertThat(warning.get("where").asString()).startsWith("rules:");
         }
 
         /** A formula problem under the fail policy is worded "where: message" (a structure problem is not). */
@@ -301,7 +314,7 @@ class BuilderApiTest {
             ErrorResponse response = refused(() -> put(definition));
 
             assertThat(response.status()).isEqualTo(503);
-            assertThat(response.body().get("code")).isEqualTo("server.unavailable");
+            assertThat(codes(response)).containsExactly("server.unavailable");
             assertThat(firstMessage(response))
                     .startsWith("The form could not be checked because the server runtime is not available");
             assertNothingStored();
@@ -315,7 +328,7 @@ class BuilderApiTest {
             };
             ErrorResponse response = refused(() -> put(BuilderFixtures.duplicateIds()));
             assertThat(response.status()).isEqualTo(503);
-            assertThat(response.body().get("code")).isEqualTo("server.unavailable");
+            assertThat(codes(response)).containsExactly("server.unavailable");
             assertNothingStored();
         }
 
@@ -348,7 +361,7 @@ class BuilderApiTest {
                 response = refused(() -> put(definition));
             }
             assertThat(response.status()).isEqualTo(503);
-            assertThat(response.body().get("code")).isEqualTo("server.busy");
+            assertThat(codes(response)).containsExactly("server.busy");
             assertThat(response.headers()).containsKey("Retry-After");
             assertThat(kernel.checks()).as("nothing ran").isEmpty();
             assertNothingStored();
@@ -367,8 +380,8 @@ class BuilderApiTest {
             ErrorResponse second = refused(() -> put(definition));
 
             assertThat(first.status()).isEqualTo(422);
-            assertThat(first.body().get("code")).isEqualTo("definition.tooCostly");
-            assertThat(second.body().get("code")).isEqualTo("definition.tooCostly");
+            assertThat(codes(first)).containsExactly("definition.tooCostly");
+            assertThat(codes(second)).containsExactly("definition.tooCostly");
             assertThat(kernel.checks())
                     .as("the second save was refused from memory")
                     .hasSize(1);
@@ -566,12 +579,10 @@ class BuilderApiTest {
             ErrorResponse response = refused(() -> put(bytes("not json"), STALE, null));
             assertThat(response.status()).isEqualTo(409);
             assertThat(codes(response)).containsExactly("form.outdated");
-            assertThat(response.body().get("currentSha256")).isEqualTo(baseHash);
             assertThat(response.body())
-                    .as("the hash is named once, as currentSha256")
-                    .doesNotContainKey("hash");
+                    .as("the ETag says which version is current")
+                    .containsOnlyKeys("errors");
             assertThat(response.headers().get("ETag")).isEqualTo("\"" + baseHash + "\"");
-            assertThat(response.body().get("version")).isEqualTo("1");
         }
 
         @Test
@@ -614,9 +625,9 @@ class BuilderApiTest {
     class IfMatch {
 
         @Test
-        void theCurrentHashSavesStrongWeakOrBare() {
+        void theCurrentHashSavesAloneOrInAList() {
             for (String tag :
-                    List.of("\"" + baseHash + "\"", "W/\"" + baseHash + "\"", baseHash, "  \"" + baseHash + "\"  ")) {
+                    List.of("\"" + baseHash + "\"", "  \"" + baseHash + "\"  ", "\"other\", \"" + baseHash + "\"")) {
                 assertThat(put(bytes(BuilderFixtures.base()), tag, null).status())
                         .as(tag)
                         .isEqualTo(200);
@@ -624,18 +635,22 @@ class BuilderApiTest {
         }
 
         @Test
-        void aStarAnEmptyValueOrNoHeaderSavesAsSent() {
-            for (String tag : new String[] {"*", "", null}) {
+        void aStarOrNoHeaderSavesAsSent() {
+            for (String tag : new String[] {"*", null}) {
                 assertThat(put(bytes(BuilderFixtures.base()), tag, null).status())
                         .isEqualTo(200);
             }
         }
 
+        /** RFC 9110: If-Match compares strongly, so a header that names no strong tag never lets a write through. */
         @Test
-        void aStaleWeakTagIsRefused() {
-            assertThat(refused(() -> put(bytes(BuilderFixtures.base()), "W/\"weak-stale\"", null))
-                            .status())
-                    .isEqualTo(409);
+        void aWeakEmptyOrBareTagIsRefusedEvenWhenItIsTheCurrentHash() {
+            for (String tag : List.of("W/\"" + baseHash + "\"", "", " ", baseHash, "\"*\"")) {
+                ErrorResponse response = refused(() -> put(bytes(BuilderFixtures.base()), tag, null));
+                assertThat(response.status()).as(tag).isEqualTo(409);
+                assertThat(codes(response)).containsExactly("form.outdated");
+                assertThat(response.headers().get("ETag")).isEqualTo("\"" + baseHash + "\"");
+            }
             assertNothingStored();
         }
 
@@ -651,7 +666,7 @@ class BuilderApiTest {
             ErrorResponse response = refused(() -> put(bytes(mine), "\"" + baseHash + "\"", null));
 
             assertThat(response.status()).isEqualTo(409);
-            assertThat(response.body().get("version")).isEqualTo("2");
+            assertThat(firstMessage(response)).contains("version 2");
             assertThat(repository.find(KEY).orElseThrow().get("version").asString())
                     .isEqualTo("2");
             assertThat(repository.saves()).isZero();
@@ -678,6 +693,8 @@ class BuilderApiTest {
             assertThat(body.get("sha256").asString()).isEqualTo(sha);
             assertThat(body.get("key").asString()).isEqualTo(KEY);
             assertThat(body.has("savedAt")).isTrue();
+            assertThat(body.get("removedLocales").isArray()).isTrue();
+            assertThat(body.get("removedLocales")).isEmpty();
             assertThat(events).containsExactly(new FormDefinitionSavedEvent(KEY, sha, baseHash));
             assertThat(definitions.snapshot(KEY, sha)).isEqualTo(next);
             assertThat(repository.find(KEY).orElseThrow()).isEqualTo(next);
@@ -864,30 +881,61 @@ class BuilderApiTest {
             assertThat(put(bytes(stored), "\"" + sha + "\"", null).status()).isEqualTo(200);
         }
 
+        BuilderApi over(FormDefinitionRepository other) {
+            return new BuilderApi(other, definitions, catalogs, TYPES, CAP, "", Clock.systemUTC());
+        }
+
+        /** A repository that says it never saves is asked before the definition is judged. */
         @Test
-        void aReadOnlyRepositoryIs501AndTheKernelRanFirst() {
-            api = new BuilderApi(
-                    new com.argusvane.datum.forms.FormDefinitionRepository() {
-                        public java.util.Optional<ObjectNode> find(String key) {
-                            return repository.find(key);
-                        }
-
-                        public com.argusvane.datum.forms.SavedForm save(ObjectNode definition) {
-                            throw new FormStoreReadOnlyException();
-                        }
-
-                        public com.argusvane.datum.forms.SavedForm save(ObjectNode definition, String expectedSha256) {
-                            throw new FormStoreReadOnlyException();
-                        }
-                    },
-                    definitions,
-                    catalogs,
-                    TYPES,
-                    CAP,
-                    "",
-                    Clock.systemUTC());
-            assertThat(refused(() -> put(BuilderFixtures.base())).status()).isEqualTo(501);
+        void aRepositoryThatNeverSavesIs501BeforeTheShapeAndTheKernel() {
+            api = over(new RefusingRepository(true));
+            assertThat(refused(() -> put(bytes("{"), null, null)).status()).isEqualTo(400);
+            ErrorResponse saved = refused(() -> put(bytes("{}"), null, null));
+            assertThat(saved.status()).isEqualTo(501);
+            assertThat(codes(saved)).containsExactly("forms.readOnly");
+            assertThat(refused(() -> api.create(api.admitCreate(), bytes("{}"), null))
+                            .status())
+                    .isEqualTo(501);
+            assertThat(kernel.checks()).isEmpty();
             assertNothingStored();
+        }
+
+        /** One that only refuses when asked to save answers the same once the definition passed. */
+        @Test
+        void aRepositoryThatRefusesTheSaveIs501() {
+            api = over(new RefusingRepository(false));
+            assertThat(refused(() -> put(BuilderFixtures.base())).status()).isEqualTo(501);
+            assertThat(kernel.checks()).hasSize(1);
+            assertNothingStored();
+        }
+
+        final class RefusingRepository implements FormDefinitionRepository {
+
+            private final boolean readOnly;
+
+            RefusingRepository(boolean readOnly) {
+                this.readOnly = readOnly;
+            }
+
+            @Override
+            public boolean readOnly() {
+                return readOnly;
+            }
+
+            @Override
+            public Optional<ObjectNode> find(String key) {
+                return repository.find(key);
+            }
+
+            @Override
+            public SavedForm save(ObjectNode definition) {
+                throw new FormStoreReadOnlyException();
+            }
+
+            @Override
+            public SavedForm save(ObjectNode definition, String expectedSha256) {
+                throw new FormStoreReadOnlyException();
+            }
         }
     }
 
@@ -922,6 +970,7 @@ class BuilderApiTest {
             FormsReply reply = put(withLocales("en", "fr"));
 
             assertThat(reply.headers().get(BuilderApi.REMOVED_LOCALES_HEADER)).isEqualTo("de");
+            assertThat(json(reply).get("removedLocales").toString()).isEqualTo("[\"de\"]");
             assertThat(catalogs.read(KEY).catalog())
                     .isEqualTo(
                             cat("{\"en\":{\"form\":{\"title\":\"Hello\"}},\"fr\":{\"form\":{\"title\":\"Bonjour\"}}}"));
@@ -1084,7 +1133,7 @@ class BuilderApiTest {
             assertThat(first.status()).isEqualTo(200);
             String next = InMemoryTranslationCatalogStore.etag(cat("{\"fr\":{\"form\":{\"title\":\"Bonjour\"}}}"));
             assertThat(first.headers().get("ETag")).isEqualTo("\"" + next + "\"");
-            assertThat(json(first).get("entries").asInt()).isEqualTo(1);
+            assertThat(json(first).propertyNames()).containsExactlyInAnyOrder("catalog", "savedAt");
 
             // The page that read the first etag is now behind.
             ErrorResponse stale =
@@ -1100,12 +1149,27 @@ class BuilderApiTest {
             assertThat(catalogs.read(KEY).catalog()).isEqualTo(cat("{\"fr\":{\"form\":{\"title\":\"Salut\"}}}"));
         }
 
+        /** A body with a second member beside {@code catalog} is a bare catalog, whose members are locales. */
         @Test
-        void entriesCountsTheTextsOfEveryLocale() {
-            FormsReply reply = save(
-                    "{\"catalog\":{\"fr\":{\"form\":{\"title\":\"T\",\"messages\":{\"required\":\"R\"}},\"components\":{\"a\":{\"label\":\"L\"}}},\"de\":{\"form\":{\"title\":\"T\"}}}}",
-                    null);
-            assertThat(json(reply).get("entries").asInt()).isEqualTo(4);
+        void aCatalogBesideAnotherMemberIsNotUnwrapped() {
+            ErrorResponse response =
+                    refused(() -> save("{\"catalog\":{\"fr\":{\"form\":{\"title\":\"T\"}}},\"entries\":1}", null));
+            assertThat(response.status()).isEqualTo(422);
+            assertThat(codes(response)).containsOnly("catalog.invalid");
+            assertThat(catalogs.read(KEY).catalog()).isEmpty();
+        }
+
+        @Test
+        void aWeakEmptyOrBareTagIsRefusedEvenWhenItIsTheCurrentEtag() {
+            String etag = catalogs.read(KEY).etag();
+            for (String tag : List.of("W/\"" + etag + "\"", "", etag)) {
+                ErrorResponse response = refused(() -> save("{\"fr\":{\"form\":{\"title\":\"T\"}}}", tag));
+                assertThat(response.status()).as(tag).isEqualTo(409);
+                assertThat(response.headers().get("ETag")).isEqualTo("\"" + etag + "\"");
+            }
+            assertThat(catalogs.read(KEY).catalog()).isEmpty();
+            assertThat(save("{\"fr\":{\"form\":{\"title\":\"T\"}}}", "*").status())
+                    .isEqualTo(200);
         }
 
         @Test
@@ -1115,15 +1179,16 @@ class BuilderApiTest {
         }
 
         @Test
-        void whatIsNotACatalogIs422WithTheJsonPathOfEachOffence() {
+        void whatIsNotACatalogIs422WithTheJsonPointerOfEachOffence() {
             ErrorResponse response = refused(() -> save(
                     "{\"catalog\":{\"fr-CA\":{\"components\":{\"fullName\":{\"label\":4}},\"fields\":{}},\"not a locale\":{}}}",
                     null));
             assertThat(response.status()).isEqualTo(422);
-            assertThat(response.body().get("code")).isEqualTo("catalog.invalid");
             assertThat(codes(response)).containsOnly("catalog.invalid").hasSize(3);
-            assertThat(firstMessage(response))
-                    .isEqualTo("$['fr-CA'].components.fullName.label must be text or an object.");
+            assertThat(fields(response))
+                    .as("each field is the JSON Pointer of the offence")
+                    .containsExactly("/fr-CA/components/fullName/label", "/fr-CA/fields", "/not a locale");
+            assertThat(firstMessage(response)).isEqualTo("/fr-CA/components/fullName/label must be text or an object.");
             assertThat(catalogs.read(KEY).catalog()).isEmpty();
         }
 
@@ -1132,7 +1197,7 @@ class BuilderApiTest {
             ErrorResponse proto = refused(
                     () -> save("{\"catalog\":{\"fr\":{\"components\":{\"__proto__\":{\"label\":\"x\"}}}}}", null));
             assertThat(proto.status()).isEqualTo(422);
-            assertThat(firstMessage(proto)).contains("$.fr.components.__proto__");
+            assertThat(firstMessage(proto)).contains("/fr/components/__proto__");
             ErrorResponse kind = refused(() -> save("{\"catalog\":{\"fr\":{\"keys\":{}}}}", null));
             assertThat(firstMessage(kind)).contains("not a kind");
             assertThat(catalogs.read(KEY).catalog()).isEmpty();
@@ -1181,11 +1246,30 @@ class BuilderApiTest {
                             new FormDefinitionSavedEvent("intake", DefinitionService.hash(named("intake")), null));
         }
 
+        /** The header is judged as on a save and moves nothing: a new form has no language to move. */
+        @Test
+        void theLocaleChangesHeaderIsCheckedAndNotApplied() {
+            catalogs.write("intake", cat("{\"de\":{\"form\":{\"title\":\"Hallo\"}}}"), null);
+            assertThat(refused(() -> api.create(api.admitCreate(), bytes(named("intake")), "{\"removed\":\"de\"}"))
+                            .status())
+                    .isEqualTo(400);
+
+            FormsReply reply = api.create(api.admitCreate(), bytes(named("intake")), "{\"removed\":[\"de\"]}");
+
+            assertThat(reply.status()).isEqualTo(201);
+            assertThat(reply.headers()).doesNotContainKey(BuilderApi.REMOVED_LOCALES_HEADER);
+            assertThat(json(reply).get("removedLocales")).isEmpty();
+            assertThat(catalogs.read("intake").catalog().has("de")).isTrue();
+        }
+
         @Test
         void anIdInUseIs409() {
             ErrorResponse response = refused(() -> create(named(KEY)));
             assertThat(response.status()).isEqualTo(409);
-            assertThat(response.body().get("code")).isEqualTo("form.exists");
+            assertThat(codes(response)).containsExactly("form.exists");
+            assertThat(response.headers())
+                    .as("a create names no version, so the answer names none")
+                    .doesNotContainKey("ETag");
             assertNothingStored();
         }
 

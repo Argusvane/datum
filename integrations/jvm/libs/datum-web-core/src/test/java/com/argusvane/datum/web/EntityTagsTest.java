@@ -3,8 +3,10 @@ package com.argusvane.datum.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
-/** The one reader of entity-tag headers (RFC 9110 section 8.8.3): lists, weak tags, bare tags, the star. */
+/** The one reader of entity-tag headers (RFC 9110 section 8.8.3): the weak read of If-None-Match, the strict one of If-Match. */
 class EntityTagsTest {
 
     private static final String HASH = "0123abcd";
@@ -12,15 +14,6 @@ class EntityTagsTest {
     @Test
     void theHashIsQuoted() {
         assertThat(EntityTags.of(HASH)).isEqualTo("\"0123abcd\"");
-    }
-
-    @Test
-    void aHeaderIsAListOfOpaqueValues() {
-        assertThat(EntityTags.parse("\"a\", W/\"b\" ,c,  \"d,e\"")).containsExactly("a", "b", "c", "d,e");
-        assertThat(EntityTags.parse("*")).containsExactly("*");
-        assertThat(EntityTags.parse(null)).isEmpty();
-        assertThat(EntityTags.parse("  ")).isEmpty();
-        assertThat(EntityTags.parse("\"\"")).as("an empty tag names nothing").isEmpty();
     }
 
     @Test
@@ -34,18 +27,47 @@ class EntityTagsTest {
     }
 
     @Test
-    void ifMatchHoldsWithNoHeaderTheStarOrAnyTagThatIsTheCurrentOne() {
+    void ifNoneMatchReadsACommaInsideQuotesAsPartOfTheTag() {
+        assertThat(EntityTags.matchesAny("\"a\", \"d,e\"", "d,e")).isTrue();
+        assertThat(EntityTags.matchesAny("\"d,e\"", "e")).isFalse();
+        assertThat(EntityTags.matchesAny("  ", HASH)).isFalse();
+    }
+
+    @Test
+    void ifMatchHoldsWithNoHeaderTheStarOrAStrongTagThatIsTheCurrentOne() {
         assertThat(EntityTags.preconditionHolds(null, HASH)).isTrue();
-        assertThat(EntityTags.preconditionHolds("", HASH)).isTrue();
         assertThat(EntityTags.preconditionHolds("*", HASH)).isTrue();
+        assertThat(EntityTags.preconditionHolds(" * ", HASH)).isTrue();
         assertThat(EntityTags.preconditionHolds("\"" + HASH + "\"", HASH)).isTrue();
-        assertThat(EntityTags.preconditionHolds("W/\"" + HASH + "\"", HASH)).isTrue();
-        assertThat(EntityTags.preconditionHolds("  " + HASH + "  ", HASH)).isTrue();
         assertThat(EntityTags.preconditionHolds("\"stale\", \"" + HASH + "\"", HASH))
                 .as("a list naming the current tag")
                 .isTrue();
-        assertThat(EntityTags.preconditionHolds("\"stale\"", HASH)).isFalse();
-        assertThat(EntityTags.preconditionHolds("\"stale\", \"other\"", HASH)).isFalse();
+        assertThat(EntityTags.preconditionHolds("W/\"" + HASH + "\" ,, \"" + HASH + "\",", HASH))
+                .as("a weak tag beside the strong one, and empty elements")
+                .isTrue();
+        assertThat(EntityTags.preconditionHolds("\"d,e\"", "d,e")).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "",
+                "  ",
+                ",",
+                "W/\"0123abcd\"",
+                "w/\"0123abcd\"",
+                "0123abcd",
+                "'0123abcd'",
+                "\"0123abcd",
+                "\"0123abcd\" \"0123abcd\"",
+                "\"0123abcd\", 0123abcd",
+                "*, \"0123abcd\"",
+                "\"stale\"",
+                "\"stale\", \"other\"",
+                "\"\""
+            })
+    void anIfMatchThatIsThereAndNamesNoCurrentStrongTagDoesNotHold(String header) {
+        assertThat(EntityTags.preconditionHolds(header, HASH)).isFalse();
     }
 
     @Test

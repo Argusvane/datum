@@ -11,20 +11,17 @@ import java.util.Map;
 /**
  * A builder save that stored nothing, with the save routes' refusal body (endpoint catalog {@code saveForm},
  * {@code createForm}) in the shape the error mapper writes: {@code errors} lists one entry per finding (its code and a
- * sentence for the author, the sentence naming where it is), and {@code kernel} lists the findings ({@code code},
- * {@code where}, {@code limit}), so a client reads codes from one list whichever side found the problem. A typed
- * refusal (a too-deep or too-costly definition, an unavailable sandbox, an invalid catalog) carries a top-level
- * {@code code} too: the conformance suite reads a 503's {@code code} to tell a typed 503 from a server error (REC-16,
- * SEC-05).
+ * sentence for the author, the sentence naming where it is), and {@code kernel} lists where each finding is ({@code code},
+ * {@code where}), so a client reads codes from one list whichever side found the problem.
  */
 public class BuilderRefusedException extends DatumException implements ErrorDetails {
 
     private static final long serialVersionUID = 1L;
 
+    private static final String CATALOG_INVALID = "catalog.invalid";
+
     private final transient List<DefinitionShape.Finding> findings;
     private final boolean kernelList;
-    private final boolean topLevelCode;
-    private final transient Map<String, String> headers;
 
     private BuilderRefusedException(
             String code,
@@ -32,21 +29,13 @@ public class BuilderRefusedException extends DatumException implements ErrorDeta
             String message,
             List<DefinitionShape.Finding> findings,
             boolean kernelList,
-            boolean topLevelCode,
-            Map<String, String> headers,
             Throwable cause) {
         super(code, status, message, cause);
         this.findings = List.copyOf(findings);
         this.kernelList = kernelList;
-        this.topLevelCode = topLevelCode;
-        this.headers = Map.copyOf(headers);
     }
 
-    /**
-     * 422 {@code definition.refused}: the host's shape findings or the kernel's verdict, with the {@code kernel} list.
-     * The code is the exception's only: the body carries no top-level {@code code}, so a client reads
-     * {@code errors[].code} and {@code kernel[].code}.
-     */
+    /** 422 {@code definition.refused}: the host's shape findings or the kernel's verdict, with the {@code kernel} list. */
     public static BuilderRefusedException refused(List<DefinitionShape.Finding> findings) {
         StringBuilder words = new StringBuilder();
         for (DefinitionShape.Finding finding : findings) {
@@ -58,35 +47,26 @@ public class BuilderRefusedException extends DatumException implements ErrorDeta
                 break;
             }
         }
-        return new BuilderRefusedException(
-                "definition.refused", 422, words.toString(), findings, true, false, Map.of(), null);
+        return new BuilderRefusedException("definition.refused", 422, words.toString(), findings, true, null);
     }
 
-    /** A refusal with one code and sentence, answered with a top-level {@code code}. */
+    /** A refusal with one code and sentence. */
     public static BuilderRefusedException typed(
             String code, int status, String message, boolean kernelEntry, Throwable cause) {
         List<DefinitionShape.Finding> one = List.of(new DefinitionShape.Finding(code, "definition", message, null));
-        return new BuilderRefusedException(code, status, message, one, kernelEntry, true, Map.of(), cause);
-    }
-
-    /** {@link #typed} with response headers (a busy sandbox's {@code Retry-After}). */
-    public static BuilderRefusedException typed(
-            String code, int status, String message, Map<String, String> headers, Throwable cause) {
-        List<DefinitionShape.Finding> one = List.of(new DefinitionShape.Finding(code, "definition", message, null));
-        return new BuilderRefusedException(code, status, message, one, false, true, headers, cause);
+        return new BuilderRefusedException(code, status, message, one, kernelEntry, cause);
     }
 
     /**
      * 422 {@code catalog.invalid}: one entry per problem of the catalog, in TranslationCatalog's sentences. Each finding's
-     * {@code where} is the JSON path of the offence.
+     * {@code where} is the JSON Pointer of the offence, the entry's {@code field}; empty for the whole catalog.
      */
     public static BuilderRefusedException catalog(List<DefinitionShape.Finding> problems) {
         List<String> sentences = new ArrayList<>();
         for (DefinitionShape.Finding problem : problems) {
             sentences.add(problem.message());
         }
-        return new BuilderRefusedException(
-                "catalog.invalid", 422, String.join(" ", sentences), problems, false, true, Map.of(), null);
+        return new BuilderRefusedException(CATALOG_INVALID, 422, String.join(" ", sentences), problems, false, null);
     }
 
     /** The findings, in order. */
@@ -98,35 +78,27 @@ public class BuilderRefusedException extends DatumException implements ErrorDeta
     public List<ErrorItem> errorItems() {
         List<ErrorItem> items = new ArrayList<>();
         for (DefinitionShape.Finding finding : findings) {
-            items.add(new ErrorItem(null, finding.code(), finding.message()));
+            String field =
+                    CATALOG_INVALID.equals(finding.code()) && !finding.where().isEmpty() ? finding.where() : null;
+            items.add(new ErrorItem(field, finding.code(), finding.message()));
         }
         return items;
     }
 
     @Override
-    public Map<String, String> responseHeaders() {
-        return headers;
+    public Map<String, Object> extraBody() {
+        return kernelList ? Map.of("kernel", places(findings)) : Map.of();
     }
 
-    @Override
-    public Map<String, Object> extraBody() {
-        Map<String, Object> extra = new LinkedHashMap<>();
-        if (topLevelCode) {
-            extra.put("code", code());
+    /** Findings as the wire lists them beside their sentences: {@code {code, where}}, a finding with no place at the definition. */
+    static List<Map<String, Object>> places(List<DefinitionShape.Finding> findings) {
+        List<Map<String, Object>> places = new ArrayList<>();
+        for (DefinitionShape.Finding finding : findings) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("code", finding.code());
+            entry.put("where", finding.where() == null || finding.where().isEmpty() ? "definition" : finding.where());
+            places.add(entry);
         }
-        if (kernelList) {
-            List<Map<String, Object>> kernel = new ArrayList<>();
-            for (DefinitionShape.Finding finding : findings) {
-                Map<String, Object> entry = new LinkedHashMap<>();
-                entry.put("code", finding.code());
-                entry.put("where", finding.where());
-                if (finding.limit() != null) {
-                    entry.put("limit", finding.limit());
-                }
-                kernel.add(entry);
-            }
-            extra.put("kernel", kernel);
-        }
-        return extra;
+        return places;
     }
 }

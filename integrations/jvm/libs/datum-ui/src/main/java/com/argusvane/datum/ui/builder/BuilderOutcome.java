@@ -1,6 +1,5 @@
 package com.argusvane.datum.ui.builder;
 
-import com.argusvane.datum.core.contracts.inspect.DefinitionProblem;
 import com.argusvane.datum.core.hooks.HookRefusedException;
 import com.argusvane.datum.forms.FormStoreReadOnlyException;
 import java.time.Instant;
@@ -45,7 +44,7 @@ public sealed interface BuilderOutcome
      * @param warnings the sentences the definition rides back with: the unknown types and the kernel's structure warnings
      *     in words, then the application's {@link BuilderSaveValidator} warnings (each its message, else its code), then
      *     what the save itself could not do (move the catalog, record the snapshot)
-     * @param kernelWarnings the kernel's structure warnings, every one
+     * @param kernelWarnings the kernel's warnings, every one: the formula warnings, then the structure warnings
      * @param created whether this was a create
      * @param savedAt when, to the second
      */
@@ -56,7 +55,7 @@ public sealed interface BuilderOutcome
             Set<String> removedLocales,
             ObjectNode catalog,
             List<String> warnings,
-            List<DefinitionProblem> kernelWarnings,
+            List<DefinitionShape.Finding> kernelWarnings,
             boolean created,
             Instant savedAt)
             implements BuilderOutcome {

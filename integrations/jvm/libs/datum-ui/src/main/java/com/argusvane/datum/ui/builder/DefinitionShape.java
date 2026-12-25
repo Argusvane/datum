@@ -89,7 +89,7 @@ public final class DefinitionShape {
             if (value == null || !value.isString() || value.stringValue().isBlank()) {
                 problems.add(new Finding(
                         "definition." + key + ".invalid",
-                        "definition",
+                        "definition." + key,
                         "The definition needs a \"" + key + "\" string.",
                         null));
             }
@@ -100,7 +100,7 @@ public final class DefinitionShape {
                 && version.stringValue().codePointCount(0, version.stringValue().length()) > MAX_VERSION_LENGTH) {
             problems.add(new Finding(
                     "definition.version.tooLong",
-                    "definition",
+                    "definition.version",
                     "The version may be at most " + MAX_VERSION_LENGTH + " characters.",
                     MAX_VERSION_LENGTH));
         }

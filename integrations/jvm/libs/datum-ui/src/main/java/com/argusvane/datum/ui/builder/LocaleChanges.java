@@ -1,7 +1,9 @@
 package com.argusvane.datum.ui.builder;
 
 import com.argusvane.datum.forms.translation.TranslationCatalog;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,12 +14,8 @@ import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.json.JsonFactory;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.MapperFeature;
-import tools.jackson.databind.cfg.CoercionAction;
-import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
-import tools.jackson.databind.type.LogicalType;
 
 /**
  * The builder's LocaleChanges since the page's baseline: which locales were removed and which were renamed, sent
@@ -26,41 +24,33 @@ import tools.jackson.databind.type.LogicalType;
  * {@code saveForm}; BLD-06 sends hostile values of it).
  *
  * @param removed the locale codes the author removed
- * @param renamed the moves, {@code from} to {@code to}; a move onto itself is dropped
+ * @param renamed the moves, {@code from} to {@code to}
  */
 public record LocaleChanges(List<String> removed, List<Rename> renamed) {
 
     /** The request header the builder sends them in. */
     public static final String HEADER = "X-Datum-Locale-Changes";
 
+    /** The longest header read, in bytes of UTF-8. */
+    static final int MAX_BYTES = 8192;
+
     /** The deepest nesting the header may carry; Datum's limit for this header (deeper is not valid). */
     static final int MAX_DEPTH = 16;
 
-    /**
-     * Data binding of the header: strict about trailing text and about a scalar of the wrong type (a number is not
-     * a locale), and tolerant of members it does not know. The nesting limit is a stream constraint.
-     */
+    /** The most locales one header may name: a catalog holds no more. */
+    static final int MAX_CHANGES = TranslationCatalog.MAX_LOCALES;
+
+    /** The header's reader: one JSON value and nothing after it. The nesting limit is a stream constraint. */
     private static final JsonMapper JSON = JsonMapper.builder(JsonFactory.builder()
                     .streamReadConstraints(StreamReadConstraints.builder()
                             .maxNestingDepth(MAX_DEPTH)
                             .build())
                     .build())
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
-            .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
-            // Jackson still reads a boolean or a number as the text of a String: a locale is a string, so refuse them.
-            .withCoercionConfig(
-                    LogicalType.Textual,
-                    config -> config.setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail)
-                            .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
-                            .setCoercion(CoercionInputShape.Float, CoercionAction.Fail))
             .build();
 
     /** One rename. */
     public record Rename(String from, String to) {}
-
-    /** The header as it is sent; either list may be absent or null. */
-    private record Wire(List<String> removed, List<Rename> renamed) {}
 
     public LocaleChanges {
         removed = List.copyOf(removed);
@@ -78,9 +68,11 @@ public record LocaleChanges(List<String> removed, List<Rename> renamed) {
     }
 
     /**
-     * Reads the header: blank is no change; anything that is not a JSON object of the shape
-     * {@code {removed?: string[], renamed?: [{from, to}]}}, is nested deeper than {@link #MAX_DEPTH}, or holds a code
-     * that is not a locale, is invalid (empty). A missing or null list is empty.
+     * Reads the header: absent or blank is no change; anything else is a JSON object {@code {removed?: [code, ...],
+     * renamed?: [{from, to}, ...]}} whose other members are ignored. It is not valid (empty) when it is over
+     * {@link #MAX_BYTES}, nested deeper than {@link #MAX_DEPTH}, or of another shape (a {@code null} list included), when
+     * a code is not a locale code, and when the changes contradict themselves: a code named twice among the removed and
+     * the renamed-from, a rename onto itself, two renames onto one code, or more than {@link #MAX_CHANGES} changes.
      *
      * @return the changes, {@link #none()} for a blank header, or empty when the header is not valid
      */
@@ -88,37 +80,51 @@ public record LocaleChanges(List<String> removed, List<Rename> renamed) {
         if (header == null || header.isBlank()) {
             return Optional.of(none());
         }
-        Wire wire;
+        if (header.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
+            return Optional.empty();
+        }
+        JsonNode sent;
         try {
-            wire = JSON.readValue(header, Wire.class);
+            sent = JSON.readTree(header);
         } catch (JacksonException e) {
             return Optional.empty();
         }
-        if (wire == null) {
+        if (!sent.isObject() || !isListOrAbsent(sent.get("removed")) || !isListOrAbsent(sent.get("renamed"))) {
             return Optional.empty();
         }
+        Set<String> sources = new HashSet<>();
+        Set<String> targets = new HashSet<>();
         List<String> removed = new ArrayList<>();
-        for (String code : wire.removed() == null ? List.<String>of() : wire.removed()) {
-            if (code == null || !TranslationCatalog.isLocale(code)) {
+        for (JsonNode one : sent.path("removed")) {
+            String code = localeOf(one);
+            if (code == null || !sources.add(code)) {
                 return Optional.empty();
             }
             removed.add(code);
         }
         List<Rename> renamed = new ArrayList<>();
-        for (Rename move : wire.renamed() == null ? List.<Rename>of() : wire.renamed()) {
-            if (move == null
-                    || move.from() == null
-                    || move.to() == null
-                    || !TranslationCatalog.isLocale(move.from())
-                    || !TranslationCatalog.isLocale(move.to())) {
+        for (JsonNode one : sent.path("renamed")) {
+            String from = localeOf(one.get("from"));
+            String to = localeOf(one.get("to"));
+            if (from == null || to == null || from.equals(to) || !sources.add(from) || !targets.add(to)) {
                 return Optional.empty();
             }
-            // A move onto itself is dropped.
-            if (!move.from().equals(move.to())) {
-                renamed.add(move);
-            }
+            renamed.add(new Rename(from, to));
+        }
+        if (removed.size() + renamed.size() > MAX_CHANGES) {
+            return Optional.empty();
         }
         return Optional.of(new LocaleChanges(removed, renamed));
+    }
+
+    private static boolean isListOrAbsent(JsonNode node) {
+        return node == null || node.isArray();
+    }
+
+    private static String localeOf(JsonNode node) {
+        return node != null && node.isString() && TranslationCatalog.isLocale(node.stringValue())
+                ? node.stringValue()
+                : null;
     }
 
     /**

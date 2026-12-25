@@ -97,6 +97,11 @@ public final class ResourceFormDefinitionRepository implements FormDefinitionRep
     }
 
     @Override
+    public boolean readOnly() {
+        return true;
+    }
+
+    @Override
     public SavedForm save(ObjectNode definition) {
         throw new FormStoreReadOnlyException();
     }

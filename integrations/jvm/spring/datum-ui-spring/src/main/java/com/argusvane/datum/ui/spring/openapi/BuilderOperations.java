@@ -55,7 +55,8 @@ public final class BuilderOperations {
             responses = {
                 @ApiResponse(
                         responseCode = "201",
-                        description = "Created: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings}.",
+                        description =
+                                "Created: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings, removedLocales}.",
                         content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
                 @ApiResponse(
                         responseCode = "403",
@@ -69,7 +70,7 @@ public final class BuilderOperations {
                 @ApiResponse(
                         responseCode = "422",
                         description =
-                                "Refused by the shape check or the kernel: errors[].code and kernel[].code name each finding (for example pattern.risky), with no top-level code; a too-deep or too-costly definition carries the top-level code definition.tooDeep or definition.tooCostly.",
+                                "Refused by the shape check or the kernel: errors[].code and kernel[].code name each finding (for example pattern.risky), errors[].message says it for the author and kernel[].where is its place.",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "501",
@@ -84,7 +85,7 @@ public final class BuilderOperations {
             operationId = "saveForm",
             summary = "Save a form's definition",
             description =
-                    "Order of refusals: the application's security (401/403), 404, 415, 413, 409 (If-Match is not the current hash), 400 (not JSON), 422 (shape, id, kernel verdict), 503 (the sandbox could not check it). Nothing is stored on any refusal.",
+                    "Order of refusals: the application's security (401/403), 404, 415, 413, 409 (If-Match is not the current hash), 400 (not JSON), 501 (read-only), 422 (shape, id), 400 (the language changes), 422 (kernel verdict), 503 (the sandbox could not check it). Nothing is stored on any refusal.",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -112,7 +113,8 @@ public final class BuilderOperations {
             responses = {
                 @ApiResponse(
                         responseCode = "200",
-                        description = "Saved: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings}.",
+                        description =
+                                "Saved: {key, version, sha256, savedAt, catalog, warnings, kernelWarnings, removedLocales}.",
                         content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
                 @ApiResponse(
                         responseCode = "403",
@@ -126,7 +128,7 @@ public final class BuilderOperations {
                 @ApiResponse(
                         responseCode = "409",
                         description =
-                                "The form changed since it was loaded (form.outdated); currentSha256 and the ETag name the current one.",
+                                "The form changed since it was loaded (form.outdated); the ETag names the current one.",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "422",
@@ -166,7 +168,7 @@ public final class BuilderOperations {
             responses = {
                 @ApiResponse(
                         responseCode = "200",
-                        description = "Saved: {catalog, entries, savedAt}.",
+                        description = "Saved: {catalog, savedAt}.",
                         content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
                 @ApiResponse(
                         responseCode = "403",

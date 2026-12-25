@@ -43,6 +43,15 @@ public interface FormDefinitionRepository {
     SavedForm save(ObjectNode definition, String expectedSha256);
 
     /**
+     * Whether this repository never saves (a set of files in the application's archive). The builder asks before it reads
+     * a definition, so the author hears 501 {@code forms.readOnly} and not first what is wrong with a definition nobody
+     * can store. A repository that answers false may still throw {@link FormStoreReadOnlyException} from a save.
+     */
+    default boolean readOnly() {
+        return false;
+    }
+
+    /**
      * The definition and its hash, as a submission names it. The default hashes {@link #find}; a repository
      * that keeps the hash may answer without recomputing.
      *

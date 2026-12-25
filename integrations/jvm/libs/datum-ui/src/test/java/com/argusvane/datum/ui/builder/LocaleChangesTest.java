@@ -3,10 +3,12 @@ package com.argusvane.datum.ui.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.node.ObjectNode;
 
-/** The locale-changes header, read by data binding, and applied to a catalog. */
+/** The locale-changes header, read strictly, and applied to a catalog. */
 class LocaleChangesTest {
 
     @Test
@@ -18,16 +20,14 @@ class LocaleChangesTest {
     @Test
     void theChangesAreRead() {
         LocaleChanges changes = LocaleChanges.read(
-                        "{\"removed\":[\"de\"],\"renamed\":[{\"from\":\"fr\",\"to\":\"fr-CA\"},{\"from\":\"en\",\"to\":\"en\"}]}")
+                        "{\"removed\":[\"de\"],\"renamed\":[{\"from\":\"fr\",\"to\":\"fr-CA\"}]}")
                 .orElseThrow();
         assertThat(changes.removed()).containsExactly("de");
         assertThat(changes.renamed()).containsExactly(new LocaleChanges.Rename("fr", "fr-CA"));
     }
 
     @Test
-    void aMissingOrNullListIsEmpty() {
-        assertThat(LocaleChanges.read("{\"removed\":null}").orElseThrow().isEmpty())
-                .isTrue();
+    void aMissingListIsEmptyAndAnotherMemberIsIgnored() {
         assertThat(LocaleChanges.read("{}").orElseThrow().isEmpty()).isTrue();
         assertThat(LocaleChanges.read("{\"removed\":[\"de\"],\"extra\":1}")
                         .orElseThrow()
@@ -53,10 +53,44 @@ class LocaleChangesTest {
                 "{\"renamed\":[{\"from\":\"fr\",\"to\":3}]}",
                 "{\"renamed\":[{\"from\":\"fr\"}]}",
                 "{\"renamed\":\"fr\"}",
+                "{\"removed\":null}",
+                "{\"renamed\":null}",
+                "{\"removed\":[\"fr\",\"fr\"]}",
+                "{\"removed\":[\"fr\"],\"renamed\":[{\"from\":\"fr\",\"to\":\"de\"}]}",
+                "{\"renamed\":[{\"from\":\"fr\",\"to\":\"fr\"}]}",
+                "{\"renamed\":[{\"from\":\"fr\",\"to\":\"de\"},{\"from\":\"en\",\"to\":\"de\"}]}",
                 "{} {}",
                 "{\"removed\":" + "[".repeat(16) + "]".repeat(16) + "}")) {
             assertThat(LocaleChanges.read(header)).as(header).isEmpty();
         }
+    }
+
+    @Test
+    void aHeaderOverTheLimitsIsRefused() {
+        String padded = "{\"removed\":[\"de\"],\"pad\":\"%s\"}";
+        int room = LocaleChanges.MAX_BYTES - padded.formatted("").length();
+        assertThat(LocaleChanges.read(padded.formatted("x".repeat(room)))).isPresent();
+        assertThat(LocaleChanges.read(padded.formatted("x".repeat(room + 1)))).isEmpty();
+        assertThat(LocaleChanges.read(padded.formatted("é".repeat(room / 2 + 1))))
+                .as("bytes, not characters")
+                .isEmpty();
+
+        assertThat(LocaleChanges.read(removing(LocaleChanges.MAX_CHANGES))).isPresent();
+        assertThat(LocaleChanges.read(removing(LocaleChanges.MAX_CHANGES + 1))).isEmpty();
+    }
+
+    private static String removing(int count) {
+        return IntStream.range(0, count)
+                .mapToObj(at -> "\"xx-" + at + "\"")
+                .collect(Collectors.joining(",", "{\"removed\":[", "]}"));
+    }
+
+    @Test
+    void aSwapOfTwoCodesIsTwoRenames() {
+        assertThat(LocaleChanges.read("{\"renamed\":[{\"from\":\"fr\",\"to\":\"en\"},{\"from\":\"en\",\"to\":\"fr\"}]}")
+                        .orElseThrow()
+                        .renamed())
+                .hasSize(2);
     }
 
     @Test
