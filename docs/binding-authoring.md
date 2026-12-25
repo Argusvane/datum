@@ -140,7 +140,9 @@ The binding never imports lit by specifier. `createBinding(lit, datum)` receives
 one lit namespace (`html`, `svg`, `nothing`, `live`, `repeat`, `ifDefined`, `ref`, `unsafeSVG`)
 and Datum's own binding. From the engine, import types and the few functions
 `engine/form-engine/render/live/index.ts` exports for bindings (`headingAt`, `leaveListeners`,
-`monthNamesFor`, `readOnlyGuard`): they take lit as an argument or need none. A plugin can list its types' settings
+`monthNamesFor`, `readOnlyGuard`): they take lit as an argument or need none. A binding that draws a
+tooltip itself gives it the id `tooltipIdOf` (`render/live/contract.ts`) answers, and a print theme
+can write an answer with `printAnswerText` (`render/print/answer-text.ts`). A plugin can list its types' settings
 with `core/schema/property-capability.ts`. The kit build fails if the bundle carries lit-html or
 imports anything.
 
