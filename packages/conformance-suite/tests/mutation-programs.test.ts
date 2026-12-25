@@ -8,7 +8,7 @@ import { MUTANTS } from "./helpers/programs.js";
 /**
  * A mutation test per severity-1 vector: a program with the guarded behaviour removed
  * must FAIL the vector, while the controls beside it still pass. Each mutant is the real program
- * with one kernel function replaced after the fact.
+ * with one kernel function replaced after the fact. The PDF output (OUT) mutants are in pdf-runner.test.ts.
  */
 const statusOf = (report: Report, id: string): string =>
   report.results.find((result) => result.id === id)?.status ?? "missing";
@@ -93,43 +93,6 @@ describe("programs missing the other guards the packs pin", () => {
     const report = await run(MUTANTS.plainJson(), ["CAN-01", "CAN-02", "CAN-05"]);
     expect(statusOf(report, "CAN-01")).toBe("FAIL");
   });
-});
-
-// OUT-02: a PDF program whose documents carry a script action. The other OUT mutants are in pdf-runner.test.ts.
-describe("a PDF program whose output opens with a script (OUT-02)", () => {
-  it("fails OUT-02 while the untouched program passes it", async () => {
-    const { runPdfVectors } = await import("../src/runners/pdf/index.js");
-    const { VECTORS } = await import("../src/vectors/index.js");
-    const { activeContentMutant, currentKernel, pdfProgramText, PDF_PROGRAM_PATH } =
-      await import("./helpers/pdf-programs.js");
-    const text = pdfProgramText();
-    if (text === undefined) {
-      return;
-    }
-    const program = { text, path: PDF_PROGRAM_PATH };
-    const control = await runPdfVectors({
-      program,
-      provider: currentKernel(),
-      enforceAbi: false,
-      catalogue: VECTORS,
-      only: ["OUT-02"]
-    });
-    expect(control.results[0]?.status).toBe("PASS");
-    const mutant = await activeContentMutant(text);
-    try {
-      const run = await runPdfVectors({
-        program,
-        provider: mutant.provider,
-        enforceAbi: false,
-        catalogue: VECTORS,
-        only: ["OUT-02"]
-      });
-      expect(run.results[0]?.status).toBe("FAIL");
-      expect(run.results[0]?.notes).toMatch(/OpenAction|JavaScript|JS/);
-    } finally {
-      mutant.dispose();
-    }
-  }, 120_000);
 });
 
 // JRN-01 and JRN-07: the exit page. The program mutant turns the exit check off; the receiver mutant judges a journey-less request as the whole form.

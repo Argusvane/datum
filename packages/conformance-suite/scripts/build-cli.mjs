@@ -46,17 +46,19 @@ const dist = join(root, "dist");
 // it; the budget is that plus about 32 KB of headroom, as at first.
 const SIZE_BUDGET_BYTES = 2_340_000;
 
-// Built beside the final files and renamed over them (a rename replaces atomically), so a test or a
-// pack running at the same moment never finds dist/index.mjs missing.
-const staging = join(dist, ".build");
+// Built in a folder of this process's own and renamed over the final files (a rename replaces atomically), so
+// builds may overlap, and a test or a pack running at the same moment never finds dist/index.mjs missing. The
+// folder is outside dist/, which the package ships whole.
+const staging = join(root, ".build", String(process.pid));
 rmSync(join(dist, "chunks"), { recursive: true, force: true });
-rmSync(staging, { recursive: true, force: true });
+mkdirSync(dist, { recursive: true });
 mkdirSync(staging, { recursive: true });
+process.on("exit", () => rmSync(staging, { recursive: true, force: true }));
 
 const suiteOptions = {
   absWorkingDir: root,
   entryPoints: { index: "src/index.ts" },
-  outdir: "dist/.build",
+  outdir: staging,
   outExtension: { ".js": ".mjs" },
   bundle: true,
   platform: "node",
@@ -76,9 +78,8 @@ const suiteOptions = {
 };
 await build(suiteOptions);
 renameSync(join(staging, "index.mjs"), join(dist, "index.mjs"));
-rmSync(staging, { recursive: true, force: true });
 writeFileSync(
-  join(dist, "cli.mjs.new"),
+  join(staging, "cli.mjs"),
   [
     "// The command line: dist/index.mjs holds the suite (scripts/build-cli.mjs).",
     'import { runCli } from "./index.mjs";',
@@ -87,17 +88,14 @@ writeFileSync(
   ].join("\n")
 );
 
-renameSync(join(dist, "cli.mjs.new"), join(dist, "cli.mjs"));
+renameSync(join(staging, "cli.mjs"), join(dist, "cli.mjs"));
 
 // The second command, datum-host-check (the host conformance kit, src/host-check): a bundle of its own,
 // so neither command carries the other's code. Same staging-and-rename as the suite's bundle.
-mkdirSync(staging, { recursive: true });
-await build(hostCheckBuildOptions(root, "dist/.build/host-check.mjs"));
+await build(hostCheckBuildOptions(root, join(staging, "host-check.mjs")));
 renameSync(join(staging, "host-check.mjs"), join(dist, "host-check.mjs"));
-rmSync(staging, { recursive: true, force: true });
 
-// The measured build (see SIZE_BUDGET_BYTES): the same bundle minified, in memory, after the shipped files are
-// renamed into place, so it never widens the window in which a parallel build could clear the staging folder.
+// The measured build (see SIZE_BUDGET_BYTES): the same bundle minified, in memory.
 const measured = await build({ ...suiteOptions, minify: true, metafile: false, write: false });
 const minifiedBytes = measured.outputFiles.find((file) => file.path.endsWith("index.mjs")).contents.length;
 

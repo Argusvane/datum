@@ -275,12 +275,13 @@ describe("the vector catalogue", () => {
     expect(knownSelector("nope")).toBe(false);
   });
 
-  it("has a mutation test for every enforced S1 vector (tests/mutation-programs.test.ts names it)", () => {
-    const mutations = readFileSync(
-      join(REPO_ROOT, "packages", "conformance-suite", "tests", "mutation-programs.test.ts"),
-      "utf8"
-    );
+  it("has a mutation test for every enforced S1 vector (tests/mutation-programs.test.ts names it, or pdf-runner.test.ts for PDF output)", () => {
+    const tests = (name: string): string =>
+      readFileSync(join(REPO_ROOT, "packages", "conformance-suite", "tests", name), "utf8");
+    const programs = tests("mutation-programs.test.ts");
+    const pdf = tests("pdf-runner.test.ts");
     for (const vector of VECTORS.filter((entry) => entry.severity === "S1" && entry.gate.status === "enforced")) {
+      const mutations = vector.class === "output" ? pdf : programs;
       expect(mutations, `${vector.id} has no mutation test`).toContain(`"${vector.id}"`);
     }
   });
