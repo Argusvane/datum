@@ -69,7 +69,7 @@ Install in dependency order. On a fresh clone `npm run setup` at the root does i
 | `packages/conformance-suite` | `engine`, `packages/quickjs-wasm-host`, `packages/pdf-kernel`, `packages/submissions`, then the package |
 | `packages/datum` | `engine`, `packages/quickjs-wasm-host`, `packages/pdf-kernel` (then `npm run build:program` there), then the package |
 | `plugins/<id>` | the `packages/datum` chain, then `plugins/<id>` |
-| `bindings/<id>` | `engine`, `packages/conformance-suite`, `packages/datum`, then `bindings/<id>` and `npm run build` in it |
+| `bindings/<id>` | `engine`, `packages/conformance-suite`, `packages/datum`, then `bindings/<id>` and `npm run build` in it; for `bindings/gcds` also `packages/pdf-kernel` before it (its tests and type check read the kernel's sources) |
 | `site` | the `packages/datum` chain and `npm run build` there, every plugin and every binding built, then `site` |
 
 The bindings install order matters because a binding is checked by the binding kit in `packages/datum`, which drives
