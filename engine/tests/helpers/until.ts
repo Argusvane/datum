@@ -3,7 +3,8 @@ const WAIT_MS = 10_000;
 
 /**
  * Polls `check` until it returns something truthy, and gives that back. A `check` that throws is
- * tried again; when the time is up the last error it threw is thrown, or one that names `what`.
+ * tried again; when the time is up the error its last try threw is thrown, or, when that try only
+ * returned nothing, one that names `what`.
  */
 export async function until<T>(
   check: () => T | null | undefined | false,
@@ -17,6 +18,7 @@ export async function until<T>(
       if (value) {
         return value;
       }
+      lastError = undefined;
     } catch (error) {
       lastError = error;
     }
