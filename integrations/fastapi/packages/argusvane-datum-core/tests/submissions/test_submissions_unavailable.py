@@ -3,7 +3,7 @@
 from typing import Any
 
 import pytest
-from submissions_support import bus, definition, envelope, http_context, started
+from submissions_support import bus, definition, envelope, http_context, started, wrapped
 
 from datum_core.hooks import HookRefusedError
 from datum_core.submissions import FormRef, Unavailable
@@ -74,7 +74,7 @@ def test_a_hook_that_raises_an_ordinary_exception_is_unavailable_never_a_500(
 ) -> None:
     seams: dict[str, Any] = {keyword: [hook]}
     with started(**seams) as rig:
-        outcome = rig.service.submit(FormRef.from_document(), envelope(), bus())
+        outcome = rig.service.submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert isinstance(outcome, Unavailable)
     assert outcome.code == code
     assert isinstance(outcome.cause, RuntimeError)

@@ -16,12 +16,12 @@ import {
 } from "@argusvane/datum-submissions";
 
 import { BASE_DEFINITION } from "../../src/fixtures/base-form.js";
-import { checkRequestOf } from "./contract-wire.js";
+import { checkRequestOf, deliveryRequestOf } from "./contract-wire.js";
 
 /**
  * The reference server for the endpoint self-tests: the real `@argusvane/datum-submissions` service (the
  * kernel validator, an in-memory store) behind `node:http`, answering with the package's own
- * helpers (`parseValidateRequest`, `validationBody`, `receiveResponse`, `errorResponse`). It is a GOOD server: the submissions-profile
+ * helpers (`parseReceiveRequest`, `parseValidateRequest`, `validationBody`, `receiveResponse`, `errorResponse`). It is a GOOD server: the submissions-profile
  * vectors must all pass against it. The HTTP layer does what a host must do before the service
  * sees a body (a body cap, strict UTF-8, JSON with no repeated key, a finite number, an object), because the service
  * takes already-parsed input. The package's answers are the hosts' contract as it stands: a check is strict
@@ -155,7 +155,7 @@ export async function startReferenceServer(options: ReferenceServerOptions = {})
           send(response, 200, validationBody(await service.validate(checkRequestOf(json, total))));
           return;
         }
-        const answer = receiveResponse(await service.receive(json as never));
+        const answer = receiveResponse(await service.receive(deliveryRequestOf(json, total)));
         send(response, answer.status, answer.body);
       } catch (error) {
         const refusal = errorResponse(error);
@@ -200,16 +200,14 @@ function send(response: ServerResponse, status: number, body: unknown): void {
   response.end(JSON.stringify(body));
 }
 
-/** What the service takes: `{document: {...}}`, or the bare `{formId, formVersion, values}` form. Anything else is the host's 400. */
+/** What a route takes: `{document: {...}}`. Anything else is the host's 400. */
 function isInput(value: unknown): boolean {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     return false;
   }
   const record = value as Record<string, unknown>;
   const object = (inner: unknown): boolean => inner !== null && typeof inner === "object" && !Array.isArray(inner);
-  return "document" in record
-    ? object(record["document"])
-    : typeof record["formId"] === "string" && typeof record["formVersion"] === "string" && object(record["values"]);
+  return object(record["document"]);
 }
 
 function hasNonFiniteNumber(value: unknown): boolean {

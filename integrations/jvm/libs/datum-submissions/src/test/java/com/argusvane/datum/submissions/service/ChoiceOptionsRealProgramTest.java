@@ -146,7 +146,7 @@ class ChoiceOptionsRealProgramTest {
                 service.validate(FormRef.fromDocument(), document, JourneyCheck.journey(), caller(), DRAWN);
         assertThat(checked).isInstanceOf(Checked.class);
         assertThat(((Checked) checked).accepted()).isFalse();
-        SubmissionOutcome dry = service.test(FormRef.fromDocument(), document, null, caller(), DRAWN);
+        SubmissionOutcome dry = service.test(FormRef.fromDocument(), document, caller(), DRAWN);
         assertThat(dry).isInstanceOf(DryRun.class);
         assertThat(((DryRun) dry).accepted()).isFalse();
         SubmissionOutcome printable = service.pdfCheck(FormRef.fromDocument(), document, caller(), DRAWN);

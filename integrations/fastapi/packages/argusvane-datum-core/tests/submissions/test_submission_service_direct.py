@@ -103,7 +103,7 @@ def test_a_dry_run_keeps_the_notes_among_its_errors_with_their_severity_accepted
 def test_a_submission_never_carries_the_kernels_notes() -> None:
     parts = Parts()
     parts.sandbox.verdict = with_notes()
-    outcome = parts.service().submit(FormRef.from_document(), envelope(), bus())
+    outcome = parts.service().submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert isinstance(outcome, Accepted)
     assert outcome.warnings == ()
     assert "warnings" not in answer_body(outcome)
@@ -113,7 +113,7 @@ def test_a_submission_never_carries_the_kernels_notes() -> None:
 def test_a_rejected_submission_lists_only_the_blocking_errors() -> None:
     parts = Parts()
     parts.sandbox.verdict = with_notes({"code": "required", "componentId": "name", "severity": "error"})
-    outcome = parts.service().submit(FormRef.from_document(), envelope(), bus())
+    outcome = parts.service().submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert isinstance(outcome, Rejected)
     assert [code for _, code, _ in outcome.errors] == ["required"]
     assert "notes" not in answer_body(outcome)
@@ -152,8 +152,6 @@ def test_a_validators_warning_rides_the_dry_run_errors_after_the_kernels_finding
 def test_a_well_formed_signed_wrapper_is_refused_as_signing_not_set_up_and_costs_nothing(call: str) -> None:
     parts = Parts()
     signed = body_for(call, {"format": SIGNING, "payload": envelope(), "signatures": []})
-    if call == "submit":
-        signed = wrapped(signed)
     outcome = getattr(parts.service(), call)(FormRef.from_document(), signed, bus())
     assert isinstance(outcome, Unavailable)
     assert outcome.code == "signing.not_set_up"
@@ -187,8 +185,6 @@ EMBEDDED_SIGNATURE: dict[str, JsonValue] = {
 def test_an_envelope_with_embedded_signatures_is_refused_as_signing_not_set_up_and_costs_nothing(call: str) -> None:
     parts = Parts()
     signed = body_for(call, {**envelope(), "signatures": [EMBEDDED_SIGNATURE]})
-    if call == "submit":
-        signed = wrapped(signed)
     outcome = getattr(parts.service(), call)(FormRef.from_document(), signed, bus())
     assert isinstance(outcome, Unavailable)
     assert outcome.code == "signing.not_set_up"
@@ -300,7 +296,7 @@ def test_what_must_not_be_swallowed_propagates_out_of_every_hook_and_the_reposit
     parts = Parts()
     service = wrap(parts, error)
     with pytest.raises(type(error)) as caught:
-        service.submit(FormRef.from_document(), envelope(), bus())
+        service.submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert caught.value is error
 
 
@@ -310,7 +306,7 @@ def test_an_ordinary_failure_is_still_unavailable_or_survived(
 ) -> None:
     """The control group: the matrix above is about the exceptions that are not ordinary."""
     parts = Parts()
-    outcome = wrap(parts, BoomError("password=hunter2")).submit(FormRef.from_document(), envelope(), bus())
+    outcome = wrap(parts, BoomError("password=hunter2")).submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert isinstance(outcome, Unavailable | Accepted)
 
 

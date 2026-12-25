@@ -429,7 +429,7 @@ def test_the_digest_is_taken_before_the_verdict_and_is_the_documents_canonical_d
 @pytest.mark.parametrize(
     ("call", "body"),
     [
-        ("submit", envelope(version="0")),
+        ("submit", wrapped(envelope(version="0"))),
         ("validate", journey_check(envelope(version="0"))),
         ("test", wrapped(envelope(version="0"))),
     ],

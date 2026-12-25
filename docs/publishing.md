@@ -50,7 +50,7 @@ form.addEventListener("datum-submit", (event) => {
   const { accepted, submission } = event.detail;
   if (!accepted) return;
   event.detail.waitUntil(
-    fetch("/api/submissions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(submission) })
+    fetch("/api/submissions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ document: submission }) })
       .then(async (r) => { if (!r.ok) form.setErrors((await r.json()).errors); })
   );
 });

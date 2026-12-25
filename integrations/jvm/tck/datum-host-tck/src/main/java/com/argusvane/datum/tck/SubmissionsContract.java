@@ -16,7 +16,8 @@ import tools.jackson.databind.node.ObjectNode;
  * Story one, the receiving routes, over the kit's fixture form with the REAL kernel: the golden control documents
  * (CTL-01 accepted, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, the refusals that come
  * before the kernel is asked (409 stale version, 415, 413, 400, 404), and every delivery a new submission: the same
- * document twice is two receipts. The body is {@code {document}}: any other member beside the document is a 400.
+ * document twice is two receipts. The body is {@code {document}}: a bare document, and any other member beside
+ * the document, is a 400.
  * A journey check has the one verdict shape
  * ({@code errors} blocking only, {@code notes} for the rest, no null {@code field}) and a strict request (400 for a bare
  * document, a missing scope, a page beside a journey scope, a page check with no page). The fixture's {@code born} is
@@ -244,5 +245,14 @@ public interface SubmissionsContract extends HostContract {
         Reply checked = http().postJson(target().api("/submissions/validate"), check.toString());
         assertThat(checked.status()).as(checked.toString()).isEqualTo(400);
         assertThat(checked.code()).isEqualTo("bad_document");
+    }
+
+    /** A delivery is the wrapper: the document posted on its own is refused, never read as one. */
+    @Test
+    @Order(1110)
+    default void aBareDocumentIsNoDelivery() {
+        Reply bare = submit(envelope("CTL-01").toString());
+        assertThat(bare.status()).as("a bare document: " + bare).isEqualTo(400);
+        assertThat(bare.code()).isEqualTo("bad_document");
     }
 }

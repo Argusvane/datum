@@ -17,7 +17,7 @@ import pytest
 from datum_fakes import StubRepository
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from submissions_fakes import FORM, Handler, Parts, build_app, config, envelope, make_datum
+from submissions_fakes import FORM, Handler, Parts, build_app, config, envelope, make_datum, wrapped
 
 from datum_core.pdf.outcomes import Printed
 from datum_core.submissions import Accepted, FormRef, Rejected, SubmissionContext
@@ -152,7 +152,9 @@ def test_a_direct_callers_argument_wins_over_the_provider() -> None:
     datum, parts = make_datum(config(), choice_options_provider=provider)
     with TestClient(build_app(datum)):
         context = SubmissionContext(channel="bus")
-        outcome = datum.submission_service.submit(FormRef.from_document(), envelope(), context, choice_options=FORGED)
+        outcome = datum.submission_service.submit(
+            FormRef.from_document(), wrapped(envelope()), context, choice_options=FORGED
+        )
     assert isinstance(outcome, Accepted), outcome
     assert parts.sandbox.contexts[-1]["choiceOptions"] == FORGED
     assert provider.asked == []
@@ -283,10 +285,10 @@ def test_a_direct_callers_options_win_over_the_providers_on_the_real_engine(real
     before = len(real.provider.asked)
     context = SubmissionContext(channel="bus")
     service = real.datum.submission_service
-    allowed = service.submit(FormRef.from_document(), drawn("ZZ"), context, choice_options=FORGED)
+    allowed = service.submit(FormRef.from_document(), wrapped(drawn("ZZ")), context, choice_options=FORGED)
     assert isinstance(allowed, Accepted), allowed
     context = SubmissionContext(channel="bus")
-    refused = service.submit(FormRef.from_document(), drawn("QC"), context, choice_options=FORGED)
+    refused = service.submit(FormRef.from_document(), wrapped(drawn("QC")), context, choice_options=FORGED)
     assert isinstance(refused, Rejected), refused
     pdf = real.datum.pdf_service
     assert pdf is not None

@@ -19,11 +19,11 @@ import type { Reply } from "../http.js";
 
 /**
  * SUB: story one, the receiving routes, over the kit's fixture form with the host's real kernel
- * (the Java kit's SubmissionsContract, @Order 1101-1109). The golden control documents (CTL-01
+ * (the Java kit's SubmissionsContract, @Order 1101-1110). The golden control documents (CTL-01
  * accepted, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, the refusals that
  * come before the kernel is asked (409 stale version, 415, 413, 400, 404), and every delivery a new
- * record: the same document twice is two receipts. The body is `{document}`: any other member beside the
- * document is a 400. A journey check has the one verdict shape (errors blocking only, notes for the
+ * record: the same document twice is two receipts. The body is `{document}`: a bare document, and any other
+ * member beside the document, is a 400. A journey check has the one verdict shape (errors blocking only, notes for the
  * rest, no null field) and a strict request (400 for a bare document, a missing scope, a page beside
  * a journey scope, a page check with no page). The fixture's `born` is a type only the definition's `kinds`
  * map gives a base, so a host that leaves the map out of the run accepts any text there. The host serves the fixture form at version 1 and
@@ -303,6 +303,18 @@ export const SUBMISSIONS: CapabilityModule = {
         );
         expectStatus(answered, 400, "a check with another member");
         expectCode(answered, "bad_document", "a check with another member");
+      }
+    }),
+    hostCase({
+      id: "SUB-10",
+      capability: "submissions",
+      order: 1110,
+      oracle: "SubmissionsContract#aBareDocumentIsNoDelivery",
+      expects: "POST <api>/submissions with the bare CTL-01 document, no {document} wrapper -> 400 bad_document",
+      async run(context) {
+        const bare = await submit(context, JSON.stringify(envelope("CTL-01")));
+        expectStatus(bare, 400, "a bare document");
+        expectCode(bare, "bad_document", "a bare document");
       }
     })
   ]

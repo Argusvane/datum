@@ -332,8 +332,15 @@ _ITEMS_BODY: Final = {
 
 _DOCUMENT_REQUEST: Final = {
     "type": "object",
-    "description": 'The delivery: `{"document": envelope}`. Any other member beside the document is 400 bad_document.',
-    "additionalProperties": True,
+    "description": (
+        'The delivery: `{"document": envelope}`. A bare envelope, or any other member beside the document, is 400 '
+        "bad_document."
+    ),
+    "properties": {
+        "document": {"type": "object", "additionalProperties": True, "description": "The envelope the form emits."},
+    },
+    "required": ["document"],
+    "additionalProperties": False,
 }
 _VALIDATE_REQUEST: Final = {
     "type": "object",

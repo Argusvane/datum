@@ -39,7 +39,7 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
 const ALL_N1 = "submissions,submissions-test,forms,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 23 cases of the five capabilities, exit 0, and writes report.json and report.md", async () => {
+  it("passes the 25 cases of the five capabilities, exit 0, and writes report.json and report.md", async () => {
     const good = await host();
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
@@ -54,10 +54,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 23 passed, 0 failed, 0 skipped");
+      expect(result.out).toContain("== PASS: 25 passed, 0 failed, 0 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 23, fail: 0, skip: 0 });
+      expect(report.summary).toMatchObject({ pass: 25, fail: 0, skip: 0 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -69,9 +69,11 @@ describe("datum-host-check against a good host", () => {
         "SUB-07",
         "SUB-08",
         "SUB-09",
+        "SUB-10",
         "DRY-01",
         "DRY-02",
         "DRY-03",
+        "DRY-04",
         "FRM-01",
         "FRM-02",
         "FRM-03",
@@ -213,14 +215,14 @@ describe("datum-host-check against a good host", () => {
   });
 });
 
-/** The values of a dry-run request's document, or undefined when the body is not a delivery (a probe). */
+/** The values of a dry-run request's document, or undefined when the body is not `{document}` alone (a probe, DRY-04). */
 function dryRunValues(request: { method: string; target: string; body: Buffer }): Record<string, unknown> | undefined {
   if (request.method !== "POST" || request.target !== "/api/submissions/test") return undefined;
   try {
     const parsed = JSON.parse(request.body.toString()) as {
       document?: { submission?: { values?: Record<string, unknown> } };
     };
-    return parsed.document?.submission?.values;
+    return Object.keys(parsed).length === 1 ? parsed.document?.submission?.values : undefined;
   } catch {
     return undefined;
   }
@@ -320,6 +322,48 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
         return false;
       },
       message: /a delivery with another member: expected HTTP 400/
+    },
+    {
+      name: "a bare document taken as a delivery",
+      caseId: "SUB-10",
+      capabilities: "submissions",
+      fault: (request, response) => {
+        if (request.target === "/api/submissions" && request.body.toString().startsWith('{"versionContext"')) {
+          response.writeHead(200, { "Content-Type": "application/json" });
+          response.end('{"status":"accepted","id":"r1"}');
+          return true;
+        }
+        return false;
+      },
+      message: /a bare document: expected HTTP 400/
+    },
+    {
+      name: "a dry run that takes a member beside the document",
+      caseId: "DRY-04",
+      capabilities: "submissions-test",
+      fault: (request, response) => {
+        if (request.target === "/api/submissions/test" && request.body.toString().endsWith('"logLevel":"debug"}')) {
+          response.writeHead(200, { "Content-Type": "application/json" });
+          response.end('{"outcome":"accepted"}');
+          return true;
+        }
+        return false;
+      },
+      message: /a dry run with another member: expected HTTP 400/
+    },
+    {
+      name: "a bare document taken as a dry run",
+      caseId: "DRY-04",
+      capabilities: "submissions-test",
+      fault: (request, response) => {
+        if (request.target === "/api/submissions/test" && request.body.toString().startsWith('{"versionContext"')) {
+          response.writeHead(200, { "Content-Type": "application/json" });
+          response.end('{"outcome":"accepted"}');
+          return true;
+        }
+        return false;
+      },
+      message: /a bare document: expected HTTP 400/
     },
     {
       name: "a definition without an ETag",
@@ -574,7 +618,7 @@ describe("the exit codes", () => {
     expect(passed.code, passed.out).toBe(0);
     expect(
       on.seen.filter((entry) => entry.target === "/api/submissions/test").map((entry) => entry.headers["content-type"])
-    ).toEqual(["text/plain", "application/json", "application/json", "application/json"]);
+    ).toEqual(["text/plain", ...Array.from({ length: 5 }, () => "application/json")]);
   });
 
   it("2 when a named capability asserted nothing (every case skipped by its assumption), and nothing is sent for it", async () => {
@@ -641,7 +685,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(53);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(55);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");

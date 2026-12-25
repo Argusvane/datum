@@ -4,7 +4,13 @@
  * request object — so the Data tab can print it as documentation and an Express host can
  * mount it as a table. The endpoints keep the paths the docs site's server examples use.
  */
-import { HostContextError, type ReceiveResult, type ValidateInput, type ValidationVerdict } from "./service.js";
+import {
+  HostContextError,
+  type ReceiveInput,
+  type ReceiveResult,
+  type ValidateInput,
+  type ValidationVerdict
+} from "./service.js";
 import { RUN_FAILED_CODES, SubmissionServiceError } from "./types.js";
 
 export { RUN_FAILED_CODES } from "./types.js";
@@ -28,7 +34,7 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
     path: "/api/submissions",
     operation: "receive",
     summary:
-      "A form delivers its envelope (`{ document }`); validated in the sandbox, stored as a new record, answered with a receipt or the errors. Every delivery is a new record, a repeat of the same document too; any other member beside `document` is a 400.",
+      "A form delivers its envelope (`{ document }`); validated in the sandbox, stored as a new record, answered with a receipt or the errors. Every delivery is a new record, a repeat of the same document too; a bare envelope, or any other member beside `document`, is a 400; `parseReceiveRequest` reads the body strictly.",
     responds:
       '200 { id, status, digest, receipt } | 400 | 404 | 409 { code: "version_superseded" } | 413 | 422 { errors: [{ field, code }] } | 503'
   },
@@ -306,6 +312,30 @@ export function validationBody(verdict: {
 /** What a check answers: `200` with {@link validationBody}. A verdict that refuses the answers is still a 200 (`accepted: false`). */
 export function validateResponse(verdict: ValidationVerdict): WireResponse {
   return { status: 200, body: validationBody(verdict) };
+}
+
+/**
+ * A delivery's request body as the wire has it, read strictly: `{ document }`, with `document` an
+ * object (the submission envelope, or its signed wrapper), and nothing beside it. Anything else, a
+ * bare envelope included, is `bad_document` (400). The service's own `receive` also takes the bare
+ * form of values (`{ formId, formVersion, values }`), for a host that calls it in-process; a route
+ * reads the body with this, so that form never comes off the wire.
+ */
+export function parseReceiveRequest(body: unknown): ReceiveInput {
+  const refuse = (why: string): never => {
+    throw new SubmissionServiceError("bad_document", why);
+  };
+  if (body === null || typeof body !== "object" || Array.isArray(body)) {
+    return refuse("A delivery is a JSON object: { document }.");
+  }
+  const { document, ...others } = body as Record<string, unknown>;
+  if (document === null || typeof document !== "object" || Array.isArray(document)) {
+    return refuse("A delivery wraps the submission envelope as { document }.");
+  }
+  if (Object.keys(others).length > 0) {
+    return refuse("The body holds a member that does not go beside the document.");
+  }
+  return { document: document as never };
 }
 
 /**

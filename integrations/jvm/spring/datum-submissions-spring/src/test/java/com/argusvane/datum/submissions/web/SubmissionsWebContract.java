@@ -94,17 +94,15 @@ public abstract class SubmissionsWebContract {
     }
 
     @Test
-    void theBareDocumentIsADeliveryAndAMemberBesideTheDocumentIs400() {
+    void aBareDocumentAndAMemberBesideTheDocumentAre400() {
         String envelope =
                 Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}").toString();
-        Reply bare = post("/submissions", Fixtures.bytes(envelope));
-        assertThat(bare.status()).as(bare.text()).isEqualTo(200);
-        assertThat(probe().handled).hasSize(1);
-
-        Reply more = post("/submissions", Fixtures.bytes("{\"document\":" + envelope + ",\"other\":1}"));
-        assertThat(more.status()).as(more.text()).isEqualTo(400);
-        assertThat(more.code()).isEqualTo("bad_document");
-        assertThat(probe().handled).hasSize(1);
+        for (String body : new String[] {envelope, "{\"document\":" + envelope + ",\"other\":1}"}) {
+            Reply refused = post("/submissions", Fixtures.bytes(body));
+            assertThat(refused.status()).as(refused.text()).isEqualTo(400);
+            assertThat(refused.code()).isEqualTo("bad_document");
+        }
+        assertThat(probe().handled).isEmpty();
     }
 
     @Test

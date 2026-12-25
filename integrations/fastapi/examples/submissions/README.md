@@ -20,7 +20,7 @@ export DATUM_WEB__API__ENDPOINTS__DEFINITION=true
 uv run --frozen --package datum-example-submissions uvicorn app:app --port 8000
 ```
 
-Post a submission (the body is the document; the handler logs one line and answers a receipt). Every delivery is
+Post a submission (the body is `{"document": ...}`; the handler logs one line and answers a receipt). Every delivery is
 judged and handed to the handler, so posting it again keeps a second record with a new receipt: an application that
 must keep one record per submission de-duplicates in its own handler.
 

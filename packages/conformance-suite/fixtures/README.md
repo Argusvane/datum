@@ -58,7 +58,7 @@ The routes the run uses are `POST /api/submissions/validate`, `POST /api/submiss
 only), `GET /api/forms/:key/definition` and `GET /api/forms/:key/submissions` (the record count
 around a check, REC-13), with `:key` the catalog key `datum-security-suite@1`. The body is
 `{document}` for a delivery and `{document, scope, pageId?}` for a check. A host answers as
-`packages/submissions/src/http-mapping.ts` does: `parseValidateRequest` for a check's strict request,
+`packages/submissions/src/http-mapping.ts` does: `parseReceiveRequest` and `parseValidateRequest` for the strict requests,
 `validationBody` (`{accepted, errors, notes?}`) for its verdict, `receiveResponse` for a delivery and
 `errorResponse` / `statusOf` for refusals (a run that gave no verdict is a `503` with its code). What the
 service does not do for it: turn a body that is not a JSON object into

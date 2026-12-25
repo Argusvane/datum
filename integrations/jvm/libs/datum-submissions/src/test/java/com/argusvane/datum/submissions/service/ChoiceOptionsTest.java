@@ -134,7 +134,7 @@ class ChoiceOptionsTest {
                 .isInstanceOf(Checked.class);
         assertThat(lastChoiceOptions().path("province").size()).isEqualTo(2);
 
-        assertThat(service.test(FormRef.fromDocument(), contact(), null, caller(), Map.of("province", List.of())))
+        assertThat(service.test(FormRef.fromDocument(), contact(), caller(), Map.of("province", List.of())))
                 .isInstanceOf(DryRun.class);
         assertThat(lastChoiceOptions().path("province").isArray()).isTrue();
         assertThat(lastChoiceOptions().path("province").isEmpty()).isTrue();
@@ -187,7 +187,7 @@ class ChoiceOptionsTest {
             for (SubmissionOutcome outcome : List.of(
                     service.submit(FormRef.fromDocument(), contact(), caller(), each),
                     service.validate(FormRef.fromDocument(), tripDocument(), JourneyCheck.journey(), caller(), each),
-                    service.test(FormRef.fromDocument(), contact(), null, caller(), each),
+                    service.test(FormRef.fromDocument(), contact(), caller(), each),
                     service.pdfCheck(FormRef.fromDocument(), contact(), caller(), each))) {
                 assertThat(outcome).as("%s", each.keySet()).isInstanceOf(Unavailable.class);
                 assertThat(((Unavailable) outcome).code()).isEqualTo("server.unavailable");
@@ -255,7 +255,7 @@ class ChoiceOptionsTest {
         assertThat(service.validate(FormRef.fromDocument(), tripDocument(), JourneyCheck.journey(), caller(), own))
                 .isInstanceOf(Checked.class);
         assertThat(lastChoiceOptions().path("province").size()).isEqualTo(1);
-        assertThat(service.test(FormRef.fromDocument(), contact(), null, caller(), Map.of()))
+        assertThat(service.test(FormRef.fromDocument(), contact(), caller(), Map.of()))
                 .isInstanceOf(DryRun.class);
         assertThat(lastChoiceOptions().isEmpty()).isTrue();
         assertThat(service.pdfCheck(FormRef.fromDocument(), contact(), caller(), own))

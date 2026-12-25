@@ -73,7 +73,7 @@ def test_a_good_document_answers_the_checked_values_the_digest_and_the_definitio
 def test_the_digest_is_the_submissions_canonical_digest() -> None:
     with started() as rig:
         dry = check(rig)
-        rig.service.submit(FormRef.from_document(), envelope(), bus())
+        rig.service.submit(FormRef.from_document(), wrapped(envelope()), bus())
         accepted = rig.handler.calls[0]
     assert dry.digest == accepted.digest
 
@@ -211,7 +211,7 @@ def test_a_journey_form_is_judged_whole_not_by_page() -> None:
 def test_the_other_calls_are_unchanged_by_the_new_mode() -> None:
     with started() as rig:
         rig.throttle.deny = 5
-        assert isinstance(rig.service.submit(FormRef.from_document(), envelope(), http_context()), Throttled)
+        assert isinstance(rig.service.submit(FormRef.from_document(), wrapped(envelope()), http_context()), Throttled)
         kind = rig.throttle.keys[-1].kind
         assert kind is not None
         assert kind.value == "submit"

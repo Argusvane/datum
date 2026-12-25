@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, get_type_hints
 
 import pytest
-from submissions_support import bus, definition, envelope, plain_datum
+from submissions_support import bus, definition, envelope, plain_datum, wrapped
 
 from datum_core import Datum, DatumNotStartedError, submissions
 from datum_core.datum import DatumOptions
@@ -100,7 +100,7 @@ def test_a_started_datum_with_no_forms_answers_not_found_and_needs_no_awaiter() 
     datum = bare()
     datum.start()
     try:
-        outcome = datum.submission_service.submit(FormRef.from_document(), envelope(), bus())
+        outcome = datum.submission_service.submit(FormRef.from_document(), wrapped(envelope()), bus())
     finally:
         datum.stop()
     assert isinstance(outcome, NotFound)
@@ -173,7 +173,7 @@ def test_a_submission_finds_the_form_with_only_the_submissions_switch_on(tmp_pat
     datum = plain_datum(_on([_form_file(tmp_path)], submissions=True))
     datum.start()
     try:
-        outcome = datum.submission_service.submit(FormRef.from_document(), envelope(form="contact"), bus())
+        outcome = datum.submission_service.submit(FormRef.from_document(), wrapped(envelope(form="contact")), bus())
     finally:
         datum.stop()
     assert not isinstance(outcome, NotFound)

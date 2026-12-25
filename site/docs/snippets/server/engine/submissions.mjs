@@ -1,6 +1,7 @@
 import {
   InMemorySubmissionStore,
   createSubmissionService,
+  parseReceiveRequest,
   parseValidateRequest,
   receiveResponse,
   validateResponse,
@@ -27,7 +28,7 @@ await service.register(definition);
 // The two routes, as functions of a parsed JSON body.
 async function deliver(body) {
   try {
-    return receiveResponse(await service.receive(body, { source: "api" }));
+    return receiveResponse(await service.receive(parseReceiveRequest(body), { source: "api" }));
   } catch (error) {
     return errorResponse(error) ?? { status: 500, body: {} };
   }

@@ -71,7 +71,7 @@ def test_a_bus_caller_does_not_use_up_a_route_callers_budget() -> None:
 def test_each_service_call_counts_under_its_own_kind_and_inspect_counts_as_a_test() -> None:
     with started() as rig:
         form = FormRef.from_document()
-        rig.service.submit(form, envelope(), http_context())
+        rig.service.submit(form, wrapped(envelope()), http_context())
         rig.service.validate(form, journey_check(envelope()), http_context())
         rig.service.test(form, wrapped(envelope()), http_context())
         rig.service.inspect("abi", definition(), http_context())

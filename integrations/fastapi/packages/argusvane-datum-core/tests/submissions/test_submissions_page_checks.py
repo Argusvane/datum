@@ -214,14 +214,14 @@ def test_a_delivery_and_a_dry_run_keep_every_finding(real: Datum, registry: Regi
     service = real.submission_service
     document = envelope(form=FORM_ID, values={"reg": "BAD", "city": "Oslo"})
     registry.seen.clear()
-    delivered = service.submit(FormRef.from_document(), document, bus())
+    delivered = service.submit(FormRef.from_document(), wrapped(document), bus())
     tried = service.test(FormRef.from_document(), wrapped(document), bus())
     assert isinstance(delivered, Rejected)
     assert isinstance(tried, DryRun)
     assert codes(delivered.errors) == codes(tried.errors) == [("reg", "reg.unknown")]
     assert [seen.scope for seen in registry.seen] == [ValidationScope("submission", "main")] * 2
     accepted = service.submit(
-        FormRef.from_document(), envelope(form=FORM_ID, values={"reg": "OLD", "city": "Oslo"}), bus()
+        FormRef.from_document(), wrapped(envelope(form=FORM_ID, values={"reg": "OLD", "city": "Oslo"})), bus()
     )
     assert isinstance(accepted, Accepted)
     assert [warning.code for warning in accepted.warnings] == ["reg.old"]

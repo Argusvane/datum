@@ -144,7 +144,7 @@ def test_a_raising_hook_or_listener_never_changes_the_rejected_counter(otel: Tel
 
     before = otel.total("datum.sandbox.run.rejected")
     with started(listeners=[(DatumEvent, explode)], validators=[explode]) as rig:
-        rig.service.submit(FormRef.from_document(), envelope(), bus())
+        rig.service.submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert otel.total("datum.sandbox.run.rejected") == before
 
 

@@ -210,7 +210,7 @@ def nested_to(depth: int) -> dict[str, Any]:
     ],
 )
 def test_malformed_gives_a_reason_and_costs_no_throttle_no_pre_check_and_no_run(rig: Rig, document: Any) -> None:
-    outcome = rig.service.submit(FormRef.from_document(), document, http_context())
+    outcome = rig.service.submit(FormRef.from_document(), {"document": document}, http_context())
     assert isinstance(outcome, Malformed)
     assert outcome.reason
     assert rig.trail == []
@@ -290,13 +290,11 @@ def test_unavailable_reason_is_never_the_causes_text(rig: Rig) -> None:
     assert "ZZSECRETZZ" not in outcome.reason
 
 
-def test_a_wrapped_and_a_bare_document_are_the_same_submission_with_one_digest(rig: Rig) -> None:
+def test_the_digest_is_of_the_document_inside_the_wrapper(rig: Rig) -> None:
     document = envelope()
-    first = rig.submit(wrapped(document), bus())
-    second = rig.submit(document, bus())
-    assert isinstance(first, Accepted)
-    assert isinstance(second, Accepted)
-    assert second.submission.digest == first.submission.digest == canonical_digest(document)
+    outcome = rig.service.submit(FormRef.from_document(), wrapped(document), bus())
+    assert isinstance(outcome, Accepted)
+    assert outcome.submission.digest == canonical_digest(document)
 
 
 def test_the_closing_match_over_the_union_is_exhaustive() -> None:

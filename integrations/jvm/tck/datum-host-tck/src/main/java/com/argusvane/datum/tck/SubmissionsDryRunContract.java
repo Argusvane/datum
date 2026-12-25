@@ -7,11 +7,13 @@ import java.util.List;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The dry-run route ({@code POST /submissions/test}, off unless {@code datum.web.api.endpoints.test=true}): the report
  * holds the values the kernel kept for the golden valid document, exactly as the golden file has them, and is one flat
- * report of exactly fourteen members, accepted or refused, the same on every host.
+ * report of exactly fourteen members, accepted or refused, the same on every host. The body is {@code {document}} and nothing else, as a
+ * delivery's is.
  */
 public interface SubmissionsDryRunContract extends HostContract {
 
@@ -88,6 +90,25 @@ public interface SubmissionsDryRunContract extends HostContract {
         assertThat(report.get("digest").asString())
                 .as("the run happened, so there is a digest: " + report)
                 .matches("^[0-9a-f]{64}$");
+    }
+
+    /** The dry run's body is a delivery's: a member beside the document and a bare document are refused. */
+    @Test
+    @Order(1153)
+    default void aDryRunTakesTheDocumentAndNothingElse() {
+        ObjectNode document = TckFixtures.envelope("CTL-01");
+        ObjectNode levelled = TckFixtures.JSON.createObjectNode();
+        levelled.set("document", document);
+        levelled.put("logLevel", "debug");
+        Reply beside = http().postJson(target().api("/submissions/test"), levelled.toString());
+        assertThat(beside.status())
+                .as("a member beside the document: " + beside)
+                .isEqualTo(400);
+        assertThat(beside.code()).isEqualTo("bad_document");
+
+        Reply bare = http().postJson(target().api("/submissions/test"), document.toString());
+        assertThat(bare.status()).as("a bare document: " + bare).isEqualTo(400);
+        assertThat(bare.code()).isEqualTo("bad_document");
     }
 
     /**

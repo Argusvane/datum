@@ -43,7 +43,7 @@ Trusted Types a page needs, and says why `file://` pages cannot draw a design-sy
 <script type="module">
   document.getElementById("f").addEventListener("datum-submit", (e) => {
     if (!e.detail.accepted) return;
-    e.detail.waitUntil(fetch("/api/submissions", { method: "POST", body: JSON.stringify({ document: e.detail.submission }) }));
+    e.detail.waitUntil(fetch("/api/submissions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ document: e.detail.submission }) }));
   });
 </script>
 ```

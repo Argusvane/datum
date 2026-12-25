@@ -140,12 +140,12 @@ def test_a_valid_document_is_200_with_status_accepted_a_64_hex_digest_and_an_id(
     assert document["id"]
 
 
-def test_a_bare_envelope_and_the_wrapper_are_both_a_delivery(client: TestClient, parts: Parts) -> None:
+def test_a_bare_envelope_is_no_delivery_and_costs_nothing(client: TestClient, parts: Parts) -> None:
     bare = client.post("/api/submissions", content=body_of(wrapped=False), headers=JSON)
-    wrapper = client.post("/api/submissions", content=body_of(), headers=JSON)
-    assert (bare.status_code, wrapper.status_code) == (200, 200)
-    assert bare.json()["digest"] == wrapper.json()["digest"]
-    assert len(parts.handler.calls) == 2
+    assert (bare.status_code, code(bare)) == (400, "bad_document")
+    assert parts.throttle.keys == []
+    assert parts.handler.calls == []
+    assert TRACE == []
 
 
 def test_two_identical_deliveries_are_two_records(client: TestClient, parts: Parts) -> None:

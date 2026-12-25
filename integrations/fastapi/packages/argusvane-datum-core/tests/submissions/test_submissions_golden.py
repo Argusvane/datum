@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from submissions_support import Repository, bus, definition, envelope, http_context, started
+from submissions_support import Repository, bus, definition, envelope, http_context, started, wrapped
 
 from datum_core import Datum, DatumConfig
 from datum_core.canonical import canonical_digest
@@ -97,7 +97,7 @@ def real_datum(request: pytest.FixtureRequest) -> Iterator[Datum]:
 @pytest.mark.runtime
 @pytest.mark.parametrize("control", CONTROLS)
 def test_the_real_engine_gives_the_golden_verdict_through_the_service(real_datum: Datum, control: str) -> None:
-    outcome = real_datum.submission_service.submit(FormRef.from_document(), document(control), bus())
+    outcome = real_datum.submission_service.submit(FormRef.from_document(), wrapped(document(control)), bus())
     want = golden()["controls"][control]
     if want["accepted"]:
         assert isinstance(outcome, Accepted)
@@ -109,8 +109,8 @@ def test_the_real_engine_gives_the_golden_verdict_through_the_service(real_datum
 @pytest.mark.runtime
 def test_the_real_engine_judges_a_repeated_golden_document_again_as_a_new_record(real_datum: Datum) -> None:
     service = real_datum.submission_service
-    first = service.submit(FormRef.from_document(), document("CTL-01"), bus())
-    again = service.submit(FormRef.from_document(), document("CTL-01"), http_context())
+    first = service.submit(FormRef.from_document(), wrapped(document("CTL-01")), bus())
+    again = service.submit(FormRef.from_document(), wrapped(document("CTL-01")), http_context())
     assert isinstance(first, Accepted)
     assert isinstance(again, Accepted)
     assert (first.submission.channel, again.submission.channel) == ("bus", "http")  # each judged and handled
@@ -122,5 +122,7 @@ def test_the_real_engines_refusal_of_a_malformed_depth_is_malformed_before_any_r
     node: dict[str, Any] = {"leaf": 1}
     for _ in range(70):
         node = {"n": node}
-    outcome = real_datum.submission_service.submit(FormRef.from_document(), envelope(form=FORM_ID, values=node), bus())
+    outcome = real_datum.submission_service.submit(
+        FormRef.from_document(), wrapped(envelope(form=FORM_ID, values=node)), bus()
+    )
     assert type(outcome).__name__ == "Malformed"

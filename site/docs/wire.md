@@ -108,7 +108,7 @@ A submission is the form's envelope in a wrapper. Every delivery is judged and s
 | `document` | The envelope the form emits. It must name its form in `versionContext.form.id` and `version`, and hold the answers as `submission.values`. `submission.locale` is a language tag of up to 32 letters, digits and hyphens (`en` when absent). `submission.journey` names the journey the answers came through. |
 | `scope`, `pageId` | Only on `POST /api/submissions/validate`: a check of the whole journey or of one page. `scope` is required and is `journey` or `page`; `pageId` is required with `page` and refused (400) with `journey`. |
 
-The wrapper holds no other member: anything else beside the document is 400 `bad_document`. The one exception is the `logLevel` that Spring Boot's [dry run](#post-api-submissions-test) takes. `POST /api/submissions`, `POST /api/submissions/validate` and `POST /api/submissions/test` always want the wrapper: a bare envelope is 400 `bad_document`. The document is at most 64 levels deep.
+The wrapper holds no other member: anything else beside the document is 400 `bad_document`. A check adds its `scope` and `pageId`. `POST /api/submissions`, `POST /api/submissions/validate` and `POST /api/submissions/test` always want the wrapper: a bare envelope is 400 `bad_document`. The document is at most 64 levels deep.
 
 A signed delivery (`{ format, payload, signatures }`, or an envelope whose own `signatures` list is not empty) is answered 503 `signing.not_set_up` by a host that has no passkey verification: FastAPI always does today. See [Signing](/signing).
 
@@ -119,7 +119,7 @@ Validates the submission with the sandbox program, hands it to the application's
 | Status | Body and meaning |
 |---|---|
 | 200 | `{ "id", "reference", "status": "accepted", "digest", "receipt"?, "warnings"? }`. `id` and `reference` come from the handler's receipt. `digest` is the SHA-256 of the canonical document. The same document delivered twice is two records, with two ids and one digest. `receipt` is any data the handler returned for the page. `warnings` lists `{ field, code, message? }` entries from validators that did not block. |
-| 400 | `bad_document`: not an object, a missing form name or answers, an unusable locale. |
+| 400 | `bad_document`: no `{ document }` wrapper, another member beside the document, a missing form name or answers, an unusable locale. |
 | 403 | `access.denied`, or a pre-check or hook refusal with the code it chose. |
 | 404 | `form.notFound`. |
 | 409 | `form.outdated`: the form's version is no longer served. |
@@ -145,7 +145,7 @@ A form's `validate-url` posts this delivery: `{ document, scope, pageId }`, with
 
 ### POST /api/submissions/test
 
-The dry run, for authoring tools. It takes the same delivery and answers what each stage did, without storing anything. It is off by default and should be restricted to authors. Spring Boot also takes an optional `logLevel` beside the document (`off`, `error`, `warn`, `info` or `debug`), how much that run logs; FastAPI refuses it with 400 `bad_document`. The reply is one flat report, the same on every host.
+The dry run, for authoring tools. It takes the same `{ document }` as a delivery, and nothing beside it, and answers what each stage did, without storing anything. It is off by default and should be restricted to authors. How much a run logs is the host's setting, `datum.host.log-level`. The reply is one flat report, the same on every host.
 
 | Status | Body |
 |---|---|

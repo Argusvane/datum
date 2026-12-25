@@ -19,6 +19,7 @@ from submissions_support import (
     journey_check,
     plain_datum,
     started,
+    wrapped,
 )
 from test_throttle_storage_failure import NetworkStorage
 from throttle_support import settings
@@ -142,7 +143,7 @@ def test_a_degraded_throttle_shows_in_the_component_and_in_info_with_the_status_
         assert healthy.details["degraded"] is False
         assert datum.info()["capabilities"]["throttleDegraded"] is False  # type: ignore[index]
         storage.down = True
-        datum.submission_service.submit(FormRef.from_document(), envelope(), http_context())
+        datum.submission_service.submit(FormRef.from_document(), wrapped(envelope()), http_context())
         report = datum.health()
         degraded = report.components["stores.throttle"]
         assert degraded.status == "up"
@@ -224,7 +225,7 @@ async def test_a_runner_level_busy_and_an_engine_level_busy_each_count_exactly_o
         rig.sandbox.error = EngineBusyError("slots")
         facade = AsyncSubmissionService(rig.service, AsyncRunner(worker_threads=2, wait=1.0, shutdown_grace=2.0))
         mark = otel.total("datum.sandbox.run.rejected", **{"datum.reason": "busy"})
-        await facade.submit(FormRef.from_document(), envelope(), bus())
+        await facade.submit(FormRef.from_document(), wrapped(envelope()), bus())
         assert otel.total("datum.sandbox.run.rejected", **{"datum.reason": "busy"}) == mark + 1
     await runner.drain()
 

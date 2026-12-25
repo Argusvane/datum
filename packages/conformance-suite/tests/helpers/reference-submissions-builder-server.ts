@@ -14,7 +14,7 @@ import {
   type SubmissionService
 } from "@argusvane/datum-submissions";
 
-import { checkRequestOf } from "./contract-wire.js";
+import { checkRequestOf, deliveryRequestOf } from "./contract-wire.js";
 
 /**
  * The reference server for the builder profile's `submissions` host: the real `@argusvane/datum-submissions`
@@ -187,7 +187,7 @@ export async function startReferenceBuilderServer(
         if (url.pathname.endsWith("/validate")) {
           return send(response, 200, validationBody(await service.validate(checkRequestOf(body.json, total))));
         }
-        const answer = receiveResponse(await service.receive(body.json as never));
+        const answer = receiveResponse(await service.receive(deliveryRequestOf(body.json, total)));
         return send(response, answer.status, answer.body);
       } catch (error) {
         const refusal = errorResponse(error);

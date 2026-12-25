@@ -61,7 +61,7 @@ def run_context(rig: Any) -> dict[str, Any]:
 def call(service: SubmissionService, mode: str, document: Mapping[str, Any] | None = None) -> Any:
     given = document or envelope()
     if mode == "submit":
-        return service.submit(FormRef.from_document(), given, bus())
+        return service.submit(FormRef.from_document(), wrapped(given), bus())
     if mode == "validate":
         return service.validate(FormRef.from_document(), journey_check(given), bus())
     if mode == "test":
@@ -105,7 +105,7 @@ def test_the_provider_is_handed_the_form_key_and_the_calls_own_context() -> None
     calls: list[tuple[str, SubmissionContext]] = []
     context = http_context(principal="ada")
     with started(host_context=provider_of(ROLE, calls)) as rig:
-        rig.service.submit(FormRef.from_document(), envelope(), context)
+        rig.service.submit(FormRef.from_document(), wrapped(envelope()), context)
     assert calls == [("contact", context)]
 
 
@@ -310,7 +310,7 @@ def test_a_customizer_sees_the_providers_context_on_the_draft_and_may_add_to_it(
 
 def test_a_submissions_print_is_drawn_with_the_context_it_was_accepted_with() -> None:
     with started_pdf(NO_SEAL, host_context=provider_of(ROLE)) as rig:
-        accepted = rig.datum.submission_service.submit(FormRef.from_document(), envelope(), bus())
+        accepted = rig.datum.submission_service.submit(FormRef.from_document(), wrapped(envelope()), bus())
         assert isinstance(accepted, Accepted)
         rig.runtime.calls.clear()
         assert isinstance(rig.render_submission(accepted.submission), Printed)

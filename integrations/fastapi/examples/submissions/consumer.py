@@ -32,8 +32,10 @@ FORM = "datum-security-suite"  # the fixture form in forms/, a version 1 form
 
 _ADA: Final = json.dumps(
     {
-        "versionContext": {"form": {"id": FORM, "version": "1"}, "client": {"runtimeVersion": "example"}},
-        "submission": {"locale": "en", "values": {"name": "Ada Lovelace", "addr": {"city": "London"}}},
+        "document": {
+            "versionContext": {"form": {"id": FORM, "version": "1"}, "client": {"runtimeVersion": "example"}},
+            "submission": {"locale": "en", "values": {"name": "Ada Lovelace", "addr": {"city": "London"}}},
+        }
     }
 ).encode()
 
@@ -42,7 +44,7 @@ SAMPLE_MESSAGES: tuple[tuple[str, bytes], ...] = (
     ("msg-0001", _ADA),  # the broker delivers the first message again: the same id, the same submit attempt
     ("msg-0002", b"this is not JSON"),
 )
-"""(broker message id, body) pairs, in delivery order."""
+"""(broker message id, body) pairs, in delivery order; a body is what the route reads, `{"document": envelope}`."""
 
 type Delivery = tuple[str, bytes, int]
 """What the queue holds: the broker's message id, the message's bytes and which delivery of it this is."""
@@ -67,12 +69,12 @@ async def handle(message_id: str, message: bytes, queue: asyncio.Queue[Delivery]
         log.warning("dead-lettered a message of %d bytes: too large", len(message))
         return
     try:
-        document = read(message, max_depth=256)
+        delivery = read(message, max_depth=256)
     except BadDocumentError as error:
         log.warning("dead-lettered a message that is not a JSON submission (%s)", error.reason)
         return
     context = SubmissionContext(channel="bus")
-    outcome = await datum.async_submissions.submit(FormRef.from_document(), document, context)
+    outcome = await datum.async_submissions.submit(FormRef.from_document(), delivery, context)
     if isinstance(outcome, Unavailable):
         if attempt >= MAX_ATTEMPTS:
             log.warning("dead-lettered a message after %d unavailable deliveries: %s", attempt, outcome.code)

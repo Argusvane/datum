@@ -324,7 +324,11 @@ class SubmissionService:
         *,
         choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
-        """Judge a delivery and, accepted, hand it to the handler: every delivery, a repeated one too."""
+        """Judge a delivery and, accepted, hand it to the handler: every delivery, a repeated one too.
+
+        `document` is the delivery as posted, `{"document": envelope}`, here and on `validate` and `test`; `pdf_check`
+        takes the envelope itself.
+        """
         return cast(
             "SubmissionOutcome",
             self._call(SubmissionMode.SUBMIT, form, document, context, choice_options=choice_options),

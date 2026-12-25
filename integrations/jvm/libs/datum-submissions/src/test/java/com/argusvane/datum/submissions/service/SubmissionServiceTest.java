@@ -511,7 +511,7 @@ class SubmissionServiceTest {
             SubmissionService service = service();
             service.submit(FormRef.fromDocument(), contact(), bus());
             service.validate(FormRef.fromDocument(), contact(), JourneyCheck.journey(), bus());
-            service.test(FormRef.fromDocument(), contact(), null, bus());
+            service.test(FormRef.fromDocument(), contact(), bus());
             assertThat(runtime.contexts())
                     .hasSize(3)
                     .allSatisfy(context ->
@@ -1115,14 +1115,14 @@ class SubmissionServiceTest {
 
         @Test
         void aDryRunReportsAndPublishesNothing() {
-            SubmissionOutcome outcome = service().test(FormRef.fromDocument(), contact(), "debug", bus());
+            SubmissionOutcome outcome = service().test(FormRef.fromDocument(), contact(), bus());
 
             assertThat(outcome).isInstanceOf(DryRun.class);
             DryRun dryRun = (DryRun) outcome;
             assertThat(dryRun.accepted()).isTrue();
             assertThat(dryRun.report().path("outcome").stringValue()).isEqualTo("accepted");
             assertThat(dryRun.report().path("sandbox").path("logLevel").stringValue())
-                    .isEqualTo("debug");
+                    .isEqualTo("warn");
             assertThat(dryRun.values().path("name").stringValue()).isEqualTo("Ada");
             assertThat(events).isEmpty();
             assertThat(handled).isEmpty();
@@ -1130,7 +1130,7 @@ class SubmissionServiceTest {
 
         @Test
         void aDryRunReportAlwaysNamesTheFourIdLists() {
-            DryRun dryRun = (DryRun) service().test(FormRef.fromDocument(), contact(), "debug", bus());
+            DryRun dryRun = (DryRun) service().test(FormRef.fromDocument(), contact(), bus());
 
             for (String key : List.of("visibilitySkipped", "clientDerived", "clockDependent", "serverRules")) {
                 assertThat(dryRun.report().path(key).isArray()).as(key).isTrue();

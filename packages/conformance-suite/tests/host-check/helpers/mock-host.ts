@@ -16,7 +16,7 @@ import hostContextText from "../../../src/host-check/fixtures/host-context-form.
  * The check route is strict, as the Spring and FastAPI hosts are: the body is `{document, scope, pageId?}`
  * (a bare document, a missing or unknown scope, a page beside `journey`, a `page` with no page are all 400
  * bad_document before the form is looked up), and its verdict is `{accepted, errors}` with blocking errors only.
- * The dry-run route takes the `{document}` wrapper.
+ * A delivery and a dry run take the `{document}` wrapper: a bare document is 400 bad_document.
  */
 export interface MockHostOptions {
   /** The submissions limit per minute (Spring Boot's datum.web.throttle.limit); default 30. */
@@ -308,11 +308,11 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       }
       // The wrapper holds the document alone, a check's with its scope and page.
       const members = path === "/api/submissions/validate" ? ["document", "scope", "pageId"] : ["document"];
-      if (parsed["document"] !== undefined && Object.keys(parsed).some((name) => !members.includes(name))) {
+      if (parsed["document"] === undefined || Object.keys(parsed).some((name) => !members.includes(name))) {
         error(response, 400, "bad_document");
         return;
       }
-      const document = (parsed["document"] ?? parsed) as {
+      const document = parsed["document"] as {
         versionContext?: { form?: { id?: string; version?: string } };
         submission?: { values?: Record<string, unknown> };
       };
@@ -334,10 +334,6 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       }
       if (form.version !== version) {
         error(response, 409, "form.outdated");
-        return;
-      }
-      if (path === "/api/submissions" && parsed["document"] === undefined) {
-        error(response, 400, "bad_document");
         return;
       }
       const errors = judge(document.submission?.values ?? {});

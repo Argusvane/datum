@@ -38,8 +38,7 @@ final class SubmissionReader {
             String locale,
             @Nullable String scope,
             @Nullable String pageId,
-            @Nullable JsonNode journeyId,
-            @Nullable String logLevel) {}
+            @Nullable JsonNode journeyId) {}
 
     private final long maxDocumentBytes;
 
@@ -48,12 +47,7 @@ final class SubmissionReader {
     }
 
     /** The document read under its rules, or the call stopped with {@code TooLarge}, {@code Malformed} or {@code NotFound}. */
-    Read read(
-            FormRef form,
-            JsonNode document,
-            SubmissionMode mode,
-            @Nullable JourneyCheck check,
-            @Nullable String level) {
+    Read read(FormRef form, JsonNode document, SubmissionMode mode, @Nullable JourneyCheck check) {
         // First: every rule below walks the whole tree, and a caller with no bytes has had no cap applied to it. The
         // measure never exceeds the bytes of a text that reads as the tree, so a body a route took is never refused
         // here.
@@ -145,8 +139,7 @@ final class SubmissionReader {
         }
         String scope = check == null ? null : check.scope();
         String pageId = check == null ? null : check.pageId();
-        return new Read(
-                formId.stringValue(), doc, envelope, (ObjectNode) values, locale, scope, pageId, journeyId, level);
+        return new Read(formId.stringValue(), doc, envelope, (ObjectNode) values, locale, scope, pageId, journeyId);
     }
 
     /** Present and not null. */

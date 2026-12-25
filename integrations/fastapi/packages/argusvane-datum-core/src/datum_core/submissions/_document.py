@@ -22,8 +22,9 @@ __all__ = ["MAX_DOCUMENT_DEPTH", "Delivery", "read_delivery"]
 _LOCALE: Final = re.compile(r"[A-Za-z0-9-]{1,32}")
 _CHECK_MEMBERS: Final = frozenset({"scope", "pageId"})
 _WRAPPER: Final = "document"
-_WRAPPED: Final = frozenset({SubmissionMode.VALIDATE, SubmissionMode.TEST})
-"""The modes whose body is always the `{document, ...}` wrapper: a bare envelope is malformed there."""
+_WRAPPED: Final = frozenset({SubmissionMode.SUBMIT, SubmissionMode.VALIDATE, SubmissionMode.TEST})
+"""The modes whose body is always the `{document, ...}` wrapper: a bare envelope is malformed there. `PDF` is not one:
+the PDF service hands on the envelope itself."""
 _SIGNED: Final = frozenset({"format", "payload", "signatures"})
 _DEFAULT_LOCALE: Final = "en"
 _SIGNING_REASON: Final = "Signed submissions are not set up on this server yet."

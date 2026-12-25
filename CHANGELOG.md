@@ -107,11 +107,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   gains the description of a passkey's id. A 304 no longer claims a body, and the `ETag`, `Retry-After` and
   `X-Datum-Removed-Locales` headers are plain references to their shared definitions. The descriptions are annotation types
   of the bindings (`...spring.openapi`, such as `PdfOperations.FillPdf`).
-- A delivery's body is `{ document }` and nothing else, on every host; a check adds `scope` and `pageId`, and Spring
-  Boot's dry run still takes an optional `logLevel`. **Any other member beside the document is now 400
-  `bad_document`**, the removed `submissionKey` included, where FastAPI let that one through and
-  `@argusvane/datum-submissions` and Spring Boot ignored any. `datum-host-check` and the Java host kit check it on a
-  delivery and a check (SUB-09). The database scripts `V200__datum_submissions.sql` and
+- A delivery's body is `{ document }` and nothing else, on every host, for a dry run too; a check adds `scope` and
+  `pageId`. **A bare envelope is now 400 `bad_document`**, where Spring Boot took one on `POST /api/submissions` and the
+  dry run and FastAPI on `POST /api/submissions`: send `{ "document": envelope }`. **Any other member beside the
+  document is now 400 `bad_document`** too: the removed `submissionKey`, and the `logLevel` Spring Boot's dry run took
+  (set `datum.host.log-level`, or a `HostOptionsCustomizer` for one form). In Java, `SubmissionService.test()` no longer
+  takes a log level. In Python, `submit()` on the submission services wants the wrapper as `validate()` and `test()` do.
+  A Node host reads a delivery with `parseReceiveRequest(body)`, new in `@argusvane/datum-submissions`.
+  `datum-host-check` and the Java host kit check all of it (SUB-09, SUB-10, DRY-04). The database scripts `V200__datum_submissions.sql` and
   `V201__datum_submissions.sql`, which made and dropped a table nothing used, are gone: recreate any development
   database that ran them.
 - Engine: a builder mode is no longer lent `textCatalog()`, and `createJourneyBuilderMode` and `createPdfBuilderMode` no

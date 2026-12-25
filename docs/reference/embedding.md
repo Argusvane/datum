@@ -57,7 +57,7 @@ Render a form:
   });
   async function deliver(submission) {
     try {
-      const response = await fetch("/api/submissions", { method: "POST", body: JSON.stringify({ document: submission }), signal: AbortSignal.timeout(8000) });
+      const response = await fetch("/api/submissions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ document: submission }), signal: AbortSignal.timeout(8000) });
       if (response.ok) {
         const { confirmationNumber } = await response.json();
         form.setNotice({ title: "Application received", details: [{ label: "Confirmation number", value: confirmationNumber }] });
