@@ -7,7 +7,7 @@
 // the segment, `/node_modules/@abgov/web-components@3.2.0/index.css`); this module finds the file
 // for either spelling (through the pinned alias, and only the alias of that release when the address
 // carries one) and for the alias path itself.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize, sep } from "node:path";
 
 export const TYPES = {
@@ -35,15 +35,6 @@ export function resolveFile(roots, pathname) {
     if (file.startsWith(base + sep) && existsSync(file) && statSync(file).isFile()) return file;
   }
   return undefined;
-}
-
-/** Every `<bindingsDir>/<id>` folder that holds a package.json, as an absolute path. */
-export function bindingRoots(bindingsDir) {
-  if (!existsSync(bindingsDir)) return [];
-  return readdirSync(bindingsDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && existsSync(join(bindingsDir, entry.name, "package.json")))
-    .map((entry) => join(bindingsDir, entry.name))
-    .sort();
 }
 
 const aliasCache = new Map();

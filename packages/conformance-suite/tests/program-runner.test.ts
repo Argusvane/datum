@@ -97,7 +97,7 @@ describe("the runner's own rules", () => {
     attacker: "filler",
     provenance: { tests: [] },
     input: { kind: "values", values: CONTROL_VALUES["CTL-01"]() },
-    expect: { op: "elapsedMax", ms: 60_000 }
+    expect: { op: "accepted", value: true }
   });
 
   it("skips a heavy vector unless --heavy or the full gate asks for it", async () => {

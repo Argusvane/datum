@@ -37,10 +37,6 @@ export const sizeOf = (s: Pick<FieldState, "classNames">): string | undefined =>
 
 export const hasClass = (s: Pick<FieldState, "classNames">, name: string): boolean => s.classNames.includes(name);
 
-/** A heading of `level` (1 to 6), clamped. */
-export const levelOf = (level: number): number =>
-  Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 1)));
-
 /** The design system's warning icon as `FormError` draws it (`qc-icon`, `warning`, red). */
 export const errorIcon = (lit: Lit): TemplateResult =>
   lit.html`<qc-icon icon="warning" color="red-regular" width="var(--error-icon-width)" height="var(--error-icon-height)" aria-hidden="true"></qc-icon>`;

@@ -126,7 +126,7 @@ suite("golden, digest and canonical", () => {
   });
 });
 
-suite("answers, time and combinators", () => {
+suite("answers and combinators", () => {
   const answer: Observation = { kind: "answer", json: { ok: false, error: { code: "abi_mismatch" } } };
 
   it("answerPath follows a dotted path", () => {
@@ -135,12 +135,6 @@ suite("answers, time and combinators", () => {
     expect(passes({ op: "answerPath", path: "error.code", equals: "invalid_request" }, answer)).toBe(false);
     expect(passes({ op: "answerPath", path: "error.nope.deeper", equals: 1 }, answer)).toBe(false);
     expect(passes({ op: "answerPath", path: "ok", equals: false }, verdict([]))).toBe(false);
-  });
-
-  it("elapsedMax needs a measurement", () => {
-    expect(passes({ op: "elapsedMax", ms: 100 }, answer, { elapsedMs: 40 })).toBe(true);
-    expect(passes({ op: "elapsedMax", ms: 100 }, answer, { elapsedMs: 400 })).toBe(false);
-    expect(passes({ op: "elapsedMax", ms: 100 }, answer)).toBe(false);
   });
 
   it("all, any and not", () => {

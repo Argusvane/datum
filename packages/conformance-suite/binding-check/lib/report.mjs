@@ -4,8 +4,6 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { GROUPS } from "./cases.mjs";
 
-export const STATUSES = ["pass", "fail", "skip", "pending", "known"];
-
 export function summarize(cases) {
   const total = { pass: 0, fail: 0, skip: 0, pending: 0, known: 0 };
   const byGroup = {};

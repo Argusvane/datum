@@ -63,8 +63,6 @@ export type Expectation =
   | { op: "golden"; key: string }
   /** An inspect answer holds `equals` at the dotted path (`ok`, `error.code`). */
   | { op: "answerPath"; path: string; equals: Json }
-  /** The run ended within `ms`. */
-  | { op: "elapsedMax"; ms: number }
   | { op: "all"; of: Expectation[] }
   | { op: "any"; of: Expectation[] }
   | { op: "not"; of: Expectation }
@@ -332,15 +330,6 @@ export function evaluate(expect: Expectation, observation: Observation, env: Pre
         ? pass()
         : fail(`${expect.path} is ${JSON.stringify(at)}, wanted ${JSON.stringify(expect.equals)}`);
     }
-    case "elapsedMax": {
-      const elapsed = env.elapsedMs;
-      if (elapsed === undefined) {
-        return fail("no elapsed time was measured");
-      }
-      return elapsed <= expect.ms
-        ? pass(`${Math.round(elapsed)} ms`)
-        : fail(`took ${Math.round(elapsed)} ms, over ${expect.ms} ms`);
-    }
     case "all": {
       for (const part of expect.of) {
         const result = evaluate(part, observation, env);
@@ -526,8 +515,6 @@ export function describe(expect: Expectation, customs: Record<string, CustomPred
       return `matches pinned control ${expect.key}`;
     case "answerPath":
       return `${expect.path} = ${JSON.stringify(expect.equals)}`;
-    case "elapsedMax":
-      return `ends within ${expect.ms} ms`;
     case "all":
       return expect.of.map((part) => describe(part, customs)).join("; ");
     case "any":
