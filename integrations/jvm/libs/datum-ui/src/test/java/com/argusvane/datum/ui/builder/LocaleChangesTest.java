@@ -60,6 +60,9 @@ class LocaleChangesTest {
                 "{\"renamed\":[{\"from\":\"fr\",\"to\":\"fr\"}]}",
                 "{\"renamed\":[{\"from\":\"fr\",\"to\":\"de\"},{\"from\":\"en\",\"to\":\"de\"}]}",
                 "{} {}",
+                "{\"x\":1,\"x\":2}",
+                "{\"x\":1e999}",
+                "{\"x\":\"\\ud800\"}",
                 "{\"removed\":" + "[".repeat(16) + "]".repeat(16) + "}")) {
             assertThat(LocaleChanges.read(header)).as(header).isEmpty();
         }
@@ -74,6 +77,10 @@ class LocaleChangesTest {
         assertThat(LocaleChanges.read(padded.formatted("é".repeat(room / 2 + 1))))
                 .as("bytes, not characters")
                 .isEmpty();
+
+        assertThat(LocaleChanges.read("{\"x\":" + "[".repeat(15) + "1" + "]".repeat(15) + "}"))
+                .as("16 levels")
+                .isPresent();
 
         assertThat(LocaleChanges.read(removing(LocaleChanges.MAX_CHANGES))).isPresent();
         assertThat(LocaleChanges.read(removing(LocaleChanges.MAX_CHANGES + 1))).isEmpty();

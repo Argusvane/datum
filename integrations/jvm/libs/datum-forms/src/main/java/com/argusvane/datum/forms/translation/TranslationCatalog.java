@@ -55,6 +55,10 @@ public final class TranslationCatalog {
     private static final Set<String> UNSAFE_SEGMENTS = Set.of("__proto__", "constructor", "prototype");
     private static final Pattern LOCALE = Pattern.compile("^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$");
 
+    /** The white space JavaScript's {@code trim} removes. */
+    private static final Pattern BLANK = Pattern.compile(
+            "[\\t\\n\\x0B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]*");
+
     private TranslationCatalog() {}
 
     /** One thing wrong with a catalog: the JSON Pointer of the offence (empty for the whole catalog) and a sentence that names it. */
@@ -65,6 +69,11 @@ public final class TranslationCatalog {
         return code != null
                 && code.length() <= MAX_KEY_LENGTH
                 && LOCALE.matcher(code).matches();
+    }
+
+    /** Whether a text is blank as the engine reads it: nothing is left of it after JavaScript's {@code trim}. */
+    public static boolean isBlank(String text) {
+        return BLANK.matcher(text).matches();
     }
 
     /** The engine's {@code isSafeSegment}: non-empty and not {@code __proto__}, {@code constructor} or {@code prototype}. */
@@ -139,7 +148,7 @@ public final class TranslationCatalog {
             }
             JsonNode value = entry.getValue();
             if (value.isString()) {
-                if (!value.stringValue().isBlank()) {
+                if (!isBlank(value.stringValue())) {
                     out.put(entry.getKey(), value.stringValue());
                 }
             } else {

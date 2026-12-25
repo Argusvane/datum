@@ -25,6 +25,7 @@ from datum_core.builder import (
     TooLarge,
     Unavailable,
 )
+from datum_core.builder.catalog import is_blank
 from datum_core.stores import catalog_etag
 from datum_core.stores.memory import MemoryTranslationCatalogStore, StoreFullError
 
@@ -286,6 +287,12 @@ def test_a_refusal_names_the_problem_without_quoting_a_text() -> None:
         )
         assert isinstance(outcome, Refused)
         assert all(MARKER not in (e.message or "") for e in outcome.errors)
+
+
+def test_a_text_is_blank_when_the_trim_of_javascript_leaves_nothing() -> None:
+    assert is_blank("")
+    assert is_blank(" \t\n\r\f\v\u00a0\u202f\u3000\ufeff")
+    assert not any(is_blank(text) for text in ("\x1f", "\x85", "\u200b", " x "))
 
 
 def test_the_stored_catalog_is_normalised_keys_sorted_blank_texts_dropped_and_emptied_branches_gone() -> None:

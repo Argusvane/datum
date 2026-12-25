@@ -739,6 +739,8 @@ def test_either_list_may_be_absent_or_empty_and_unknown_members_are_ignored() ->
         '{"removed":["de"]} trailing',
         '{"removed":["de"]',
         '{"removed":["\\ud800"]}',
+        '{"removed":["de"],"removed":["fr"]}',
+        '{"removed":["de"],"n":1,"n":2}',
         '{"removed":["de"],"n":NaN}',
         '{"removed":["de"],"n":Infinity}',
         '{"removed":["de"],"n":1e999999}',

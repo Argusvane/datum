@@ -15,6 +15,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, cast
 
+from datum_core.builder.catalog import is_blank
 from datum_core.builder.outcomes import Refused
 from datum_core.hooks import HookProblem
 from datum_sandbox.json import JsonValue
@@ -193,7 +194,7 @@ def read_shape(value: object) -> Refused | None:
     problems: list[HookProblem] = []
     for name in ("id", "version", "schemaVersion"):
         held = definition.get(name)
-        if not isinstance(held, str) or not held.strip():
+        if not isinstance(held, str) or is_blank(held):
             problems.append(_problem(f"{_WHOLE}.{name}.invalid", f"{_WHOLE}.{name}"))
     version = definition.get("version")
     if isinstance(version, str) and len(version) > MAX_VERSION_LENGTH:

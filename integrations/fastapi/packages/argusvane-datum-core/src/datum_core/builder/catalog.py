@@ -33,6 +33,7 @@ __all__ = [
     "MAX_CATALOG_TEXT_BYTES",
     "copy_catalog",
     "drop_locales",
+    "is_blank",
     "move_locales",
     "read_catalog",
     "supported_locales",
@@ -51,11 +52,21 @@ MAX_CATALOG_TEXT_BYTES: Final = 16 * 1024
 MAX_CATALOG_DEPTH: Final = 12
 """The most levels of branches below the form's tree or an owner's: where the engine's own reader stops."""
 _MAX_PROBLEMS: Final = 200
+_BLANK: Final = (
+    "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+    "\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
+"""The white space JavaScript's `trim` removes."""
 _UNSAFE_SEGMENTS: Final = frozenset({"__proto__", "constructor", "prototype"})
 
 
 def _pointer(*segments: str) -> str:
     return "".join("/" + segment.replace("~", "~0").replace("/", "~1") for segment in segments)
+
+
+def is_blank(text: str) -> bool:
+    """Whether a text is blank as the engine reads it: nothing is left of it after JavaScript's `trim`."""
+    return not text.strip(_BLANK)
 
 
 def copy_catalog(catalog: CatalogView) -> Catalog:
@@ -116,7 +127,7 @@ def _read_tree(value: object, path: tuple[str, ...], depth: int, reading: _Readi
                 reading.refuse(
                     _pointer(*path, segment), f"A translation is at most {MAX_CATALOG_TEXT_BYTES} bytes of UTF-8 text."
                 )
-            elif child.strip():
+            elif not is_blank(child):
                 kept[segment] = child
         else:
             reading.refuse(_pointer(*path, segment), "A translation is text.")

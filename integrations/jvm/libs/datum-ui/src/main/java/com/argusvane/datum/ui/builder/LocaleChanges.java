@@ -1,6 +1,8 @@
 package com.argusvane.datum.ui.builder;
 
 import com.argusvane.datum.forms.translation.TranslationCatalog;
+import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
+import com.argusvane.datum.sandbox.protocol.StrictJson;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -9,12 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.StreamReadConstraints;
-import tools.jackson.core.json.JsonFactory;
-import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -40,15 +37,6 @@ public record LocaleChanges(List<String> removed, List<Rename> renamed) {
     /** The most locales one header may name: a catalog holds no more. */
     static final int MAX_CHANGES = TranslationCatalog.MAX_LOCALES;
 
-    /** The header's reader: one JSON value and nothing after it. The nesting limit is a stream constraint. */
-    private static final JsonMapper JSON = JsonMapper.builder(JsonFactory.builder()
-                    .streamReadConstraints(StreamReadConstraints.builder()
-                            .maxNestingDepth(MAX_DEPTH)
-                            .build())
-                    .build())
-            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            .build();
-
     /** One rename. */
     public record Rename(String from, String to) {}
 
@@ -68,7 +56,7 @@ public record LocaleChanges(List<String> removed, List<Rename> renamed) {
     }
 
     /**
-     * Reads the header: absent or blank is no change; anything else is a JSON object {@code {removed?: [code, ...],
+     * Reads the header: absent or blank is no change; anything else is strict JSON, as a body is, and an object {@code {removed?: [code, ...],
      * renamed?: [{from, to}, ...]}} whose other members are ignored. It is not valid (empty) when it is over
      * {@link #MAX_BYTES}, nested deeper than {@link #MAX_DEPTH}, or of another shape (a {@code null} list included), when
      * a code is not a locale code, and when the changes contradict themselves: a code named twice among the removed and
@@ -85,8 +73,12 @@ public record LocaleChanges(List<String> removed, List<Rename> renamed) {
         }
         JsonNode sent;
         try {
-            sent = JSON.readTree(header);
-        } catch (JacksonException e) {
+            sent = StrictJson.decode(header);
+        } catch (StrictJson.NotJsonException e) {
+            return Optional.empty();
+        }
+        // jsonDepth counts the innermost value as a level of its own.
+        if (DefinitionDepth.jsonDepth(sent) > MAX_DEPTH + 1 || DefinitionShape.hasNonFiniteNumber(sent)) {
             return Optional.empty();
         }
         if (!sent.isObject() || !isListOrAbsent(sent.get("removed")) || !isListOrAbsent(sent.get("renamed"))) {

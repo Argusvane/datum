@@ -133,6 +133,19 @@ class TranslationCatalogTest {
     }
 
     @Test
+    void aTextIsBlankWhenJavaScriptsTrimLeavesNothing() {
+        assertThat(TranslationCatalog.isBlank("")).isTrue();
+        assertThat(TranslationCatalog.isBlank(" \t\n\r\f\u000B\u00A0\u202F\u3000\uFEFF"))
+                .isTrue();
+        for (String text : new String[] {"\u001F", "\u0085", "\u200B", " x "}) {
+            assertThat(TranslationCatalog.isBlank(text)).as(text).isFalse();
+        }
+        assertThat(TranslationCatalog.normalize(Fixtures.node("{\"fr\":{\"form\":{\"title\":\"\\u00a0\"}}}"))
+                        .isEmpty())
+                .isTrue();
+    }
+
+    @Test
     void problemsHoldTheCaps() {
         String longKey = "k".repeat(TranslationCatalog.MAX_KEY_LENGTH + 1);
         assertThat(TranslationCatalog.problems(

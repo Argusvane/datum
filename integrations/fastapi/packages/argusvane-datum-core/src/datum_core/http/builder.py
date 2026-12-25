@@ -273,13 +273,13 @@ def read_locale_changes(header: str | None) -> LocaleChanges | Malformed:
     """Read the `X-Datum-Locale-Changes` value: `{"removed": [code, ...], "renamed": [{"from", "to"}, ...]}`.
 
     An absent or blank header is no change. Anything else is bounded (8 KiB, nesting 16, at most 64 locales named),
-    read through the bounded JSON reader, and must be exactly that shape; unknown members are ignored. The `Malformed`
-    reason is fixed words, never the header.
+    read through the bounded JSON reader as a body is (no key twice), and must be exactly that shape; unknown members
+    are ignored. The `Malformed` reason is fixed words, never the header.
     """
     if header is None or not header.strip():
         return LocaleChanges()
     try:
-        return _changes(read(_bounded(header), max_depth=_MAX_NESTING))
+        return _changes(read(_bounded(header), max_depth=_MAX_NESTING, unique_keys=True))
     except (BadDocumentError, UnicodeEncodeError, TypeError, ValueError):
         return Malformed(_BAD_HEADER)
 

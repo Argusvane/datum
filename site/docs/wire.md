@@ -298,8 +298,8 @@ The body of a create and a save:
 | `sha256` | The SHA-256 of the definition stored, 64 hexadecimal digits: the `ETag` without its quotes. |
 | `savedAt` | When it was stored: UTC, to the second, `2026-01-02T03:04:05Z`. |
 | `catalog` | The form's translation catalogue as it is after the save. `{}` on a create. |
-| `warnings` | Sentences for the author, in this order: the kernel's, the hooks', the storage's. A warning never stops a save. Past ten of the kernel's, one sentence says how many more there are. |
-| `kernelWarnings` | The kernel's warnings for a program: `{ "code", "where" }`, 200 at most. |
+| `warnings` | Sentences for the author, in this order: the kernel's, the hooks', the storage's. A warning never stops a save. The kernel's sentences are about the form's structure; a warning about a formula is in `kernelWarnings` only. Past ten of the kernel's, one sentence says how many more there are. |
+| `kernelWarnings` | All the kernel's warnings, for a program: `{ "code", "where" }`, 200 at most, such as `component.type.unknown` at `root > content > name` or `condition.notBoolean` at `rules:name:visibleWhen`. |
 | `removedLocales` | The languages whose translations this save removed. `[]` when there are none, and always on a create. |
 
 ### PUT /api/forms/{key}
@@ -345,7 +345,7 @@ This is the one place where a message may carry the kernel's own words, which ma
 
 | Code | When |
 |---|---|
-| `definition.id.invalid`, `definition.version.invalid`, `definition.schemaVersion.invalid` | The member is missing, blank or not text. `definition.id.invalid` is also the answer to a create whose id is not a form key: 1 to 128 letters, digits, dots, hyphens or underscores. |
+| `definition.id.invalid`, `definition.version.invalid`, `definition.schemaVersion.invalid` | The member is missing, blank (nothing but white space, a no-break space included) or not text. `definition.id.invalid` is also the answer to a create whose id is not a form key: 1 to 128 letters, digits, dots, hyphens or underscores. |
 | `definition.id.mismatch` | The definition's id is not the key in the path. |
 | `definition.version.tooLong` | The version is longer than 64 characters. |
 | `definition.notRecord`, `definition.root.missing`, `definition.root.type` | The body is not an object; it has no root; the root is not a `form`. |
@@ -358,7 +358,7 @@ At most 200 problems are listed.
 
 ### X-Datum-Locale-Changes
 
-A save may say which languages the author removed or renamed, so that the translation catalogue follows. The value is JSON:
+A save may say which languages the author removed or renamed, so that the translation catalogue follows. The value is strict JSON, read as a body is: a member named twice, a number too large for a double or half a surrogate pair is not valid.
 
 ```json
 { "removed": ["fr"], "renamed": [{ "from": "en", "to": "en-CA" }] }

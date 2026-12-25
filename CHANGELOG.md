@@ -145,7 +145,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder saves: a save removes from the translations the languages the stored definition declared and the new one does not,
   on FastAPI too, whether or not `X-Datum-Locale-Changes` names them. On both hosts a create only checks that header.
 - Spring Boot: `X-Datum-Locale-Changes` is checked strictly: `null` for a list, a language named twice or renamed to itself,
-  two renames to one language, more than 64 languages or 8 KiB is 400 `bad_document`.
+  two renames to one language, more than 64 languages or 8 KiB is 400 `bad_document`. So is what a body may not hold: a
+  member named twice, a number too large for a double or half a surrogate pair.
+- Builder saves: both hosts call a text blank when the engine does. A `version` of nothing but no-break spaces is
+  `definition.version.invalid` on Spring Boot too, and a translation of nothing but those is left out of the catalogue.
 - Builder saves: both hosts refuse a definition with no `id`, `version` or `schemaVersion` as `definition.id.invalid`,
   `definition.version.invalid` or `definition.schemaVersion.invalid`, and say which member it is in `kernel[].where`
   (`definition.id`, where Spring Boot said `definition`). FastAPI used to save a definition with no `version` or
@@ -236,9 +239,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - FastAPI: a builder page shows the translations saved for the form. The page reads `catalog` from the host's answer, which
   FastAPI did not send, so the Languages workspace showed none of the site's own wording.
 - FastAPI: `savedAt` is in UTC, to the second (`2026-01-02T03:04:05Z`), as on Spring Boot.
-- FastAPI: a language code longer than 190 characters is refused in a catalogue and in `X-Datum-Locale-Changes`, and a
-  second `X-Datum-Locale-Changes` header is no longer ignored. A catalogue may nest 12 levels below the form or an
-  owner, as on Spring Boot, where the last level was refused.
+- FastAPI: a language code longer than 190 characters is refused in a catalogue and in `X-Datum-Locale-Changes`. A second
+  `X-Datum-Locale-Changes` header, or a member named twice in it, is refused too. A catalogue may nest 12 levels below the
+  form or an owner, as on Spring Boot, where the last level was refused.
 - Spring Boot: Actuator's `configprops` endpoint lists `datum.bindings.default`. It left the value out.
 - Browser assistants: `try_it` reads and writes a design system's or a plugin's field as the field it is based on, as
   the form's own tools do. It took a mapped date, number or checkbox as text, so `5` was written as `"5"`, `true` as
