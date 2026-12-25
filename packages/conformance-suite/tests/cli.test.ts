@@ -149,8 +149,8 @@ describe("the command line in process", () => {
 
   it("explains a vector, and exits 2 for one that does not exist", async () => {
     const known = capture();
-    expect(await runCli(["explain", "par-06"], known.io)).toBe(EXIT.pass);
-    expect(known.out()).toContain("pending, blocked by the endpoint parity runner");
+    expect(await runCli(["explain", "par-01"], known.io)).toBe(EXIT.pass);
+    expect(known.out()).toContain("gate enforced");
     expect(known.out()).toContain("expects:");
     const unknown = capture();
     expect(await runCli(["explain", "ZZZ-99"], unknown.io)).toBe(EXIT.usage);
