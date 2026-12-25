@@ -40,6 +40,7 @@ import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -786,10 +787,13 @@ public final class BuilderService {
         return out;
     }
 
-    /** The kernel's warnings as findings: the formula warnings, then the structure warnings. */
+    /**
+     * The kernel's warnings as findings: the formula problems its policy let through, the formula warnings, then the
+     * structure warnings.
+     */
     private static List<DefinitionShape.Finding> kernelWarnings(DefinitionVerdict verdict) {
         List<DefinitionShape.Finding> out = new ArrayList<>();
-        verdict.warnings()
+        Stream.concat(verdict.problems().stream(), verdict.warnings().stream())
                 .forEach(warning -> out.add(new DefinitionShape.Finding(
                         warning.code(),
                         warning.where(),
