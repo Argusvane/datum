@@ -121,8 +121,7 @@ describe("the vector catalogue", () => {
       "REC-10",
       "REC-11",
       "REC-14",
-      "REC-16",
-      "PAR-06"
+      "REC-16"
     ]);
     const without = VECTORS.filter((vector) => vector.provenance.tests.length === 0).map((vector) => vector.id);
     expect(

@@ -71,17 +71,5 @@ export const PARITY_VECTORS: Vector[] = [
     input,
     expect: placeholder,
     applies: parityOnly
-  }),
-  vector({
-    id: "PAR-06",
-    title: "Endpoint and program agree on the {field, code} set of every vector that runs on both",
-    class: "parity",
-    severity: "S3",
-    attacker: "network",
-    provenance: { tests: [] },
-    gate: { status: "pending", blockedBy: "the endpoint parity runner" },
-    input,
-    expect: placeholder,
-    applies: parityOnly
   })
 ];

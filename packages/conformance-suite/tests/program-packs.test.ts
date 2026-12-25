@@ -33,17 +33,11 @@ describe("the program packs (RES, OPT, FIL, CTX, CAN, SEC)", () => {
     expect(report.results.filter((result) => result.status === "WARN").map((result) => result.id)).toEqual(["SEC-04"]);
   });
 
-  it("holds the decided vectors as enforced; only PAR-06 stays pending", () => {
+  it("holds the decided vectors as enforced, and none is pending", () => {
     for (const id of ["ISO-04", "RES-02", "RES-19", "RES-20", "OPT-11", "OPT-12", "OPT-13", "JRN-07"]) {
       expect(VECTORS.find((vector) => vector.id === id)?.gate.status, id).toBe("enforced");
     }
-    const blocked = Object.fromEntries(
-      VECTORS.filter((vector) => vector.gate.status === "pending").map((vector) => [
-        vector.id,
-        vector.gate.status === "pending" ? vector.gate.blockedBy : ""
-      ])
-    );
-    expect(Object.keys(blocked)).toEqual(["PAR-06"]);
+    expect(ids((vector) => vector.gate.status === "pending")).toEqual([]);
   });
 
   it("runs the data grid's row count and the definition rows as enforced on the program built from source, and they PASS", async () => {

@@ -179,7 +179,7 @@ function answer(json: Json): Observation {
   return { kind: "answer", json };
 }
 
-/** Runs every selected `PAR` vector. PAR-06 (endpoint projection) stays pending on the endpoint runner. */
+/** Runs every selected `PAR` vector. */
 export async function runParityVectors(options: ParityRunOptions): Promise<ParityRunOutput> {
   const ledger = options.ledger ?? DIVERGENCES;
   const gate = options.gate ?? "release";
@@ -275,7 +275,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
             const differing = report.mismatches.map((mismatch: ParityMismatch) => mismatch.vectorId);
             const outcome = settleAgainstLedger(
               vector.id,
-              "kernel-program",
               corpusVectors.map((entry) => entry.id),
               differing,
               ledger,
@@ -314,7 +313,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
           const diff = differences(table);
           const outcome = settleAgainstLedger(
             vector.id,
-            "kernel-program",
             rows.map((row) => row.key),
             diff.differing,
             ledger,
@@ -368,7 +366,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
           const diff = differences(table);
           const outcome = settleAgainstLedger(
             vector.id,
-            "kernel-program",
             FUNCTION_CASES.map((entry) => entry.id),
             diff.differing,
             ledger,
@@ -401,7 +398,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
             const differing = rows.filter((row) => row.disagree.length > 0).map((row) => row.name);
             const outcome = settleAgainstLedger(
               vector.id,
-              "kernel-program",
               rows.map((row) => row.name),
               differing,
               ledger,
@@ -426,15 +422,7 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
           break;
         }
         default:
-          // PAR-06 and anything a later stage adds: reported honestly, not guessed at.
-          emit({
-            ...base(vector),
-            status: vector.gate.status === "pending" ? "XFAIL" : "SKIP",
-            expected: "",
-            observed: null,
-            durationMs: 0,
-            notes: "needs the endpoint runner"
-          });
+          throw new Error(`no parity check is written for ${vector.id}`);
       }
     } catch (error) {
       emit(failed(vector, started, error));
