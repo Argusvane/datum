@@ -154,6 +154,7 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
         const registering = url.pathname.endsWith("/register");
         if (!request.headers["content-type"]?.startsWith("application/json"))
           return refuse(response, 415, "media.unsupported");
+        if (body.length > 65536) return refuse(response, 413, "bad_document");
         const posted = JSON.parse(body.toString("utf8")) as {
           form?: unknown;
           context?: unknown;

@@ -278,13 +278,16 @@ export const PASSKEYS: CapabilityModule = {
       order: 1605,
       oracle: "PasskeysContract#aBodyOfAnotherShapeIs400AndAFormThatIsNotSignedIs404",
       expects:
-        "POST /challenge as a person with a list, a form or context that is a number, or context submit without a form -> 400 passkey.bad_request; with a form of text that is no form key (and GET /passkeys?form= of it) -> 404 form.notFound; with a form nobody has -> 404 signing.off",
+        "POST /challenge as a person with a list, a form or context that is a number, or context submit without a form -> 400 passkey.bad_request; with a body over 64 KiB -> 413 bad_document; with a form of text that is no form key (and GET /passkeys?form= of it) -> 404 form.notFound; with a form nobody has -> 404 signing.off",
       async run(context) {
         const form = signingForm(context);
         await readyBlock(context);
         for (const body of [[], { form: 7 }, { form, context: 7 }, { context: "submit" }]) {
           await refused(context, "/challenge", body, "person", 400, "passkey.bad_request");
         }
+        const long = await post(context, "/challenge", JSON.stringify({ form, label: "x".repeat(65536) }), "person");
+        expectStatus(long, 413, "a body over 64 KiB");
+        expectCode(long, "bad_document", "a body over 64 KiB");
         await refused(context, "/challenge", { form: "a/b" }, "person", 404, "form.notFound");
         await refused(context, "/challenge", { form: NO_SUCH_FORM }, "person", 404, "signing.off");
         for (const [key, code] of [

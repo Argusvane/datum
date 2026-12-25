@@ -235,6 +235,12 @@ public interface PasskeysContract extends HostContract {
                 }) {
             refused("/challenge", body, HostTarget.Who.PERSON, 400, "passkey.bad_request");
         }
+        Reply large = post(
+                "/challenge",
+                "{\"form\":\"" + form + "\",\"label\":\"" + "x".repeat(65536) + "\"}",
+                HostTarget.Who.PERSON);
+        assertThat(large.status()).as("a body over 64 KiB: " + large.status()).isEqualTo(413);
+        assertThat(large.code()).isEqualTo("bad_document");
         refused("/challenge", body("a/b", null), HostTarget.Who.PERSON, 404, "form.notFound");
         refused("/challenge", body(NO_SUCH_FORM, null), HostTarget.Who.PERSON, 404, "signing.off");
         for (Map.Entry<String, String> asked :

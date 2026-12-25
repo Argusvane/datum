@@ -274,7 +274,7 @@ How the builder uses them to save is covered on [Embedding the builder](/embeddi
 
 ### GET /api/forms/{key}/definition?public=false
 
-The author's copy, with the server-secret rules in it. It is the version a save builds on. The reply is the definition with its `ETag`. Honours `If-None-Match`: 304, with the `ETag` and no body. 404 `form.notFound` for a form nobody has.
+The author's copy, with the server-secret rules in it. It is the version a save builds on. The reply is the definition with its `ETag`. Honours `If-None-Match`: 304, with the `ETag` and no body. 404 `form.notFound` for a form nobody has and for a text that is not a form key.
 
 ### POST /api/forms
 
@@ -369,7 +369,7 @@ A save may say which languages the author removed or renamed, so that the transl
 - A code is removed or renamed once at most. A language is not renamed to itself, and no two are renamed to the same code.
 - The value is at most 8 KiB, nests at most 16 levels and names at most 64 languages.
 
-Anything else is 400 `bad_document`, and nothing is stored.
+Anything else is 400 `bad_document`, and nothing is stored. So is the header sent twice.
 
 A language the stored definition declared and the new one does not is removed from the catalogue whether or not the header names it. The header is needed for a rename, which moves the texts to the new code, and for a language the definition never declared. When the catalogue could not be changed the definition is saved all the same, a warning says so, and `removedLocales` is empty.
 
@@ -408,11 +408,13 @@ The challenge, register and check-challenge routes are throttled; the others on 
 7. The per-form throttle (429).
 8. The work.
 
+A passkey that was revoked is 409 on the check routes, after step 5. The application's own registration hooks may refuse a challenge or a registration with 403, 409 or 422 and codes of their own.
+
 | Route | Request | Success |
 |---|---|---|
 | `POST /api/webauthn/challenge` | `{ "context"?, "form"?, "label"? }`. With `form`, `context` is `submit` (the default), `amend` or `test`. Without `form`, it is `account` (the default), and the passkey is made ahead of time on a signed-in account. | 200. The registration options for the browser's `create()`: `challenge`, `token`, `expires`, `rp`, `user`, `userVerification`, `residentKey`, `excludeCredentials`, `pubKeyCredParams`, `attestation`. `expires` is in epoch seconds. |
 | `POST /api/webauthn/register` | `{ "token", "form"?, "label"?, "credential", "context"? }`. The token is the challenge's, single-use and signed. It serves only the person, the form and the context it was issued for. | 201. `{ "id", "transports", "algorithm", "publicKey", "label", "createdAt" }`. |
-| `GET /api/webauthn/passkeys?form=` | With `form`: what the page needs to sign that form. Without: the caller's own list. | 200. With `form`: `{ "passkeys": [ { id, transports, algorithm, publicKey } ], "signing": { mode, scope, placement, userVerification, statement?, unavailable, rpId, ready, register, signIn, signedIn, labelPath? } }`. Without: `{ "passkeys": [ { id, transports, algorithm, publicKey, label, formId, origin, browser, createdAt, lastUsed, revoked } ] }`. |
+| `GET /api/webauthn/passkeys?form=` | With `form`: what the page needs to sign that form. Without: the caller's own list. | 200. With `form`: `{ "passkeys": [ { id, transports, algorithm, publicKey } ], "signing": { mode, scope, placement, userVerification, statement?, unavailable, rpId, ready, register, signIn, signedIn, labelPath? } }`. Without: `{ "passkeys": [ { id, transports, algorithm, publicKey, label, formId, origin, browser, createdAt, lastUsed, revoked } ] }`; `createdAt` and `lastUsed` are ISO 8601 text, and `lastUsed` is `null` for a passkey never used. |
 | `DELETE /api/webauthn/passkeys/{id}` | none | 200. `{ "id", "status": "deleted" or "removed" }`. A passkey that has signed a stored submission is kept with its label cleared, so the signature can still be checked. |
 | `POST /api/webauthn/passkeys/{id}/check-challenge` | none | 200. `{ challenge, token, expires, rpId, allowCredentials, userVerification }`, a challenge to test that passkey with. |
 | `POST /api/webauthn/passkeys/{id}/check` | `{ "token", "assertion" }` | 200. `{ "ok": true, "lastUsed": <epoch seconds> }`. |
