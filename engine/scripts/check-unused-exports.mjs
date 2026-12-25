@@ -22,7 +22,15 @@ const allowed = new Map([
   ["RemoteDataSourceProvider", "a provider a host builds itself (docs/data-sources.md)"],
   ["StaticDataSourceProvider", "a provider a host builds itself (docs/data-sources.md)"],
   ["readTranslationCatalog", "the reader of a host's translation catalog"],
-  ["tooltipView", "the help bubble a binding of one's own draws (docs/binding-authoring.md)"]
+  ["tooltipView", "the help bubble a binding of one's own draws (docs/binding-authoring.md)"],
+  [
+    "collectReleaseGateInputs",
+    "the release-gate tests of the engine, the QuickJS host and the PDF kernel collect through it"
+  ],
+  [
+    "evaluateReleaseGates",
+    "the release-gate tests of the engine, the QuickJS host and the PDF kernel evaluate through it"
+  ]
 ]);
 
 const files = execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 1 << 28 })
