@@ -14,16 +14,24 @@ import com.argusvane.datum.forms.translation.TranslationCatalogStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 /** The default beans, what replaces them, and the switches. */
 class DatumFormsAutoConfigurationTest {
+
+    private static DatumFormsProperties bound(Map<String, String> values) {
+        return new Binder(new MapConfigurationPropertySource(values))
+                .bindOrCreate("datum.forms", DatumFormsProperties.class);
+    }
 
     @TempDir
     Path dir;
@@ -148,15 +156,15 @@ class DatumFormsAutoConfigurationTest {
                         "datum.forms.public-copy=x")
                 .run(context -> {
                     DatumFormsProperties properties = context.getBean(DatumFormsProperties.class);
-                    assertThat(properties.getSnapshots().getMaxEntries()).isEqualTo(7);
-                    assertThat(properties.getDataSources().getTimeout()).hasSeconds(3);
+                    assertThat(properties.snapshots().maxEntries()).isEqualTo(7);
+                    assertThat(properties.dataSources().timeout()).hasSeconds(3);
                 });
     }
 
     /** The literal defaults (kept for the configuration metadata) are the library's. */
     @Test
     void theDefaultsAreTheSettingsDefaults() {
-        assertThat(new DatumFormsProperties().toSettings()).isEqualTo(FormsSettings.defaults());
+        assertThat(bound(Map.of()).toSettings()).isEqualTo(FormsSettings.defaults());
     }
 
     /** A value that cannot work stops the context naming the property, as every Spring Boot setting does. */

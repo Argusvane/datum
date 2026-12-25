@@ -100,14 +100,12 @@ class RetiredTimestampCertificatesTest {
     @Test
     void anApplicationsTsaSettingsBeanDecidesForThePdfModuleToo() throws Exception {
         X509Certificate mine = retired("mine");
-        com.argusvane.datum.timestamp.spring.DatumTsaProperties properties =
-                new com.argusvane.datum.timestamp.spring.DatumTsaProperties();
-        properties.setEnabled(true);
-        properties.setAllowMemoryStores(true);
-        properties.getSigner().setSelfSigned(true);
-        properties.setRetiredCertificates(
-                java.util.List.of(dir.resolve("mine.pem").toString()));
-        TsaSettings settings = properties.toSettings();
+        TsaSettings settings = TsaSettings.defaults().toBuilder()
+                .enabled(true)
+                .allowMemoryStores(true)
+                .signer(new TsaSettings.Signer(true))
+                .retiredCertificates(java.util.List.of(dir.resolve("mine.pem").toString()))
+                .build();
         runner(withTimestamp())
                 .withBean(TsaSettings.class, () -> settings)
                 .withPropertyValues(

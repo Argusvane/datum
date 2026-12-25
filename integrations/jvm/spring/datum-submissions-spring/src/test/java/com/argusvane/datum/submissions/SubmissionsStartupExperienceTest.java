@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.DatumConfigurationException;
 import com.argusvane.datum.forms.spring.DatumFormsAutoConfiguration;
+import com.argusvane.datum.sandbox.runtime.SandboxSettings;
 import com.argusvane.datum.sandbox.runtime.TestRuntime;
 import com.argusvane.datum.sandbox.spring.DatumSandboxAutoConfiguration;
-import com.argusvane.datum.sandbox.spring.DatumSandboxProperties;
 import com.argusvane.datum.sandbox.wasi.EngineSelectionException;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
 import com.argusvane.datum.springweb.autoconfigure.DatumJdbcAutoConfiguration;
@@ -178,9 +178,7 @@ class SubmissionsStartupExperienceTest {
                                     DatumConfigurationException.class,
                                     refusal -> assertThat(refusal.property()).isEqualTo("datum.runtime.stop-grace"));
                 });
-        DatumSandboxProperties properties = new DatumSandboxProperties();
-        properties.setMaxStrays(-1);
-        assertThatThrownBy(properties::toSettings)
+        assertThatThrownBy(() -> SandboxSettings.builder().maxStrays(-1).build())
                 .isInstanceOfSatisfying(
                         DatumConfigurationException.class,
                         refusal -> assertThat(refusal.property()).isEqualTo("datum.runtime.max-strays"));

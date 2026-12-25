@@ -28,6 +28,6 @@ public final class DatumJdbcAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     JdbcSchemaInitializer datumJdbcSchemaInitializer(DatumJdbcProperties properties) {
-        return new JdbcSchemaInitializer(properties.getInitializeSchema());
+        return new JdbcSchemaInitializer(properties.initializeSchema());
     }
 }

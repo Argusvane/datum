@@ -231,7 +231,7 @@ public final class DatumTimestampAutoConfiguration {
             ObjectProvider<Clock> clock,
             ObjectProvider<SslBundles> bundles) {
         TsaSettings.Signer signer = settings.signer();
-        String bundle = properties.getSigner().getSslBundle();
+        String bundle = properties.signer().sslBundle();
         if (bundle != null && signer.selfSigned()) {
             throw new IllegalStateException(
                     "Set only one of datum.tsa.signer.ssl-bundle and datum.tsa.signer.self-signed, not both.");

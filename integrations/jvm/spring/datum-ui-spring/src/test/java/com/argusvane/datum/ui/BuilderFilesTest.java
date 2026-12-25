@@ -12,6 +12,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 class BuilderFilesTest {
 
+    private static DatumBuilderProperties bound(Map<String, String> values) {
+        return new Binder(new MapConfigurationPropertySource(values))
+                .bindOrCreate("datum.builder", DatumBuilderProperties.class);
+    }
+
     @Test
     void theListAndTheNameRulesBothWithhold() {
         BuilderFiles files = new BuilderFiles(Set.of("Special/Chunk.js"));
@@ -43,29 +48,27 @@ class BuilderFilesTest {
     @Test
     void theGateOpensOnlyWithTheSwitch() {
         BuilderFiles files = new BuilderFiles(Set.of());
-        DatumBuilderProperties off = new DatumBuilderProperties();
+        DatumBuilderProperties off = bound(Map.of());
         assertThat(new BuilderAssetGate(files, off.toSettings()).withheld("datum-builder.js"))
                 .isTrue();
         assertThat(new BuilderAssetGate(files, off.toSettings()).withheld("datum-form.js"))
                 .isFalse();
-        off.setEnabled(true);
-        assertThat(new BuilderAssetGate(files, off.toSettings()).withheld("datum-builder.js"))
+        DatumBuilderProperties on = bound(Map.of("datum.builder.enabled", "true"));
+        assertThat(new BuilderAssetGate(files, on.toSettings()).withheld("datum-builder.js"))
                 .isFalse();
-        assertThat(new DatumBuilderProperties().toSettings())
+        assertThat(bound(Map.of()).toSettings())
                 .as("the literal defaults are the library's")
                 .isEqualTo(UiSettings.defaults());
     }
 
     @Test
     void propertiesDefaultAndBind() {
-        DatumBuilderProperties defaults = new DatumBuilderProperties();
-        assertThat(defaults.isEnabled()).isFalse();
-        assertThat(defaults.getMaxDefinitionSize().toBytes()).isEqualTo(1024 * 1024);
-        DatumBuilderProperties bound = new Binder(new MapConfigurationPropertySource(
-                        Map.of("datum.builder.enabled", "true", "datum.builder.max-definition-size", "256KB")))
-                .bind("datum.builder", DatumBuilderProperties.class)
-                .get();
-        assertThat(bound.isEnabled()).isTrue();
-        assertThat(bound.getMaxDefinitionSize().toBytes()).isEqualTo(256 * 1024);
+        DatumBuilderProperties defaults = bound(Map.of());
+        assertThat(defaults.enabled()).isFalse();
+        assertThat(defaults.maxDefinitionSize().toBytes()).isEqualTo(1024 * 1024);
+        DatumBuilderProperties set =
+                bound(Map.of("datum.builder.enabled", "true", "datum.builder.max-definition-size", "256KB"));
+        assertThat(set.enabled()).isTrue();
+        assertThat(set.maxDefinitionSize().toBytes()).isEqualTo(256 * 1024);
     }
 }

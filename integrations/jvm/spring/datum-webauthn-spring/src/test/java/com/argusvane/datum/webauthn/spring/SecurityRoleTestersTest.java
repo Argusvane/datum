@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.argusvane.datum.webauthn.web.PasskeysApi;
 import java.security.Principal;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -17,15 +20,14 @@ import org.springframework.security.core.authority.AuthorityUtils;
 class SecurityRoleTestersTest {
 
     private static DatumWebAuthnProperties roles(String... roles) {
-        DatumWebAuthnProperties properties = new DatumWebAuthnProperties();
-        properties.setTestRoles(List.of(roles));
-        return properties;
+        return new Binder(new MapConfigurationPropertySource(
+                        Map.of("datum.webauthn.test-roles", String.join(",", roles))))
+                .bindOrCreate("datum.webauthn", DatumWebAuthnProperties.class);
     }
 
     @Test
     void nobodyByDefault() {
-        assertThat(DatumWebAuthnWebAutoConfiguration.testers(new DatumWebAuthnProperties()))
-                .isSameAs(PasskeysApi.Options.NOBODY);
+        assertThat(DatumWebAuthnWebAutoConfiguration.testers(roles())).isSameAs(PasskeysApi.Options.NOBODY);
         assertThat(DatumWebAuthnWebAutoConfiguration.testers(roles(" "))).isSameAs(PasskeysApi.Options.NOBODY);
         assertThat(new PasskeysApi.Options(true, "")
                         .testers()

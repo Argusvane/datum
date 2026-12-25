@@ -164,7 +164,7 @@ public final class DatumWebAuthnWebAutoConfiguration {
 
     static java.util.function.Predicate<java.security.Principal> testers(
             DatumWebAuthnProperties properties, String rolePrefix) {
-        if (properties.getTestRoles().stream().allMatch(role -> role == null || role.isBlank())) {
+        if (properties.testRoles().stream().allMatch(role -> role == null || role.isBlank())) {
             return PasskeysApi.Options.NOBODY;
         }
         if (!org.springframework.util.ClassUtils.isPresent(
@@ -175,6 +175,6 @@ public final class DatumWebAuthnWebAutoConfiguration {
                             + "classpath to read them: nobody may make a passkey in the Test context.");
             return PasskeysApi.Options.NOBODY;
         }
-        return new SecurityRoleTesters(properties.getTestRoles(), rolePrefix);
+        return new SecurityRoleTesters(properties.testRoles(), rolePrefix);
     }
 }

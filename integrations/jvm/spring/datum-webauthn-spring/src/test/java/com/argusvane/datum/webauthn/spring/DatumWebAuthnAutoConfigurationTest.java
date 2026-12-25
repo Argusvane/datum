@@ -27,6 +27,8 @@ import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.boot.test.context.assertj.AssertableApplicationContext;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.io.ClassPathResource;
@@ -45,6 +47,11 @@ import org.springframework.transaction.PlatformTransactionManager;
  * the start-time checks (origins, relying-party id, secret), per-form signing settings, and the seam beans.
  */
 class DatumWebAuthnAutoConfigurationTest {
+
+    private static DatumWebAuthnProperties bound(Map<String, String> values) {
+        return new Binder(new MapConfigurationPropertySource(values))
+                .bindOrCreate("datum.webauthn", DatumWebAuthnProperties.class);
+    }
 
     private static final String SECRET = "a configured secret of at least 32 bytes!";
 
@@ -269,7 +276,8 @@ class DatumWebAuthnAutoConfigurationTest {
 
     @Test
     void theDefaultsOfTheFourSettingsAreTheOnesThatWereFixed() {
-        com.argusvane.datum.webauthn.PasskeySettings fromProperties = new DatumWebAuthnProperties().toSettings();
+        com.argusvane.datum.webauthn.PasskeySettings fromProperties =
+                bound(Map.of()).toSettings();
         assertThat(fromProperties).isEqualTo(com.argusvane.datum.webauthn.PasskeySettings.defaults());
         assertThat(fromProperties.residentKey()).isEqualTo("required");
         assertThat(fromProperties.challengeSkew()).hasSeconds(60);
@@ -279,9 +287,10 @@ class DatumWebAuthnAutoConfigurationTest {
 
     @Test
     void anApplicationsPasskeySettingsBeanReplacesTheOneFromProperties() {
-        DatumWebAuthnProperties base = new DatumWebAuthnProperties();
-        base.setAllowMemoryStores(true);
-        com.argusvane.datum.webauthn.PasskeySettings mine = base.toSettings();
+        com.argusvane.datum.webauthn.PasskeySettings mine =
+                com.argusvane.datum.webauthn.PasskeySettings.defaults().toBuilder()
+                        .allowMemoryStores(true)
+                        .build();
         enabled()
                 .withBean(com.argusvane.datum.webauthn.PasskeySettings.class, () -> mine)
                 .withPropertyValues("datum.webauthn.window=90s")
@@ -567,11 +576,49 @@ class DatumWebAuthnAutoConfigurationTest {
         return (DatumStoreJdbc) org.springframework.test.util.ReflectionTestUtils.getField(store, "jdbc");
     }
 
+    @Test
+    void blankAndPaddedValuesAreReadAsNotSetOrTrimmed() {
+        DatumWebAuthnProperties p = bound(Map.of(
+                "datum.webauthn.rp-id", " example.org ",
+                "datum.webauthn.rp-name", "",
+                "datum.webauthn.origins", "",
+                "datum.webauthn.path", "keys/",
+                "datum.webauthn.passkeys", "",
+                "datum.webauthn.label-path", " applicant.name ",
+                "datum.webauthn.resident-key", "",
+                "datum.webauthn.challenge-skew", "",
+                "datum.webauthn.forms.petition.mode", "required"));
+        assertThat(p.rpId()).isEqualTo("example.org");
+        assertThat(p.rpName()).isEmpty();
+        assertThat(p.origins()).isEmpty();
+        assertThat(p.testRoles()).isEmpty();
+        assertThat(p.path()).isEqualTo("/keys");
+        assertThat(p.passkeys()).isEqualTo(com.argusvane.datum.webauthn.PasskeySettings.Passkeys.SITE);
+        assertThat(p.labelPath()).isEqualTo("applicant.name");
+        assertThat(p.residentKey())
+                .as("the settings read a blank word as the default")
+                .isEmpty();
+        assertThat(p.challengeSkew()).hasSeconds(60);
+        assertThat(p.toSettings().forms().get("petition"))
+                .as("a member left unset stays unset, so the site's value applies")
+                .isEqualTo(new com.argusvane.datum.webauthn.PasskeySettings.FormSettings(
+                        "required", null, null, null, null, null, null));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> bound(Map.of("datum.webauthn.path", " ")))
+                .rootCause()
+                .hasMessageContaining("datum.webauthn.path must not be empty");
+    }
+
+    @Test
+    void theTextOfThePropertiesCarriesNoSecret() {
+        DatumWebAuthnProperties p = bound(Map.of("datum.webauthn.secret", "the HMAC key of registration challenges"));
+        assertThat(p.toSettings().secret()).contains("HMAC");
+        assertThat(p.toString()).contains("DatumWebAuthnProperties").doesNotContain("HMAC");
+    }
+
     /** The literal defaults (kept for the configuration metadata) are the library's. */
     @Test
     void thePropertiesDefaultsAreTheSettingsDefaults() {
-        assertThat(new DatumWebAuthnProperties().toSettings())
-                .isEqualTo(com.argusvane.datum.webauthn.PasskeySettings.defaults());
+        assertThat(bound(Map.of()).toSettings()).isEqualTo(com.argusvane.datum.webauthn.PasskeySettings.defaults());
     }
 
     // ------------------------------------------------------------------------------------------ start-time checks

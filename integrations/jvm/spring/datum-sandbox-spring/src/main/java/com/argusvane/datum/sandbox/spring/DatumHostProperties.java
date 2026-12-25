@@ -3,6 +3,7 @@ package com.argusvane.datum.sandbox.spring;
 import com.argusvane.datum.sandbox.runtime.SandboxSettings;
 import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * {@code datum.host.*}: the sandbox-side host options, the keys the host sets on every validation context.
@@ -12,9 +13,43 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * the program does not read stops the start with Spring's own binding failure naming the property; the zone stays
  * a string, read by {@link SandboxSettings.Host} (which names {@code datum.host.time-zone}), so an empty value is the JVM's zone as the library documents (framework-first). The enums bind relaxed, as any Boot enum:
  * {@code Reject}, {@code REJECT} and {@code reject} are one word.
+ *
+ * @param formulaErrors What a formula that cannot be evaluated does: {@code fail} (the default) or {@code warn}.
+ * @param riskyPatterns A regular expression that repeats a repeat: {@code refuse} (the default) or {@code allow}.
+ * @param timeZone The time zone {@code today()} and the clock-dependent rules read, a zone id such as
+ *     America/Toronto; unset is the JVM's default.
+ * @param unknownFields An answer the form has no component for: {@code strip} (the default), {@code keep} or
+ *     {@code reject}.
+ * @param logLevel How much of a run's log the program keeps and the host relays: off, error, warn, info, debug.
+ * @param lockedAnswers An answer on a disabled or read-only component that is not its default: {@code refuse} (the
+ *     default) or {@code reset}.
+ * @param rowsCap The most rows a data grid or a repeating section may hold: a whole number from 1 to
+ *     9007199254740991. Unset is the program's default, 500. Set the page's {@code rows-cap} to the same number.
  */
 @ConfigurationProperties(prefix = "datum.host")
-public class DatumHostProperties {
+public record DatumHostProperties(
+        @DefaultValue("fail") FormulaErrors formulaErrors,
+        @DefaultValue("refuse") RiskyPatterns riskyPatterns,
+        String timeZone,
+        @DefaultValue("strip") UnknownFields unknownFields,
+        @DefaultValue("warn") LogLevel logLevel,
+        @DefaultValue("refuse") LockedAnswers lockedAnswers,
+        Long rowsCap) {
+
+    /** These properties set on the settings builder, which names a word it does not read. */
+    public SandboxSettings.Builder applyTo(SandboxSettings.Builder settings) {
+        return settings.formulaErrors(word(formulaErrors))
+                .riskyPatterns(word(riskyPatterns))
+                .timeZone(timeZone)
+                .unknownFields(word(unknownFields))
+                .logLevel(word(logLevel))
+                .lockedAnswers(word(lockedAnswers))
+                .rowsCap(rowsCap);
+    }
+
+    private static String word(Enum<?> value) {
+        return value == null ? null : value.name().toLowerCase(Locale.ROOT);
+    }
 
     /** What a formula that cannot be evaluated does. */
     public enum FormulaErrors {
@@ -57,100 +92,5 @@ public class DatumHostProperties {
         WARN,
         INFO,
         DEBUG
-    }
-
-    /** What a formula that cannot be evaluated does: {@code fail} (the default) or {@code warn}. */
-    private FormulaErrors formulaErrors = FormulaErrors.FAIL;
-
-    /** A regular expression that repeats a repeat: {@code refuse} (the default) or {@code allow}. */
-    private RiskyPatterns riskyPatterns = RiskyPatterns.REFUSE;
-
-    /** The time zone {@code today()} and the clock-dependent rules read, a zone id such as America/Toronto; unset is the JVM's default. */
-    private String timeZone;
-
-    /** An answer the form has no component for: {@code strip} (the default), {@code keep} or {@code reject}. */
-    private UnknownFields unknownFields = UnknownFields.STRIP;
-
-    /** How much of a run's log the program keeps and the host relays: off, error, warn, info, debug. */
-    private LogLevel logLevel = LogLevel.WARN;
-
-    /** An answer on a disabled or read-only component that is not its default: {@code refuse} (the default) or {@code reset}. */
-    private LockedAnswers lockedAnswers = LockedAnswers.REFUSE;
-
-    /**
-     * The most rows a data grid or a repeating section may hold: a whole number from 1 to 9007199254740991. Unset is
-     * the program's default, 500. Set the page's {@code rows-cap} to the same number.
-     */
-    private Long rowsCap;
-
-    /** These properties set on the settings builder, which names a word it does not read. */
-    public SandboxSettings.Builder applyTo(SandboxSettings.Builder settings) {
-        return settings.formulaErrors(word(formulaErrors))
-                .riskyPatterns(word(riskyPatterns))
-                .timeZone(timeZone)
-                .unknownFields(word(unknownFields))
-                .logLevel(word(logLevel))
-                .lockedAnswers(word(lockedAnswers))
-                .rowsCap(rowsCap);
-    }
-
-    private static String word(Enum<?> value) {
-        return value == null ? null : value.name().toLowerCase(Locale.ROOT);
-    }
-
-    public FormulaErrors getFormulaErrors() {
-        return formulaErrors;
-    }
-
-    public void setFormulaErrors(FormulaErrors formulaErrors) {
-        this.formulaErrors = formulaErrors;
-    }
-
-    public RiskyPatterns getRiskyPatterns() {
-        return riskyPatterns;
-    }
-
-    public void setRiskyPatterns(RiskyPatterns riskyPatterns) {
-        this.riskyPatterns = riskyPatterns;
-    }
-
-    public String getTimeZone() {
-        return timeZone;
-    }
-
-    public void setTimeZone(String timeZone) {
-        this.timeZone = timeZone;
-    }
-
-    public UnknownFields getUnknownFields() {
-        return unknownFields;
-    }
-
-    public void setUnknownFields(UnknownFields unknownFields) {
-        this.unknownFields = unknownFields;
-    }
-
-    public LogLevel getLogLevel() {
-        return logLevel;
-    }
-
-    public void setLogLevel(LogLevel logLevel) {
-        this.logLevel = logLevel;
-    }
-
-    public LockedAnswers getLockedAnswers() {
-        return lockedAnswers;
-    }
-
-    public void setLockedAnswers(LockedAnswers lockedAnswers) {
-        this.lockedAnswers = lockedAnswers;
-    }
-
-    public Long getRowsCap() {
-        return rowsCap;
-    }
-
-    public void setRowsCap(Long rowsCap) {
-        this.rowsCap = rowsCap;
     }
 }
