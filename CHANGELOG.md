@@ -136,7 +136,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - `@argusvane/datum-conformance-suite`: `withPdf()` and the type `RunnerReportContext` are exported beside
   `withEndpoint()` and `withBuilder()`, so a script can merge every runner's results, in any order. `contextFor()` is no
   longer exported.
-
 - FastAPI: `GET /api/forms/{key}/translations` answers `{ "catalog": { ... } }`, as Spring Boot does, in place of the bare
   catalogue. **A client of your own that read the bare catalogue now reads `catalog`.**
 - Spring Boot: `If-Match` on a builder save and on a translations save is read strictly, as FastAPI and the wire docs say.
@@ -173,11 +172,6 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Removed
 
-- Spring Boot: the builder's refusals no longer carry a top-level `code`, `currentSha256`, `version` or `limit`, a
-  translations save no longer answers `entries`, and `form.exists` has no `ETag`. None was documented. Read
-  `errors[0].code` and the `ETag` header.
-- Java hosts: `EntityTags.parse` is gone. `EntityTags.preconditionHolds` judges an `If-Match` header, and
-  `EntityTags.isConditional` says whether it asks for a check at all.
 - `verifyRegistration` is no longer exported from `datum-form.js` or `datum-builder.js` (or `window.DatumForm` and
   `window.DatumBuilder`, and the package's `./form` and root entries). This is a breaking change for a host that
   imported it from there. It is a server's check: `datum-form.js` now loads about 3.9 KB gzip less at start, and
@@ -233,15 +227,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `settleAgainstLedger()` no longer takes it: the ledger is about the kernel and the program only, and it is empty.
 - `@argusvane/datum-conformance-suite`: the predicate `elapsedMax`, which no vector used (a vector's `limits` hold its
   time), and the script `binding-check/matrix.mjs`, which no command ran.
+- Spring Boot: the builder's refusals no longer carry a top-level `code`, `currentSha256`, `version` or `limit`, a
+  translations save no longer answers `entries`, and `form.exists` has no `ETag`. None was documented. Read
+  `errors[0].code` and the `ETag` header.
+- Java hosts: `EntityTags.parse` is gone. `EntityTags.preconditionHolds` judges an `If-Match` header, and
+  `EntityTags.isConditional` says whether it asks for a check at all.
 
 ### Fixed
 
-- FastAPI: a builder page shows the translations saved for the form. The page reads `catalog` from the host's answer, which
-  FastAPI did not send, so the Languages workspace showed none of the site's own wording.
-- FastAPI: `savedAt` is in UTC, to the second (`2026-01-02T03:04:05Z`), as on Spring Boot.
-- FastAPI: a language code longer than 190 characters is refused in a catalogue and in `X-Datum-Locale-Changes`. A second
-  `X-Datum-Locale-Changes` header, or a member named twice in it, is refused too. A catalogue may nest 12 levels below the
-  form or an owner, as on Spring Boot, where the last level was refused.
 - Spring Boot: Actuator's `configprops` endpoint lists `datum.bindings.default`. It left the value out.
 - Browser assistants: `try_it` reads and writes a design system's or a plugin's field as the field it is based on, as
   the form's own tools do. It took a mapped date, number or checkbox as text, so `5` was written as `"5"`, `true` as
@@ -569,6 +562,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   endpoint run whose writes were refused, with `--builder` or `--pdf` after it, could end as PASS and exit 0. So could
   a builder run whose cleanup was incomplete, with `--pdf` after it. `withEndpoint()` and `withBuilder()` had the same
   fault in a script of your own.
+- FastAPI: a builder page shows the translations saved for the form. The page reads `catalog` from the host's answer, which
+  FastAPI did not send, so the Languages workspace showed none of the site's own wording.
+- FastAPI: `savedAt` is in UTC, to the second (`2026-01-02T03:04:05Z`), as on Spring Boot.
+- FastAPI: a language code longer than 190 characters is refused in a catalogue and in `X-Datum-Locale-Changes`. A second
+  `X-Datum-Locale-Changes` header, or a member named twice in it, is refused too. A catalogue may nest 12 levels below the
+  form or an owner, as on Spring Boot, where the last level was refused.
 
 ### Security
 
