@@ -5,7 +5,7 @@ from typing import Any, cast
 
 import pytest
 from health_support import SUBMISSIONS_ON, CountingRuntime, started_datum
-from submissions_support import bus, capabilities_of, envelope, plain_datum
+from submissions_support import bus, capabilities_of, envelope, plain_datum, wrapped
 
 from datum_core.health import ComponentHealth
 from datum_core.submissions import FormRef
@@ -93,7 +93,7 @@ def test_the_stores_say_memory_or_custom_never_sql_without_an_engine() -> None:
 def test_the_throttle_details_show_entries_and_bounds_and_no_receipt_store_is_reported() -> None:
     datum = started_datum()
     try:
-        datum.submission_service.submit(FormRef.from_document(), envelope(), bus())
+        datum.submission_service.submit(FormRef.from_document(), wrapped(envelope()), bus())
         components = datum.health().components
     finally:
         datum.stop()
@@ -127,7 +127,7 @@ def test_the_info_capabilities_name_the_throttle_kind_and_no_receipt_store() -> 
 def test_the_health_body_holds_no_key_no_digest_and_no_address() -> None:
     datum = started_datum()
     try:
-        datum.submission_service.submit(FormRef.from_document(), envelope(), bus())
+        datum.submission_service.submit(FormRef.from_document(), wrapped(envelope()), bus())
         text = json.dumps(datum.health().to_json())
     finally:
         datum.stop()

@@ -24,12 +24,13 @@ export type Capability = (typeof CAPABILITY_ORDER)[number];
 export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; needs: string }>> = {
   submissions: {
     holds:
-      "story one over the fixture form: the golden control documents, the journey check, the refusals before the kernel (409, 415, 413, 400, 404), every delivery a new record (the same document twice is two receipts), any other member beside the document refused (400)",
+      "story one over the fixture form: the golden control documents, the journey check, the refusals before the kernel (409, 415, 413, 400, 404), every delivery a new record (the same document twice is two receipts), a bare document and any other member beside the document refused (400)",
     needs:
       "the fixture form installed (datum-host-check fixtures); at least 20 submissions a minute from one address. It writes records: run it against a test deployment"
   },
   "submissions-test": {
-    holds: "POST /submissions/test reports the golden values",
+    holds:
+      "POST /submissions/test reports the golden values; a bare document and any member beside the document refused (400)",
     needs: "the dry-run route switched on (Spring Boot: datum.web.api.endpoints.test=true)"
   },
   forms: {

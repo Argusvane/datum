@@ -117,7 +117,11 @@ After a submission is accepted, the server's reply can go on the paper: the prin
 form.addEventListener("datum-submit", (event) => {
   if (!event.detail.accepted) return;
   event.detail.waitUntil(
-    fetch("/api/submissions", { method: "POST", body: JSON.stringify(event.detail.submission) })
+    fetch("/api/submissions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ document: event.detail.submission })
+    })
       .then((response) => response.json())   // { "reference": "GC-48213" }
   );
 });

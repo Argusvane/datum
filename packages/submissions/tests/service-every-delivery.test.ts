@@ -5,6 +5,7 @@ import {
   InMemorySubmissionStore,
   createKernelValidator,
   createSubmissionService,
+  parseReceiveRequest,
   parseValidateRequest,
   statusOf
 } from "../src/index.js";
@@ -76,6 +77,7 @@ describe("receive keeps every delivery as a new record", () => {
       for (const [name, answer] of [
         ["receive", () => service.receive(body as never)],
         ["validate", () => service.validate(check as never)],
+        ["parseReceiveRequest", async () => parseReceiveRequest(body)],
         ["parseValidateRequest", async () => parseValidateRequest(check)]
       ] as const) {
         const error = await refusal(answer());
@@ -84,6 +86,23 @@ describe("receive keeps every delivery as a new record", () => {
       }
     }
     expect(await store.countRecords()).toBe(0);
+  });
+
+  it("reads a delivery's request strictly: { document } alone, and refuses the rest as bad_document (400)", async () => {
+    const document = env();
+    expect(parseReceiveRequest({ document })).toEqual({ document });
+    for (const [name, body] of [
+      ["no body", null],
+      ["a list", []],
+      ["the bare envelope", document],
+      ["the in-process form of values", { formId: "f", formVersion: "1", values: {} }],
+      ["a document that is no object", { document: "x" }],
+      ["a check", { document, scope: "journey" }]
+    ] as const) {
+      const error = await refusal((async () => parseReceiveRequest(body))());
+      expect(error, name).toMatchObject({ code: "bad_document" });
+      expect(statusOf(error as never), name).toBe(400);
+    }
   });
 
   it("still measures the body first: an oversized delivery is 413 whatever else it holds", async () => {

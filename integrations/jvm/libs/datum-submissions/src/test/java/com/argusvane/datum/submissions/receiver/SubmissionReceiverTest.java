@@ -324,19 +324,29 @@ class SubmissionReceiverTest {
         }
 
         @Test
-        void aDeliveryIsTheWrapperOrTheBareDocument() {
-            for (byte[] body : List.of(Fixtures.bytes(contactEnvelope()), wrapped(contactEnvelope()))) {
-                ReceiverAnswer answer = receiver().submit(request(), body);
-                assertThat(answer.body().path("status").stringValue()).isEqualTo("accepted");
-                assertThat(answer.body().has("handled")).isFalse();
+        void aDeliveryIsTheWrapper() {
+            ReceiverAnswer answer = receiver().submit(request(), wrapped(contactEnvelope()));
+            assertThat(answer.body().path("status").stringValue()).isEqualTo("accepted");
+            assertThat(answer.body().has("handled")).isFalse();
+            assertThat(handled).hasSize(1);
+        }
+
+        @Test
+        void aBareDocumentIsABadDocumentOnEveryRoute() {
+            for (SubmissionMode mode : SubmissionMode.values()) {
+                assertThatThrownBy(() -> receiver().receive(request(), Fixtures.bytes(contactEnvelope()), mode))
+                        .as("a bare document, %s", mode)
+                        .isInstanceOf(BadRequestException.class)
+                        .hasMessageContaining("{document");
             }
-            assertThat(handled).hasSize(2);
+            assertThat(runtime.validations()).isZero();
+            assertThat(handled).isEmpty();
         }
 
         @Test
         void aMemberThatDoesNotGoBesideTheDocumentIsABadDocumentOnEveryRoute() {
             for (SubmissionMode mode : SubmissionMode.values()) {
-                for (String member : List.of("other", "choiceOptions", "versionContext")) {
+                for (String member : List.of("other", "choiceOptions", "logLevel", "versionContext")) {
                     ObjectNode body = mode == SubmissionMode.VALIDATE ? json("{\"scope\":\"journey\"}") : json("{}");
                     body.set("document", contactEnvelope());
                     body.put(member, 1);
@@ -346,9 +356,6 @@ class SubmissionReceiverTest {
                             .hasMessageContaining("beside the document");
                 }
             }
-            // A dry run's log level goes with a dry run only.
-            byte[] levelled = bytes("{\"document\":" + contactEnvelope() + ",\"logLevel\":\"debug\"}");
-            assertThatThrownBy(() -> receiver().submit(request(), levelled)).isInstanceOf(BadRequestException.class);
             assertThat(runtime.validations()).isZero();
             assertThat(handled).isEmpty();
         }
@@ -1532,14 +1539,12 @@ class SubmissionReceiverTest {
                 seen.add(candidate);
                 return ValidatorResult.OK;
             });
-            ObjectNode body = json("{\"logLevel\":\"debug\"}");
-            body.set("document", contactEnvelope());
-            ReceiverAnswer answer = receiver().test(request(), Fixtures.bytes(body));
+            ReceiverAnswer answer = receiver().test(request(), wrapped(contactEnvelope()));
             assertThat(answer.status()).isEqualTo(200);
             assertThat(answer.body().path("outcome").stringValue()).isEqualTo("accepted");
             assertThat(answer.body().path("digest").stringValue()).isEqualTo(CanonicalJson.digest(contactEnvelope()));
             assertThat(answer.body().path("sandbox").path("logLevel").stringValue())
-                    .isEqualTo("debug");
+                    .isEqualTo("warn");
             assertThat(handled).isEmpty();
             assertThat(events).isEmpty();
             assertThat(seen.get(0).scope().test()).isTrue();

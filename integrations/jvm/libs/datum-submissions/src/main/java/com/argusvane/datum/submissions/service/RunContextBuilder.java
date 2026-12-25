@@ -267,10 +267,6 @@ final class RunContextBuilder {
         } else {
             context.remove("document");
         }
-        if (read.logLevel() != null) {
-            // A dry run's own level, over the form's.
-            context.put("logLevel", read.logLevel());
-        }
         if (mode == SubmissionMode.VALIDATE) {
             context.put("reportFold", true);
         }

@@ -14,8 +14,8 @@ from datum_core.submissions import Accepted, FormRef, Malformed, SubmissionValid
 def test_two_identical_deliveries_are_two_records_with_two_receipts() -> None:
     parts = Parts()
     service = parts.service()
-    first = service.submit(FormRef.from_document(), envelope(), bus())
-    again = service.submit(FormRef.from_document(), envelope(), bus())
+    first = service.submit(FormRef.from_document(), wrapped(envelope()), bus())
+    again = service.submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert isinstance(first, Accepted)
     assert isinstance(again, Accepted)
     assert first.receipt != again.receipt

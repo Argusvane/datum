@@ -47,7 +47,7 @@ MODES = ["submit", "validate", "test", "pdf"]
 def call(service: SubmissionService, mode: str, choice_options: Any = None, document: Any = None) -> Any:
     given = document or envelope()
     if mode == "submit":
-        return service.submit(FormRef.from_document(), given, bus(), choice_options=choice_options)
+        return service.submit(FormRef.from_document(), wrapped(given), bus(), choice_options=choice_options)
     if mode == "validate":
         return service.validate(FormRef.from_document(), journey_check(given), bus(), choice_options=choice_options)
     if mode == "pdf":
@@ -114,7 +114,7 @@ def anyio_backend() -> str:
 async def test_the_async_face_hands_them_on_in_every_mode() -> None:
     with started() as rig:
         facade = AsyncSubmissionService(rig.service, AsyncRunner(worker_threads=2, wait=1.0, shutdown_grace=2.0))
-        await facade.submit(FormRef.from_document(), envelope(), bus(), choice_options=DRAWN)
+        await facade.submit(FormRef.from_document(), wrapped(envelope()), bus(), choice_options=DRAWN)
         assert run_context(rig)["choiceOptions"] == DRAWN
         await facade.validate(FormRef.from_document(), journey_check(envelope()), bus(), choice_options={"a": []})
         assert run_context(rig)["choiceOptions"] == {"a": []}
@@ -199,7 +199,9 @@ def real_datum(request: pytest.FixtureRequest) -> Generator[Datum]:
 
 def post(datum: Datum, province: object, choice_options: Mapping[str, Any] | None = None) -> Any:
     document = envelope(form=FORM_ID, values={"province": province})
-    return datum.submission_service.submit(FormRef.from_document(), document, bus(), choice_options=choice_options)
+    return datum.submission_service.submit(
+        FormRef.from_document(), wrapped(document), bus(), choice_options=choice_options
+    )
 
 
 def refusals(outcome: Any) -> list[tuple[str, str]]:

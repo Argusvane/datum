@@ -181,6 +181,8 @@ const verdict = await service.validate({
 - Refused as `bad_document` (400): a page check without a journey or naming a page the journey
   does not have, a `pageId` without `scope: "page"`, a scope other than `"page"` or `"journey"`.
   A journey the form does not have is a verdict, not a refusal: `journey.unknown`.
+- On HTTP a delivery is `POST /api/submissions` with `{ document }` and nothing else. `parseReceiveRequest(body)`
+  reads it strictly: a bare envelope, the in-process form of values or any other member is `bad_document` (400).
 - `receive` refuses (`bad_document`) a body that carries `scope` or `pageId`, so a check sent to
   the delivery endpoint by mistake writes no record.
 

@@ -49,8 +49,8 @@ def runner(threads: int = 4) -> AsyncRunner:
 async def test_an_async_submit_answers_what_the_sync_service_answers_with_the_handler_called_each_time() -> None:
     with started() as rig:
         facade = AsyncSubmissionService(rig.service, runner())
-        first = await facade.submit(FormRef.from_document(), envelope(), bus())
-        again = await facade.submit(FormRef.from_document(), envelope(), http_context())
+        first = await facade.submit(FormRef.from_document(), wrapped(envelope()), bus())
+        again = await facade.submit(FormRef.from_document(), wrapped(envelope()), http_context())
     assert isinstance(first, Accepted)
     assert isinstance(again, Accepted)
     assert first.receipt != again.receipt
@@ -91,7 +91,7 @@ async def test_an_async_hook_is_resolved_through_the_anyio_awaiter_on_the_loop()
 
     with started(validators=[validator], awaiter=anyio_awaiter) as rig:
         facade = AsyncSubmissionService(rig.service, runner())
-        outcome = await facade.submit(FormRef.from_document(), envelope(), bus())
+        outcome = await facade.submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert isinstance(outcome, Accepted)
     assert ran_on == [loop_thread]
 
@@ -102,7 +102,7 @@ async def test_a_call_that_the_runner_refuses_after_the_drain_began_raises_engin
         facade = AsyncSubmissionService(rig.service, pool)
         await pool.drain()
         with pytest.raises(EngineClosedError):
-            await facade.submit(FormRef.from_document(), envelope(), bus())
+            await facade.submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert rig.handler.calls == []
 
 
@@ -111,7 +111,7 @@ async def test_the_call_completes_its_effect_and_events_when_its_caller_is_cance
     with started() as rig:
         rig.handler.hold = lambda: gate.wait(timeout=10)
         facade = AsyncSubmissionService(rig.service, runner())
-        outer = asyncio.create_task(facade.submit(FormRef.from_document(), envelope(), bus()))
+        outer = asyncio.create_task(facade.submit(FormRef.from_document(), wrapped(envelope()), bus()))
         for _ in range(200):
             if rig.handler.calls:
                 break
@@ -137,7 +137,7 @@ async def test_a_concurrent_load_accounts_for_every_call_and_hands_every_one_to_
         async def one(number: int) -> None:
             # Six documents, each delivered five times: every delivery is judged and handled.
             document = envelope(values={"name": f"person-{number % 6}"})
-            results.append(await facade.submit(FormRef.from_document(), document, bus()))
+            results.append(await facade.submit(FormRef.from_document(), wrapped(document), bus()))
 
         async with anyio.create_task_group() as group:
             for number in range(30):
@@ -153,11 +153,12 @@ async def test_refusals_and_failures_are_counted_in_the_same_load() -> None:
         facade = AsyncSubmissionService(rig.service, runner(8))
         rig.sandbox.verdict = refused_by_kernel()
         outcomes = [
-            await facade.submit(FormRef.from_document(), envelope(values={"name": ""}), bus()) for _ in range(3)
+            await facade.submit(FormRef.from_document(), wrapped(envelope(values={"name": ""})), bus())
+            for _ in range(3)
         ]
         rig.sandbox.verdict = None
         rig.throttle.deny = 1
-        outcomes.append(await facade.submit(FormRef.from_document(), envelope(), http_context()))
+        outcomes.append(await facade.submit(FormRef.from_document(), wrapped(envelope()), http_context()))
     assert [type(item) for item in outcomes] == [Rejected, Rejected, Rejected, Throttled]
     assert rig.handler.calls == []
 
@@ -179,7 +180,7 @@ async def test_a_sync_listener_that_sleeps_holds_a_worker_thread_and_never_the_l
         outcome: object = None  # the task group's exit answers a bool (it may swallow), so the body may not have set it
         async with anyio.create_task_group() as group:
             group.start_soon(ticker)
-            outcome = await facade.submit(FormRef.from_document(), envelope(), bus())
+            outcome = await facade.submit(FormRef.from_document(), wrapped(envelope()), bus())
             group.cancel_scope.cancel()
     assert isinstance(outcome, Accepted)
     assert ticks >= 5

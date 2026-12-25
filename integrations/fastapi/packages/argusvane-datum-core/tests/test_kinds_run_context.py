@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 from pdf_support import pdf_definition, started_pdf
-from submissions_support import Repository, bus, definition, envelope, journey_check, started
+from submissions_support import Repository, bus, definition, envelope, journey_check, started, wrapped
 
 from datum_core import Datum, DatumConfig
 from datum_core.submissions import Accepted, FormRef, Rejected
@@ -75,10 +75,10 @@ def test_the_real_sandbox_checks_a_mapped_type_as_its_base(request: pytest.Fixtu
     try:
         service = datum.submission_service
         refused = service.submit(
-            FormRef.from_document(), envelope(values={"agree": False, "born": "not a date"}), bus()
+            FormRef.from_document(), wrapped(envelope(values={"agree": False, "born": "not a date"})), bus()
         )
         accepted = service.submit(
-            FormRef.from_document(), envelope(values={"agree": True, "born": "1990-05-01"}), bus()
+            FormRef.from_document(), wrapped(envelope(values={"agree": True, "born": "1990-05-01"})), bus()
         )
     finally:
         datum.stop()

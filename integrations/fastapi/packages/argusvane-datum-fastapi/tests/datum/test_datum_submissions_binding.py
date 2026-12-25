@@ -5,7 +5,7 @@ import threading
 
 import pytest
 from blockbuster import blockbuster_ctx
-from submissions_fakes import Parts, config, envelope, make_datum
+from submissions_fakes import Parts, config, envelope, make_datum, wrapped
 
 from datum_core import DatumNotStartedError
 from datum_core.events import DatumEvent, DatumRuntimeReadyEvent
@@ -47,7 +47,7 @@ async def test_an_async_submit_runs_the_service_on_a_worker_thread_and_blockbust
     datum.handler = handler  # type: ignore[assignment]
     with blockbuster_ctx():
         async with datum:
-            outcome = await datum.async_submissions.submit(FormRef.from_document(), envelope(), bus())
+            outcome = await datum.async_submissions.submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert isinstance(outcome, Accepted)
     assert ran_on
     assert loop_thread not in ran_on
@@ -58,7 +58,7 @@ async def test_the_throttle_the_service_counts_with_is_the_one_datum_holds() -> 
     parts.throttle.deny = 7
     async with datum:
         context = SubmissionContext(channel="http", throttle_key=ThrottleKey(ip="203.0.113.7"))
-        outcome = await datum.async_submissions.submit(FormRef.from_document(), envelope(), context)
+        outcome = await datum.async_submissions.submit(FormRef.from_document(), wrapped(envelope()), context)
     assert isinstance(outcome, Throttled)
     assert outcome.retry_after == 7
 
@@ -87,7 +87,7 @@ async def test_a_call_abandoned_in_the_handler_publishes_no_event_and_a_later_st
     datum, parts = make_datum(config(runtime={"worker_threads": 4, "shutdown_grace": 0.2}))
     parts.handler.gate = gate
     await datum.__aenter__()
-    task = asyncio.create_task(datum.async_submissions.submit(FormRef.from_document(), envelope(), bus()))
+    task = asyncio.create_task(datum.async_submissions.submit(FormRef.from_document(), wrapped(envelope()), bus()))
     assert await asyncio.to_thread(parts.handler.entered.wait, 10)
     await datum.__aexit__(None, None, None)
     gate.set()
@@ -124,7 +124,7 @@ async def test_the_events_of_an_async_call_land_before_the_drain_ends_and_before
 
     datum.stop = stop  # type: ignore[method-assign]
     await datum.__aenter__()
-    task = asyncio.create_task(datum.async_submissions.submit(FormRef.from_document(), envelope(), bus()))
+    task = asyncio.create_task(datum.async_submissions.submit(FormRef.from_document(), wrapped(envelope()), bus()))
     assert await asyncio.to_thread(parts.handler.entered.wait, 10)
     task.cancel()
     leaving = asyncio.create_task(datum.__aexit__(None, None, None))

@@ -656,11 +656,10 @@ admission (415) -> address limit (429) -> body (413, 400) -> size and shape of t
   -> signature slot -> validators -> handler -> events
 ```
 
-A delivery's body is `{document}` (the shared glue posts it; the bare envelope is the same delivery).
-Any other member beside the document is 400 `bad_document`, on every route. The size cap is measured first
-(413). The test route takes the same wrapper; a bare envelope is 400 `bad_document` there. The validate route takes `{document, scope}` and, for a page check, `pageId`:
+A delivery's body is `{document}` (the shared glue posts it), and a dry run's is the same. A bare envelope, and any other
+member beside the document, is 400 `bad_document` on every route. The size cap is measured first (413). The validate route takes `{document, scope}` and, for a page check, `pageId`:
 `scope` (`journey` or `page`) is required, `pageId` is required with `page` and refused with `journey`, and a body with
-no `scope`, or the bare envelope, is 400 `bad_document`. Its 200 is `{accepted, errors}`, `errors` holding the blocking
+no `scope` is 400 `bad_document`. Its 200 is `{accepted, errors}`, `errors` holding the blocking
 entries only (`{field?, code, message?}`), plus `notes` (`{field?, code, severity, message?}`, `warning` or `info`,
 `message` only when the sandbox or a validator gave one, as on an error; a validator's warnings are notes too) only when there are any:
 the member is absent, never `[]`. A page check usually blocks on a page the person has not reached, so its validators are
@@ -778,7 +777,8 @@ keyword on `datum.async_submissions` and `datum.async_pdf`:
 from datum_core.submissions import FormRef
 
 choice_options = {"province": [{"value": "ON", "label": "Ontario"}, {"value": "QC", "label": "Quebec"}]}
-outcome = datum.submission_service.submit(FormRef.from_document(), document, context, choice_options=choice_options)
+delivery = {"document": envelope}
+outcome = datum.submission_service.submit(FormRef.from_document(), delivery, context, choice_options=choice_options)
 ```
 
 They ride the run as `choiceOptions`, a copy, and the answer to each component named is held to exactly those values
@@ -894,10 +894,14 @@ from datum_core.submissions import Accepted, FormRef, SubmissionContext, Unavail
 
 async with datum:
     context = SubmissionContext(channel="bus")
-    outcome = await datum.async_submissions.submit(FormRef.from_document(), document, context)
+    delivery = {"document": envelope}
+    outcome = await datum.async_submissions.submit(FormRef.from_document(), delivery, context)
     if isinstance(outcome, Unavailable):
         ...   # retry later
 ```
+
+`submit`, `validate` and `test` take what the routes read: the delivery, `{"document": envelope}`. A bare envelope is
+`Malformed` there too, so a caller that holds one wraps it.
 
 The consumer in [the submissions example](../integrations/fastapi/examples/submissions/consumer.py) reads a message with
 `datum_sandbox.json.read` (the strict reader), dead-letters what is not JSON, and retries `Unavailable`. Datum does not
@@ -932,7 +936,8 @@ from datum_core.submissions import FormRef, SubmissionContext
 datum = Datum(config=config, handler=keep)
 datum.start()                       # async hooks need start(awaiter=...)
 try:
-    outcome = datum.submission_service.submit(FormRef.from_document(), document, SubmissionContext(channel="batch"))
+    delivery = {"document": envelope}
+    outcome = datum.submission_service.submit(FormRef.from_document(), delivery, SubmissionContext(channel="batch"))
 finally:
     datum.stop()
 ```

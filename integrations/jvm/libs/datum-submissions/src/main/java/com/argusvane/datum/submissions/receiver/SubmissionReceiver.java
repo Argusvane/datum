@@ -8,7 +8,6 @@ import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
 import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
-import com.argusvane.datum.sandbox.protocol.RunSettings;
 import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.submissions.service.FormRef;
 import com.argusvane.datum.submissions.service.JourneyCheck;
@@ -56,11 +55,11 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>413 past the body cap ({@code datum.web.api.max-body-size}, clamped by {@code ProgramLimits});</li>
  *   <li>the parse (Datum's mapper), then what strict JSON also refuses and Jackson reads (an unpaired UTF-16 surrogate
  *       in a string or a key, REC-02): 400 {@code bad_document};</li>
- *   <li>the body around the document: an object; a check is {@code {document, scope, pageId?}} with scope
- *       {@code page} or {@code journey}; the document nested at most {@value #DOCUMENT_DEPTH} deep; no number
- *       outside the range of a double anywhere in the body; the document an object; no check members ({@code scope},
- *       {@code pageId}) on a delivery or a dry run, in the document or beside it; a dry run's {@code logLevel}; no
- *       other member beside the document: 400 {@code bad_document};</li>
+ *   <li>the body around the document: an object that holds {@code document}; a check is
+ *       {@code {document, scope, pageId?}} with scope {@code page} or {@code journey}; the document nested at most
+ *       {@value #DOCUMENT_DEPTH} deep; no number outside the range of a double anywhere in the body; the document an
+ *       object; no check members ({@code scope}, {@code pageId}) on a delivery or a dry run, in the document or beside
+ *       it; no other member beside the document: 400 {@code bad_document};</li>
  *   <li>the client facts ({@link SubmissionRequest#toContext}: channel {@code http}, the address, the User-Agent, the
  *       headers, the throttle key from the address and the principal's name, the SHA-256 of the raw body).</li>
  * </ol>
@@ -92,13 +91,12 @@ import tools.jackson.databind.node.ObjectNode;
  * with its code, any other exception, an {@link Error}) reaches the error mapper unchanged: a 500 for anything that is
  * not a {@code DatumException}, which still fails closed.
  *
- * <p>Wire bodies: a delivery is posted as {@code {document}} (what the {@code datum-host.js} glue posts) or as the bare
- * document. Every delivery is judged and handed to the handler as a new submission: the same document posted twice is
- * two submissions, and an application that must store one only once keeps its own unique key in its handler. A
- * check is always {@code {document, scope, pageId?}}; a dry run {@code {document, logLevel?}} or the bare document. Any
- * other member beside the document is 400 {@code bad_document}. Nothing in the body is read as {@code choiceOptions}
- * (the browser would then choose which answers count): a run's options come from the service's
- * {@link ChoiceOptionsProvider}, when it has one.
+ * <p>Wire bodies: a delivery and a dry run are {@code {document}} (what the {@code datum-host.js} glue posts), a check is
+ * {@code {document, scope, pageId?}}. A bare document, and any other member beside the document, is 400
+ * {@code bad_document}. Every delivery is judged and handed to the handler as a new submission: the same document
+ * posted twice is two submissions, and an application that must store one only once keeps its own unique key in its
+ * handler. Nothing in the body is read as {@code choiceOptions} (the browser would then choose which answers count): a
+ * run's options come from the service's {@link ChoiceOptionsProvider}, when it has one.
  */
 public final class SubmissionReceiver {
 
@@ -107,7 +105,6 @@ public final class SubmissionReceiver {
 
     private static final Set<String> DELIVERY_MEMBERS = Set.of("document");
     private static final Set<String> CHECK_MEMBERS = Set.of("document", "scope", "pageId");
-    private static final Set<String> DRY_RUN_MEMBERS = Set.of("document", "logLevel");
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -222,7 +219,7 @@ public final class SubmissionReceiver {
             case SUBMIT -> service.submit(form, read.document(), context);
             case VALIDATE ->
                 service.validate(form, read.document(), new JourneyCheck(read.scope(), read.pageId()), context);
-            case TEST -> service.test(form, read.document(), read.logLevel(), context);
+            case TEST -> service.test(form, read.document(), context);
             case PDF -> service.pdfCheck(form, read.document(), context);
         };
         return answer(outcome);
@@ -230,8 +227,8 @@ public final class SubmissionReceiver {
 
     // ------------------------------------------------------------------------------------------ the body
 
-    /** The body read around the document: the document, a check's scope and page, a dry run's log level. */
-    private record Body(JsonNode document, String scope, String pageId, String logLevel) {}
+    /** The body read around the document: the document, a check's scope and page. */
+    private record Body(JsonNode document, String scope, String pageId) {}
 
     private static Body body(JsonNode parsed, SubmissionMode mode) {
         if (!parsed.isObject()) {
@@ -241,11 +238,13 @@ public final class SubmissionReceiver {
                             : "The submission is not a JSON object.");
         }
         ObjectNode body = (ObjectNode) parsed;
-        boolean wrapped = body.has("document");
-        if (mode == SubmissionMode.VALIDATE && !wrapped) {
-            throw new BadRequestException("A check carries the document it checks: {document, scope, pageId?}.");
+        JsonNode document = body.get("document");
+        if (document == null) {
+            throw new BadRequestException(
+                    mode == SubmissionMode.VALIDATE
+                            ? "A check carries the document it checks: {document, scope, pageId?}."
+                            : "A delivery is the wrapper: {document}.");
         }
-        JsonNode document = wrapped ? body.get("document") : body;
         // The nesting is the delivered document's; the number rule covers the whole body.
         if (DefinitionDepth.jsonDepth(document) > DOCUMENT_DEPTH) {
             throw new BadRequestException("The submission nests more than " + DOCUMENT_DEPTH + " levels deep.");
@@ -262,7 +261,6 @@ public final class SubmissionReceiver {
 
         String scope = null;
         String pageId = null;
-        String level = null;
         if (mode == SubmissionMode.VALIDATE) {
             JsonNode scoped = body.get("scope");
             if (scoped == null
@@ -282,31 +280,15 @@ public final class SubmissionReceiver {
             }
         } else {
             // A journey's check sent here by mistake: checks go to /validate, which keeps nothing.
-            if (isSet(doc, "scope")
-                    || isSet(doc, "pageId")
-                    || (wrapped && (isSet(body, "scope") || isSet(body, "pageId")))) {
+            if (isSet(doc, "scope") || isSet(doc, "pageId") || isSet(body, "scope") || isSet(body, "pageId")) {
                 throw new BadRequestException("This is a check, not a submission.");
             }
-            if (mode == SubmissionMode.TEST && wrapped) {
-                JsonNode asked = body.get("logLevel");
-                level = asked != null && asked.isString() && RunSettings.LOG_LEVELS.contains(asked.stringValue())
-                        ? asked.stringValue()
-                        : null;
-            }
         }
-        if (wrapped && !wrapperMembers(mode).containsAll(body.propertyNames())) {
+        Set<String> members = mode == SubmissionMode.VALIDATE ? CHECK_MEMBERS : DELIVERY_MEMBERS;
+        if (!members.containsAll(body.propertyNames())) {
             throw new BadRequestException("The body holds a member that does not go beside the document.");
         }
-        return new Body(document, scope, pageId, level);
-    }
-
-    /** The names a wrapper may hold: the document, a check's scope and page, a dry run's log level. */
-    private static Set<String> wrapperMembers(SubmissionMode mode) {
-        return switch (mode) {
-            case VALIDATE -> CHECK_MEMBERS;
-            case TEST -> DRY_RUN_MEMBERS;
-            case SUBMIT, PDF -> DELIVERY_MEMBERS;
-        };
+        return new Body(document, scope, pageId);
     }
 
     /** Present and not null. */

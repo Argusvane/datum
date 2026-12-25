@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
-from submissions_support import bus, envelope
+from submissions_support import bus, envelope, wrapped
 
 from datum_core import Datum, DatumConfig
 from datum_core.canonical import canonical_digest
@@ -78,7 +78,9 @@ def real_datum(request: pytest.FixtureRequest, host: dict[str, Any]) -> Generato
 
 
 def post(datum: Datum, values: dict[str, Any]) -> Any:
-    return datum.submission_service.submit(FormRef.from_document(), envelope(form=FORM_ID, values=values), bus())
+    return datum.submission_service.submit(
+        FormRef.from_document(), wrapped(envelope(form=FORM_ID, values=values)), bus()
+    )
 
 
 def refusals(outcome: Any) -> list[tuple[str, str]]:

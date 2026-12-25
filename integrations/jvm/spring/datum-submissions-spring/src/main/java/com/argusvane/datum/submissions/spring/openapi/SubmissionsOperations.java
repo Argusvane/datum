@@ -34,7 +34,7 @@ public final class SubmissionsOperations {
             operationId = "submitSubmission",
             summary = "Deliver a submission",
             description =
-                    "{document}: the envelope is validated by the form's own rules in the sandbox, then handed to the application's SubmissionHandler as a new submission (the same document sent twice is two). 409 form.outdated: the page was built from an older version. A run that failed (wasm.execution_error, outcome_too_large, definition.tooDeep) is 503, never 422: it is no judgement of the answers.",
+                    "{document}, and nothing beside it (a bare envelope or another member is 400 bad_document): the envelope is validated by the form's own rules in the sandbox, then handed to the application's SubmissionHandler as a new submission (the same document sent twice is two). 409 form.outdated: the page was built from an older version. A run that failed (wasm.execution_error, outcome_too_large, definition.tooDeep) is 503, never 422: it is no judgement of the answers.",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -66,7 +66,7 @@ public final class SubmissionsOperations {
             operationId = "validateSubmission",
             summary = "Check a journey page or the whole journey",
             description =
-                    "{document, scope: page|journey, pageId?}: scope is required, pageId goes with page only (400 otherwise). Answers 200 {accepted, errors, notes?} either way: errors hold only what blocks, notes the warnings and info. A run that failed is no verdict: it answers 503 with the run's code (wasm.execution_error, outcome_too_large, definition.tooDeep), as a submission does. Stores nothing.",
+                    "{document, scope: page|journey, pageId?}: scope is required, pageId goes with page only, and a bare envelope or another member is refused (400 otherwise). Answers 200 {accepted, errors, notes?} either way: errors hold only what blocks, notes the warnings and info. A run that failed is no verdict: it answers 503 with the run's code (wasm.execution_error, outcome_too_large, definition.tooDeep), as a submission does. Stores nothing.",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -98,7 +98,7 @@ public final class SubmissionsOperations {
             operationId = "testSubmission",
             summary = "Dry run of a submission (for people who build)",
             description =
-                    "Runs every step but calls no handler, publishes no event and records no use; 200 carries the report whether the outcome is accepted or rejected. Off by default.",
+                    "{document}, as a delivery (a bare envelope or a member beside the document is 400 bad_document). Runs every step but calls no handler, publishes no event and records no use; 200 carries the report whether the outcome is accepted or rejected. Off by default.",
             requestBody =
                     @RequestBody(
                             required = true,

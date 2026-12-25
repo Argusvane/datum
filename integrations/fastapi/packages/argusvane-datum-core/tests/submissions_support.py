@@ -89,10 +89,10 @@ def wrapped(document: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def body_for(call: str, document: Mapping[str, Any]) -> dict[str, Any]:
-    """The body a service call takes for `document`: validate's wrapper with its scope, test's wrapper, else as is."""
+    """The body a service call takes for `document`: validate's wrapper with its scope, else the wrapper."""
     if call == "validate":
         return journey_check(document)
-    return wrapped(document) if call == "test" else dict(document)
+    return wrapped(document)
 
 
 def journey_check(document: Mapping[str, Any], scope: str = "journey", **more: Any) -> dict[str, Any]:
@@ -288,7 +288,7 @@ class Rig:
         return self.datum.submission_service
 
     def submit(self, document: Mapping[str, Any] | None = None, context: SubmissionContext | None = None) -> Any:
-        return self.service.submit(FormRef.from_document(), document or envelope(), context or bus())
+        return self.service.submit(FormRef.from_document(), {"document": document or envelope()}, context or bus())
 
 
 def pre_check_that_allows(trail: list[str]) -> Callable[[IncomingSubmission], PreCheckDecision]:

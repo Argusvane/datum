@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from submissions_support import FORM, Repository, envelope, plain_datum
+from submissions_support import FORM, Repository, envelope, plain_datum, wrapped
 
 from datum_core import Datum, checks
 from datum_core.checks import W002, W003, W004, container_memory_limit, memory_budget_check
@@ -211,7 +211,7 @@ def test_the_default_handler_answers_a_receipt_and_logs_the_form_and_never_the_a
     try:
         with caplog.at_level(logging.DEBUG, logger=SUBMISSIONS):
             outcome = running.submission_service.submit(
-                FormRef.from_document(), envelope(), SubmissionContext(channel="bus")
+                FormRef.from_document(), wrapped(envelope()), SubmissionContext(channel="bus")
             )
     finally:
         running.stop()

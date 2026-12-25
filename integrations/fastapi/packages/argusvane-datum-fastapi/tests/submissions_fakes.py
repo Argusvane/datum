@@ -41,6 +41,11 @@ def envelope(*, form: str = FORM, version: str = "1", values: Mapping[str, Any] 
     }
 
 
+def wrapped(document: Mapping[str, Any]) -> dict[str, Any]:
+    """A delivery: the envelope under `document`."""
+    return {"document": dict(document)}
+
+
 def body_of(document: Mapping[str, Any] | None = None, *, wrapped: bool = True) -> bytes:
     """The body of a delivery: `{document}`, or the bare envelope when not `wrapped`."""
     document = envelope() if document is None else document

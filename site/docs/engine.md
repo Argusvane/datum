@@ -212,7 +212,7 @@ The engine has a renderer of its own that draws a runtime through a [binding](/b
 The server checks again what the page checked. The `@argusvane/datum-submissions` package is a service for that: register a definition, hand it the envelope, and it answers with a verdict and keeps the record, a new one for every delivery. It judges in the sandbox, the same program the page can run, so the verdicts match.
 
 - The two functions the HTTP routes need are `receive` and `validate`.
-- `parseValidateRequest` and the response helpers turn a body into a call and a result into a status and body.
+- `parseReceiveRequest`, `parseValidateRequest` and the response helpers turn a body into a call and a result into a status and body.
 
 <<< @/snippets/server/engine/submissions.mjs{js} [submissions.mjs]
 

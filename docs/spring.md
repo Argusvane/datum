@@ -749,11 +749,12 @@ admission (415) -> address limit (429) -> body (413, 400) -> throttle -> pre-che
   -> signature -> validators -> handler -> events
 ```
 
-A delivery's body is `{document}`, the document or its signed wrapper (what the shared glue posts), or the bare
-document; the size cap is measured first (413). Every delivery is judged and handed to the `SubmissionHandler` as a new
-submission: the same document posted twice (a double click, a proxy's retry) is two submissions. An application that
+A delivery's body is `{document}`, holding the document or its signed wrapper (what the shared glue posts); a bare
+document is 400 `bad_document`. The size cap is measured first (413). Every delivery is judged and handed to the
+`SubmissionHandler` as a new submission: the same document posted twice (a double click, a proxy's retry) is two submissions. An application that
 must store one only once does it in its handler, with a unique key of its own in its table. The test route takes the
-same body, and a `logLevel` beside the document if wanted. Any other member beside the document is 400 `bad_document`,
+same body. How much a run logs is `datum.host.log-level`, or a `HostOptionsCustomizer` for one form. Any other member
+beside the document is 400 `bad_document`,
 on every route. The test route's 200 report holds four lists of component ids from the run's outcome
 (`visibilitySkipped`, `clientDerived`, `clockDependent`, `serverRules`), each always present as an array and empty when none apply. A journey check (`/submissions/validate`) is `{document, scope, pageId?}`: the wrapper and `scope`
 (`journey` or `page`) are required, `pageId` is required with `page` and refused with `journey`, each a 400 `bad_document`.
@@ -1047,9 +1048,9 @@ SubmissionOutcome submit(FormRef form, JsonNode document, SubmissionContext cont
 SubmissionOutcome validate(FormRef form, JsonNode document, SubmissionContext context)          // the whole journey, or the whole form when it has no journeys or opens as the form
 SubmissionOutcome validate(FormRef form, JsonNode document, JourneyCheck check, SubmissionContext context)
 SubmissionOutcome test(FormRef form, JsonNode document, SubmissionContext context)              // a dry run
-SubmissionOutcome test(FormRef form, JsonNode document, String logLevel, SubmissionContext context)
 ```
 
+- `document` is the document itself: the `{document}` around it is the HTTP body, which the routes take off.
 - `FormRef.fromDocument()` judges the form the document names (`versionContext.form.id`), as the routes do;
   `FormRef.of(key)` also refuses a document that names another form. The version check is never skipped: the document
   must carry the current `versionContext.form.version`.

@@ -15,6 +15,7 @@ from submissions_support import (
     http_context,
     refused_by_kernel,
     started,
+    wrapped,
 )
 
 from datum_core.hooks import HookFindings, HookProblem
@@ -68,33 +69,33 @@ def test_the_context_is_a_frozen_record_whose_optional_fields_default_to_none() 
 # -- the form reference ------------------------------------------------------------------------------------------------
 def test_from_document_judges_the_form_the_document_names() -> None:
     with started() as rig:
-        outcome = rig.service.submit(FormRef.from_document(), envelope(form=FORM), bus())
+        outcome = rig.service.submit(FormRef.from_document(), wrapped(envelope(form=FORM)), bus())
     assert isinstance(outcome, Accepted)
 
 
 def test_of_accepts_a_document_naming_the_same_form() -> None:
     with started() as rig:
-        outcome = rig.service.submit(FormRef.of(FORM), envelope(form=FORM), bus())
+        outcome = rig.service.submit(FormRef.of(FORM), wrapped(envelope(form=FORM)), bus())
     assert isinstance(outcome, Accepted)
 
 
 def test_of_refuses_a_document_that_names_another_form_and_asks_nothing() -> None:
     with started(full=True) as rig:
-        outcome = rig.service.submit(FormRef.of(FORM), envelope(form="claims"), http_context())
+        outcome = rig.service.submit(FormRef.of(FORM), wrapped(envelope(form="claims")), http_context())
     assert isinstance(outcome, Malformed)  # an unknown form answers the 400 outcome, never a 404
     assert rig.trail == []
 
 
 def test_of_refuses_another_form_even_when_that_form_key_is_invalid() -> None:
     with started(full=True) as rig:
-        outcome = rig.service.submit(FormRef.of(FORM), envelope(form="a b"), http_context())
+        outcome = rig.service.submit(FormRef.of(FORM), wrapped(envelope(form="a b")), http_context())
     assert isinstance(outcome, Malformed)
     assert rig.trail == []
 
 
 def test_of_ignores_nothing_the_document_says_about_its_version() -> None:
     with started() as rig:
-        outcome = rig.service.submit(FormRef.of(FORM), envelope(form=FORM, version="0"), bus())
+        outcome = rig.service.submit(FormRef.of(FORM), wrapped(envelope(form=FORM, version="0")), bus())
     assert type(outcome).__name__ == "Outdated"
 
 

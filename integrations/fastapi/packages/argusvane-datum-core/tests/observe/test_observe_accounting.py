@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, cast
 
 from observe_support import telemetry
-from submissions_support import RecordingSandbox, bus, envelope, http_context, refused_by_kernel, started
+from submissions_support import RecordingSandbox, bus, envelope, http_context, refused_by_kernel, started, wrapped
 
 from datum_core.submissions import (
     Accepted,
@@ -85,7 +85,7 @@ def call(service: SubmissionService, kind: str, number: int) -> SubmissionOutcom
     context = http_context(ip=FLOODER) if kind == "flood" else bus()
     if kind == "closed":
         context = bus(headers={"x-case": "closed"})
-    return service.submit(FormRef.from_document(), document, context)
+    return service.submit(FormRef.from_document(), wrapped(document), context)
 
 
 def classify(outcome: SubmissionOutcome) -> str:

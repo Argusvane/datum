@@ -88,7 +88,7 @@
         const { accepted, submission, errors } = event.detail;
         log(accepted ? `datum-submit accepted\n${JSON.stringify(submission, null, 2)}` : `datum-submit rejected: ${errors.map((e) => `${e.componentId}:${e.code}`).join(", ")}`);
         // A real page delivers the envelope here, and hands back what the server says:
-        // const response = await fetch("/api/submissions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(submission) });
+        // const response = await fetch("/api/submissions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ document: submission }) });
         // if (!response.ok) form.setErrors((await response.json()).errors); // [{ componentId, code, message }], or [{ code, message }] for the form as a whole
         // A fetch that throws (no network) is form.setErrors([{ code: "delivery.failed", message: "The form could not be sent." }]).
       });

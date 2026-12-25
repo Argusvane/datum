@@ -250,7 +250,7 @@ public final class SubmissionService {
      */
     public SubmissionOutcome submit(
             FormRef form, JsonNode document, SubmissionContext context, @Nullable Map<String, ?> choiceOptions) {
-        return run(SubmissionMode.SUBMIT, form, document, null, null, context, choiceOptions);
+        return run(SubmissionMode.SUBMIT, form, document, null, context, choiceOptions);
     }
 
     /** {@link #validate(FormRef, JsonNode, JourneyCheck, SubmissionContext)} of {@link JourneyCheck#journey()}. */
@@ -282,23 +282,16 @@ public final class SubmissionService {
             SubmissionContext context,
             @Nullable Map<String, ?> choiceOptions) {
         Objects.requireNonNull(check, "check");
-        return run(SubmissionMode.VALIDATE, form, document, check, null, context, choiceOptions);
-    }
-
-    /** {@link #test(FormRef, JsonNode, String, SubmissionContext)} at the form's own log level. */
-    public SubmissionOutcome test(FormRef form, JsonNode document, SubmissionContext context) {
-        return test(form, document, null, context);
+        return run(SubmissionMode.VALIDATE, form, document, check, context, choiceOptions);
     }
 
     /**
      * A dry run: every check of a delivery, reported, and nothing kept, handed on or published.
      *
-     * @param logLevel the run's own log level over the form's ({@link RunSettings#LOG_LEVELS}), or null; another word is
-     *     ignored, as the dry-run route ignores it
      * @return {@link DryRun}, or a refusal before the verdict
      */
-    public SubmissionOutcome test(FormRef form, JsonNode document, String logLevel, SubmissionContext context) {
-        return test(form, document, logLevel, context, null);
+    public SubmissionOutcome test(FormRef form, JsonNode document, SubmissionContext context) {
+        return test(form, document, context, null);
     }
 
     /**
@@ -309,13 +302,8 @@ public final class SubmissionService {
      * @return {@link DryRun}, or a refusal before the verdict
      */
     public SubmissionOutcome test(
-            FormRef form,
-            JsonNode document,
-            String logLevel,
-            SubmissionContext context,
-            @Nullable Map<String, ?> choiceOptions) {
-        String level = logLevel != null && RunSettings.LOG_LEVELS.contains(logLevel) ? logLevel : null;
-        return run(SubmissionMode.TEST, form, document, null, level, context, choiceOptions);
+            FormRef form, JsonNode document, SubmissionContext context, @Nullable Map<String, ?> choiceOptions) {
+        return run(SubmissionMode.TEST, form, document, null, context, choiceOptions);
     }
 
     /**
@@ -339,7 +327,7 @@ public final class SubmissionService {
      */
     public SubmissionOutcome pdfCheck(
             FormRef form, JsonNode document, SubmissionContext context, @Nullable Map<String, ?> choiceOptions) {
-        return run(SubmissionMode.PDF, form, document, null, null, context, choiceOptions);
+        return run(SubmissionMode.PDF, form, document, null, context, choiceOptions);
     }
 
     /**
@@ -352,7 +340,6 @@ public final class SubmissionService {
             FormRef form,
             JsonNode document,
             JourneyCheck check,
-            String level,
             SubmissionContext context,
             @Nullable Map<String, ?> choiceOptions) {
         Objects.requireNonNull(form, "form");
@@ -367,7 +354,7 @@ public final class SubmissionService {
                 DatumObservationNames.CHANNEL,
                 context.channel());
         try {
-            SubmissionOutcome outcome = judged(mode, form, document, check, level, context, choiceOptions, observation);
+            SubmissionOutcome outcome = judged(mode, form, document, check, context, choiceOptions, observation);
             observation
                     .lowCardinality(DatumObservationNames.OUTCOME, outcomeWord(outcome))
                     .lowCardinality(DatumObservationNames.STAGE, stageOf(outcome));
@@ -425,12 +412,11 @@ public final class SubmissionService {
             FormRef form,
             JsonNode document,
             JourneyCheck check,
-            String level,
             SubmissionContext context,
             @Nullable Map<String, ?> choiceOptions,
             DatumObservation observation) {
         try {
-            Read read = reader.read(form, document, mode, check, level);
+            Read read = reader.read(form, document, mode, check);
 
             // The throttle: a refused request costs no run. A PDF request was counted once, under kind pdf, by the
             // facade.

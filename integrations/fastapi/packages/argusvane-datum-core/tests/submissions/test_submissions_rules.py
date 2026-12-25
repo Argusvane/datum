@@ -108,7 +108,7 @@ def with_journeys(**more: Any) -> dict[str, Any]:
     [pytest.param(5, id="a number"), pytest.param("x" * 33, id="too long"), pytest.param("en\n", id="a newline")],
 )
 def test_a_locale_that_is_no_short_tag_is_malformed_before_the_throttle(parts: Parts, locale: Any) -> None:
-    outcome = parts.service().submit(FormRef.from_document(), envelope(locale=locale), http_context())
+    outcome = parts.service().submit(FormRef.from_document(), wrapped(envelope(locale=locale)), http_context())
     assert isinstance(outcome, Malformed)
     assert parts.trail == []
 
@@ -116,7 +116,7 @@ def test_a_locale_that_is_no_short_tag_is_malformed_before_the_throttle(parts: P
 def test_a_document_with_no_locale_is_judged_in_english(parts: Parts) -> None:
     document = envelope()
     del document["submission"]["locale"]
-    parts.service().submit(FormRef.from_document(), document, bus())
+    parts.service().submit(FormRef.from_document(), wrapped(document), bus())
     assert parts.sent["locale"] == "en"
 
 
@@ -128,7 +128,9 @@ def test_a_document_with_no_locale_is_judged_in_english(parts: Parts) -> None:
         pytest.param({"document": envelope(), "extra": 1}, id="a stray member beside the document"),
         pytest.param({"document": envelope(), **envelope()}, id="the envelope beside the document"),
         pytest.param({"document": "text"}, id="a document that is no object"),
-        pytest.param({**envelope(), "scope": "page"}, id="check members on the envelope"),
+        pytest.param({"document": {**envelope(), "scope": "page"}}, id="check members on the envelope"),
+        pytest.param(envelope(), id="a bare envelope"),
+        pytest.param({**envelope(), "extra": 1}, id="a bare envelope with another member"),
     ],
 )
 def test_a_delivery_shaped_as_something_else_is_malformed_and_costs_nothing(parts: Parts, body: Any) -> None:
@@ -182,7 +184,7 @@ def test_a_sandbox_that_names_another_document_is_unavailable_and_nothing_is_kep
 
 def test_the_one_cap_is_the_constructors_and_is_measured_on_the_tree(parts: Parts) -> None:
     service = parts.service(max_document_bytes=200)
-    big = service.submit(FormRef.from_document(), envelope(values={"name": "x" * 200}), http_context())
+    big = service.submit(FormRef.from_document(), wrapped(envelope(values={"name": "x" * 200})), http_context())
     assert isinstance(big, TooLarge)
     assert big.max_bytes == 200
     assert parts.trail == []
@@ -192,7 +194,7 @@ def test_the_one_cap_is_the_constructors_and_is_measured_on_the_tree(parts: Part
 def test_a_delivery_naming_an_unknown_journey_is_rejected_at_the_journey_stage_before_the_run(parts: Parts) -> None:
     parts.repository.forms[FORM] = with_journeys()
     outcome = parts.service().submit(
-        FormRef.from_document(), envelope(extra={"journey": {"id": "nope"}}), http_context()
+        FormRef.from_document(), wrapped(envelope(extra={"journey": {"id": "nope"}})), http_context()
     )
     assert isinstance(outcome, Rejected)
     assert (outcome.stage, [code for _, code, _ in outcome.errors]) == ("journey", ["journey.unknown"])
@@ -202,7 +204,7 @@ def test_a_delivery_naming_an_unknown_journey_is_rejected_at_the_journey_stage_b
 
 def test_a_document_naming_no_journey_is_judged_through_the_default_one(parts: Parts) -> None:
     parts.repository.forms[FORM] = with_journeys()
-    parts.service().submit(FormRef.from_document(), envelope(), bus())
+    parts.service().submit(FormRef.from_document(), wrapped(envelope()), bus())
     journey = parts.sent["journey"]
     assert isinstance(journey, dict)
     assert journey["id"] == "main"
@@ -217,7 +219,7 @@ def test_several_journeys_and_no_default_refuse_a_document_naming_none(parts: Pa
 
 def test_a_form_that_opens_as_a_form_is_judged_whole(parts: Parts) -> None:
     parts.repository.forms[FORM] = with_journeys(opensAs="form")
-    parts.service().submit(FormRef.from_document(), envelope(), bus())
+    parts.service().submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert "journey" not in parts.sent
 
 
@@ -364,7 +366,7 @@ def test_the_run_words_come_from_the_settings_and_a_customizer_may_change_them(p
         settings.unknown_fields = UnknownFields.KEEP
 
     service = parts.service(log_level=LogLevel.INFO, host_options_customizers=[keep_unknown])
-    service.submit(FormRef.from_document(), envelope(), bus())
+    service.submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert (parts.sent["unknownFields"], parts.sent["logLevel"]) == ("keep", "info")
 
 
@@ -372,7 +374,7 @@ def test_a_customizer_setting_a_word_the_program_does_not_read_is_unavailable(pa
     def typo(form_key: str, form: Any, settings: Any, context: SubmissionContext) -> None:
         settings.unknown_fields = "strpi"
 
-    outcome = parts.service(host_options_customizers=[typo]).submit(FormRef.from_document(), envelope(), bus())
+    outcome = parts.service(host_options_customizers=[typo]).submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert isinstance(outcome, Unavailable)
     assert outcome.code == "validator_unavailable"
     assert parts.sandbox.validations == []
@@ -383,7 +385,7 @@ def test_a_customizer_cannot_change_the_form_or_the_identity_the_run_judges(part
         form["id"] = "other"
         form["root"]["children"]["content"].clear()
 
-    parts.service(host_options_customizers=[rewrite]).submit(FormRef.from_document(), envelope(), bus())
+    parts.service(host_options_customizers=[rewrite]).submit(FormRef.from_document(), wrapped(envelope()), bus())
     form = parts.sent["form"]
     assert parts.sent["formId"] == FORM
     assert isinstance(form, dict)
@@ -397,7 +399,7 @@ def test_a_rules_provider_cannot_change_the_form_or_the_identity_the_run_judges(
         form["root"]["children"]["content"].clear()
         return []
 
-    parts.service(rules_providers=[rewrite]).submit(FormRef.from_document(), envelope(), bus())
+    parts.service(rules_providers=[rewrite]).submit(FormRef.from_document(), wrapped(envelope()), bus())
     form = parts.sent["form"]
     assert parts.sent["formId"] == FORM
     assert isinstance(form, dict)
@@ -410,14 +412,14 @@ def test_contributed_entries_reach_the_run_as_external_data(parts: Parts) -> Non
     def tenant(context: SubmissionContext) -> Mapping[str, JsonValue]:
         return {"tenant": "acme"}
 
-    parts.service(context_contributors=[tenant]).submit(FormRef.from_document(), envelope(), bus())
+    parts.service(context_contributors=[tenant]).submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert parts.sent["externalData"] == {"tenant": "acme"}
 
 
 def test_the_option_snapshot_reaches_the_run_with_values_and_text_labels_only(parts: Parts) -> None:
     parts.repository.forms[FORM] = definition(sourced=True)
     sources = DataSourceService([SourceProvider(parts.trail)])
-    parts.service(data_sources=sources).submit(FormRef.from_document(), envelope(), bus())
+    parts.service(data_sources=sources).submit(FormRef.from_document(), wrapped(envelope()), bus())
     sources.close()
     assert parts.sent["optionSnapshot"] == {
         SOURCE: [{"value": "ca", "label": "Canada"}, {"value": "us", "label": "United States"}]
@@ -431,7 +433,7 @@ def test_a_failing_option_snapshot_is_unavailable_server_unavailable_and_costs_n
 
     parts.repository.forms[FORM] = definition(sourced=True)
     sources = DataSourceService([Failing(parts.trail)])
-    outcome = parts.service(data_sources=sources).submit(FormRef.from_document(), envelope(), bus())
+    outcome = parts.service(data_sources=sources).submit(FormRef.from_document(), wrapped(envelope()), bus())
     sources.close()
     assert isinstance(outcome, Unavailable)
     assert outcome.code == "server.unavailable"
@@ -459,7 +461,7 @@ def test_the_options_an_answer_is_held_to_are_the_senders_own(parts: Parts, call
 
 
 def test_a_form_with_no_data_sourced_choice_sends_no_snapshot(parts: Parts) -> None:
-    parts.service().submit(FormRef.from_document(), envelope(), bus())
+    parts.service().submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert "optionSnapshot" not in parts.sent
 
 
@@ -487,7 +489,7 @@ def test_a_throttled_dry_run_publishes_no_event(parts: Parts) -> None:
 def test_only_a_real_delivery_relays_the_run_log(parts: Parts) -> None:
     service = parts.service()
     service.validate(FormRef.from_document(), journey_check(envelope()), bus())
-    service.submit(FormRef.from_document(), envelope(), bus())
+    service.submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert [real for _, _, real in parts.sandbox.validations] == [False, True]
 
 
@@ -530,5 +532,5 @@ def test_a_handler_that_answers_no_receipt_reaches_the_caller_as_a_type_error(pa
         return {"id": "x"}
 
     with pytest.raises(TypeError, match="SubmissionReceipt"):
-        parts.service(handler=handler).submit(FormRef.from_document(), envelope(), bus())
+        parts.service(handler=handler).submit(FormRef.from_document(), wrapped(envelope()), bus())
     assert parts.events == []

@@ -1,5 +1,14 @@
 import { hostCase, type CapabilityModule } from "../case.js";
-import { check, expectEqual, expectJsonEqual, expectMatches, expectSet, expectStatus, textAt } from "../expect.js";
+import {
+  check,
+  expectCode,
+  expectEqual,
+  expectJsonEqual,
+  expectMatches,
+  expectSet,
+  expectStatus,
+  textAt
+} from "../expect.js";
 import { envelope, golden, wrapped } from "../fixtures.js";
 import { isRecord, path, shown } from "../json.js";
 import { CSRF_TOKEN, DRY_RUN_SWITCH, FIXTURE_FORM, REACHABLE } from "../preflight.js";
@@ -8,7 +17,8 @@ import { CSRF_TOKEN, DRY_RUN_SWITCH, FIXTURE_FORM, REACHABLE } from "../prefligh
  * DRY: the dry-run route (`POST /submissions/test`, off unless the host switches it on; Spring Boot:
  * datum.web.api.endpoints.test=true). The report holds the values the kernel kept for the golden
  * valid document, exactly as the golden file has them (the Java kit's SubmissionsDryRunContract), and is one flat report of
- * exactly fourteen members, accepted or refused, the same on every host.
+ * exactly fourteen members, accepted or refused, the same on every host. The body is `{document}` and nothing else, as a
+ * delivery's is: a bare document and a member beside the document (a `logLevel`, say) are 400.
  */
 
 /** The report's members, in the order the wire page lists them. No other member is allowed. */
@@ -149,6 +159,24 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
         const errors = path(report, "errors");
         check(Array.isArray(errors) && errors.length > 0, () => `a refusal lists its findings: ${shown(report)}`);
         expectMatches(textAt(report, "digest"), DIGEST, "digest");
+      }
+    }),
+    hostCase({
+      id: "DRY-04",
+      capability: "submissions-test",
+      order: 1153,
+      oracle: "SubmissionsDryRunContract#aDryRunTakesTheDocumentAndNothingElse",
+      expects:
+        "POST <api>/submissions/test {document: CTL-01, logLevel: debug} -> 400 bad_document; the bare CTL-01 document, no {document} wrapper -> 400 bad_document",
+      async run(context) {
+        const document = envelope("CTL-01");
+        const url = context.api("/submissions/test");
+        const beside = await context.http.postJson(url, JSON.stringify({ document, logLevel: "debug" }));
+        expectStatus(beside, 400, "a dry run with another member");
+        expectCode(beside, "bad_document", "a dry run with another member");
+        const bare = await context.http.postJson(url, JSON.stringify(document));
+        expectStatus(bare, 400, "a bare document");
+        expectCode(bare, "bad_document", "a bare document");
       }
     })
   ]
