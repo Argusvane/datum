@@ -7,4 +7,3 @@ export {
   type PdfProgramInput
 } from "./pdf-runner.js";
 export { defaultPdfProgramPath, loadPdfProgramFile, PdfProgramLoadError } from "./load.js";
-export { withPdf, type PdfReportContext } from "./report.js";

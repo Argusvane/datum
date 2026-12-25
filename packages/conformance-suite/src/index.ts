@@ -70,7 +70,6 @@ export {
   pluginFunctionParity,
   settleAgainstLedger,
   corpusRows,
-  contextFor,
   DIVERGENCES,
   FUNCTION_CASES,
   type Divergence,
@@ -103,14 +102,13 @@ export {
   type ProfileName,
   type Exchange
 } from "./runners/endpoint/index.js";
-export { withEndpoint } from "./runners/endpoint/report.js";
+export { withBuilder, withEndpoint, withPdf, type RunnerReportContext } from "./report/merge.js";
 export { endpointConfigFrom } from "./runners/endpoint/config.js";
 export {
   runBuilder,
   runBuilderCleanup,
   builderPlan,
   builderConfigFrom,
-  withBuilder,
   BUILDER_SPECS,
   BUILDER_FORM_OF,
   builderRowLines,

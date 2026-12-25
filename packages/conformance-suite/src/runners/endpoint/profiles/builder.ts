@@ -1,6 +1,5 @@
 export { runBuilder, runBuilderCleanup, builderPlan, hostFor, type BuilderRun } from "./builder-lifecycle.js";
 export { builderConfigFrom } from "./builder-config.js";
-export { withBuilder } from "./builder-report.js";
 export {
   BUILDER_SPECS,
   BUILDER_FORM_OF,

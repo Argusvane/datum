@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { REPORT_SCHEMA } from "../src/report/schema.js";
 import { renderJson } from "../src/report/json.js";
-import { withBuilder } from "../src/runners/endpoint/profiles/builder-report.js";
+import { withBuilder } from "../src/report/merge.js";
 import { runBuilder } from "../src/runners/endpoint/profiles/builder-lifecycle.js";
 import { BUILDER_SPECS } from "../src/runners/endpoint/profiles/builder-specs.js";
 import { VECTORS } from "../src/vectors/index.js";

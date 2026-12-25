@@ -418,3 +418,15 @@ async function readBounded(response: Response): Promise<{ bytes: Uint8Array; tru
   }
   return { bytes, truncated };
 }
+
+/** `url` as a report names it: no user or password, no trailing slash. */
+export function stripCredentials(url: string): string {
+  try {
+    const parsed = new URL(url);
+    parsed.username = "";
+    parsed.password = "";
+    return parsed.href.replace(/\/$/, "");
+  } catch {
+    return url;
+  }
+}

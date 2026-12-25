@@ -4,7 +4,17 @@ import { describe, expect, it } from "vitest";
 import { REPORT_SCHEMA } from "../src/report/schema.js";
 import { renderJson, redactArgv } from "../src/report/json.js";
 import { cell, renderMarkdown } from "../src/report/markdown.js";
-import { decideVerdict, summarize, type Report, type ResultStatus, type VectorResult } from "../src/report/model.js";
+import {
+  decideVerdict,
+  summarize,
+  type BuilderReport,
+  type EndpointReport,
+  type PdfReport,
+  type Report,
+  type ResultStatus,
+  type VectorResult
+} from "../src/report/model.js";
+import { withBuilder, withEndpoint, withPdf } from "../src/report/merge.js";
 import { machineTimeScale, runSuite } from "./helpers/time-scale.js";
 import { programFromText } from "../src/runners/program/load-program.js";
 import { VECTORS } from "../src/vectors/index.js";
@@ -64,6 +74,37 @@ describe("report schema", () => {
     expect(validate({ ...report, results: [{ ...report.results[0], status: "GREEN" }] })).toBe(false);
     expect(validate({ ...report, results: [{ ...report.results[0], id: "ctl2" }] })).toBe(false);
     expect(validate({ ...report, schemaVersion: 2 })).toBe(false);
+  });
+});
+
+describe("a report merged runner by runner", () => {
+  const context = {
+    failOn: "fail" as const,
+    gate: "full" as const,
+    argv: [],
+    startedAt: new Date(0),
+    startedMs: performance.now()
+  };
+  const endpoint = { baseUrl: "https://host.example" } as EndpointReport;
+  const builder = { baseUrl: "https://host.example", formId: "secsuite_0" } as BuilderReport;
+  const pdf = { path: "datum-pdf.program.js" } as PdfReport;
+  const steps: Record<string, (base?: Report) => Report> = {
+    endpoint: (base) =>
+      withEndpoint(base, { results: [result("SEC-05", "PASS")], endpoint, inconclusive: [] }, context),
+    builder: (base) => withBuilder(base, { results: [result("BLD-01", "PASS")], builder, inconclusive: [] }, context),
+    pdf: (base) => withPdf(base, { results: [result("OUT-01", "PASS")], report: pdf }, context)
+  };
+
+  it.each([
+    ["endpoint", "builder", "pdf"],
+    ["pdf", "builder", "endpoint"],
+    ["builder", "pdf", "endpoint"]
+  ])("holds every section and result in the order %s, %s, %s", (...order) => {
+    const report = order.reduce<Report | undefined>((base, name) => steps[name]?.(base), undefined);
+    expect(report).toMatchObject({ endpoint, builder, pdf });
+    expect(report?.run.modes).toEqual(order);
+    expect(report?.summary.pass).toBe(3);
+    expect(Object.keys(report ?? {}).filter((key) => key in steps)).toEqual(["endpoint", "builder", "pdf"]);
   });
 });
 

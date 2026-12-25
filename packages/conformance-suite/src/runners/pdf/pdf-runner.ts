@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createQuickJsPdfProvider } from "@argusvane/datum-pdf-kernel/quickjs";
 
 import { scaleBound, statusFor } from "../../judge.js";
-import type { PdfReport, ResultStatus, VectorResult } from "../../report/model.js";
+import { bareResult, type PdfReport, type ResultStatus, type VectorResult } from "../../report/model.js";
 import { matchesSelector } from "../../vectors/index.js";
 import type { Gate, Vector } from "../../vectors/schema.js";
 import { compareAbi } from "../program/detect-abi.js";
@@ -140,14 +140,7 @@ export async function runPdfVectors(options: PdfRunOptions): Promise<PdfRunOutpu
     options.onResult?.(result);
   };
   const base = (vector: Vector) => ({
-    id: vector.id,
-    title: vector.title,
-    class: vector.class,
-    severity: vector.severity,
-    attacker: vector.attacker,
-    runner: "pdf" as const,
-    expected: vector.predicate ?? vector.title,
-    observed: null,
+    ...bareResult(vector, "pdf", vector.predicate ?? vector.title),
     limitMs: limitOf(vector)
   });
 
@@ -174,9 +167,6 @@ export async function runPdfVectors(options: PdfRunOptions): Promise<PdfRunOutpu
       emit({
         ...base(vector),
         status: "ERROR",
-        gate: vector.gate.status,
-        blockedBy: null,
-        durationMs: 0,
         notes: `the PDF program did not start or answer capabilities: ${startupError ?? "no provider"}`
       });
     }
@@ -190,10 +180,8 @@ export async function runPdfVectors(options: PdfRunOptions): Promise<PdfRunOutpu
       if (report.pending !== null && gate === "release") {
         emit({
           ...base(vector),
-          status: "SKIP",
           gate: "pending",
           blockedBy: `PDF ABI ${OUTPUT_SAFETY_ABI}`,
-          durationMs: 0,
           notes: `pending: ${report.pending}; run with --gate full to see what the program does anyway`
         });
         continue;

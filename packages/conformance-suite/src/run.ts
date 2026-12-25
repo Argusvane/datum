@@ -6,7 +6,14 @@ import { WASM_ABI_VERSION } from "@argusvane/datum-engine";
 
 import { BUNDLED_GOLDEN, chooseGolden, type GoldenFile } from "./fixtures/golden.js";
 import { redactArgv } from "./report/json.js";
-import { decideVerdict, summarize, type Report, type RunnerName, type VectorResult } from "./report/model.js";
+import {
+  bareResult,
+  decideVerdict,
+  summarize,
+  type Report,
+  type RunnerName,
+  type VectorResult
+} from "./report/model.js";
 import type { Divergence } from "./runners/parity/divergences.js";
 import { runParityVectors } from "./runners/parity/parity-runner.js";
 import { ProgramRunner, type BudgetProfile } from "./runners/program/program-runner.js";
@@ -109,19 +116,7 @@ export async function runSuite(options: RunSuiteOptions): Promise<Report> {
     const vectorGate = vector.gate;
     if (vectorGate.status === "pending" && gate === "release") {
       result = {
-        id: vector.id,
-        title: vector.title,
-        class: vector.class,
-        severity: vector.severity,
-        attacker: vector.attacker,
-        runner: "program",
-        status: "SKIP",
-        gate: "pending",
-        blockedBy: vectorGate.blockedBy,
-        expected: "",
-        observed: null,
-        durationMs: 0,
-        limitMs: null,
+        ...bareResult(vector, "program"),
         notes: `pending (blocked by ${vectorGate.blockedBy}); run with --gate full`
       };
     } else {

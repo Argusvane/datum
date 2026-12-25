@@ -1,6 +1,5 @@
 export { openParityAdapters, type ParityAdapters } from "./adapters.js";
 export { compareBytes, type ByteComparison } from "./compare.js";
-export { contextFor } from "./context.js";
 export { digestParity, programDigestOf, submissionDigestOf, type DigestRow, type DigestSource } from "./digest.js";
 export {
   DIVERGENCES,

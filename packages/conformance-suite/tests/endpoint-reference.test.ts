@@ -5,7 +5,7 @@ import { runEndpoint, type EndpointRun } from "../src/runners/endpoint/endpoint-
 import { configFor, enforcedProblems, statusOf } from "./helpers/endpoint.js";
 import { catalogueWithEveryEndpointSpec } from "./helpers/catalogue.js";
 import { startReferenceServer, type ReferenceServer } from "./helpers/reference-submissions-server.js";
-import { withEndpoint } from "../src/runners/endpoint/report.js";
+import { withEndpoint } from "../src/report/merge.js";
 import { REPORT_SCHEMA } from "../src/report/schema.js";
 import { Ajv } from "ajv";
 
