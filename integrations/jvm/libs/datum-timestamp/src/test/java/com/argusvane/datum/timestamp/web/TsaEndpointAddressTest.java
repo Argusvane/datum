@@ -49,7 +49,11 @@ class TsaEndpointAddressTest {
     void theFloodRuleHoldsAcrossTheAddressesOfOne64AndAMappedAddressIsItsIpv4() {
         Counting flood = new Counting();
         TsaEndpoint endpoint = endpoint(
-                TsaSettings.defaults().withAccess(TsaSettings.Access.OPEN).withFloodLimit(2), flood);
+                TsaSettings.defaults().toBuilder()
+                        .access(TsaSettings.Access.OPEN)
+                        .floodLimit(2)
+                        .build(),
+                flood);
         assertThat(status(endpoint, null, "2001:db8:1:2::1")).isEqualTo(200);
         assertThat(status(endpoint, null, "2001:db8:1:2::2")).isEqualTo(200);
         assertThat(status(endpoint, null, "2001:db8:1:2::3")).isEqualTo(429);
@@ -65,7 +69,11 @@ class TsaEndpointAddressTest {
     @Test
     void theWrongKeyLockoutHoldsAcrossTheAddressesOfOne64() {
         TsaEndpoint endpoint = endpoint(
-                TsaSettings.defaults().withAccess(TsaSettings.Access.CLIENTS).withFailedKeysPerHour(2), new Counting());
+                TsaSettings.defaults().toBuilder()
+                        .access(TsaSettings.Access.CLIENTS)
+                        .failedKeysPerHour(2)
+                        .build(),
+                new Counting());
         assertThat(List.of(
                         status(endpoint, "Bearer dtsa_wrong0", "2001:db8:1:2::1"),
                         status(endpoint, "Bearer dtsa_wrong1", "2001:db8:1:2::2"),

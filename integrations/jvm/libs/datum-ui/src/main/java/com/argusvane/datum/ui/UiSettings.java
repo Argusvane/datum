@@ -14,19 +14,6 @@ import com.argusvane.datum.core.DatumConfigurationException;
  * @param maxDefinitionBytes the largest definition a save reads, counted on the raw stream before parsing (413 over it)
  */
 public record UiSettings(boolean builderEnabled, long maxDefinitionBytes) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
-
-    /** A copy with {@code builderEnabled} replaced and every other component kept. */
-    public UiSettings withBuilderEnabled(boolean value) {
-        return new UiSettings(value, maxDefinitionBytes);
-    }
-
-    /** A copy with {@code maxDefinitionBytes} replaced and every other component kept. */
-    public UiSettings withMaxDefinitionBytes(long value) {
-        return new UiSettings(builderEnabled, value);
-    }
 
     /** One mebibyte. */
     public static final long DEFAULT_MAX_DEFINITION_BYTES = 1_048_576L;
@@ -49,5 +36,33 @@ public record UiSettings(boolean builderEnabled, long maxDefinitionBytes) {
     /** What an application that set nothing runs with: no builder, 1 MiB. */
     public static UiSettings defaults() {
         return new UiSettings(false, DEFAULT_MAX_DEFINITION_BYTES);
+    }
+
+    /** A builder that starts from these settings: what is not set on it is kept. */
+    public Builder toBuilder() {
+        return new Builder();
+    }
+
+    /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+    public final class Builder {
+
+        private boolean builderEnabled = UiSettings.this.builderEnabled;
+        private long maxDefinitionBytes = UiSettings.this.maxDefinitionBytes;
+
+        private Builder() {}
+
+        public Builder builderEnabled(boolean value) {
+            this.builderEnabled = value;
+            return this;
+        }
+
+        public Builder maxDefinitionBytes(long value) {
+            this.maxDefinitionBytes = value;
+            return this;
+        }
+
+        public UiSettings build() {
+            return new UiSettings(builderEnabled, maxDefinitionBytes);
+        }
     }
 }

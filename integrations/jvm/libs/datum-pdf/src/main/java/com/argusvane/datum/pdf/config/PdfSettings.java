@@ -31,34 +31,6 @@ import org.slf4j.LoggerFactory;
  *                budgets); {@link #clampVerifyMaxBytes} makes it from a configured value
  */
 public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal seal, long verifyMaxBytes) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
-
-    /** A copy with {@code enabled} replaced and every other component kept. */
-    public PdfSettings withEnabled(boolean value) {
-        return new PdfSettings(value, fonts, signing, seal, verifyMaxBytes);
-    }
-
-    /** A copy with {@code fonts} replaced and every other component kept. */
-    public PdfSettings withFonts(String value) {
-        return new PdfSettings(enabled, value, signing, seal, verifyMaxBytes);
-    }
-
-    /** A copy with {@code signing} replaced and every other component kept. */
-    public PdfSettings withSigning(Signing value) {
-        return new PdfSettings(enabled, fonts, value, seal, verifyMaxBytes);
-    }
-
-    /** A copy with {@code seal} replaced and every other component kept. */
-    public PdfSettings withSeal(Seal value) {
-        return new PdfSettings(enabled, fonts, signing, value, verifyMaxBytes);
-    }
-
-    /** A copy with {@code verifyMaxBytes} replaced and every other component kept. */
-    public PdfSettings withVerifyMaxBytes(long value) {
-        return new PdfSettings(enabled, fonts, signing, seal, value);
-    }
 
     public PdfSettings {
         // A word that names no pack stops here, where the settings are built, not at the first use of the pack.
@@ -134,27 +106,46 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
      */
     public record Signing(ResourceHandle retiredCertificates, ResourceHandle trustAnchors, Tsa tsa) {
 
-        /** A copy with {@code retiredCertificates} replaced and every other component kept. */
-        public Signing withRetiredCertificates(ResourceHandle value) {
-            return new Signing(value, trustAnchors, tsa);
-        }
-
-        /** A copy with {@code trustAnchors} replaced and every other component kept. */
-        public Signing withTrustAnchors(ResourceHandle value) {
-            return new Signing(retiredCertificates, value, tsa);
-        }
-
-        /** A copy with {@code tsa} replaced and every other component kept. */
-        public Signing withTsa(Tsa value) {
-            return new Signing(retiredCertificates, trustAnchors, value);
-        }
-
         public Signing {
             tsa = tsa == null ? Tsa.defaults() : tsa;
         }
 
         public static Signing defaults() {
             return new Signing(null, null, Tsa.defaults());
+        }
+
+        /** A builder that starts from these settings: what is not set on it is kept. */
+        public Builder toBuilder() {
+            return new Builder();
+        }
+
+        /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+        public final class Builder {
+
+            private ResourceHandle retiredCertificates = Signing.this.retiredCertificates;
+            private ResourceHandle trustAnchors = Signing.this.trustAnchors;
+            private Tsa tsa = Signing.this.tsa;
+
+            private Builder() {}
+
+            public Builder retiredCertificates(ResourceHandle value) {
+                this.retiredCertificates = value;
+                return this;
+            }
+
+            public Builder trustAnchors(ResourceHandle value) {
+                this.trustAnchors = value;
+                return this;
+            }
+
+            public Builder tsa(Tsa value) {
+                this.tsa = value;
+                return this;
+            }
+
+            public Signing build() {
+                return new Signing(retiredCertificates, trustAnchors, tsa);
+            }
         }
     }
 
@@ -170,40 +161,6 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
      */
     public record Tsa(
             String url, Duration timeout, String bearerToken, String basicUser, String basicPassword, String policy) {
-        // Copies: one component changed, the rest kept; the canonical constructor
-        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
-        // that
-        // breaks whenever a component is added.
-
-        /** A copy with {@code url} replaced and every other component kept. */
-        public Tsa withUrl(String value) {
-            return new Tsa(value, timeout, bearerToken, basicUser, basicPassword, policy);
-        }
-
-        /** A copy with {@code timeout} replaced and every other component kept. */
-        public Tsa withTimeout(Duration value) {
-            return new Tsa(url, value, bearerToken, basicUser, basicPassword, policy);
-        }
-
-        /** A copy with {@code bearerToken} replaced and every other component kept. */
-        public Tsa withBearerToken(String value) {
-            return new Tsa(url, timeout, value, basicUser, basicPassword, policy);
-        }
-
-        /** A copy with {@code basicUser} replaced and every other component kept. */
-        public Tsa withBasicUser(String value) {
-            return new Tsa(url, timeout, bearerToken, value, basicPassword, policy);
-        }
-
-        /** A copy with {@code basicPassword} replaced and every other component kept. */
-        public Tsa withBasicPassword(String value) {
-            return new Tsa(url, timeout, bearerToken, basicUser, value, policy);
-        }
-
-        /** A copy with {@code policy} replaced and every other component kept. */
-        public Tsa withPolicy(String value) {
-            return new Tsa(url, timeout, bearerToken, basicUser, basicPassword, value);
-        }
 
         public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(10);
 
@@ -232,6 +189,58 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
         private static String masked(String secret) {
             return secret == null || secret.isEmpty() ? secret : "***";
         }
+
+        /** A builder that starts from these settings: what is not set on it is kept. */
+        public Builder toBuilder() {
+            return new Builder();
+        }
+
+        /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+        public final class Builder {
+
+            private String url = Tsa.this.url;
+            private Duration timeout = Tsa.this.timeout;
+            private String bearerToken = Tsa.this.bearerToken;
+            private String basicUser = Tsa.this.basicUser;
+            private String basicPassword = Tsa.this.basicPassword;
+            private String policy = Tsa.this.policy;
+
+            private Builder() {}
+
+            public Builder url(String value) {
+                this.url = value;
+                return this;
+            }
+
+            public Builder timeout(Duration value) {
+                this.timeout = value;
+                return this;
+            }
+
+            public Builder bearerToken(String value) {
+                this.bearerToken = value;
+                return this;
+            }
+
+            public Builder basicUser(String value) {
+                this.basicUser = value;
+                return this;
+            }
+
+            public Builder basicPassword(String value) {
+                this.basicPassword = value;
+                return this;
+            }
+
+            public Builder policy(String value) {
+                this.policy = value;
+                return this;
+            }
+
+            public Tsa build() {
+                return new Tsa(url, timeout, bearerToken, basicUser, basicPassword, policy);
+            }
+        }
     }
 
     /**
@@ -255,50 +264,6 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
             String location,
             Boolean visible,
             boolean postedAnswers) {
-        // Copies: one component changed, the rest kept; the canonical constructor
-        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
-        // that
-        // breaks whenever a component is added.
-
-        /** A copy with {@code enabled} replaced and every other component kept. */
-        public Seal withEnabled(boolean value) {
-            return new Seal(value, layouts, certify, timestamp, reason, location, visible, postedAnswers);
-        }
-
-        /** A copy with {@code layouts} replaced and every other component kept. */
-        public Seal withLayouts(List<String> value) {
-            return new Seal(enabled, value, certify, timestamp, reason, location, visible, postedAnswers);
-        }
-
-        /** A copy with {@code certify} replaced and every other component kept. */
-        public Seal withCertify(String value) {
-            return new Seal(enabled, layouts, value, timestamp, reason, location, visible, postedAnswers);
-        }
-
-        /** A copy with {@code timestamp} replaced and every other component kept. */
-        public Seal withTimestamp(boolean value) {
-            return new Seal(enabled, layouts, certify, value, reason, location, visible, postedAnswers);
-        }
-
-        /** A copy with {@code reason} replaced and every other component kept. */
-        public Seal withReason(String value) {
-            return new Seal(enabled, layouts, certify, timestamp, value, location, visible, postedAnswers);
-        }
-
-        /** A copy with {@code location} replaced and every other component kept. */
-        public Seal withLocation(String value) {
-            return new Seal(enabled, layouts, certify, timestamp, reason, value, visible, postedAnswers);
-        }
-
-        /** A copy with {@code visible} replaced and every other component kept. */
-        public Seal withVisible(Boolean value) {
-            return new Seal(enabled, layouts, certify, timestamp, reason, location, value, postedAnswers);
-        }
-
-        /** A copy with {@code postedAnswers} replaced and every other component kept. */
-        public Seal withPostedAnswers(boolean value) {
-            return new Seal(enabled, layouts, certify, timestamp, reason, location, visible, value);
-        }
 
         public Seal {
             // The certification word is checked when the settings are built: a typo never seals weaker than asked.
@@ -310,6 +275,70 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
 
         public static Seal defaults() {
             return new Seal(false, List.of(), "noChanges", true, null, null, null, false);
+        }
+
+        /** A builder that starts from these settings: what is not set on it is kept. */
+        public Builder toBuilder() {
+            return new Builder();
+        }
+
+        /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+        public final class Builder {
+
+            private boolean enabled = Seal.this.enabled;
+            private List<String> layouts = Seal.this.layouts;
+            private String certify = Seal.this.certify;
+            private boolean timestamp = Seal.this.timestamp;
+            private String reason = Seal.this.reason;
+            private String location = Seal.this.location;
+            private Boolean visible = Seal.this.visible;
+            private boolean postedAnswers = Seal.this.postedAnswers;
+
+            private Builder() {}
+
+            public Builder enabled(boolean value) {
+                this.enabled = value;
+                return this;
+            }
+
+            public Builder layouts(List<String> value) {
+                this.layouts = value;
+                return this;
+            }
+
+            public Builder certify(String value) {
+                this.certify = value;
+                return this;
+            }
+
+            public Builder timestamp(boolean value) {
+                this.timestamp = value;
+                return this;
+            }
+
+            public Builder reason(String value) {
+                this.reason = value;
+                return this;
+            }
+
+            public Builder location(String value) {
+                this.location = value;
+                return this;
+            }
+
+            public Builder visible(Boolean value) {
+                this.visible = value;
+                return this;
+            }
+
+            public Builder postedAnswers(boolean value) {
+                this.postedAnswers = value;
+                return this;
+            }
+
+            public Seal build() {
+                return new Seal(enabled, layouts, certify, timestamp, reason, location, visible, postedAnswers);
+            }
         }
     }
 
@@ -374,5 +403,51 @@ public record PdfSettings(boolean enabled, String fonts, Signing signing, Seal s
 
     private static String blank(String text) {
         return text == null || text.isBlank() ? null : text;
+    }
+
+    /** A builder that starts from these settings: what is not set on it is kept. */
+    public Builder toBuilder() {
+        return new Builder();
+    }
+
+    /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+    public final class Builder {
+
+        private boolean enabled = PdfSettings.this.enabled;
+        private String fonts = PdfSettings.this.fonts;
+        private Signing signing = PdfSettings.this.signing;
+        private Seal seal = PdfSettings.this.seal;
+        private long verifyMaxBytes = PdfSettings.this.verifyMaxBytes;
+
+        private Builder() {}
+
+        public Builder enabled(boolean value) {
+            this.enabled = value;
+            return this;
+        }
+
+        public Builder fonts(String value) {
+            this.fonts = value;
+            return this;
+        }
+
+        public Builder signing(Signing value) {
+            this.signing = value;
+            return this;
+        }
+
+        public Builder seal(Seal value) {
+            this.seal = value;
+            return this;
+        }
+
+        public Builder verifyMaxBytes(long value) {
+            this.verifyMaxBytes = value;
+            return this;
+        }
+
+        public PdfSettings build() {
+            return new PdfSettings(enabled, fonts, signing, seal, verifyMaxBytes);
+        }
     }
 }

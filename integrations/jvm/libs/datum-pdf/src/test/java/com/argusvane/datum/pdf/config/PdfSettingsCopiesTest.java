@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 class PdfSettingsCopiesTest {
 
     @Test
-    void everyComponentOfTheSettingsAndTheirPartsHasACopyThatChangesItAlone() throws ReflectiveOperationException {
+    void everyComponentOfTheSettingsAndTheirPartsHasASetterThatChangesItAlone() throws ReflectiveOperationException {
         assertThat(RecordCopies.assertCopies(PdfSettings.defaults())).isGreaterThanOrEqualTo(1);
         assertThat(RecordCopies.assertCopies(PdfSettings.Seal.defaults())).isGreaterThanOrEqualTo(2);
         assertThat(RecordCopies.assertCopies(PdfSettings.Tsa.defaults())).isGreaterThanOrEqualTo(1);
@@ -20,21 +20,28 @@ class PdfSettingsCopiesTest {
 
     @Test
     void aCopyWithAFontWordThatNamesNoPackStopsAtTheCopy() {
-        assertThatThrownBy(() -> PdfSettings.defaults().withFonts("everything"))
+        assertThatThrownBy(() ->
+                        PdfSettings.defaults().toBuilder().fonts("everything").build())
                 .isInstanceOfSatisfying(
                         DatumConfigurationException.class,
                         refusal -> assertThat(refusal.property()).isEqualTo("datum.pdf.fonts"));
-        assertThat(PdfSettings.defaults().withFonts("ALL").fontPack()).isNotNull();
+        assertThat(PdfSettings.defaults().toBuilder().fonts("ALL").build().fontPack())
+                .isNotNull();
     }
 
     @Test
     void aBadCertifyWordStopsWhereTheSealIsBuiltNotAtTheFirstUse() {
-        assertThatThrownBy(() -> PdfSettings.Seal.defaults().withCertify("sometimes"))
+        assertThatThrownBy(() -> PdfSettings.Seal.defaults().toBuilder()
+                        .certify("sometimes")
+                        .build())
                 .isInstanceOfSatisfying(
                         DatumConfigurationException.class,
                         refusal -> assertThat(refusal.property()).isEqualTo("datum.pdf.seal.certify"));
-        assertThat(PdfSettings.defaults()
-                        .withSeal(PdfSettings.Seal.defaults().withCertify("formFill"))
+        assertThat(PdfSettings.defaults().toBuilder()
+                        .seal(PdfSettings.Seal.defaults().toBuilder()
+                                .certify("formFill")
+                                .build())
+                        .build()
                         .sealPreset())
                 .isNotNull();
     }

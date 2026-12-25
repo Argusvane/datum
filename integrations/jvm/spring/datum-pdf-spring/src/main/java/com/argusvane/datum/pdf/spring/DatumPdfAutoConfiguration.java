@@ -276,7 +276,9 @@ public final class DatumPdfAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         PdfSettings datumPdfSettings(DatumPdfProperties properties, DatumPdfVerifyProperties verify) {
-            return properties.toSettings().withVerifyMaxBytes(verify.toBytes());
+            return properties.toSettings().toBuilder()
+                    .verifyMaxBytes(verify.toBytes())
+                    .build();
         }
 
         /**

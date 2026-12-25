@@ -14,19 +14,6 @@ import java.util.Objects;
  *     bound a run whose caller was answered, so this bounds the live instances (and their memory) instead
  */
 public record EngineSettings(Duration stopGrace, int maxStrays) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
-
-    /** A copy with {@code stopGrace} replaced and every other component kept. */
-    public EngineSettings withStopGrace(Duration value) {
-        return new EngineSettings(value, maxStrays);
-    }
-
-    /** A copy with {@code maxStrays} replaced and every other component kept. */
-    public EngineSettings withMaxStrays(int value) {
-        return new EngineSettings(stopGrace, value);
-    }
 
     /** The default {@link #stopGrace()}: an interrupted native or bytecode machine stops within a fraction of a second. */
     public static final Duration DEFAULT_STOP_GRACE = Duration.ofSeconds(5);
@@ -49,5 +36,33 @@ public record EngineSettings(Duration stopGrace, int maxStrays) {
     /** A five-second grace and one stray per CPU (at least two). */
     public static EngineSettings defaults() {
         return new EngineSettings(DEFAULT_STOP_GRACE, defaultMaxStrays());
+    }
+
+    /** A builder that starts from these settings: what is not set on it is kept. */
+    public Builder toBuilder() {
+        return new Builder();
+    }
+
+    /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+    public final class Builder {
+
+        private Duration stopGrace = EngineSettings.this.stopGrace;
+        private int maxStrays = EngineSettings.this.maxStrays;
+
+        private Builder() {}
+
+        public Builder stopGrace(Duration value) {
+            this.stopGrace = value;
+            return this;
+        }
+
+        public Builder maxStrays(int value) {
+            this.maxStrays = value;
+            return this;
+        }
+
+        public EngineSettings build() {
+            return new EngineSettings(stopGrace, maxStrays);
+        }
     }
 }

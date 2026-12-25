@@ -3,16 +3,16 @@ package com.argusvane.datum.core;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Objects;
 
 /**
- * Checks the {@code withX} copy methods of a settings record, for every library that has settings records
- * (datum-core-test-support, never published). For each component the record has a {@code withX}
- * method; a copy with the component's own value equals the original; and a copy with a changed value holds it in that component
- * and every other component unchanged. A record that gains a component without a copy method, or a copy method that swaps two
+ * Checks the builder of a settings record, for every library that has settings records (datum-core-test-support, never
+ * published). {@code toBuilder()} has a setter for each component, named as it is; a copy with nothing set, or with the
+ * component's own value, equals the original; and a copy with a changed value holds it in that component and every other
+ * component unchanged. A component without a setter, one the builder does not keep, or a {@code build()} that swaps two
  * arguments, fails here.
  */
 public final class RecordCopies {
@@ -20,21 +20,19 @@ public final class RecordCopies {
     private RecordCopies() {}
 
     /**
-     * @param original a record with at least one component (usually {@code defaults()})
+     * @param original a record with a builder (usually {@code defaults()})
      * @return how many components were changed by a value the record accepted (a value its constructor refuses is skipped)
      */
     public static int assertCopies(Object original) throws ReflectiveOperationException {
         Class<?> type = original.getClass();
         assertThat(type.isRecord()).as(type.getName() + " is a record").isTrue();
+        assertSameComponents(original, build(builder(original)), null);
         int changed = 0;
         for (RecordComponent component : type.getRecordComponents()) {
             String name = component.getName();
-            Method with = type.getMethod(
-                    "with" + Character.toUpperCase(name.charAt(0)) + name.substring(1), component.getType());
             Object value = component.getAccessor().invoke(original);
-            Object same = with.invoke(original, value);
-            assertSameComponents(original, same, null);
-            if (value != null && value.getClass().isRecord() && hasCopies(value.getClass())) {
+            assertSameComponents(original, copy(original, component, value), null);
+            if (value != null && value.getClass().isRecord() && hasBuilder(value.getClass())) {
                 assertCopies(value);
             }
             Object other = alternative(component.getType(), value);
@@ -43,7 +41,7 @@ public final class RecordCopies {
             }
             Object copy;
             try {
-                copy = with.invoke(original, other);
+                copy = copy(original, component, other);
             } catch (InvocationTargetException refused) {
                 continue;
             }
@@ -56,18 +54,25 @@ public final class RecordCopies {
         return changed;
     }
 
-    private static boolean hasCopies(Class<?> type) {
-        RecordComponent[] components = type.getRecordComponents();
-        if (components.length == 0) {
-            return false;
-        }
-        String name = components[0].getName();
-        try {
-            type.getMethod("with" + Character.toUpperCase(name.charAt(0)) + name.substring(1), components[0].getType());
-            return true;
-        } catch (NoSuchMethodException none) {
-            return false;
-        }
+    private static Object builder(Object original) throws ReflectiveOperationException {
+        return original.getClass().getMethod("toBuilder").invoke(original);
+    }
+
+    private static Object build(Object builder) throws ReflectiveOperationException {
+        return builder.getClass().getMethod("build").invoke(builder);
+    }
+
+    private static Object copy(Object original, RecordComponent component, Object value)
+            throws ReflectiveOperationException {
+        Object builder = builder(original);
+        return build(builder.getClass()
+                .getMethod(component.getName(), component.getType())
+                .invoke(builder, value));
+    }
+
+    private static boolean hasBuilder(Class<?> type) {
+        return Arrays.stream(type.getMethods())
+                .anyMatch(method -> method.getName().equals("toBuilder"));
     }
 
     private static void assertSameComponents(Object original, Object copy, String except)

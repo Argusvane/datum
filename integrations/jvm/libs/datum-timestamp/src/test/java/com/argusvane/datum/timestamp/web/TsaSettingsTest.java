@@ -16,24 +16,7 @@ import org.junit.jupiter.api.Test;
 class TsaSettingsTest {
 
     private static TsaSettings with(boolean allow) {
-        TsaSettings d = TsaSettings.defaults();
-        return new TsaSettings(
-                d.enabled(),
-                d.path(),
-                d.access(),
-                d.policy(),
-                d.accuracy(),
-                d.maxRequestBytes(),
-                d.floodLimit(),
-                d.floodWindow(),
-                d.signer(),
-                d.clientStore(),
-                d.clients(),
-                d.retiredCertificates(),
-                d.sessionCookies(),
-                allow,
-                d.acceptedPolicies(),
-                d.failedKeysPerHour());
+        return TsaSettings.defaults().toBuilder().allowMemoryStores(allow).build();
     }
 
     @Test

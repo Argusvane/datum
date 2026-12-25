@@ -28,113 +28,6 @@ public record FormsSettings(
         Duration tooCostlyMemory,
         String definitionCacheControl,
         String snapshotCacheControl) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
-
-    /** A copy with {@code locations} replaced and every other component kept. */
-    public FormsSettings withLocations(List<String> value) {
-        return new FormsSettings(
-                value,
-                snapshotMaxEntries,
-                publicCopyCacheSize,
-                dataSourceTimeout,
-                dataSourceMaxThreads,
-                tooCostlyMemory,
-                definitionCacheControl,
-                snapshotCacheControl);
-    }
-
-    /** A copy with {@code snapshotMaxEntries} replaced and every other component kept. */
-    public FormsSettings withSnapshotMaxEntries(int value) {
-        return new FormsSettings(
-                locations,
-                value,
-                publicCopyCacheSize,
-                dataSourceTimeout,
-                dataSourceMaxThreads,
-                tooCostlyMemory,
-                definitionCacheControl,
-                snapshotCacheControl);
-    }
-
-    /** A copy with {@code publicCopyCacheSize} replaced and every other component kept. */
-    public FormsSettings withPublicCopyCacheSize(int value) {
-        return new FormsSettings(
-                locations,
-                snapshotMaxEntries,
-                value,
-                dataSourceTimeout,
-                dataSourceMaxThreads,
-                tooCostlyMemory,
-                definitionCacheControl,
-                snapshotCacheControl);
-    }
-
-    /** A copy with {@code dataSourceTimeout} replaced and every other component kept. */
-    public FormsSettings withDataSourceTimeout(Duration value) {
-        return new FormsSettings(
-                locations,
-                snapshotMaxEntries,
-                publicCopyCacheSize,
-                value,
-                dataSourceMaxThreads,
-                tooCostlyMemory,
-                definitionCacheControl,
-                snapshotCacheControl);
-    }
-
-    /** A copy with {@code dataSourceMaxThreads} replaced and every other component kept. */
-    public FormsSettings withDataSourceMaxThreads(int value) {
-        return new FormsSettings(
-                locations,
-                snapshotMaxEntries,
-                publicCopyCacheSize,
-                dataSourceTimeout,
-                value,
-                tooCostlyMemory,
-                definitionCacheControl,
-                snapshotCacheControl);
-    }
-
-    /** A copy with {@code tooCostlyMemory} replaced and every other component kept. */
-    public FormsSettings withTooCostlyMemory(Duration value) {
-        return new FormsSettings(
-                locations,
-                snapshotMaxEntries,
-                publicCopyCacheSize,
-                dataSourceTimeout,
-                dataSourceMaxThreads,
-                value,
-                definitionCacheControl,
-                snapshotCacheControl);
-    }
-
-    /** A copy with {@code definitionCacheControl} replaced and every other component kept. */
-    public FormsSettings withDefinitionCacheControl(String value) {
-        return new FormsSettings(
-                locations,
-                snapshotMaxEntries,
-                publicCopyCacheSize,
-                dataSourceTimeout,
-                dataSourceMaxThreads,
-                tooCostlyMemory,
-                value,
-                snapshotCacheControl);
-    }
-
-    /** A copy with {@code snapshotCacheControl} replaced and every other component kept. */
-    public FormsSettings withSnapshotCacheControl(String value) {
-        return new FormsSettings(
-                locations,
-                snapshotMaxEntries,
-                publicCopyCacheSize,
-                dataSourceTimeout,
-                dataSourceMaxThreads,
-                tooCostlyMemory,
-                definitionCacheControl,
-                value);
-    }
 
     public static final List<String> DEFAULT_LOCATIONS = List.of("classpath:/datum/forms/*.json");
     public static final int DEFAULT_SNAPSHOT_MAX_ENTRIES = 500;
@@ -208,5 +101,77 @@ public record FormsSettings(
             throw new IllegalArgumentException(name + " must be a positive duration.");
         }
         return value;
+    }
+
+    /** A builder that starts from these settings: what is not set on it is kept. */
+    public Builder toBuilder() {
+        return new Builder();
+    }
+
+    /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+    public final class Builder {
+
+        private List<String> locations = FormsSettings.this.locations;
+        private int snapshotMaxEntries = FormsSettings.this.snapshotMaxEntries;
+        private int publicCopyCacheSize = FormsSettings.this.publicCopyCacheSize;
+        private Duration dataSourceTimeout = FormsSettings.this.dataSourceTimeout;
+        private int dataSourceMaxThreads = FormsSettings.this.dataSourceMaxThreads;
+        private Duration tooCostlyMemory = FormsSettings.this.tooCostlyMemory;
+        private String definitionCacheControl = FormsSettings.this.definitionCacheControl;
+        private String snapshotCacheControl = FormsSettings.this.snapshotCacheControl;
+
+        private Builder() {}
+
+        public Builder locations(List<String> value) {
+            this.locations = value;
+            return this;
+        }
+
+        public Builder snapshotMaxEntries(int value) {
+            this.snapshotMaxEntries = value;
+            return this;
+        }
+
+        public Builder publicCopyCacheSize(int value) {
+            this.publicCopyCacheSize = value;
+            return this;
+        }
+
+        public Builder dataSourceTimeout(Duration value) {
+            this.dataSourceTimeout = value;
+            return this;
+        }
+
+        public Builder dataSourceMaxThreads(int value) {
+            this.dataSourceMaxThreads = value;
+            return this;
+        }
+
+        public Builder tooCostlyMemory(Duration value) {
+            this.tooCostlyMemory = value;
+            return this;
+        }
+
+        public Builder definitionCacheControl(String value) {
+            this.definitionCacheControl = value;
+            return this;
+        }
+
+        public Builder snapshotCacheControl(String value) {
+            this.snapshotCacheControl = value;
+            return this;
+        }
+
+        public FormsSettings build() {
+            return new FormsSettings(
+                    locations,
+                    snapshotMaxEntries,
+                    publicCopyCacheSize,
+                    dataSourceTimeout,
+                    dataSourceMaxThreads,
+                    tooCostlyMemory,
+                    definitionCacheControl,
+                    snapshotCacheControl);
+        }
     }
 }

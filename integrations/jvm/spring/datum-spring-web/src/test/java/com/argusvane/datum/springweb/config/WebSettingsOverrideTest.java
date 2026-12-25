@@ -7,7 +7,6 @@ import com.argusvane.datum.springweb.autoconfigure.DatumWebAutoConfiguration;
 import com.argusvane.datum.web.WebSettings;
 import com.argusvane.datum.web.error.ErrorMapper;
 import java.time.Duration;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -29,13 +28,11 @@ class WebSettingsOverrideTest {
 
     @Test
     void anApplicationsWebSettingsBeanIsTheOneTheErrorMapperReads() {
-        WebSettings mine = new WebSettings(
-                true,
-                new WebSettings.Api("/datum", 1024, false, Map.of(), Duration.ofSeconds(9)),
-                WebSettings.Assets.defaults(),
-                WebSettings.Csrf.defaults(),
-                WebSettings.Throttle.defaults(),
-                WebSettings.OpenApi.defaults());
+        WebSettings mine = WebSettings.defaults().toBuilder()
+                .api(WebSettings.Api.defaults().toBuilder()
+                        .busyRetryAfter(Duration.ofSeconds(9))
+                        .build())
+                .build();
         runner.withBean(WebSettings.class, () -> mine)
                 .withPropertyValues("datum.web.api.busy-retry-after=30s")
                 .run(context -> {
