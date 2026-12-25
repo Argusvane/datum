@@ -305,6 +305,7 @@ def test_a_validate_body_with_its_scope_is_judged(parts: Parts, scope: str) -> N
         pytest.param(envelope(), id="a bare envelope"),
         pytest.param({**envelope(), "extra": 1}, id="a bare envelope with another member"),
         pytest.param({"document": envelope(), "scope": "journey"}, id="a scope"),
+        pytest.param({"document": envelope(), "logLevel": "debug"}, id="a log level"),
     ],
 )
 def test_a_dry_run_body_is_the_wrapper_or_it_is_malformed_and_costs_nothing(parts: Parts, body: Any) -> None:

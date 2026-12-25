@@ -59,8 +59,8 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>the body around the document: an object; a check is {@code {document, scope, pageId?}} with scope
  *       {@code page} or {@code journey}; the document nested at most {@value #DOCUMENT_DEPTH} deep; no number
  *       outside the range of a double anywhere in the body; the document an object; no check members ({@code scope},
- *       {@code pageId}) on a delivery or a dry run, in the document or beside it; a dry run's {@code logLevel}: 400
- *       {@code bad_document};</li>
+ *       {@code pageId}) on a delivery or a dry run, in the document or beside it; a dry run's {@code logLevel}; no
+ *       other member beside the document: 400 {@code bad_document};</li>
  *   <li>the client facts ({@link SubmissionRequest#toContext}: channel {@code http}, the address, the User-Agent, the
  *       headers, the throttle key from the address and the principal's name, the SHA-256 of the raw body).</li>
  * </ol>
@@ -96,9 +96,9 @@ import tools.jackson.databind.node.ObjectNode;
  * document. Every delivery is judged and handed to the handler as a new submission: the same document posted twice is
  * two submissions, and an application that must store one only once keeps its own unique key in its handler. A
  * check is always {@code {document, scope, pageId?}}; a dry run {@code {document, logLevel?}} or the bare document. Any
- * other member beside the document is 400 {@code bad_document}. Nothing in the body is read as {@code choiceOptions} (the browser
- * would then choose which answers count): a run's options come from the service's {@link ChoiceOptionsProvider}, when it
- * has one.
+ * other member beside the document is 400 {@code bad_document}. Nothing in the body is read as {@code choiceOptions}
+ * (the browser would then choose which answers count): a run's options come from the service's
+ * {@link ChoiceOptionsProvider}, when it has one.
  */
 public final class SubmissionReceiver {
 

@@ -15,8 +15,8 @@
 //                             (lists the builder-only files of datum-ui AND datum-pdf)
 //   datum-pdf/assets/         the pdf and pdf-pages feature files (datum-pdf*.js, pdfjs/)
 //   <module>/manifest.json    identical in all three; <module>/NOTICE (from notices.json) in every published module
-//   <module>/datum/...        the shared glue (datum-web-core) and SQL migrations (forms, submissions, timestamp,
-//                             webauthn) copied from integrations/shared, laid into META-INF/datum/ by the parent pom
+//   <module>/datum/...        the shared glue (datum-web-core) and SQL migrations (forms, timestamp, webauthn)
+//                             copied from integrations/shared, laid into META-INF/datum/ by the parent pom
 //   datum-host-tck/           the host test kit's fixture form and golden answers (META-INF/datum-tck/ in its jar)
 //   datum-sandbox-tck/        the engine test kit's golden answers, fixture form and parity documents
 //                             (META-INF/datum-sandbox-tck/ in its jar)

@@ -55,7 +55,7 @@ public abstract class SubmissionsWebContract {
         return send("POST", api() + path, JSON, body, headers);
     }
 
-    /** A delivery of the contact form: a submit attempt of its own (a fresh submission key). */
+    /** A delivery of the contact form. */
     protected static byte[] contactDelivery() {
         return Fixtures.delivered(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"));
     }

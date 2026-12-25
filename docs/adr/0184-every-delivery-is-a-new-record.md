@@ -43,10 +43,11 @@ The feature cost more than it gave:
    defines. The digest says what was delivered, not whether it was delivered before: two people who give the same
    answers share one, so it is no such key.
 
-3. **The body is `{ document }` and nothing else.** A check adds its `scope` and `pageId`. Any other member beside the
-   document, `submissionKey` included, is refused with 400 `bad_document` by the TypeScript service, the JVM hosts and
-   FastAPI alike, so a page and a host that disagree about the body find out at once. No page that sends a key was ever
-   in use, so none is let through.
+3. **The body is `{ document }` and nothing else.** A check adds its `scope` and `pageId`. The JVM hosts' dry run
+   (`POST /submissions/test`) also takes an optional `logLevel`, for that run's log; FastAPI's does not and refuses it.
+   Any other member beside the document, `submissionKey` included, is refused with 400 `bad_document` by the
+   TypeScript service, the JVM hosts and FastAPI alike, so a page and a host that disagree about the body find out at
+   once. No page that sends a key was ever in use, so none is let through.
 
 4. **The idempotency store is removed, with its table.** `SubmissionIdempotencyStore` and its implementations, the
    redelivered event and outcome, the `handled` member of the 200 body, the store's settings and its health detail go
@@ -69,9 +70,10 @@ The feature cost more than it gave:
 
 - The wire is simpler: one body, `{ document }`, and the 409 of `POST /submissions` is `form.outdated` only. The
   conformance suite's key cases are retired, not renumbered.
-- A development database that already ran `V200` or `V201` is made again: Flyway's validation refuses an applied
+- A development database that already ran `V200` or `V201` has to be recreated: Flyway's validation refuses an applied
   script that is no longer there.
-- The host kits hold every host to decision 3 with a case of their own (SUB-09).
+- The host kits hold every host to decision 3 on a delivery and a check with a case of their own (SUB-09). No case
+  covers the dry run's body.
 - A page that retries a delivery after a network failure may make a second record. A host for which that matters
   de-duplicates on its own key.
 - Handlers no longer receive a submission key. A handler that kept one in its own table keys on something the host

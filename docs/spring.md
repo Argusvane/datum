@@ -752,10 +752,10 @@ admission (415) -> address limit (429) -> body (413, 400) -> throttle -> pre-che
 A delivery's body is `{document}`, the document or its signed wrapper (what the shared glue posts), or the bare
 document; the size cap is measured first (413). Every delivery is judged and handed to the `SubmissionHandler` as a new
 submission: the same document posted twice (a double click, a proxy's retry) is two submissions. An application that
-must store one only once does it in its handler, with a unique key of its own in its table. Any other
-member beside the document is 400 `bad_document`, on every route. The test route takes the
-same body, and a `logLevel` beside the document if wanted; its 200 report holds four lists of component ids from the run's outcome (`visibilitySkipped`,
-`clientDerived`, `clockDependent`, `serverRules`), each always present as an array and empty when none apply. A journey check (`/submissions/validate`) is `{document, scope, pageId?}`: the wrapper and `scope`
+must store one only once does it in its handler, with a unique key of its own in its table. The test route takes the
+same body, and a `logLevel` beside the document if wanted. Any other member beside the document is 400 `bad_document`,
+on every route. The test route's 200 report holds four lists of component ids from the run's outcome
+(`visibilitySkipped`, `clientDerived`, `clockDependent`, `serverRules`), each always present as an array and empty when none apply. A journey check (`/submissions/validate`) is `{document, scope, pageId?}`: the wrapper and `scope`
 (`journey` or `page`) are required, `pageId` is required with `page` and refused with `journey`, each a 400 `bad_document`.
 
 | Stage | Hook | Refusal on the wire |

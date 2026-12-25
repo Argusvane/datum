@@ -45,11 +45,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Changed
 
-- A delivery's body is `{ document }` and nothing else, on every host; a check adds `scope` and `pageId`. **Any other
-  member beside the document is now 400 `bad_document`**, the removed `submissionKey` included, where FastAPI let that
-  one through and `@argusvane/datum-submissions` and Spring Boot ignored any. `datum-host-check` and the Java host kit
-  check it (SUB-09). The database scripts `V200__datum_submissions.sql` and `V201__datum_submissions.sql`, which made and
-  dropped a table nothing used, are gone: make a development database that ran them again.
+- A delivery's body is `{ document }` and nothing else, on every host; a check adds `scope` and `pageId`, and Spring
+  Boot's dry run still takes an optional `logLevel`. **Any other member beside the document is now 400
+  `bad_document`**, the removed `submissionKey` included, where FastAPI let that one through and
+  `@argusvane/datum-submissions` and Spring Boot ignored any. `datum-host-check` and the Java host kit check it on a
+  delivery and a check (SUB-09). The database scripts `V200__datum_submissions.sql` and
+  `V201__datum_submissions.sql`, which made and dropped a table nothing used, are gone: recreate any development
+  database that ran them.
 - Builder: selecting a component and opening a phone's sheet are faster.
 - The bundles are smaller: the CSS inside them is written more compactly (about 2.2 KB gzip off `datum-builder.js`
   and its core, 0.4 KB off `datum-form.js` and its core).
