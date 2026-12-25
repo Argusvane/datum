@@ -37,7 +37,6 @@ import {
   type FormulaFunctionRow
 } from "../../formula/feel-functions.js";
 import { printFormulaTokens } from "../../formula/feel-print.js";
-
 import { isEvaluableExpression } from "../../../core/expressions/condition-shape.js";
 import { kernelFoldHoldsOwnAnswer } from "../../../core/state/submittable-fold.js";
 import { holdsData } from "../../../core/tree/data-scope.js";

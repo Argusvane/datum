@@ -56,7 +56,7 @@ The builder also paints text and glyphs on `--db-accent`: pressed and selected c
 
 11. **Selection feedback stays literal on purpose.** The `2px solid` selection outline, the `1px dashed` hover and drop-zone outlines, and the accent bar on a pending translation are the builder telling the author what is selected, not chrome a theme dresses.
 
-12. **`--db-accent-ink` is the colour of anything painted on the accent.** It is a `public`-tier token beside `--db-accent` (default `#fff` in the light look, `#0f1114` in the dark one), and every rule that paints text or an icon on the accent reads it. A test refuses a literal white next to an accent background in the builder's styles.
+12. **`--db-accent-ink` is the colour of anything painted on the accent.** It is a contract token beside `--db-accent` (default `#fff` in the light look, `#0f1114` in the dark one), and every rule that paints text or an icon on the accent reads it. A test refuses a literal white next to an accent background in the builder's styles.
 
 13. **The accent and its ink are held at 4.5:1.** The ink is text, so the floor is WCAG 1.4.3's 4.5:1, not the 3:1 non-text floor. A test holds the default look's accent and ink at that ratio, and the dark look's palette is drawn to the same floor. A theme that sets its accent sets its ink with it; a theme that leaves the ink unset keeps white.
 
@@ -69,7 +69,7 @@ The builder also paints text and glyphs on `--db-accent`: pressed and selected c
 
 ## Consequences
 
-- One look to maintain. A host that wants another registers a builder theme against the public tier, or the full theme tier at its own risk.
+- One look to maintain. A host that wants another registers a builder theme against the seven contract tokens, or every token at its own risk.
 - Token names are the look's public interface: a host theme sets them by name, so a change to a name reaches every host.
 - The look depends on `load-fonts` for its face; hosts that leave it off see the system face.
 - Any builder theme controls border weight, corner treatment and the code face, and owns the ink on its accent. A host theme with a light accent sets a dark ink.

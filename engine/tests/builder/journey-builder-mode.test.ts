@@ -2187,7 +2187,7 @@ describe("a journey with nodes of its own", () => {
     expect(claimed("third")).toBe(true);
   });
 
-  it("offers Remove for references and worked-out values whose form component is gone, as for the questions", async () => {
+  it("offers Remove for each question at the top of a step and each worked-out value whose form field is gone, and none for a question in an own layout", async () => {
     const mixed = JSON.parse(
       JSON.stringify({
         id: "mixed",
@@ -2226,13 +2226,17 @@ describe("a journey with nodes of its own", () => {
     expect(removals()).toEqual([]);
     form.remove("annual_income");
     form.remove("approved_amount");
-    // One Remove per missing question, each its own undo.
-    const steps = removals().length;
-    expect(steps).toBeGreaterThan(0);
-    for (let left = steps; left > 0; left -= 1) {
-      removals()[0]!.run();
-    }
-    expect(removals()).toEqual([]);
+    form.remove("name");
+    // One Remove for the question and one for the worked-out value, each its own undo step.
+    expect(removals()).toHaveLength(2);
+    removals()[0]!.run();
+    expect(removals()).toHaveLength(1);
+    removals()[0]!.run();
+    // The question inside the grid is still a finding, on the grid, with nothing to run.
+    const unknown = (mode.findings?.() ?? []).filter((entry) => entry.id.includes("page.unknown-component"));
+    expect(unknown.map((entry) => ({ id: entry.id, fixes: entry.fixes }))).toEqual([
+      { id: "node:box:page.unknown-component:0", fixes: [] }
+    ]);
     const written = mode.journeyConfiguration?.journeys?.[0] as Journey;
     expect(written.pages[0]?.components).toEqual([
       {
@@ -2249,9 +2253,8 @@ describe("a journey with nodes of its own", () => {
     ]);
     expect(written.pages[1]?.components).toEqual([{ id: "m1", type: "number", configuration: { label: "Month 1" } }]);
     expect(changes.at(-1)?.reason).toBe("remove");
-    for (let left = steps; left > 0; left -= 1) {
-      controller.undo();
-    }
+    controller.undo();
+    controller.undo();
     expect(JSON.stringify(mode.journeyConfiguration?.journeys?.[0])).toBe(JSON.stringify(mixed));
   });
 
