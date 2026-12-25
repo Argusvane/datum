@@ -10,33 +10,14 @@ import type {
 } from "../../form-engine/core/form-tests/form-test-types.js";
 import { DATA_GRID_ROWS_CAP } from "../../form-engine/core/schema/data-grid.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
-import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
-import {
-  createFormTestRuntimeDriver,
-  type FormTestRuntimeFactory
-} from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
-import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
+import { createFormTestRuntimeDriver } from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import { createFormTestKernelDriver } from "../../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
+import { makeRuntime } from "../helpers/form-test-runtime.js";
 
 // A form test's `set` can be refused (rows.max) by either driver, and the contract types the answer
 // so the runner can read it: the kernel driver must refuse where the browser's does, not grow rows
 // past a grid's maximum or silently drop a write at the cap.
-
-const makeRuntime: FormTestRuntimeFactory = (definition, givens) => {
-  const modes = new SubmissionModeRegistry();
-  modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, {
-    submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-    journeyEngine: EagerJourneyEngine,
-    wasmValidationHost: createInProcessWasmValidationHost([]),
-    ...givens
-  });
-};
 
 const FORM = {
   id: "set-refusal",

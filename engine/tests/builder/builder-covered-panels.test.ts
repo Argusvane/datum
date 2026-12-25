@@ -20,6 +20,7 @@ import { defineDataSources } from "../../form-engine/data/host/data-source-set.j
 import { extendBinding } from "../../form-engine/render/live/contract.js";
 import { createDatumBinding } from "../../form-engine/render/live/datum/options.js";
 import type { DatumFormRendererElement } from "../../form-engine/render/web-component/form-renderer-element.js";
+import { until } from "../helpers/until.js";
 
 /*
  * Logic, Data, Languages, Print and the overviews stand in the canvas's and the inspector's place.
@@ -90,16 +91,6 @@ interface Shown {
   /** How often each panel was drawn, and the form on the canvas, since the last call. */
   draws(): { canvas: number; inspector: number; form: number };
   go(workspace: BuilderWorkspace): Promise<void>;
-}
-
-async function until(check: () => unknown): Promise<void> {
-  const started = Date.now();
-  while (!check()) {
-    if (Date.now() - started > 8000) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 const tasks = async (renderer: DatumFormRendererElement): Promise<void> => {

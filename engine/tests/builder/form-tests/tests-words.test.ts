@@ -10,37 +10,16 @@ import type {
 } from "../../../form-engine/core/form-tests/form-test-types.js";
 import { FORM_TEST_MAX_STEPS } from "../../../form-engine/core/form-tests/form-test-types.js";
 import type { FormDefinition } from "../../../form-engine/core/schema/types.js";
-import { SubmissionModeRegistry } from "../../../form-engine/core/submission/submission-modes.js";
 import { createTestsNaming, createTestsWords } from "../../../form-engine/builder/form-tests/tests-words.js";
 import type { TestsEntryModel, TestsEntryStatus } from "../../../form-engine/builder/form-tests/tests-model.js";
-import { FormRuntime } from "../../../form-engine/runtime/browser/form-runtime.js";
-import {
-  runFormTestsOnRuntime,
-  type FormTestRuntimeFactory,
-  type FormTestRuntimeGivens
-} from "../../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
-import { EagerJourneyEngine } from "../../../form-engine/runtime/browser/journey-engine-eager.js";
-import { createFieldConstraintsStage } from "../../../form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../../form-engine/validation/core/validation-pipeline.js";
-import { createInProcessWasmValidationHost } from "../../../form-engine/validation/wasm/in-process-host.js";
+import { runFormTestsOnRuntime } from "../../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import { FORM_TESTS_CLOCK_FIXTURE, FORM_TESTS_FIXTURE } from "../../form-tests/fixtures/form-tests-fixture.js";
+import { makeRuntime } from "../../helpers/form-test-runtime.js";
 
 // The words of the Tests panel. The step data is not guessed: every
 // sentence below is read off a scenario the browser runtime really ran on the fixture, so a
 // change in what the judge reports moves a test here. Shapes the fixture cannot produce (a
 // thrown action, a snapshot that failed) are written out by hand from the runner's source.
-
-const makeRuntime: FormTestRuntimeFactory = (definition: FormDefinition, givens: FormTestRuntimeGivens) => {
-  const modes = new SubmissionModeRegistry();
-  modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, {
-    submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-    journeyEngine: EagerJourneyEngine,
-    wasmValidationHost: createInProcessWasmValidationHost([]),
-    ...givens
-  });
-};
 
 const NONE = "given journey = none";
 

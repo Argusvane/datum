@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PdfGeneratedLayout, PdfTemplateLayout } from "../../form-engine/core/schema/pdf-layout.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { RenderableRuntime } from "../../form-engine/render/core/runtime-render-bridge.js";
+import { until } from "../helpers/until.js";
 
 /**
  * A host that names the layout on the page (`layoutId`) hears when it cannot be opened: a template
@@ -33,13 +34,6 @@ const TEMPLATE: PdfTemplateLayout = {
   name: "Paper",
   template: { storage: "base64", name: "paper.pdf", type: "application/pdf", size: 3, data: "AAA=" },
   fields: []
-};
-
-const until = async (check: () => unknown): Promise<void> => {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
 };
 
 function context() {

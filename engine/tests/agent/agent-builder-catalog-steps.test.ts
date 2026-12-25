@@ -20,6 +20,7 @@ import {
   type DocumentsBuilder
 } from "../fixtures/agent-builder-documents-fakes.js";
 import { okOf, type AgentBuilder } from "../fixtures/agent-builder.js";
+import { until } from "../helpers/until.js";
 
 /**
  * An agent's catalog action over the real modes wired to the form:
@@ -64,13 +65,6 @@ const LAYOUTS: PdfConfiguration = {
   layouts: [layout("a", "Summary"), layout("b", "Full"), layout("c", "Third")],
   defaultLayoutId: "a"
 };
-
-async function until(check: () => unknown): Promise<void> {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
-}
 
 const modes: Array<JourneyBuilderMode | PdfBuilderMode> = [];
 afterEach(() => {

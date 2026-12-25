@@ -8,6 +8,7 @@ import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import type { PdfTemplateInfo } from "../../form-engine/render/pdf/pdf-abi.js";
 import type { RenderableRuntime } from "../../form-engine/render/core/runtime-render-bridge.js";
 import type { PdfRenderProvider } from "../../form-engine/render/pdf/pdf-provider.js";
+import { until } from "../helpers/until.js";
 
 /**
  * How the Values section follows the form. The PDF mode reads the form
@@ -62,13 +63,6 @@ const INSPECTION: PdfTemplateInfo = {
 };
 
 const TEMPLATE = { storage: "base64", name: "paper.pdf", type: "application/pdf", size: 3, data: "AAA=" } as const;
-
-const until = async (check: () => unknown): Promise<void> => {
-  for (let tries = 0; tries < 400 && !check(); tries += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  expect(check()).toBeTruthy();
-};
 
 async function open(inspection: PdfTemplateInfo = INSPECTION) {
   // A clone each time, as a host handing the mode snapshots would: the form controller shares

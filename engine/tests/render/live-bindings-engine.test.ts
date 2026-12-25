@@ -54,6 +54,7 @@ import {
 import { runKernel } from "../../form-engine/validation/wasm/portable-kernel.js";
 import { presentationForm } from "../fixtures/presentation-form.js";
 import { cleanUp, definitionOf, mounted, quiet, runtimeOf, settled, textAdapter, wrapper } from "./live-extras-kit.js";
+import { until } from "../helpers/until.js";
 
 const { html, nothing } = lit;
 
@@ -536,13 +537,3 @@ describe("Datum's native file picker and image", () => {
     expect(createDatumFileAdapter().capabilities?.workedOut).toBe("drawn");
   });
 });
-
-async function until(check: () => boolean, tries = 200): Promise<void> {
-  for (let attempt = 0; attempt < tries; attempt += 1) {
-    if (check()) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-  throw new Error("never became true");
-}

@@ -16,16 +16,7 @@ import { walkPdfBlocks, type PdfBlock } from "../../form-engine/render/pdf/pdf-d
 import { buildPdfRenderModel } from "../../form-engine/render/pdf/pdf-render-model.js";
 import { resolveFieldMappings } from "../../form-engine/render/pdf/pdf-template.js";
 import { cutPdfAnswer } from "../../form-engine/render/pdf/pdf-values.js";
-
-const state = (values: Record<string, unknown>) =>
-  ({
-    values,
-    dirty: new Set(),
-    validation: { valid: true },
-    submission: { status: "idle", attempts: 0 },
-    navigation: { mode: "normal", visitedSteps: new Set(), completedSteps: new Set() },
-    locale: "en"
-  }) as never;
+import { state } from "../helpers/form-state.js";
 
 const resolver = { resolveDataSource: async () => undefined };
 

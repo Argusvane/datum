@@ -12,6 +12,7 @@ import type {
   TestsPinsOf
 } from "../../form-engine/builder/form-tests/tests-model.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The Logic editor's "Pinned by" line and Open rule by kind. The
@@ -42,19 +43,6 @@ function formRoot(): ComponentNode {
       ]
     }
   };
-}
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    if (check()) {
-      return;
-    }
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
 }
 
 interface LogicSurface extends HTMLElement {

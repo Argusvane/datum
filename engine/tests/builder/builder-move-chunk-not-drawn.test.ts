@@ -7,6 +7,7 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The first Move to… waits for its code. A dialog opened in a canvas that is not drawn (another
@@ -41,16 +42,6 @@ const form = (): ComponentNode => ({
   configuration: { title: "A" },
   children: { content: ["a", "b", "c"].map(text) }
 });
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  while (!check()) {
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 const canvasEl = (element: DatumBuilderElement): DatumBuilderCanvasElement =>
   element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement;

@@ -10,6 +10,7 @@ import {
   defineDatumFormRendererElement,
   type DatumFormRendererElement
 } from "../../form-engine/render/web-component/form-renderer-element.js";
+import { until } from "../helpers/until.js";
 
 /*
  * The drawn form's text direction and its language switcher: dir follows the runtime's locale on
@@ -21,19 +22,6 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
 });
-
-const wait = (ms = 10) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function until<T>(read: () => T | null | undefined | false, tries = 300): Promise<T> {
-  for (let attempt = 0; attempt < tries; attempt += 1) {
-    const value = read();
-    if (value) {
-      return value;
-    }
-    await wait(5);
-  }
-  throw new Error("never became true");
-}
 
 const DECLARED = ["en", "fr-CA", "ar-EG"];
 

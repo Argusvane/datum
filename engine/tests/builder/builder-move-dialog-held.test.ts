@@ -8,6 +8,7 @@ import {
   type DatumBuilderElement
 } from "../../form-engine/builder/web-component/default-builder-element.js";
 import type { ComponentNode } from "../../form-engine/core/schema/types.js";
+import { until } from "../helpers/until.js";
 
 /*
  * Move to... lists the places and positions of one form as it stood when the dialog opened. When
@@ -29,16 +30,6 @@ const form = (title: string, ids: string[]): ComponentNode => ({
   configuration: { title },
   children: { content: ids.map(text) }
 });
-
-async function until(check: () => unknown, timeoutMs = 4000): Promise<void> {
-  const started = Date.now();
-  while (!check()) {
-    if (Date.now() - started > timeoutMs) {
-      throw new Error("until(): condition not met in time");
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-}
 
 const canvasRoot = (element: DatumBuilderElement): ShadowRoot =>
   (element.shadowRoot!.querySelector(".canvas") as DatumBuilderCanvasElement).shadowRoot!;

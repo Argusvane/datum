@@ -10,16 +10,7 @@ import type {
 } from "../../form-engine/core/form-tests/form-test-types.js";
 import { formulaFunctionSignatures } from "../../form-engine/core/expressions/function-table.js";
 import type { FormDefinition } from "../../form-engine/core/schema/types.js";
-import { SubmissionModeRegistry } from "../../form-engine/core/submission/submission-modes.js";
-import { FormRuntime } from "../../form-engine/runtime/browser/form-runtime.js";
-import { EagerJourneyEngine } from "../../form-engine/runtime/browser/journey-engine-eager.js";
-import {
-  createFormTestRuntimeDriver,
-  type FormTestRuntimeFactory,
-  type FormTestRuntimeGivens
-} from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
-import { createFieldConstraintsStage } from "../../form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../form-engine/validation/core/validation-pipeline.js";
+import { createFormTestRuntimeDriver } from "../../form-engine/runtime/form-tests/form-test-runtime-driver.js";
 import { createInProcessWasmValidationHost } from "../../form-engine/validation/wasm/in-process-host.js";
 import { createFormTestKernelDriver } from "../../form-engine/runtime/form-tests/form-test-kernel-driver.js";
 import {
@@ -28,6 +19,7 @@ import {
   FORM_TESTS_FIXTURE_SCENARIOS,
   type FormTestsFixtureScenario
 } from "./fixtures/form-tests-fixture.js";
+import { makeRuntime } from "../helpers/form-test-runtime.js";
 
 // Parity between the two drivers of form tests: the browser runtime's
 // and the validation kernel's read one scenario text and must come to the same verdict on every
@@ -35,18 +27,6 @@ import {
 // corpus on both and compares step by step. The only differences allowed are the known ones,
 // each listed below with its reason; anything else is a finding, never a row to add to
 // the table.
-
-const makeRuntime: FormTestRuntimeFactory = (definition: FormDefinition, givens: FormTestRuntimeGivens) => {
-  const modes = new SubmissionModeRegistry();
-  modes.register({ id: "submit", validate: true, sign: false, serverValidation: false });
-  return new FormRuntime(definition, {
-    submissionModes: modes,
-    validationPipeline: new ValidationPipeline([createFieldConstraintsStage(definition.root)]),
-    journeyEngine: EagerJourneyEngine,
-    wasmValidationHost: createInProcessWasmValidationHost([]),
-    ...givens
-  });
-};
 
 const kernelHost = createInProcessWasmValidationHost();
 
