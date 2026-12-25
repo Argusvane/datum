@@ -130,6 +130,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   arguments: start from the settings instead, `properties.toSettings().toBuilder()` or `TsaSettings.defaults().toBuilder()`.
   A group with nothing under it (`datum.tsa.flood:` alone in `application.yml`) now reads as not set; it stopped the start.
   Actuator's `configprops` endpoint no longer lists `datum.runtime.verify-max-bytes` when it is not set.
+- `@argusvane/datum-conformance-suite`: `withPdf()` and the type `RunnerReportContext` are exported beside
+  `withEndpoint()` and `withBuilder()`, so a script can merge every runner's results, in any order. `contextFor()` is no
+  longer exported.
 
 ### Removed
 
@@ -511,6 +514,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   a sandbox that is down does, where they could wait for ever or say that a PDF can be made.
 - Form builder: the message that the JSON editor didn't load can be translated (`shell.load.failed.json`). It was always
   English.
+- `@argusvane/datum-conformance-suite`: `withEndpoint()` keeps the PDF and builder sections of the report it is given.
+  It dropped them, so a script of your own that ran the endpoint last lost them. The command line was not affected.
+- `datum-security-check`: a run that could not finish stays INCONCLUSIVE (exit code 3) when another run follows it. An
+  endpoint run whose writes were refused, with `--builder` or `--pdf` after it, could end as PASS and exit 0. So could
+  a builder run whose cleanup was incomplete, with `--pdf` after it. `withEndpoint()` and `withBuilder()` had the same
+  fault in a script of your own.
 
 ### Security
 
