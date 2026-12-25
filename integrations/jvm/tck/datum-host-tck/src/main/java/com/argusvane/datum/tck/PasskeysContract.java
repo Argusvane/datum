@@ -280,21 +280,28 @@ public interface PasskeysContract extends HostContract {
     default void aTokenServesOnlyThePersonAndThePlaceItWasIssuedFor() {
         String form = form();
         JsonNode signing = readyBlock();
-        refuseToken(null, null, HostTarget.Who.OTHER_PERSON);
+        refuseToken(null, null, null, HostTarget.Who.OTHER_PERSON);
         if (signing.path("register").asBoolean()) {
-            refuseToken(null, form, HostTarget.Who.PERSON);
-            refuseToken(form, null, HostTarget.Who.PERSON);
+            refuseToken(null, form, null, HostTarget.Who.PERSON);
+            refuseToken(form, null, null, HostTarget.Who.PERSON);
+            refuseToken(form, form, "amend", HostTarget.Who.PERSON);
         }
     }
 
-    /** A token the person was issued for {@code issuedFor} is refused at {@code usedAt} (a form, or null: the account). */
-    private void refuseToken(String issuedFor, String usedAt, HostTarget.Who who) {
+    /**
+     * A token the person was issued for {@code issuedFor} is refused at {@code usedAt} (a form, or null: the account) with
+     * this context (null: the default, which is also what the token was issued with).
+     */
+    private void refuseToken(String issuedFor, String usedAt, String context, HostTarget.Who who) {
         Reply issued = post("/challenge", body(issuedFor, null), HostTarget.Who.PERSON);
         assertThat(issued.status()).as(issued.toString()).isEqualTo(200);
         ObjectNode posted = forgedCredential(TckFixtures.JSON.createObjectNode());
         posted.put("token", issued.json().path("token").asString());
         if (usedAt != null) {
             posted.put("form", usedAt);
+        }
+        if (context != null) {
+            posted.put("context", context);
         }
         refused("/register", posted.toString(), who, 400, "passkey.challenge");
     }

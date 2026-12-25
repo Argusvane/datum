@@ -333,7 +333,7 @@ export const PASSKEYS: CapabilityModule = {
       order: 1607,
       oracle: "PasskeysContract#aTokenServesOnlyThePersonAndThePlaceItWasIssuedFor",
       expects:
-        "a token of a person's account challenge -> 400 passkey.challenge from POST /register with a form, and from the other person; the token of a form's challenge -> 400 passkey.challenge from POST /register without a form",
+        "a token of a person's account challenge -> 400 passkey.challenge from POST /register with a form, and from the other person; the token of a form's challenge -> 400 passkey.challenge from POST /register without a form, and one issued for the context submit from the same form with amend",
       async run(context) {
         const form = signingForm(context);
         const signing = await readyBlock(context);
@@ -349,6 +349,7 @@ export const PASSKEYS: CapabilityModule = {
         if (asBoolean(path(signing, "register"))) {
           await wrong({ form, token: await tokenOf({}) }, "person");
           await wrong({ token: await tokenOf({ form }) }, "person");
+          await wrong({ form, context: "amend", token: await tokenOf({ form, context: "submit" }) }, "person");
         }
       }
     }),

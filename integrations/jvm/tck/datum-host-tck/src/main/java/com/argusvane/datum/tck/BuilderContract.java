@@ -162,22 +162,29 @@ public interface BuilderContract extends HostContract {
     @Test
     @Order(1702)
     default void aSaveAnswersItsTagAndAPageThatFellBehindIsTold409() {
-        Reply loaded = load();
-        ObjectNode definition = (ObjectNode) loaded.json();
-        definition.put("version", "tck-" + System.nanoTime());
-        Reply saved = put(
-                form(), definition, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
-        assertThat(saved.status()).as(saved.toString()).isEqualTo(200);
-        String sha = saved.json().path("sha256").asString();
-        assertThat(sha).matches("[0-9a-f]{64}");
-        assertThat(saved.header("ETag")).hasValue("\"" + sha + "\"");
-        assertThat(load().header("ETag")).isEqualTo(saved.header("ETag"));
+        puttingBack(loaded -> {
+            ObjectNode definition = (ObjectNode) loaded.json();
+            definition.put("version", "tck-" + System.nanoTime());
+            Reply saved = put(
+                    form(),
+                    definition,
+                    HostTarget.Who.PERSON,
+                    loaded.header("ETag").orElseThrow());
+            assertThat(saved.status()).as(saved.toString()).isEqualTo(200);
+            String sha = saved.json().path("sha256").asString();
+            assertThat(sha).matches("[0-9a-f]{64}");
+            assertThat(saved.header("ETag")).hasValue("\"" + sha + "\"");
+            assertThat(load().header("ETag")).isEqualTo(saved.header("ETag"));
 
-        Reply stale = put(
-                form(), definition, HostTarget.Who.PERSON, loaded.header("ETag").orElseThrow());
-        assertThat(stale.status()).as(stale.toString()).isEqualTo(409);
-        assertThat(stale.code()).isEqualTo("form.outdated");
-        assertThat(stale.header("ETag")).isEqualTo(saved.header("ETag"));
+            Reply stale = put(
+                    form(),
+                    definition,
+                    HostTarget.Who.PERSON,
+                    loaded.header("ETag").orElseThrow());
+            assertThat(stale.status()).as(stale.toString()).isEqualTo(409);
+            assertThat(stale.code()).isEqualTo("form.outdated");
+            assertThat(stale.header("ETag")).isEqualTo(saved.header("ETag"));
+        });
     }
 
     @Test
@@ -417,6 +424,9 @@ public interface BuilderContract extends HostContract {
                     .put("id", "tckodd")
                     .put("type", "tck-unknown")
                     .putObject("configuration");
+            ObjectNode when = content(odd).addObject().put("id", "tckwhen").put("type", "text");
+            when.putObject("configuration");
+            when.putObject("rules").putObject("visibleWhen").put("run", "both").put("formula", "\"abc\"");
             Reply saved = put(form(), odd, HostTarget.Who.PERSON, null);
             assertThat(saved.status()).as(saved.toString()).isEqualTo(200);
             assertThat(saved.json().path("warnings"))
@@ -424,9 +434,11 @@ public interface BuilderContract extends HostContract {
                     .anySatisfy(warning -> assertThat(warning.asString())
                             .contains("tck-unknown")
                             .contains(" "));
-            ObjectNode place = TckFixtures.JSON.createObjectNode();
-            place.put("code", "component.type.unknown").put("where", "root > content > tckodd");
-            assertThat(saved.json().path("kernelWarnings")).as(saved.toString()).contains(place);
+            ObjectNode type = TckFixtures.JSON.createObjectNode();
+            type.put("code", "component.type.unknown").put("where", "root > content > tckodd");
+            ObjectNode formula = TckFixtures.JSON.createObjectNode();
+            formula.put("code", "condition.notBoolean").put("where", "rules:tckwhen:visibleWhen");
+            assertThat(saved.json().path("kernelWarnings")).as(saved.toString()).contains(type, formula);
         });
     }
 
@@ -434,7 +446,7 @@ public interface BuilderContract extends HostContract {
     @Order(1711)
     default void aLanguageTheFormDropsLosesItsTranslationsAndARenamedOneKeepsThem() {
         puttingBack(loaded -> {
-            saveLanguages(loaded, List.of("qaa", "qab", "qac"), null, "");
+            saveLanguages(loaded, List.of("qaa", "qab"), null, "");
             ObjectNode texts = (ObjectNode) loadCatalog().json().path("catalog");
             for (String code : List.of("qaa", "qab", "qac")) {
                 texts.putObject(code).putObject("form").put("title", code);
@@ -442,11 +454,11 @@ public interface BuilderContract extends HostContract {
             Reply written = write("PUT", translationsOf(form()), texts.toString(), Map.of());
             assertThat(written.status()).as(written.toString()).isEqualTo(200);
 
-            assertThat(own(saveLanguages(loaded, List.of("qab", "qac"), null, "qaa")))
+            assertThat(own(saveLanguages(loaded, List.of("qab"), null, "qaa")))
                     .as("after qaa was dropped")
                     .containsExactly("qab", "qac");
             assertThat(own(saveLanguages(loaded, List.of("qab"), "{\"removed\":[\"qac\"]}", "qac")))
-                    .as("after qac was removed")
+                    .as("after qac, which no definition declared, was removed")
                     .containsExactly("qab");
             JsonNode renamed =
                     saveLanguages(loaded, List.of("qad"), "{\"renamed\":[{\"from\":\"qab\",\"to\":\"qad\"}]}", "");
@@ -504,7 +516,13 @@ public interface BuilderContract extends HostContract {
             "{\"removed\":[\"qaa\",\"qaa\"]}",
             "{\"removed\":[\"qaa\"],\"renamed\":[{\"from\":\"qaa\",\"to\":\"qab\"}]}",
             "{\"renamed\":[{\"from\":\"qaa\",\"to\":\"qaa\"}]}",
-            "{\"renamed\":[{\"from\":\"qaa\",\"to\":\"qac\"},{\"from\":\"qab\",\"to\":\"qac\"}]}"
+            "{\"renamed\":[{\"from\":\"qaa\",\"to\":\"qac\"},{\"from\":\"qab\",\"to\":\"qac\"}]}",
+            "{\"removed\":" + languages(65) + "}",
+            "{\"removed\":[\"qa" + "-abcdefgh".repeat(21) + "\"]}",
+            "{\"tck\":" + "[".repeat(16) + "]".repeat(16) + "}",
+            "{\"tck\":1,\"tck\":2}",
+            "{\"tck\":1e999}",
+            "{\"tck\":\"\\ud800\"}"
         }) {
             Reply refused = write("PUT", url, changed.toString(), Map.of(CHANGES, value));
             assertThat(refused.status()).as(value + " " + refused).isEqualTo(400);
@@ -520,6 +538,20 @@ public interface BuilderContract extends HostContract {
                         .status())
                 .as("a member the header does not know")
                 .isEqualTo(200);
+        ArrayNode removed = languages(63).add("qa" + "-abcdefgh".repeat(20) + "-abcdefg");
+        String most = "{\"removed\":" + removed + ",\"tck\":" + "[".repeat(15) + "]".repeat(15) + "}";
+        Reply taken = write("PUT", url, loaded.text(), Map.of(CHANGES, most));
+        assertThat(taken.status()).as("a header at its limits " + taken).isEqualTo(200);
+        assertThat(taken.json().path("removedLocales")).containsExactlyInAnyOrderElementsOf(removed);
+    }
+
+    /** This many language codes that no form declares: xaa, xab and so on. */
+    private static ArrayNode languages(int count) {
+        ArrayNode codes = TckFixtures.JSON.createArrayNode();
+        for (int at = 0; at < count; at++) {
+            codes.add("x" + (char) ('a' + at / 26) + (char) ('a' + at % 26));
+        }
+        return codes;
     }
 
     @Test
@@ -589,16 +621,73 @@ public interface BuilderContract extends HostContract {
         assertThat(two.size()).as(two.toString()).isEqualTo(2);
         assertThat(fields).containsExactly("/qaa/form/a~1b", "/qaa/tck-kind");
         refuseCatalog("{\"catalog\":{\"qaa\":{\"form\":{\"title\":\"x\"}}},\"other\":1}");
-        JsonNode whole = refuseCatalog("[]");
-        assertThat(whole.size()).as(whole.toString()).isEqualTo(1);
-        assertThat(whole.path(0).has("field")).as(whole.toString()).isFalse();
+        refuseForm(nested(13), "/qaa/form" + "/k".repeat(13));
+        refuseForm(texts(0).put("k".repeat(191), "x"), "/qaa/form/" + "k".repeat(191));
+        refuseForm(texts(0).put("t", "x".repeat(16385)), "/qaa/form/t");
+        ObjectNode many = TckFixtures.JSON.createObjectNode();
+        many.putObject("qaa").set("form", texts(10001));
+        for (String body : new String[] {"[]", spoken(65).toString(), many.toString()}) {
+            JsonNode whole = refuseCatalog(body);
+            assertThat(whole.size()).as(whole.toString()).isEqualTo(1);
+            assertThat(whole.path(0).has("field")).as(whole.toString()).isFalse();
+        }
         assertThat(loadCatalog().header("ETag")).as("the stored catalogue").isEqualTo(before.header("ETag"));
+
+        puttingBack(loaded -> {
+            ObjectNode most = spoken(63);
+            ObjectNode own = most.putObject("qaa");
+            own.set("form", nested(12).put("k".repeat(190), "x".repeat(16384)));
+            own.putObject("components").set("name", texts(10000 - 63 - 2));
+            Reply saved = write("PUT", translationsOf(form()), most.toString(), Map.of());
+            assertThat(saved.status()).as("a catalogue at its limits").isEqualTo(200);
+            JsonNode stored = loadCatalog().json().path("catalog");
+            assertThat(members(stored)).isEqualTo(members(most));
+            assertThat(stored.path("qaa").path("form")).isEqualTo(own.path("form"));
+        });
+    }
+
+    private void refuseForm(ObjectNode texts, String field) {
+        ObjectNode catalog = TckFixtures.JSON.createObjectNode();
+        catalog.putObject("qaa").set("form", texts);
+        JsonNode errors = refuseCatalog(catalog.toString());
+        assertThat(errors.size()).as(errors.toString()).isEqualTo(1);
+        assertThat(errors.path(0).path("field").asString()).isEqualTo(field);
+    }
+
+    /** One text below this many levels of objects. */
+    private static ObjectNode nested(int levels) {
+        ObjectNode tree = texts(0).put("t", "x");
+        for (int level = 0; level < levels; level++) {
+            ObjectNode above = texts(0);
+            above.set("k", tree);
+            tree = above;
+        }
+        return tree;
+    }
+
+    /** An object of this many texts. */
+    private static ObjectNode texts(int count) {
+        ObjectNode texts = TckFixtures.JSON.createObjectNode();
+        for (int at = 0; at < count; at++) {
+            texts.put("t" + at, "x");
+        }
+        return texts;
+    }
+
+    /** A catalogue of this many languages, each with one text. */
+    private static ObjectNode spoken(int count) {
+        ObjectNode catalog = TckFixtures.JSON.createObjectNode();
+        languages(count)
+                .forEach(code ->
+                        catalog.putObject(code.asString()).putObject("form").put("t", "x"));
+        return catalog;
     }
 
     private JsonNode refuseCatalog(String body) {
         Reply refused = write("PUT", translationsOf(form()), body, Map.of());
-        assertThat(refused.status()).as(body + " " + refused).isEqualTo(422);
-        assertThat(codes(refused)).as(body).containsExactly("catalog.invalid");
+        String sent = body.substring(0, Math.min(100, body.length()));
+        assertThat(refused.status()).as(sent + " " + refused).isEqualTo(422);
+        assertThat(codes(refused)).as(sent).containsExactly("catalog.invalid");
         return refused.json().path("errors");
     }
 }

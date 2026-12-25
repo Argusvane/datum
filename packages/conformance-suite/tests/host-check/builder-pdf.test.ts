@@ -76,10 +76,15 @@ interface BuilderFaults {
     | "weak-tag-taken"
     | "no-kernel-place"
     | "warning-without-words"
+    | "formula-warning-dropped"
     | "dropped-language-kept"
+    | "header-removal-ignored"
     | "loose-changes"
+    | "changes-without-limits"
     | "bare-translations"
-    | "field-is-a-path";
+    | "field-is-a-path"
+    | "catalogue-without-limits"
+    | "catalogue-too-shallow";
 }
 
 interface Component {
@@ -112,8 +117,47 @@ function matches(header: string | string[] | undefined, tag: string, weakToo: bo
   return members.includes(tag) || (weakToo && members.includes(`W/${tag}`));
 }
 
+/** The levels of arrays and objects in a JSON value. */
+const levels = (value: unknown): number =>
+  typeof value === "object" && value !== null ? 1 + Math.max(0, ...Object.values(value).map(levels)) : 0;
+
+/** Whether a language-changes header is past a limit, or not strict JSON (a repeated member, 1e999, half a surrogate pair). */
+function pastLimits(header: string, codes: string[]): boolean {
+  const parsed: unknown = JSON.parse(header);
+  return (
+    codes.length > 64 ||
+    codes.some((code) => code.length > 190) ||
+    levels(parsed) > 16 ||
+    JSON.stringify(parsed) !== header ||
+    /\\ud[89a-f]/i.test(header)
+  );
+}
+
+/** What is past a catalogue's limits: the pointer of each text or level, undefined for the whole catalogue. */
+function overLimits(catalog: Catalog, deepest: number): (string | undefined)[] {
+  const over: (string | undefined)[] = [];
+  let texts = 0;
+  const walk = (tree: object, at: string, depth: number): void => {
+    for (const [key, value] of Object.entries(tree)) {
+      const here = `${at}/${key}`;
+      if (key.length > 190) over.push(here);
+      else if (typeof value === "string") {
+        texts += 1;
+        if (value.length > 16384) over.push(here);
+      } else if (depth === deepest) over.push(here);
+      else walk(value as object, here, depth + 1);
+    }
+  };
+  for (const [code, { form = {}, components = {} }] of Object.entries(catalog)) {
+    walk(form, `/${code}/form`, 0);
+    for (const [owner, tree] of Object.entries(components)) walk(tree as object, `/${code}/components/${owner}`, 0);
+  }
+  if (texts > 10000 || Object.keys(catalog).length > 64) over.push(undefined);
+  return over;
+}
+
 /** `X-Datum-Locale-Changes` read, or undefined for a value that is not in the documented shape. */
-function changesOf(header: string | string[] | undefined): Changes | undefined {
+function changesOf(header: string | string[] | undefined, limited = true): Changes | undefined {
   if (header === undefined) return { removed: [], renamed: [] };
   try {
     const { removed = [], renamed = [] } = JSON.parse(String(header)) as Partial<Changes>;
@@ -121,6 +165,7 @@ function changesOf(header: string | string[] | undefined): Changes | undefined {
     const from = [...removed, ...renamed.map((entry) => entry.from)];
     const to = renamed.map((entry) => entry.to);
     const wellFormed = [...from, ...to].every((code) => /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(code));
+    if (limited && pastLimits(String(header), [...from, ...to])) return undefined;
     const once = new Set(from).size === from.length && new Set(to).size === to.length;
     return wellFormed && once && renamed.every((entry) => entry.from !== entry.to) ? { removed, renamed } : undefined;
   } catch {
@@ -176,7 +221,12 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
       warnings: odd.map(() =>
         broken === "warning-without-words" ? "component.type.unknown" : "No component draws the type tck-unknown."
       ),
-      kernelWarnings: odd.map(({ id }) => ({ code: "component.type.unknown", where: `root > content > ${id}` })),
+      kernelWarnings: [
+        ...form.root.children.content
+          .filter(({ id }) => id === "tckwhen" && broken !== "formula-warning-dropped")
+          .map(({ id }) => ({ code: "condition.notBoolean", where: `rules:${id}:visibleWhen` })),
+        ...odd.map(({ id }) => ({ code: "component.type.unknown", where: `root > content > ${id}` }))
+      ],
       removedLocales: removed
     };
   };
@@ -207,12 +257,15 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
       else {
         for (const [code, kinds] of Object.entries(next)) {
           for (const [kind, texts] of Object.entries(kinds)) {
-            if (kind !== "form") fields.push(`/${code}/${kind}`);
+            if (kind !== "form" && kind !== "components") fields.push(`/${code}/${kind}`);
             else
               for (const [name, text] of Object.entries(texts))
-                if (typeof text !== "string") fields.push(`/${code}/${kind}/${name.replace("/", "~1")}`);
+                if (typeof text !== "string" && typeof text !== "object")
+                  fields.push(`/${code}/${kind}/${name.replace("/", "~1")}`);
           }
         }
+        if (fields.length === 0 && broken !== "catalogue-without-limits")
+          fields.push(...overLimits(next, broken === "catalogue-too-shallow" ? 11 : 12));
       }
       if (fields.length > 0) {
         const errors = fields.map((field) => ({
@@ -235,7 +288,8 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
 
     const sent = JSON.parse(body.toString("utf8")) as Form;
     const changes =
-      changesOf(headers["x-datum-locale-changes"]) ?? (broken === "loose-changes" ? changesOf(undefined) : undefined);
+      changesOf(headers["x-datum-locale-changes"], broken !== "changes-without-limits") ??
+      (broken === "loose-changes" ? changesOf(undefined) : undefined);
     if (method === "POST") {
       const id = sent.id ?? "";
       if (id.includes("/")) return refused("definition.id.invalid", "definition.id", "Not an id.");
@@ -261,7 +315,8 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
       (of?.localization?.supportedLocales ?? []).map(({ code }) => code);
     const renamed = new Map(changes.renamed.map(({ from, to }) => [from, to]));
     const gone = codes(form).filter((code) => !codes(sent).includes(code) && !renamed.has(code));
-    const removed = [...new Set([...(broken === "dropped-language-kept" ? [] : gone), ...changes.removed])];
+    const named = broken === "header-removal-ignored" ? [] : changes.removed;
+    const removed = [...new Set([...(broken === "dropped-language-kept" ? [] : gone), ...named])];
     const kept = Object.entries(catalogs.get(key) ?? {}).filter(([code]) => !removed.includes(code));
     catalogs.set(key, Object.fromEntries(kept.map(([code, kinds]) => [renamed.get(code) ?? code, kinds])));
     forms.set(key, sent);
@@ -317,10 +372,15 @@ describe("BLD", () => {
     ["weak-tag-taken", "BLD-08"],
     ["no-kernel-place", "BLD-09"],
     ["warning-without-words", "BLD-10"],
+    ["formula-warning-dropped", "BLD-10"],
     ["dropped-language-kept", "BLD-11"],
+    ["header-removal-ignored", "BLD-11"],
     ["loose-changes", "BLD-12"],
+    ["changes-without-limits", "BLD-12"],
     ["bare-translations", "BLD-13"],
-    ["field-is-a-path", "BLD-14"]
+    ["field-is-a-path", "BLD-14"],
+    ["catalogue-without-limits", "BLD-14"],
+    ["catalogue-too-shallow", "BLD-14"]
   ] as const)("fails a host with the rule %s broken on %s", async (broken, id) => {
     const result = await run(builderArgs(await builderHost({ broken })));
     expect(result.code, result.out).toBe(1);

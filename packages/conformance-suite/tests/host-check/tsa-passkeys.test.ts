@@ -38,6 +38,7 @@ interface Options {
     | "form-off-is-not-found"
     | "any-context"
     | "token-of-anyone"
+    | "token-of-any-context"
     | "sign-in-before-set-up";
 }
 
@@ -174,7 +175,10 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
         if (who === undefined && (form === undefined || !open)) return refuse(response, 403, "signing.sign_in");
         if (form !== undefined && context !== "submit" && context !== "amend" && options.broken !== "any-context")
           return refuse(response, 403, "signing.context");
-        const bound = options.broken === "token-of-anyone" ? "" : `${String(who)} ${String(form)}`;
+        const bound =
+          options.broken === "token-of-anyone"
+            ? ""
+            : `${String(who)} ${String(form)} ${options.broken === "token-of-any-context" ? "" : String(context)}`;
         if (!registering) {
           const token = `t${issued.size}`;
           issued.set(token, bound);
@@ -345,6 +349,7 @@ describe("passkeys", () => {
     ["form-off-is-not-found", "PKY-05"],
     ["any-context", "PKY-06"],
     ["token-of-anyone", "PKY-07"],
+    ["token-of-any-context", "PKY-07"],
     ["sign-in-before-set-up", "PKY-08"]
   ] as const)("fails %s on %s", async (broken, id) => {
     const notSetUp = broken === "sign-in-before-set-up";

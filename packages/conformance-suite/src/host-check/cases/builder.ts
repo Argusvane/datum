@@ -79,6 +79,10 @@ async function loadCatalog(context: CaseContext): Promise<Reply> {
   return loaded;
 }
 
+/** This many language codes that no form declares: xaa, xab and so on. */
+const languages = (count: number): string[] =>
+  Array.from({ length: count }, (_, at) => `x${String.fromCharCode(97 + Math.floor(at / 26), 97 + (at % 26))}`);
+
 /** The names of an object's members, sorted. */
 const members = (value: unknown): string[] => (isRecord(value) ? Object.keys(value).sort() : []);
 
@@ -240,21 +244,22 @@ export const BUILDER: CapabilityModule = {
       expects:
         'PUT with a new version and If-Match as the person -> 200, sha256 (64 hex) and ETag "<sha256>", the next load carries it; the same If-Match again -> 409 form.outdated with the current ETag',
       async run(context) {
-        const loaded = await load(context);
-        const definition = copy(loaded);
-        const etag = expectHeader(loaded, "ETag");
-        definition["version"] = `tck-${process.hrtime.bigint()}`;
-        const saved = await put(context, formOf(context), definition, "person", etag);
-        expectStatus(saved, 200, "the save");
-        const sha = textAt(saved.json(), "sha256");
-        expectMatches(sha, /[0-9a-f]{64}/, "sha256");
-        expectEqual(saved.header("ETag"), `"${sha}"`, "the save's ETag");
-        expectEqual((await load(context)).header("ETag"), saved.header("ETag"), "the next load's ETag");
+        await puttingBack(context, async (loaded) => {
+          const definition = copy(loaded);
+          const etag = expectHeader(loaded, "ETag");
+          definition["version"] = `tck-${process.hrtime.bigint()}`;
+          const saved = await put(context, formOf(context), definition, "person", etag);
+          expectStatus(saved, 200, "the save");
+          const sha = textAt(saved.json(), "sha256");
+          expectMatches(sha, /[0-9a-f]{64}/, "sha256");
+          expectEqual(saved.header("ETag"), `"${sha}"`, "the save's ETag");
+          expectEqual((await load(context)).header("ETag"), saved.header("ETag"), "the next load's ETag");
 
-        const stale = await put(context, formOf(context), definition, "person", etag);
-        expectStatus(stale, 409, "the stale save");
-        expectCode(stale, "form.outdated", "the stale save");
-        expectEqual(stale.header("ETag"), saved.header("ETag"), "the stale save's ETag");
+          const stale = await put(context, formOf(context), definition, "person", etag);
+          expectStatus(stale, 409, "the stale save");
+          expectCode(stale, "form.outdated", "the stale save");
+          expectEqual(stale.header("ETag"), saved.header("ETag"), "the stale save's ETag");
+        });
       }
     }),
     hostCase({
@@ -509,11 +514,19 @@ export const BUILDER: CapabilityModule = {
       order: 1710,
       oracle: "BuilderContract#aTypeNoComponentDrawsIsSavedWithAWarningInWordsAndItsPlace",
       expects:
-        "PUT with a component of the type tck-unknown -> 200; one of warnings is a sentence that names tck-unknown; kernelWarnings has { code: component.type.unknown, where: root > content > tckodd } with no other member",
+        'PUT with a component of the type tck-unknown and a field whose visibleWhen is the text "abc" -> 200; one of warnings is a sentence that names tck-unknown; kernelWarnings has { code: component.type.unknown, where: root > content > tckodd } and { code: condition.notBoolean, where: rules:tckwhen:visibleWhen }, each with no other member',
       async run(context) {
         await puttingBack(context, async (loaded) => {
           const odd = copy(loaded);
-          content(odd).push({ id: "tckodd", type: "tck-unknown", configuration: {} });
+          content(odd).push(
+            { id: "tckodd", type: "tck-unknown", configuration: {} },
+            {
+              id: "tckwhen",
+              type: "text",
+              configuration: {},
+              rules: { visibleWhen: { run: "both", formula: '"abc"' } }
+            }
+          );
           const saved = await put(context, formOf(context), odd, "person", undefined);
           expectStatus(saved, 200, "the save");
           const warnings = path(saved.json(), "warnings");
@@ -523,14 +536,13 @@ export const BUILDER: CapabilityModule = {
             () => `no sentence of warnings names tck-unknown in ${saved.describe()}`
           );
           const kernel = path(saved.json(), "kernelWarnings");
-          const own = Array.isArray(kernel)
-            ? kernel.find((it) => textAt(it, "where") === "root > content > tckodd")
-            : undefined;
-          expectJsonEqual(
-            own,
-            { code: "component.type.unknown", where: "root > content > tckodd" },
-            "the kernelWarnings entry of tckodd"
-          );
+          for (const [code, where] of [
+            ["component.type.unknown", "root > content > tckodd"],
+            ["condition.notBoolean", "rules:tckwhen:visibleWhen"]
+          ]) {
+            const own = Array.isArray(kernel) ? kernel.find((it) => textAt(it, "where") === where) : undefined;
+            expectJsonEqual(own, { code, where }, `the kernelWarnings entry of ${where}`);
+          }
         });
       }
     }),
@@ -540,7 +552,7 @@ export const BUILDER: CapabilityModule = {
       order: 1711,
       oracle: "BuilderContract#aLanguageTheFormDropsLosesItsTranslationsAndARenamedOneKeepsThem",
       expects:
-        "with the languages qaa, qab and qac declared and translated: a save that no longer declares qaa -> X-Datum-Removed-Locales and removedLocales name qaa and the catalogue lost it, with no header sent; X-Datum-Locale-Changes {removed:[qac]} -> the same for qac; {renamed:[{from: qab, to: qad}]} -> the texts are under qad and nothing is listed as removed",
+        "with the languages qaa and qab declared, and qaa, qab and qac translated: a save that no longer declares qaa -> X-Datum-Removed-Locales and removedLocales name qaa and the catalogue lost it, with no header sent; X-Datum-Locale-Changes {removed:[qac]}, which no definition declared -> the same for qac; {renamed:[{from: qab, to: qad}]} -> the texts are under qad and nothing is listed as removed",
       async run(context) {
         const form = formOf(context);
         await puttingBack(context, async (loaded) => {
@@ -561,14 +573,14 @@ export const BUILDER: CapabilityModule = {
             expectJsonEqual(path(saved.json(), "catalog"), catalog, "the catalogue the save answers");
             return catalog;
           };
-          await save(speaking("qaa", "qab", "qac"), []);
+          await save(speaking("qaa", "qab"), []);
           const texts = Object.fromEntries(["qaa", "qab", "qac"].map((code) => [code, { form: { title: code } }]));
           const held = path((await loadCatalog(context)).json(), "catalog") as Definition;
           const written = await write(context, "PUT", translationsOf(context, form), { ...held, ...texts });
           expectStatus(written, 200, "the translations");
 
           const own = (catalog: unknown): string[] => members(catalog).filter((code) => /^qa[a-d]$/.test(code));
-          expectSet(own(await save(speaking("qab", "qac"), ["qaa"])), ["qab", "qac"], "after qaa was dropped");
+          expectSet(own(await save(speaking("qab"), ["qaa"])), ["qab", "qac"], "after qaa was dropped");
           const second = await save(speaking("qab"), ["qac"], { removed: ["qac"] });
           expectSet(own(second), ["qab"], "after qac was removed");
           const third = await save(speaking("qad"), [], { renamed: [{ from: "qab", to: "qad" }] });
@@ -583,7 +595,7 @@ export const BUILDER: CapabilityModule = {
       order: 1712,
       oracle: "BuilderContract#languageChangesThatAreNotInTheDocumentedShapeAre400AfterTheShape",
       expects:
-        "PUT with X-Datum-Locale-Changes that is not JSON, not an object, a null list, a list that is text, a code that is no locale, a code named twice, a rename onto itself, or two renames onto one code -> 400 bad_document and nothing stored; an unknown member is ignored; an id that is not the key is 422 first",
+        "PUT with X-Datum-Locale-Changes that is not JSON, not an object, a null list, a list that is text, a code that is no locale, a code named twice, a rename onto itself, two renames onto one code, 65 codes, a code of 191 characters, 17 levels, a member named twice, a number past the double range or an unpaired surrogate -> 400 bad_document and nothing stored; an unknown member is ignored; 64 codes, one of 190 characters, at 16 levels -> 200; an id that is not the key is 422 first",
       async run(context) {
         const loaded = await load(context);
         const changed = copy(loaded);
@@ -598,7 +610,13 @@ export const BUILDER: CapabilityModule = {
           '{"removed":["qaa","qaa"]}',
           '{"removed":["qaa"],"renamed":[{"from":"qaa","to":"qab"}]}',
           '{"renamed":[{"from":"qaa","to":"qaa"}]}',
-          '{"renamed":[{"from":"qaa","to":"qac"},{"from":"qab","to":"qac"}]}'
+          '{"renamed":[{"from":"qaa","to":"qac"},{"from":"qab","to":"qac"}]}',
+          JSON.stringify({ removed: languages(65) }),
+          JSON.stringify({ removed: [`qa${"-abcdefgh".repeat(21)}`] }),
+          `{"tck":${"[".repeat(16)}${"]".repeat(16)}}`,
+          '{"tck":1,"tck":2}',
+          '{"tck":1e999}',
+          '{"tck":"\\ud800"}'
         ]) {
           const refused = await write(context, "PUT", url, changed, { [CHANGES]: value });
           expectStatus(refused, 400, value);
@@ -609,6 +627,11 @@ export const BUILDER: CapabilityModule = {
         expectEqual((await load(context)).header("ETag"), loaded.header("ETag"), "the stored form's ETag");
         const ignored = await write(context, "PUT", url, loaded.json(), { [CHANGES]: '{"tck":1}' });
         expectStatus(ignored, 200, "a member the header does not know");
+        const removed = [...languages(63), `qa${"-abcdefgh".repeat(20)}-abcdefg`];
+        const most = `{"removed":${JSON.stringify(removed)},"tck":${"[".repeat(15)}${"]".repeat(15)}}`;
+        const taken = await write(context, "PUT", url, loaded.json(), { [CHANGES]: most });
+        expectStatus(taken, 200, "a header at its limits");
+        expectSet(path(taken.json(), "removedLocales") as string[], removed, "the languages removed at the limit");
       }
     }),
     hostCase({
@@ -658,23 +681,63 @@ export const BUILDER: CapabilityModule = {
       order: 1714,
       oracle: "BuilderContract#whatIsNotACatalogueIs422WithAPointerToEachProblem",
       expects:
-        "PUT .../translations with a text that is a number and a kind that does not exist -> 422, two catalog.invalid errors whose fields are the JSON Pointers /qaa/form/a~1b and /qaa/tck-kind; { catalog, other } -> 422, for only a lone catalog member is unwrapped; [] -> 422 with no field; the stored ETag is unchanged",
+        "PUT .../translations with a text that is a number and a kind that does not exist -> 422, two catalog.invalid errors whose fields are the JSON Pointers /qaa/form/a~1b and /qaa/tck-kind; { catalog, other } -> 422, for only a lone catalog member is unwrapped; [] -> 422 with no field; 13 levels below the form, a key of 191 characters and a text over 16 KiB -> 422 with a field; 65 languages and 10,001 texts -> 422 with no field; the stored ETag is unchanged; a catalogue at every one of these limits -> 200",
       async run(context) {
         const url = translationsOf(context, formOf(context));
         const before = await loadCatalog(context);
         const refuse = async (body: unknown): Promise<unknown[]> => {
           const refused = await write(context, "PUT", url, body);
-          expectStatus(refused, 422, JSON.stringify(body));
-          expectSet(codes(refused), ["catalog.invalid"], JSON.stringify(body));
+          const sent = JSON.stringify(body).slice(0, 100);
+          expectStatus(refused, 422, sent);
+          expectSet(codes(refused), ["catalog.invalid"], sent);
           return path(refused.json(), "errors") as unknown[];
         };
         const two = await refuse({ catalog: { qaa: { form: { "a/b": 7 }, "tck-kind": {} } } });
         expectSet(two.map((error) => textAt(error, "field")).sort(), ["/qaa/form/a~1b", "/qaa/tck-kind"], "the fields");
         await refuse({ catalog: { qaa: { form: { title: "x" } } }, other: 1 });
-        const whole = await refuse([]);
-        expectEqual(whole.length, 1, "the errors of a body that is a list");
-        expectNotContains(members(whole[0]).join(" "), "field", "the error about the whole catalogue");
+        const nested = (levels: number): unknown =>
+          Array.from({ length: levels }).reduce((below) => ({ k: below }), { t: "x" });
+        const texts = (count: number): Definition =>
+          Object.fromEntries(Array.from({ length: count }, (_, at) => [`t${at}`, "x"]));
+        const spoken = (count: number): Definition =>
+          Object.fromEntries(languages(count).map((code) => [code, { form: { t: "x" } }]));
+        for (const [form, field] of [
+          [nested(13), `/qaa/form${"/k".repeat(13)}`],
+          [{ ["k".repeat(191)]: "x" }, `/qaa/form/${"k".repeat(191)}`],
+          [{ t: "x".repeat(16385) }, "/qaa/form/t"]
+        ] as const) {
+          const errors = await refuse({ qaa: { form } });
+          expectJsonEqual(
+            errors.map((error) => textAt(error, "field")),
+            [field],
+            "the field of a limit"
+          );
+        }
+        for (const [what, body] of [
+          ["a body that is a list", []],
+          ["65 languages", spoken(65)],
+          ["10,001 texts", { qaa: { form: texts(10001) } }]
+        ] as const) {
+          const whole = await refuse(body);
+          expectEqual(whole.length, 1, `the errors of ${what}`);
+          expectNotContains(members(whole[0]).join(" "), "field", `the error of ${what}`);
+        }
         expectEqual((await loadCatalog(context)).header("ETag"), before.header("ETag"), "the stored catalogue's ETag");
+
+        await puttingBack(context, async () => {
+          const most = {
+            ...spoken(63),
+            qaa: {
+              form: { ...(nested(12) as Definition), ["k".repeat(190)]: "x".repeat(16384) },
+              components: { name: texts(10000 - 63 - 2) }
+            }
+          };
+          const saved = await write(context, "PUT", url, { catalog: most });
+          expectStatus(saved, 200, "a catalogue at its limits");
+          const stored = path((await loadCatalog(context)).json(), "catalog");
+          expectSet(members(stored), members(most), "the languages stored at the limit");
+          expectJsonEqual(path(stored, "qaa", "form"), most.qaa.form, "the texts stored at the limit");
+        });
       }
     })
   ]
