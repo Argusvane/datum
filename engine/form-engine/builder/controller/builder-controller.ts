@@ -3121,34 +3121,28 @@ export class BuilderController {
 
   /**
    * {@link removeComponents} through the unsaved-edits guard, as a palette click goes through
-   * it. `componentIds` may be a function, so what goes is decided against the tree as it stands
-   * when the removal actually runs — after the author has saved or discarded what was held.
-   *
-   * Listed ids are known up front, so a draft of what they take away (the selected component
-   * deleted from the canvas, or one inside a deleted container) is not asked about: it goes
-   * with its component. Only a draft of something that stays holds the removal.
+   * it. A draft of what the listed ids take away (the selected component deleted from the
+   * canvas, or one inside a deleted container) is not asked about: it goes with its component.
+   * Only a draft of something that stays holds the removal.
    * `removeReferences` removes each listed component with what names it, as {@link remove}
    * does with the option (one undo entry per component).
    */
   public requestRemoveComponents(
-    componentIds: readonly string[] | (() => readonly string[]),
+    componentIds: readonly string[],
     options: { onResult?: (removed: string[]) => void; removeReferences?: boolean } = {}
   ): boolean {
-    let vanishing: Set<string> | undefined;
-    if (typeof componentIds !== "function") {
-      const tree = this.editor.componentTree();
-      vanishing = new Set(
-        componentIds.flatMap((id) => {
-          const node = id === this.rootId() || this.isFixedNode(id) ? undefined : tree.find(id);
-          return node ? collectIds(node) : [];
-        })
-      );
-    }
+    const tree = this.editor.componentTree();
+    const vanishing = new Set(
+      componentIds.flatMap((id) => {
+        const node = id === this.rootId() || this.isFixedNode(id) ? undefined : tree.find(id);
+        return node ? collectIds(node) : [];
+      })
+    );
     return holdUnlessClean(
       this.internals,
       "remove",
       (follow) => {
-        const ids = typeof componentIds === "function" ? componentIds() : componentIds.map((id) => follow(id));
+        const ids = componentIds.map((id) => follow(id));
         const removed = options.removeReferences
           ? removeEachWithReferences(this.internals, ids)
           : this.removeComponents(ids);
