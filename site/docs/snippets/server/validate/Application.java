@@ -211,7 +211,7 @@ public class Application {
 
     @PostMapping("/api/submissions")
     public ResponseEntity<?> submit(@RequestBody JsonNode body) {
-        var submission = body.path("document").path("submission");  // the delivery is { document }; an older page's submissionKey is ignored
+        var submission = body.path("document").path("submission");  // the delivery is { document }
         var context = withKinds(JSON.createObjectNode())
                 .put("formId", FORM.path("id").asString())
                 .set("form", FORM.path("root"))  // the schema: field constraints and sanitization come from it

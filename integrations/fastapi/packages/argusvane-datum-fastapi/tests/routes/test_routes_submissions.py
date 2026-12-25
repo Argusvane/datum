@@ -157,34 +157,7 @@ def test_two_identical_deliveries_are_two_records(client: TestClient, parts: Par
     assert len(parts.handler.calls) == 2
 
 
-@pytest.mark.parametrize(
-    "key",
-    [
-        pytest.param("4f1c2a9e-old-page", id="a key an older page minted"),
-        pytest.param("has space", id="text no key rule ever allowed"),
-        pytest.param(7, id="a number"),
-        pytest.param(None, id="null"),
-    ],
-)
-def test_a_body_from_an_older_page_with_a_submission_key_is_accepted_and_the_key_kept_nowhere(
-    client: TestClient, parts: Parts, key: Any
-) -> None:
-    raw = json.dumps({"document": envelope(), "submissionKey": key}).encode()
-    first = client.post("/api/submissions", content=raw, headers=JSON)
-    again = client.post("/api/submissions", content=raw, headers=JSON)
-    assert (first.status_code, again.status_code) == (200, 200)
-    assert first.json()["id"] != again.json()["id"]  # a retry of the old page is a second record
-    assert first.json()["digest"] == client.post("/api/submissions", content=body_of(), headers=JSON).json()["digest"]
-    assert len(parts.handler.calls) == 3
-    for accepted in parts.handler.calls:
-        assert not hasattr(accepted, "submission_key")
-        assert not hasattr(accepted, "submissionKey")
-    seen = repr(parts.handler.calls) + first.text + again.text
-    assert "submissionKey" not in seen
-    assert "4f1c2a9e-old-page" not in seen
-
-
-def test_any_other_member_beside_the_document_is_still_400(client: TestClient, parts: Parts) -> None:
+def test_any_other_member_beside_the_document_is_400(client: TestClient, parts: Parts) -> None:
     raw = json.dumps({"document": envelope(), "idempotencyKey": "k-1"}).encode()
     reply = client.post("/api/submissions", content=raw, headers=JSON)
     assert (reply.status_code, code(reply)) == (400, "bad_document")

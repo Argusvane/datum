@@ -1,7 +1,7 @@
 -- Datum WebAuthn: passkeys, the digests each passkey's key has signed, and the claimed registration challenges
 -- (tables datum_passkey, datum_passkey_use and the expiring challenge collection). Timestamps are
--- epoch milliseconds. Task 8B owns the V400 range of migration versions (forms V100, submissions V200,
--- timestamp V300), so Flyway never sees one version twice when several Datum jars are on the class path.
+-- epoch milliseconds. Each module has its own range of migration versions (forms V100, timestamp V300, this one
+-- V400), so Flyway never sees one version twice when several Datum jars are on the class path.
 --
 -- Both unique keys are here, over every row, revoked and removed ones included: credential_sha256
 -- (one credential id, once) and public_key_sha256 (a key read off someone's signature must not come back

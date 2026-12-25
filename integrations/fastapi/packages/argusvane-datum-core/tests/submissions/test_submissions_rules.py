@@ -126,6 +126,7 @@ def test_a_document_with_no_locale_is_judged_in_english(parts: Parts) -> None:
         pytest.param({"document": envelope(), "scope": "journey"}, id="a scope on a delivery"),
         pytest.param({"document": envelope(), "pageId": "p1"}, id="a page id on a delivery"),
         pytest.param({"document": envelope(), "extra": 1}, id="a stray member beside the document"),
+        pytest.param({"document": envelope(), **envelope()}, id="the envelope beside the document"),
         pytest.param({"document": "text"}, id="a document that is no object"),
         pytest.param({**envelope(), "scope": "page"}, id="check members on the envelope"),
     ],
@@ -302,8 +303,9 @@ def test_a_validate_body_with_its_scope_is_judged(parts: Parts, scope: str) -> N
     "body",
     [
         pytest.param(envelope(), id="a bare envelope"),
-        pytest.param({**envelope(), "submissionKey": "k-1"}, id="a bare envelope with a key"),
+        pytest.param({**envelope(), "extra": 1}, id="a bare envelope with another member"),
         pytest.param({"document": envelope(), "scope": "journey"}, id="a scope"),
+        pytest.param({"document": envelope(), "logLevel": "debug"}, id="a log level"),
     ],
 )
 def test_a_dry_run_body_is_the_wrapper_or_it_is_malformed_and_costs_nothing(parts: Parts, body: Any) -> None:

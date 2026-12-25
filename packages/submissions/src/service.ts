@@ -235,7 +235,7 @@ export type DeliveryInput =
 /**
  * A delivery. Each one is judged and kept as a new record: a double click or a proxy's repeat
  * makes two, and a host that wants one keeps its own key and checks it before it calls `receive`.
- * A `submissionKey` an older page still sends beside the document is ignored.
+ * Beside `document` it holds nothing else: any other member is refused (`bad_document`).
  */
 export type ReceiveInput = DeliveryInput;
 
@@ -376,7 +376,7 @@ export interface SubmissionService {
    * Judges a delivery and keeps it: accepted when nothing found has severity `"error"`, so a
    * record may carry warnings. Refuses (`bad_document`) a body that asks
    * for a check — one with `scope` or `pageId` — so a journey's checks sent here by mistake
-   * never write records.
+   * never write records, and one with any other member beside `document`.
    */
   receive(input: ReceiveInput, options?: { source?: SubmissionSource } & JudgeOptions): Promise<ReceiveResult>;
   /**
@@ -720,6 +720,18 @@ function refuseCheckRequest(input: ReceiveInput): void {
       "bad_document",
       "This body asks for a check (it has a scope or a pageId): send it to validate, which keeps nothing, not to receive."
     );
+  }
+}
+
+/** Refuses a wrapper that holds a member beside its document other than the ones named, as every host does. */
+function refuseOtherMembers(input: DeliveryInput, allowed: readonly string[] = []): void {
+  if (!("document" in input)) {
+    return;
+  }
+  for (const [name, value] of Object.entries(input as Record<string, unknown>)) {
+    if (name !== "document" && value !== undefined && !allowed.includes(name)) {
+      throw new SubmissionServiceError("bad_document", "The body holds a member that does not go beside the document.");
+    }
   }
 }
 
@@ -1872,6 +1884,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     async receive(input, options = {}) {
       measureBody(input);
       refuseCheckRequest(input);
+      refuseOtherMembers(input);
       const source = options.source ?? "api";
       const hostContext = plainHostContext(options.hostContext);
       const choiceOptions = plainChoiceOptions(options.choiceOptions);
@@ -1884,6 +1897,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     async validate(input, options = {}) {
       const scope = checkScopeOf(input);
       measureBody(input);
+      refuseOtherMembers(input, ["scope", "pageId"]);
       const hostContext = plainHostContext(options.hostContext);
       const choiceOptions = plainChoiceOptions(options.choiceOptions);
       const { entry, document } = await documentOf(input);

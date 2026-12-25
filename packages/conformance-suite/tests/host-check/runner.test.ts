@@ -39,7 +39,7 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
 const ALL_N1 = "submissions,submissions-test,forms,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 22 cases of the five capabilities, exit 0, and writes report.json and report.md", async () => {
+  it("passes the 23 cases of the five capabilities, exit 0, and writes report.json and report.md", async () => {
     const good = await host();
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
@@ -54,10 +54,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 22 passed, 0 failed, 0 skipped");
+      expect(result.out).toContain("== PASS: 23 passed, 0 failed, 0 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 22, fail: 0, skip: 0 });
+      expect(report.summary).toMatchObject({ pass: 23, fail: 0, skip: 0 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -68,6 +68,7 @@ describe("datum-host-check against a good host", () => {
         "SUB-06",
         "SUB-07",
         "SUB-08",
+        "SUB-09",
         "DRY-01",
         "DRY-02",
         "DRY-03",
@@ -305,6 +306,20 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
         return false;
       },
       message: /answered with the first record/
+    },
+    {
+      name: "a member beside the document ignored",
+      caseId: "SUB-09",
+      capabilities: "submissions",
+      fault: (request, response) => {
+        if (request.target === "/api/submissions" && request.body.toString().endsWith('"other":1}')) {
+          response.writeHead(200, { "Content-Type": "application/json" });
+          response.end('{"status":"accepted","id":"r1"}');
+          return true;
+        }
+        return false;
+      },
+      message: /a delivery with another member: expected HTTP 400/
     },
     {
       name: "a definition without an ETag",
@@ -626,12 +641,10 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(52);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(53);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
-    expect(explain.out).toContain(
-      "SubmissionsContract#everyDeliveryIsANewSubmissionAndASubmissionKeyFromACachedPageIsIgnored"
-    );
+    expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");
     expect((await check(["explain", "NOPE-1"])).code).toBe(2);
     expect((await check(["--help"])).out).toContain("--csrf cookie:");
     expect((await check(["--version"])).out).toMatch(/^datum-host-check \d+\.\d+\.\d+/);

@@ -120,7 +120,7 @@ app.use(express.json());
 app.post("/api/submissions", async (req, res) => {
   const {
     document: { submission }
-  } = req.body; // the delivery is { document }; a submissionKey an older page still sends beside it is ignored
+  } = req.body; // the delivery is { document }
   const context = {
     formId: FORM.id,
     form: FORM.root, // the schema: field constraints and sanitization come from it

@@ -35,6 +35,7 @@ import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.web.json.JsonBodies;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -58,8 +59,8 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>the body around the document: an object; a check is {@code {document, scope, pageId?}} with scope
  *       {@code page} or {@code journey}; the document nested at most {@value #DOCUMENT_DEPTH} deep; no number
  *       outside the range of a double anywhere in the body; the document an object; no check members ({@code scope},
- *       {@code pageId}) on a delivery or a dry run, in the document or beside it; a dry run's {@code logLevel}: 400
- *       {@code bad_document};</li>
+ *       {@code pageId}) on a delivery or a dry run, in the document or beside it; a dry run's {@code logLevel}; no
+ *       other member beside the document: 400 {@code bad_document};</li>
  *   <li>the client facts ({@link SubmissionRequest#toContext}: channel {@code http}, the address, the User-Agent, the
  *       headers, the throttle key from the address and the principal's name, the SHA-256 of the raw body).</li>
  * </ol>
@@ -94,16 +95,19 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>Wire bodies: a delivery is posted as {@code {document}} (what the {@code datum-host.js} glue posts) or as the bare
  * document. Every delivery is judged and handed to the handler as a new submission: the same document posted twice is
  * two submissions, and an application that must store one only once keeps its own unique key in its handler. A
- * {@code submissionKey} beside the document (what a page cached before the key was removed still posts) is ignored,
- * as any other member beside it is. A check is always {@code {document, scope, pageId?}}; a dry run
- * {@code {document, logLevel?}} or the bare document. Nothing in the body is read as {@code choiceOptions} (the browser
- * would then choose which answers count): a run's options come from the service's {@link ChoiceOptionsProvider}, when it
- * has one.
+ * check is always {@code {document, scope, pageId?}}; a dry run {@code {document, logLevel?}} or the bare document. Any
+ * other member beside the document is 400 {@code bad_document}. Nothing in the body is read as {@code choiceOptions}
+ * (the browser would then choose which answers count): a run's options come from the service's
+ * {@link ChoiceOptionsProvider}, when it has one.
  */
 public final class SubmissionReceiver {
 
     /** The deepest document accepted: {@link SubmissionService#DOCUMENT_DEPTH}. */
     public static final int DOCUMENT_DEPTH = SubmissionService.DOCUMENT_DEPTH;
+
+    private static final Set<String> DELIVERY_MEMBERS = Set.of("document");
+    private static final Set<String> CHECK_MEMBERS = Set.of("document", "scope", "pageId");
+    private static final Set<String> DRY_RUN_MEMBERS = Set.of("document", "logLevel");
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -290,7 +294,19 @@ public final class SubmissionReceiver {
                         : null;
             }
         }
+        if (wrapped && !wrapperMembers(mode).containsAll(body.propertyNames())) {
+            throw new BadRequestException("The body holds a member that does not go beside the document.");
+        }
         return new Body(document, scope, pageId, level);
+    }
+
+    /** The names a wrapper may hold: the document, a check's scope and page, a dry run's log level. */
+    private static Set<String> wrapperMembers(SubmissionMode mode) {
+        return switch (mode) {
+            case VALIDATE -> CHECK_MEMBERS;
+            case TEST -> DRY_RUN_MEMBERS;
+            case SUBMIT, PDF -> DELIVERY_MEMBERS;
+        };
     }
 
     /** Present and not null. */

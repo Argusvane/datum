@@ -332,7 +332,7 @@ _ITEMS_BODY: Final = {
 
 _DOCUMENT_REQUEST: Final = {
     "type": "object",
-    "description": 'The delivery: `{"document": envelope}`. A `submissionKey` beside it is accepted and ignored.',
+    "description": 'The delivery: `{"document": envelope}`. Any other member beside the document is 400 bad_document.',
     "additionalProperties": True,
 }
 _VALIDATE_REQUEST: Final = {
@@ -345,7 +345,6 @@ _VALIDATE_REQUEST: Final = {
         "document": {"type": "object", "additionalProperties": True, "description": "The envelope the form emits."},
         "scope": {"type": "string", "enum": ["journey", "page"], "description": "Required: what is checked."},
         "pageId": {"type": "string", "description": "The page to check: required with `page`, refused with `journey`."},
-        "submissionKey": {"type": "string", "description": "Accepted and ignored."},
     },
     "required": ["document", "scope"],
     "additionalProperties": False,

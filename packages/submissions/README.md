@@ -68,8 +68,7 @@ it("keeps a submission only when the sandbox accepts it", async () => {
   record, the same document delivered again too: a double click or a proxy's repeat stores two, and
   a host that wants one keeps its own key (a unique constraint in its own table) and checks it
   before it calls `receive`. The digest says what was delivered, not whether it was delivered
-  before. A `submissionKey` an older page still sends beside the document is ignored, never
-  refused (ADR 0184). A body over `maxBodyBytes`
+  before (ADR 0184). A member beside `document` is refused (`bad_document`). A body over `maxBodyBytes`
   (default 1 MiB, in UTF-8 bytes of its JSON; a bare delivery is measured whole, locale and journey
   id included) is refused first with `payload_too_large` (413). A run that gives no verdict (it was
   cut off or threw: `wasm.execution_error`; its verdict passed the sandbox's 8 MiB cap: `outcome_too_large`; the
@@ -190,7 +189,7 @@ On HTTP it is `POST /api/submissions/validate`. The body is `{ document, scope, 
 stays lenient for an in-process caller: bare values, an absent scope judging the whole submission): `document` is
 the submission envelope, `scope` is required (`"journey"`, which names no page, or `"page"`, which names one in
 `pageId`), and a body without the wrapper, without a scope or with an unknown one, a `pageId` beside
-`"journey"`, or a page check without its `pageId` is `bad_document` (400). The answer is `200` with
+`"journey"`, a page check without its `pageId`, or any other member is `bad_document` (400). The answer is `200` with
 `validationBody(verdict)` (`validateResponse` adds the status), whatever the verdict:
 
 ```

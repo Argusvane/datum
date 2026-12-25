@@ -656,9 +656,8 @@ admission (415) -> address limit (429) -> body (413, 400) -> size and shape of t
   -> signature slot -> validators -> handler -> events
 ```
 
-A delivery's body is `{document}` (the shared glue posts it; the bare envelope is the same delivery). A page cached from
-before may still send `{document, submissionKey}`: that one member is accepted and ignored on every route, whatever it
-holds, and kept nowhere; any other member beside the document is 400 `bad_document`. The size cap is measured first
+A delivery's body is `{document}` (the shared glue posts it; the bare envelope is the same delivery).
+Any other member beside the document is 400 `bad_document`, on every route. The size cap is measured first
 (413). The test route takes the same wrapper; a bare envelope is 400 `bad_document` there. The validate route takes `{document, scope}` and, for a page check, `pageId`:
 `scope` (`journey` or `page`) is required, `pageId` is required with `page` and refused with `journey`, and a body with
 no `scope`, or the bare envelope, is 400 `bad_document`. Its 200 is `{accepted, errors}`, `errors` holding the blocking

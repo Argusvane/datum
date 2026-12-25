@@ -306,6 +306,12 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         error(response, 400, "bad_document");
         return;
       }
+      // The wrapper holds the document alone, a check's with its scope and page.
+      const members = path === "/api/submissions/validate" ? ["document", "scope", "pageId"] : ["document"];
+      if (parsed["document"] !== undefined && Object.keys(parsed).some((name) => !members.includes(name))) {
+        error(response, 400, "bad_document");
+        return;
+      }
       const document = (parsed["document"] ?? parsed) as {
         versionContext?: { form?: { id?: string; version?: string } };
         submission?: { values?: Record<string, unknown> };
@@ -347,7 +353,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         );
         return;
       }
-      // Every delivery is a new record: a submissionKey an older page sends beside the document is ignored.
+      // Every delivery is a new record.
       if (errors.length > 0) {
         json(response, 422, { errors });
         return;

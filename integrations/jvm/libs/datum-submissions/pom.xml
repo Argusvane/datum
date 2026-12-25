@@ -43,7 +43,7 @@
       <artifactId>datum-forms</artifactId>
     </dependency>
     <!-- No JDBC here: the SQL stores and their database tests are the -spring binding's; the
-         library ships only the SPIs, the in-memory stores and the migration scripts. -->
+         library ships only the SPIs and the in-memory stores. -->
     <dependency>
       <groupId>io.micrometer</groupId>
       <artifactId>micrometer-core</artifactId>

@@ -324,20 +324,33 @@ class SubmissionReceiverTest {
         }
 
         @Test
-        void aDeliveryIsTheWrapperOrTheBareDocumentAndASubmissionKeyBesideItIsIgnored() {
-            // A page cached before the key was removed still posts {document, submissionKey}: received as any
-            // delivery, whatever the key holds, and never refused for it.
-            for (byte[] body : List.of(
-                    Fixtures.bytes(contactEnvelope()),
-                    wrapped(contactEnvelope()),
-                    bytes("{\"document\":" + contactEnvelope() + ",\"submissionKey\":\"attempt-1\"}"),
-                    bytes("{\"document\":" + contactEnvelope() + ",\"submissionKey\":7}"),
-                    bytes("{\"document\":" + contactEnvelope() + ",\"submissionKey\":\"has space\"}"))) {
+        void aDeliveryIsTheWrapperOrTheBareDocument() {
+            for (byte[] body : List.of(Fixtures.bytes(contactEnvelope()), wrapped(contactEnvelope()))) {
                 ReceiverAnswer answer = receiver().submit(request(), body);
                 assertThat(answer.body().path("status").stringValue()).isEqualTo("accepted");
                 assertThat(answer.body().has("handled")).isFalse();
             }
-            assertThat(handled).hasSize(5);
+            assertThat(handled).hasSize(2);
+        }
+
+        @Test
+        void aMemberThatDoesNotGoBesideTheDocumentIsABadDocumentOnEveryRoute() {
+            for (SubmissionMode mode : SubmissionMode.values()) {
+                for (String member : List.of("other", "choiceOptions", "versionContext")) {
+                    ObjectNode body = mode == SubmissionMode.VALIDATE ? json("{\"scope\":\"journey\"}") : json("{}");
+                    body.set("document", contactEnvelope());
+                    body.put(member, 1);
+                    assertThatThrownBy(() -> receiver().receive(request(), Fixtures.bytes(body), mode))
+                            .as("%s beside the document, %s", member, mode)
+                            .isInstanceOf(BadRequestException.class)
+                            .hasMessageContaining("beside the document");
+                }
+            }
+            // A dry run's log level goes with a dry run only.
+            byte[] levelled = bytes("{\"document\":" + contactEnvelope() + ",\"logLevel\":\"debug\"}");
+            assertThatThrownBy(() -> receiver().submit(request(), levelled)).isInstanceOf(BadRequestException.class);
+            assertThat(runtime.validations()).isZero();
+            assertThat(handled).isEmpty();
         }
 
         /** FormKeys is the one key rule: 128 characters reach the repository, 129 do not. */
@@ -1206,7 +1219,7 @@ class SubmissionReceiverTest {
                 return ValidatorResult.OK;
             });
             SubmissionReceiver receiver = receiver();
-            byte[] body = bytes("{\"document\":" + contactEnvelope() + ",\"submissionKey\":\"attempt-1\"}");
+            byte[] body = wrapped(contactEnvelope());
             ReceiverAnswer first = receiver.submit(request(), body);
             int runs = runtime.validations();
             ReceiverAnswer second = receiver.submit(request(), body);

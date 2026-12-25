@@ -68,8 +68,7 @@ throwaway self-signed certificate (`datum.tsa.signer.self-signed=true`, developm
 nobody trusts it), and the serial numbers are rows of `datum_tsa_log` in the embedded H2 database, created at start by the
 timestamp module's `V300__datum_timestamp.sql` migration, which `datum.jdbc.initialize-schema` (`embedded` by default) runs in the in-memory database (the in-memory allocator would be refused at start without
 `datum.tsa.allow-memory-stores=true`; health reports `serials: jdbc`; beside `V100__datum_forms.sql`, which keeps form
-snapshots in the same database; a real application sets `never` and runs every shipped script with Flyway or Liquibase,
-`V200__datum_submissions.sql` and `V201__datum_submissions.sql` included (V201 drops the table V200 made), and a real key store). The PDF module asks the authority in process, so no HTTP request to `/tsa` is made for a seal; the route
+snapshots in the same database; a real application sets `never` and runs every shipped script with Flyway or Liquibase, and a real key store). The PDF module asks the authority in process, so no HTTP request to `/tsa` is made for a seal; the route
 exists for other callers, and because the example sets `datum.tsa.access=open` (no client key to hand out) the
 `SecurityConfiguration` lets only callers on this machine reach it: a rule of the security chain
 (`matchers(datum.tsa()).access(loopbackOnly())`, Spring Security's own address managers, the matcher following `datum.tsa.path`), whose

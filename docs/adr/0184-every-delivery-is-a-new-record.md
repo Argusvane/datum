@@ -3,6 +3,7 @@
 ## Status
 
 Accepted. Supersedes ADR 0052 decision 8, ADR 0064 decision 5 and the idempotency bullet of ADR 0152 decision 7.
+Amended: decision 3 (a key was accepted and ignored) and decision 4 (a second script dropped the table).
 
 ## Context
 
@@ -42,17 +43,18 @@ The feature cost more than it gave:
    defines. The digest says what was delivered, not whether it was delivered before: two people who give the same
    answers share one, so it is no such key.
 
-3. **An older page's key is accepted and ignored.** A page still cached from before this change sends `submissionKey`
-   beside the document. Every host accepts that body and reads nothing from the field, whatever it holds. A host that
-   reads delivery bodies strictly (FastAPI refuses other members) lets this one member through. It is never stored,
-   logged, handed to a handler or answered.
+3. **The body is `{ document }` and nothing else.** A check adds its `scope` and `pageId`. The JVM hosts' dry run
+   (`POST /submissions/test`) also takes an optional `logLevel`, for that run's log; FastAPI's does not and refuses it.
+   Any other member beside the document, `submissionKey` included, is refused with 400 `bad_document` by the
+   TypeScript service, the JVM hosts and FastAPI alike, so a page and a host that disagree about the body find out at
+   once. No page that sends a key was ever in use, so none is let through.
 
 4. **The idempotency store is removed, with its table.** `SubmissionIdempotencyStore` and its implementations, the
    redelivered event and outcome, the `handled` member of the 200 body, the store's settings and its health detail go
    on the JVM and FastAPI hosts. The TypeScript records lose `submissionKey`, and the record filter loses it too. The
-   table goes by a forward migration, `V201__datum_submissions.sql` (`DROP TABLE IF EXISTS
-   datum_submission_digest`), for every dialect; `V200` stays as it shipped. The Spring Boot schema initializer has
-   no submissions tables left to make.
+   script that made the table, `V200__datum_submissions.sql`, is deleted for every dialect: no server package was ever
+   published, so no database in use has the table and no forward migration drops it. The other modules' scripts keep
+   their numbers. The Spring Boot schema initializer has no submissions tables left to make.
 
 5. **The passkey signature guard stays.** A signature's use is remembered (`SignatureUseStore` on the TypeScript
    service, the passkey use store on the JVM host), and the same signed document sent again is a replay: the
@@ -68,8 +70,10 @@ The feature cost more than it gave:
 
 - The wire is simpler: one body, `{ document }`, and the 409 of `POST /submissions` is `form.outdated` only. The
   conformance suite's key cases are retired, not renumbered.
-- A host upgrading from the key feature runs `V201` (Flyway does it), drops its idempotency store bean or setting,
-  and moves any de-duplication it relied on into its handler.
+- A development database that already ran `V200` or `V201` has to be recreated: Flyway's validation refuses an applied
+  script that is no longer there.
+- The host kits hold every host to decision 3 on a delivery and a check with a case of their own (SUB-09). No case
+  covers the dry run's body.
 - A page that retries a delivery after a network failure may make a second record. A host for which that matters
   de-duplicates on its own key.
 - Handlers no longer receive a submission key. A handler that kept one in its own table keys on something the host

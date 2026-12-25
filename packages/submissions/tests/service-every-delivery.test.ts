@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { FormDefinition } from "@argusvane/datum-engine";
 
-import { InMemorySubmissionStore, createKernelValidator, createSubmissionService, statusOf } from "../src/index.js";
+import {
+  InMemorySubmissionStore,
+  createKernelValidator,
+  createSubmissionService,
+  parseValidateRequest,
+  statusOf
+} from "../src/index.js";
 
 const form = (id: string, version: string): FormDefinition => ({
   id,
@@ -61,43 +67,36 @@ describe("receive keeps every delivery as a new record", () => {
     expect(await store.countRecords()).toBe(6);
   });
 
-  it("accepts the submissionKey an older page still sends beside the document, ignores it and keeps it nowhere", async () => {
+  it("refuses any other member beside the document, on a delivery and on a check", async () => {
     const { store, service } = make();
     await service.register(form("f", "1"));
-    const keys: unknown[] = ["6f1c1a52-0d6b-4f39-9a3e-1f0e1f6a0001", "", "has space", 7, null, { nested: true }];
-    for (const submissionKey of keys) {
-      const { record } = await service.receive({ document: env(), submissionKey } as never);
-      expect(record.status, JSON.stringify(submissionKey)).toBe("accepted");
-      expect(record).not.toHaveProperty("submissionKey");
-      expect(JSON.stringify(record)).not.toContain("submissionKey");
+    for (const member of ["other", "hostContext", "versionContext"]) {
+      const body = { document: env(), [member]: 1 };
+      const check = { ...body, scope: "journey" };
+      for (const [name, answer] of [
+        ["receive", () => service.receive(body as never)],
+        ["validate", () => service.validate(check as never)],
+        ["parseValidateRequest", async () => parseValidateRequest(check)]
+      ] as const) {
+        const error = await refusal(answer());
+        expect(error, `${name}: ${member}`).toMatchObject({ code: "bad_document" });
+        expect(statusOf(error as never)).toBe(400);
+      }
     }
-    // The same key twice is two records: nothing remembers it.
-    const retried = await service.receive({ document: env(), submissionKey: keys[0] } as never);
-    expect(retried.record.id).not.toBe("r1");
-    const bare = await service.receive({
-      formId: "f",
-      formVersion: "1",
-      values: { name: "x" },
-      submissionKey: "k"
-    } as never);
-    expect(bare.record.status).toBe("accepted");
-    expect(await store.countRecords()).toBe(keys.length + 2);
-    // A check takes it too, and stores nothing.
-    expect((await service.validate({ document: env(), submissionKey: "k" } as never)).accepted).toBe(true);
-    expect(await store.countRecords()).toBe(keys.length + 2);
+    expect(await store.countRecords()).toBe(0);
   });
 
-  it("still measures the body first: an oversized delivery is 413 with an old page's key or without", async () => {
+  it("still measures the body first: an oversized delivery is 413 whatever else it holds", async () => {
     const { store, service } = make({ maxBodyBytes: 1024 });
     await service.register(form("f", "1"));
     const big = { name: "x".repeat(4096) };
-    for (const withKey of [{}, { submissionKey: "attempt-1" }]) {
+    for (const more of [{}, { other: "1" }]) {
       for (const input of [
-        { document: env(big), ...withKey },
-        { formId: "f", formVersion: "1", values: big, ...withKey }
+        { document: env(big), ...more },
+        { formId: "f", formVersion: "1", values: big, ...more }
       ]) {
         const error = await refusal(service.receive(input as never));
-        expect(error, JSON.stringify(withKey)).toMatchObject({ code: "payload_too_large" });
+        expect(error, JSON.stringify(more)).toMatchObject({ code: "payload_too_large" });
         expect(statusOf(error as never)).toBe(413);
       }
     }

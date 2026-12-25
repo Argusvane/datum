@@ -20,9 +20,9 @@ or `plugins/<id>/dist/` after `npm run build` in that package; the shipped hosts
   documentation to read (see that host's own README).
 - `glue/datum-host.js` — the page glue a host serves at `{assets}/datum-host.js`; a host's build script copies it into its
   own gitignored assets and its node harness reads this copy.
-- `db/migration/{h2,postgresql,mysql}/V*.sql` — the JDBC tables' scripts (forms V100, submissions V200 and V201,
-  timestamp V300, webauthn V400), the same bytes on every host. A script once shipped is never edited: V201 drops the
-  submission-key table V200 made. A host's build copies each into its own assets, and its asset freshness guard counts `glue/` and `db/` as inputs.
+- `db/migration/{h2,postgresql,mysql}/V*.sql` — the JDBC tables' scripts (forms V100, timestamp V300,
+  webauthn V400), the same bytes on every host. None has shipped in a published server package yet, so a script can
+  still be edited in place. A host's build copies each into its own assets, and its asset freshness guard counts `glue/` and `db/` as inputs.
 
 - `fixtures/` — host-neutral test data every host's tests may read: `canonical.json` (inputs and what the engine's
   `serializeCanonicalSubmission` makes of them, the sandbox's digest contract), `webauthn-engine.json`
