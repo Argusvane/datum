@@ -18,9 +18,8 @@
 //   node binding-kit/tokens.mjs --binding gcds     (also a step of kit:check where tokens.json exists)
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { UNITS, unitOf } from "./lib/token-units.mjs";
-import { resolveBinding } from "./lib/binding-package.mjs";
+import { runAsScript, runCommand } from "./lib/command.mjs";
 
 export { UNITS, TokenUnitError, lengthToPt, missingTokens, unitOf } from "./lib/token-units.mjs";
 
@@ -160,26 +159,26 @@ export function checkBindingTokens(pkg) {
   return { applicable: true, problems: checkContract({ contract, sources, releaseCss }), contract };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const at = process.argv.indexOf("--binding");
-  if (at < 0 || !process.argv[at + 1]) {
-    console.error("usage: node binding-kit/tokens.mjs --binding <id|path>");
-    process.exitCode = 2;
-  } else {
-    const pkg = resolveBinding(process.argv[at + 1]);
-    const result = checkBindingTokens(pkg);
-    if (!result.applicable) {
-      console.log(
-        `tokens ${pkg.id}: no tokens.json (the token contract is a pattern shown on GCDS; other bindings need not have one)`
-      );
-    } else if (result.problems.length === 0) {
-      console.log(
-        `tokens ${pkg.id}: ${result.contract.tokens.length} token(s) checked against ${result.contract.generatedFrom.package}@${result.contract.generatedFrom.version}`
-      );
-    } else {
-      for (const problem of result.problems) console.log(`  FAIL ${problem}`);
-      console.log(`tokens ${pkg.id}: ${result.problems.length} problem(s)`);
-      process.exitCode = 1;
-    }
+async function run(pkg) {
+  const result = checkBindingTokens(pkg);
+  if (!result.applicable) {
+    console.log(
+      `tokens ${pkg.id}: no tokens.json (the token contract is a pattern shown on GCDS; other bindings need not have one)`
+    );
+    return 0;
   }
+  if (result.problems.length === 0) {
+    console.log(
+      `tokens ${pkg.id}: ${result.contract.tokens.length} token(s) checked against ${result.contract.generatedFrom.package}@${result.contract.generatedFrom.version}`
+    );
+    return 0;
+  }
+  for (const problem of result.problems) console.log(`  FAIL ${problem}`);
+  console.log(`tokens ${pkg.id}: ${result.problems.length} problem(s)`);
+  return 1;
 }
+
+export const main = (argv) =>
+  runCommand({ usage: "usage: node binding-kit/tokens.mjs --binding <id | package path>", run }, argv);
+
+runAsScript(import.meta.url, "tokens", main);

@@ -31,7 +31,7 @@ scope. USWDS offers none through its published files:
 - Its handlers are delegated from `document.body` and match `event.target.closest(selector)`.
   An event inside a shadow root is retargeted to the host element at the body, so no selector
   matches: loaded by the host, the script finds nothing in the form and changes nothing in it
-  (checked by `src/checks.mjs`: a character count in a form with the script on the page is
+  (checked by `tests/checks.mjs`: a character count in a form with the script on the page is
   counted by the renderer alone, and the script adds no `data-enhanced`, no live status).
 - `behavior.on(root)` exists in USWDS's source (`@uswds/uswds/js` is the CommonJS component map),
   but using it means bundling that source into the binding, which would ship the design system's

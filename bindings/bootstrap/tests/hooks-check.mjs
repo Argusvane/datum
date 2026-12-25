@@ -2,119 +2,15 @@
 // host's receipt, the required note, a summary's echo, a journey page's heading level): each hook
 // is called with a state, drawn by lit-html into jsdom, and read. The binding is the built bundle
 // (dist/bootstrap.js: run `npm run build` first), given lit the way a host gives it.
-//   node bindings/bootstrap/src/hooks-check.mjs
+//   node bindings/bootstrap/tests/hooks-check.mjs
 // Exit 0 when every check passes, 1 when one fails.
-import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { hookChecks } from "../../../packages/datum/binding-kit/testing/hooks.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "..", "..", "..");
-const need = (from, name) => createRequire(join(repo, from, "package.json"))(name);
-const { JSDOM } = need("packages/datum", "jsdom");
-const dom = new JSDOM("<!doctype html><body></body>");
-for (const key of [
-  "window",
-  "document",
-  "Node",
-  "Element",
-  "HTMLElement",
-  "ShadowRoot",
-  "CSSStyleSheet",
-  "Comment",
-  "Text",
-  "DocumentFragment",
-  "MutationObserver"
-]) {
-  globalThis[key] = dom.window[key] ?? globalThis[key];
-}
-const litHtml = await import(
-  pathToFileURL(createRequire(join(repo, "engine", "package.json")).resolve("lit-html")).href
+const { binding, words, draw, state, on, check, assert, finish } = await hookChecks(
+  import.meta.url,
+  "bootstrap hook checks",
+  { words: { required: "*", requiredTitle: "required", noticeSuccess: "Success: ", pageRedirected: "Redirected." } }
 );
-const ifDefined = (
-  await import(
-    pathToFileURL(createRequire(join(repo, "engine", "package.json")).resolve("lit-html/directives/if-defined.js")).href
-  )
-).ifDefined;
-const live = (
-  await import(
-    pathToFileURL(createRequire(join(repo, "engine", "package.json")).resolve("lit-html/directives/live.js")).href
-  )
-).live;
-const lit = {
-  html: litHtml.html,
-  svg: litHtml.svg,
-  nothing: litHtml.nothing,
-  live,
-  repeat: () => undefined,
-  ifDefined,
-  ref: () => undefined,
-  unsafeSVG: () => undefined
-};
-const { createBinding } = await import(pathToFileURL(join(here, "..", "dist", "bootstrap.js")).href);
-const binding = createBinding(lit, { components: {} });
-
-const results = [];
-function check(name, run) {
-  try {
-    run();
-    results.push({ name, ok: true });
-    console.log(`PASS  ${name}`);
-  } catch (error) {
-    results.push({ name, ok: false });
-    console.log(`FAIL  ${name}\n      ${String(error.message ?? error).split("\n")[0]}`);
-  }
-}
-const assert = (condition, message) => {
-  if (!condition) throw new Error(message);
-};
-const draw = (template) => {
-  const host = dom.window.document.createElement("div");
-  litHtml.render(template, host);
-  return host;
-};
-const words = Object.assign(
-  (key) =>
-    ({ required: "*", requiredTitle: "required", noticeSuccess: "Success: ", pageRedirected: "Redirected." })[key] ??
-    key,
-  { plural: (key) => key }
-);
-
-const state = (extra = {}) => ({
-  key: "f",
-  componentId: "f",
-  type: "text",
-  base: "text",
-  kind: "text",
-  id: "f",
-  name: "f",
-  valuePath: "f",
-  label: "City",
-  labelId: "f__label",
-  hideLabel: false,
-  value: "",
-  answer: "",
-  required: false,
-  readOnly: false,
-  disabled: false,
-  invalid: false,
-  errors: [],
-  notices: [],
-  describedBy: [],
-  pending: false,
-  busy: undefined,
-  overLimit: false,
-  locale: "en",
-  dir: "ltr",
-  classNames: [],
-  reveal: [],
-  mode: "interactive",
-  words,
-  text: () => undefined,
-  model: {},
-  ...extra
-});
-const on = { input: () => undefined, parts: () => undefined, commit: () => undefined };
 
 check(
   "pending: degraded; the renderer's word in the hint describes the control, Bootstrap's spinner beside it hidden; none when it is not",
@@ -483,6 +379,4 @@ check(
   }
 );
 
-const failed = results.filter((r) => !r.ok);
-console.log(`\nbootstrap hook checks: ${results.length - failed.length} pass, ${failed.length} fail`);
-process.exit(failed.length === 0 ? 0 : 1);
+finish();

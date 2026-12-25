@@ -4,76 +4,13 @@
 // (dist/ontario.js: run `npm run build` first), given lit the way a host gives it.
 //   node bindings/ontario/tests/hooks-check.mjs
 // Exit 0 when every check passes, 1 when one fails.
-import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { hookChecks } from "../../../packages/datum/binding-kit/testing/hooks.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "..", "..", "..");
-const need = (from, name) => createRequire(join(repo, from, "package.json"))(name);
-const { JSDOM } = need("packages/datum", "jsdom");
-const dom = new JSDOM("<!doctype html><body></body>");
-for (const key of [
-  "window",
-  "document",
-  "Node",
-  "Element",
-  "HTMLElement",
-  "ShadowRoot",
-  "CSSStyleSheet",
-  "Comment",
-  "Text",
-  "DocumentFragment",
-  "MutationObserver"
-]) {
-  globalThis[key] = dom.window[key] ?? globalThis[key];
-}
-const engineRequire = createRequire(join(repo, "engine", "package.json"));
-const importLit = async (name) => import(pathToFileURL(engineRequire.resolve(name)).href);
-const litHtml = await importLit("lit-html");
-const { ifDefined } = await importLit("lit-html/directives/if-defined.js");
-const { live } = await importLit("lit-html/directives/live.js");
-const { ref } = await importLit("lit-html/directives/ref.js");
-const lit = {
-  html: litHtml.html,
-  svg: litHtml.svg,
-  nothing: litHtml.nothing,
-  live,
-  repeat: () => undefined,
-  ifDefined,
-  ref,
-  unsafeSVG: () => undefined
-};
-const { createBinding, ontarioKinds, ontarioPlugin } = await import(
-  pathToFileURL(join(here, "..", "dist", "ontario.js")).href
-);
-// Datum's binding as far as these hooks reach it: its language switcher, which the Ontario one hands a form it cannot toggle.
-const datumSwitcher = (state) =>
-  litHtml.html`<select data-datum-switcher>${state.locales.map((entry) => litHtml.html`<option value=${entry.code}>${entry.label}</option>`)}</select>`;
-const binding = createBinding(lit, { components: {}, languageSwitcher: datumSwitcher });
-
-const results = [];
-function check(name, run) {
-  try {
-    run();
-    results.push({ name, ok: true });
-    console.log(`PASS  ${name}`);
-  } catch (error) {
-    results.push({ name, ok: false });
-    console.log(`FAIL  ${name}\n      ${String(error.message ?? error).split("\n")[0]}`);
-  }
-}
-const assert = (condition, message) => {
-  if (!condition) throw new Error(message);
-};
-const draw = (template) => {
-  const host = dom.window.document.createElement("div");
-  litHtml.render(template, host);
-  return host;
-};
-const words = Object.assign(
-  (key) =>
-    ({
+const { module, binding, words, draw, state, on, check, assert, finish } = await hookChecks(
+  import.meta.url,
+  "ontario hook checks",
+  {
+    words: {
       required: "(required)",
       optional: "(optional)",
       noticeSuccess: "Success: ",
@@ -83,45 +20,15 @@ const words = Object.assign(
       fieldPending: "Checking this answer…",
       tooltipHelp: "Help",
       pageRedirected: "Redirected."
-    })[key] ?? key,
-  { plural: (key) => key }
+    },
+    // Datum's binding as far as these hooks reach it: its language switcher, which the Ontario one hands a form it cannot toggle.
+    datum: (html) => ({
+      languageSwitcher: (state) =>
+        html`<select data-datum-switcher>${state.locales.map((entry) => html`<option value=${entry.code}>${entry.label}</option>`)}</select>`
+    })
+  }
 );
-
-const state = (extra = {}) => ({
-  key: "f",
-  componentId: "f",
-  type: "text",
-  base: "text",
-  kind: "text",
-  id: "f",
-  name: "f",
-  valuePath: "f",
-  label: "City",
-  labelId: "f__label",
-  hideLabel: false,
-  value: "",
-  answer: "",
-  required: false,
-  readOnly: false,
-  disabled: false,
-  invalid: false,
-  errors: [],
-  notices: [],
-  describedBy: [],
-  pending: false,
-  busy: undefined,
-  overLimit: false,
-  locale: "en",
-  dir: "ltr",
-  classNames: [],
-  reveal: [],
-  mode: "interactive",
-  words,
-  text: () => undefined,
-  model: {},
-  ...extra
-});
-const on = { input: () => undefined, parts: () => undefined, commit: () => undefined };
+const { ontarioKinds, ontarioPlugin } = module;
 
 check(
   "capabilities: what each adapter draws is answered as data (notice, count and tooltip drawn; hint-folded ones degraded; affixes, placeholder and the hidden label none)",
@@ -298,8 +205,8 @@ check("options: an option's help is the hint expander's content, worded by the f
 check(
   "focus: a summary link to radios lands on the checked radio, else the first (the radios live in the component's shadow root)",
   () => {
-    const field = dom.window.document.createElement("div");
-    const component = dom.window.document.createElement("ontario-radio-buttons");
+    const field = document.createElement("div");
+    const component = document.createElement("ontario-radio-buttons");
     field.append(component);
     const root = component.attachShadow({ mode: "open" });
     root.innerHTML = '<input type="radio" value="a"><input type="radio" value="b">';
@@ -517,7 +424,7 @@ check(
       toggle.getAttribute("language") === "en" && toggle.getAttribute("size") === "small",
       "current language and size"
     );
-    const inner = dom.window.document.createElement("a");
+    const inner = document.createElement("a");
     toggle.append(inner);
     let reached = false;
     inner.addEventListener("click", () => (reached = true));
@@ -594,6 +501,4 @@ check("kinds and plugin: the date type this package offers reads as a date, and 
   );
 });
 
-const failed = results.filter((r) => !r.ok);
-console.log(`\nontario hook checks: ${results.length - failed.length} pass, ${failed.length} fail`);
-process.exit(failed.length === 0 ? 0 : 1);
+finish();

@@ -30,8 +30,8 @@
     "global": "DatumBindingUswds",
     "budgetKb": 12,
     "checks": [
-      "src/checks.mjs",
-      "src/hooks-check.mjs"
+      "tests/checks.mjs",
+      "tests/hooks-check.mjs"
     ]
   },
   "scripts": {

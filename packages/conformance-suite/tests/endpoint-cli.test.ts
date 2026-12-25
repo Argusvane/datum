@@ -5,6 +5,7 @@ import { runCli } from "../src/cli.js";
 import { EXIT } from "../src/exit-codes.js";
 import type { Report } from "../src/report/model.js";
 import { endpointConfigFrom } from "../src/runners/endpoint/config.js";
+import { hasPdfProgram, PDF_PROGRAM_PATH } from "./helpers/pdf-programs.js";
 import { startReferenceServer, type ReferenceServer } from "./helpers/reference-submissions-server.js";
 
 function capture() {
@@ -238,6 +239,41 @@ describe("the command line against live test servers", () => {
       true
     );
     await unverified.close();
+  });
+
+  it.skipIf(!hasPdfProgram())("still exits 3 for refused writes when a PDF run that passes follows", async () => {
+    const unverified = await startReferenceServer({
+      fault: (request) =>
+        request.method === "GET" && request.path.endsWith("/definition")
+          ? { status: 404, contentType: "application/json", body: "{}" }
+          : undefined
+    });
+    const run = capture();
+    const code = await runCli(
+      [
+        "--endpoint",
+        unverified.url,
+        "--form",
+        "datum-security-suite",
+        "--allow-writes",
+        "--pdf-program",
+        PDF_PROGRAM_PATH,
+        "--only",
+        "REC-08,OUT-08",
+        "--delay-ms",
+        "0",
+        "--out",
+        "-",
+        "--format",
+        "json"
+      ],
+      run.io
+    );
+    await unverified.close();
+    const report = JSON.parse(run.out()) as Report;
+    expect(report.run.modes).toEqual(["endpoint", "pdf"]);
+    expect(report.reasons).toEqual([expect.stringContaining("writes are off")]);
+    expect(code).toBe(EXIT.inconclusive);
   });
 
   it("exits 3 when the preflight finds the fixture misconfigured, naming the setting", async () => {

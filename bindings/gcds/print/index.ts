@@ -23,6 +23,7 @@
  * uses its secondary text token).
  */
 import type { FormTextCatalog } from "../../../engine/form-engine/core/localization/form-texts.js";
+import { printAnswerText } from "../../../engine/form-engine/render/print/answer-text.js";
 import type {
   PrintContext,
   PrintField,
@@ -33,25 +34,6 @@ import contract from "../tokens.json" with { type: "json" };
 
 /** GC Design System sizes a group's legend by heading level (the live binding: legend-size h{level+1}). */
 const size = (level: number): number => Math.min(6, Math.max(2, Math.round(level) + 1));
-
-/** A field's answer as one line, for a table cell. */
-function answerText(field: PrintField): string {
-  const answer = field.answer;
-  if (answer.shape === "text") {
-    return answer.text;
-  }
-  if (answer.shape === "choices") {
-    return answer.options
-      .filter((option) => option.chosen)
-      .map((option) => option.label)
-      .join(", ");
-  }
-  if (answer.shape === "files") {
-    return answer.names.join(", ");
-  }
-  // A filled date as the language words it on one line (its parts are the boxes' words).
-  return answer.text ?? "";
-}
 
 /** A filled box: GC Design System's input with the answer written in, grown to it (never a fixed height). */
 function filledBox(context: PrintContext, lines: number, content: PrintHtmlValue) {
@@ -70,9 +52,9 @@ function cellHtml(cell: PrintField, context: PrintContext, filled: boolean) {
     if (answer.shape === "text" && (answer.prefix || answer.suffix)) {
       return html`${answer.prefix && html`<span class="gp-affix-inline gp-affix-inline--before">${answer.prefix}</span>`}${answer.text}${answer.suffix && html`<span class="gp-affix-inline gp-affix-inline--after">${answer.suffix}</span>`}`;
     }
-    return answerText(cell);
+    return printAnswerText(cell);
   }
-  return cell.empty ? html`<span class="gp-empty">—</span>` : answerText(cell);
+  return cell.empty ? html`<span class="gp-empty">—</span>` : printAnswerText(cell);
 }
 
 function answerHtml(field: PrintField, context: PrintContext) {
@@ -126,7 +108,7 @@ function answerHtml(field: PrintField, context: PrintContext) {
   if (answer.shape === "files") {
     return html`<ul class="gp-answer gp-files">${answer.names.map((name) => html`<li>${name}</li>`)}</ul>`;
   }
-  return html`<div class="gp-answer datum-print__answer">${answerText(field)}</div>`;
+  return html`<div class="gp-answer datum-print__answer">${printAnswerText(field)}</div>`;
 }
 
 export const gcdsPrintTheme: PrintTheme = {

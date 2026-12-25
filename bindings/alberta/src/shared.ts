@@ -225,7 +225,3 @@ export function keepFocus(field: HTMLElement, tag: string, itemTag: string, stor
     }
   });
 }
-
-/** A heading of `level` (1 to 6), clamped. */
-export const levelOf = (level: number): number =>
-  Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 1)));

@@ -4,13 +4,20 @@ import { CUSTOM_PREDICATES } from "../../../customs.js";
 import { judge, statusFor } from "../../../judge.js";
 import type { Json, Observation } from "../../../observation.js";
 import { describe as describeExpectation, type Expectation, type PredicateEnv } from "../../../predicates.js";
-import type { BuilderReport, ResultStatus, VariantResult, VectorResult } from "../../../report/model.js";
+import {
+  bareResult,
+  type BuilderReport,
+  type ResultStatus,
+  type VariantResult,
+  type VectorResult
+} from "../../../report/model.js";
 import { VECTORS, matchesSelector } from "../../../vectors/index.js";
 import type { Gate, Vector } from "../../../vectors/schema.js";
 import { Budget, BudgetExhausted, RateLimitedOut } from "../budget.js";
 import {
   AllowlistViolation,
   HttpClient,
+  stripCredentials,
   TransportError,
   type EndpointTarget,
   type Exchange,
@@ -131,17 +138,6 @@ function combine(statuses: ResultStatus[]): ResultStatus {
   return statuses.length === 0 ? "SKIP" : "PASS";
 }
 
-function stripCredentials(url: string): string {
-  try {
-    const parsed = new URL(url);
-    parsed.username = "";
-    parsed.password = "";
-    return parsed.href.replace(/\/$/, "");
-  } catch {
-    return url;
-  }
-}
-
 /** The path of an exchange as a template: the run's form id, the unknown id and catalogue keys replaced. */
 function templateOf(exchange: Exchange, formId: string): string {
   const path = exchange.path
@@ -151,23 +147,8 @@ function templateOf(exchange: Exchange, formId: string): string {
   return `${exchange.method} ${path}`;
 }
 
-function bare(vector: Vector): Omit<VectorResult, "notes"> {
-  return {
-    id: vector.id,
-    title: vector.title,
-    class: vector.class,
-    severity: vector.severity,
-    attacker: vector.attacker,
-    runner: "builder",
-    status: "SKIP",
-    gate: vector.gate.status,
-    blockedBy: vector.gate.status === "pending" ? vector.gate.blockedBy : null,
-    expected: describeExpectation(vector.expect, CUSTOM_PREDICATES),
-    observed: null,
-    durationMs: 0,
-    limitMs: null
-  };
-}
+const bare = (vector: Vector): Omit<VectorResult, "notes"> =>
+  bareResult(vector, "builder", describeExpectation(vector.expect, CUSTOM_PREDICATES));
 
 interface RowOutcome {
   id: string;

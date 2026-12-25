@@ -2,13 +2,28 @@ import { CUSTOM_PREDICATES } from "../../customs.js";
 import { judge, statusFor } from "../../judge.js";
 import type { Observation } from "../../observation.js";
 import { describe as describeExpectation, type Expectation, type PredicateEnv } from "../../predicates.js";
-import type { EndpointReport, ExchangeTimes, ResultStatus, VariantResult, VectorResult } from "../../report/model.js";
+import {
+  bareResult,
+  type EndpointReport,
+  type ExchangeTimes,
+  type ResultStatus,
+  type VariantResult,
+  type VectorResult
+} from "../../report/model.js";
 import { VECTORS, matchesSelector } from "../../vectors/index.js";
 import { DERIVED_VECTOR_IDS } from "../../vectors/receiver.js";
 import type { Fixture, Vector } from "../../vectors/schema.js";
 import { EARLIER_ENDPOINT_SPECS } from "./applicability.js";
 import { Budget, BudgetExhausted, RateLimitedOut } from "./budget.js";
-import { HttpClient, TransportError, routesFor, type EndpointTarget, type Exchange, type ProfileName } from "./http.js";
+import {
+  HttpClient,
+  TransportError,
+  routesFor,
+  stripCredentials,
+  type EndpointTarget,
+  type Exchange,
+  type ProfileName
+} from "./http.js";
 import { runPreflight, type PreflightOutcome } from "./preflight.js";
 import { profileFor } from "./profiles/index.js";
 import type { EndpointRow, EndpointSpec, RequestSpec } from "./rows.js";
@@ -338,35 +353,8 @@ export async function runEndpoint(config: EndpointConfig): Promise<EndpointRun> 
   return { results, endpoint: reportOf(profileName, preflight, writes, created, preflight.marker), inconclusive };
 }
 
-function stripCredentials(url: string): string {
-  try {
-    const parsed = new URL(url);
-    parsed.username = "";
-    parsed.password = "";
-    return parsed.href.replace(/\/$/, "");
-  } catch {
-    return url;
-  }
-}
-
-/** A vector's result row with no verdict yet (status SKIP, no notes). */
-function bare(vector: Vector): Omit<VectorResult, "notes"> {
-  return {
-    id: vector.id,
-    title: vector.title,
-    class: vector.class,
-    severity: vector.severity,
-    attacker: vector.attacker,
-    runner: "endpoint",
-    status: "SKIP",
-    gate: vector.gate.status,
-    blockedBy: vector.gate.status === "pending" ? vector.gate.blockedBy : null,
-    expected: describeExpectation(vector.expect, CUSTOM_PREDICATES),
-    observed: null,
-    durationMs: 0,
-    limitMs: null
-  };
-}
+const bare = (vector: Vector): Omit<VectorResult, "notes"> =>
+  bareResult(vector, "endpoint", describeExpectation(vector.expect, CUSTOM_PREDICATES));
 
 function skipped(vector: Vector, notes: string): VectorResult {
   return { ...bare(vector), notes };

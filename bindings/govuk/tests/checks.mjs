@@ -1,66 +1,17 @@
 // Browser checks for what the binding-check tester does not assert yet and the GOV.UK
 // binding does (notices, the scoped script start and its cleanup, focus targets, grid labels).
 // Real headless Chromium over the tester's own Playwright driver, host page and build (packages/conformance-suite/binding-check).
-//   node bindings/govuk/src/checks.mjs [--port 5320] [--shots <dir>]
+//   node bindings/govuk/tests/checks.mjs [--port <n>] [--shots <dir>]
 // Exit 0 when every check passes, 1 when one fails.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import {
-  buildRun,
-  FIXTURES,
-  form,
-  openCase,
-  startBrowser
-} from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { FIXTURES, form } from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { browserChecks } from "../../../packages/datum/binding-kit/testing/browser-checks.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "..", "..", "..");
-const args = process.argv.slice(2);
-const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
-const port = Number(option("--port", "5320"));
-const shots = option("--shots", undefined);
-if (shots) mkdirSync(shots, { recursive: true });
-
-const assetsDoc = JSON.parse(readFileSync(join(repo, "bindings", "govuk", "binding-check.json"), "utf8"));
-const source = (item) => (typeof item === "string" ? { url: item } : item);
-const assets = { stylesheets: assetsDoc.stylesheets.map(source), scripts: assetsDoc.scripts.map(source) };
+const { assets, builds, open, mountDefinition, shot, check, assert, eq, shots, close, finish } = await browserChecks(
+  import.meta.url,
+  "govuk checks"
+);
+const [built] = builds;
 const styleOnly = { stylesheets: assets.stylesheets };
-
-const results = [];
-async function check(name, run) {
-  try {
-    await run();
-    results.push({ name, ok: true });
-    console.log(`PASS  ${name}`);
-  } catch (error) {
-    results.push({ name, ok: false, message: String(error.message ?? error) });
-    console.log(`FAIL  ${name}\n      ${String(error.message ?? error).split("\n")[0]}`);
-  }
-}
-const assert = (condition, message) => {
-  if (!condition) throw new Error(message);
-};
-const eq = (actual, expected, what) =>
-  assert(
-    JSON.stringify(actual) === JSON.stringify(expected),
-    `${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
-  );
-
-const built = await buildRun({ binding: join(here, "index.ts"), name: "govuk-checks" });
-const browser = await startBrowser({ port, roots: [join(repo, "bindings", "govuk")], builds: [built] });
-const open = (extra = {}) =>
-  openCase(browser, {
-    hostUrl: built.hostUrl,
-    bindingUrl: built.bindingUrl,
-    assets,
-    bodyClass: assetsDoc.bodyClass,
-    ...extra
-  });
-const mountDefinition = (c, definition, options = {}) =>
-  c.page.evaluate(
-    `bc.mount(${JSON.stringify({ definition, assets: options.assets, expectFailure: options.expectFailure })})`
-  );
 
 try {
   // ── Notices: GOV.UK's warning text and inset text, never an error ────────────────────────────
@@ -109,7 +60,7 @@ try {
       );
       assert(!read.alertRole, "a notice is announced as an alert");
       assert(!read.summary, "a notice reached the error summary");
-      if (shots) writeFileSync(join(shots, "notices.png"), Buffer.from(await c.shot(), "base64"));
+      await shot(c, "notices");
       c.page.close();
     }
   );
@@ -376,7 +327,7 @@ try {
         read.every((l) => l.text.startsWith("Item") && !l.hidden),
         `labels: ${JSON.stringify(read)}`
       );
-      if (shots) writeFileSync(join(shots, "grid.png"), Buffer.from(await c.shot(), "base64"));
+      await shot(c, "grid");
       c.page.close();
     }
   );
@@ -851,22 +802,17 @@ try {
     const c = await open();
     await c.mount("errors");
     await c.validate();
-    writeFileSync(join(shots, "errors.png"), Buffer.from(await c.shot(), "base64"));
+    await shot(c, "errors");
     await c.page.close();
     for (const name of ["tabs", "grid", "journey", "text"]) {
       const d = await open();
       await d.mount(name);
       await d.settle(300);
-      writeFileSync(join(shots, `${name}.png`), Buffer.from(await d.shot(), "base64"));
+      await shot(d, name);
       await d.page.close();
     }
-    void FIXTURES;
   }
 } finally {
-  await browser.close();
-  built.dispose();
+  await close();
 }
-
-const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length} pass, ${failed.length} fail`);
-process.exit(failed.length > 0 ? 1 : 0);
+finish();

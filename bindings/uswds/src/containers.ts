@@ -24,6 +24,7 @@ import type {
   TabsState,
   View
 } from "../../../engine/form-engine/render/live/contract.js";
+import { headingAt } from "../../../engine/form-engine/render/live/index.js";
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 import { cls } from "./fields.js";
 
@@ -32,30 +33,6 @@ const STEP_NUMBER_MARK = "";
 
 export function createContainers(lit: Lit) {
   const { html, ifDefined, nothing } = lit;
-
-  /** A heading of `level`, clamped to what HTML has. */
-  const heading = (
-    level: number,
-    props: { id?: string | undefined; className: string; focusable?: boolean },
-    content: View | string
-  ): TemplateResult => {
-    const id = ifDefined(props.id);
-    const tabindex = props.focusable === true ? "-1" : nothing;
-    switch (Math.min(6, Math.max(1, Math.round(level)))) {
-      case 1:
-        return html`<h1 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h1>`;
-      case 2:
-        return html`<h2 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h2>`;
-      case 3:
-        return html`<h3 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h3>`;
-      case 4:
-        return html`<h4 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h4>`;
-      case 5:
-        return html`<h5 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h5>`;
-      default:
-        return html`<h6 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h6>`;
-    }
-  };
 
   /** The asterisk a labelled container's legend carries when its mark is required (USWDS marks the required ones). */
   const requiredOf = (s: Pick<GroupState, "legendMark" | "words">): View => {
@@ -113,7 +90,7 @@ export function createContainers(lit: Lit) {
       if (s.flat) {
         // A review or a print: every tab as a headed section.
         return html`<div class=${cls("datum-usa-tabs", "datum-usa-tabs--flat", ...s.classNames)}>
-          ${legend}${hint}${s.tabs.map((tab) => html`<section class="datum-usa-tabpanel" id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${heading(s.level + 1, { id: `${tab.panelId}__heading`, className: "datum-usa-heading" }, tab.label)}${tab.content}</section>`)}
+          ${legend}${hint}${s.tabs.map((tab) => html`<section class="datum-usa-tabpanel" id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${headingAt(lit, s.level + 1, { id: `${tab.panelId}__heading`, className: "datum-usa-heading" }, tab.label)}${tab.content}</section>`)}
         </div>`;
       }
 
@@ -269,7 +246,7 @@ export function createContainers(lit: Lit) {
         data-step-container=${s.id}
         aria-labelledby=${step.headingId}
         ?hidden=${!step.shown}
-      >${heading(s.level + 1, { id: step.headingId, className: "usa-sr-only", focusable: true }, `${s.words("stepOf", { n: index + 1, total: s.steps.length })}${s.words("stepTagSeparator")}${step.label}`)}${step.content}</section>`;
+      >${headingAt(lit, s.level + 1, { id: step.headingId, className: "usa-sr-only", focusable: true }, `${s.words("stepOf", { n: index + 1, total: s.steps.length })}${s.words("stepTagSeparator")}${step.label}`)}${step.content}</section>`;
       const panels = html`<div class="datum-usa-step-panels">${s.eachStep((step) => panel(step, s.steps.indexOf(step)))}${s.others}</div>`;
       const root = cls("datum-usa-steps", ...s.classNames);
       if (s.flat || s.steps.length === 0) {

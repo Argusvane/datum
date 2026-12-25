@@ -4,25 +4,9 @@
 // browser's. The two must agree: one text box checks the form once (a `submit` the renderer handles),
 // two text boxes do nothing, a journey page's Enter is the journey module's and moves the page once.
 // The expectations are what the Datum binding does (measured on the same host page with `--binding datum`).
-//   node tests/enter-key.mjs [--port 5412]
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import {
-  buildRun,
-  FIXTURES,
-  form,
-  openCase,
-  startBrowser
-} from "../../../packages/conformance-suite/binding-check/api.mjs";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "..", "..", "..");
-const at = process.argv.indexOf("--port");
-const port = at >= 0 ? Number(process.argv[at + 1]) : 5412;
-const doc = JSON.parse(readFileSync(join(repo, "bindings", "fluent", "binding-check.json"), "utf8"));
-const source = (item) => (typeof item === "string" ? { url: item } : item);
-const assets = { stylesheets: doc.stylesheets.map(source), scripts: doc.scripts.map(source) };
+//   node tests/enter-key.mjs [--port <n>]
+import { FIXTURES, form } from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { browserChecks } from "../../../packages/datum/binding-kit/testing/browser-checks.mjs";
 
 const text = (id, extra = {}) => ({ id, type: "text", configuration: { label: id, ...extra } });
 const twoPages = {
@@ -116,43 +100,41 @@ const SCENARIOS = [
   }
 ];
 
-const built = await buildRun({ binding: join(here, "..", "src", "index.ts"), name: "fluent-enter" });
-const browser = await startBrowser({ port, roots: [join(repo, "bindings", "fluent")], builds: [built] });
-let failed = 0;
+const { assets, open, mountDefinition, check, assert, close, finish } = await browserChecks(
+  import.meta.url,
+  "fluent enter key"
+);
 try {
-  for (const scenario of SCENARIOS) {
-    const c = await openCase(browser, { hostUrl: built.hostUrl, bindingUrl: built.bindingUrl, assets });
-    await c.page.evaluate(`bc.mount(${JSON.stringify({ definition: structuredClone(scenario.def), assets })})`);
-    await c.sleep(300);
-    const root = `document.querySelector("[data-bc-host]").shadowRoot`;
-    await c.page.evaluate(
-      `window.__submits = 0; ${root}.addEventListener("submit", () => { window.__submits += 1; }, true);`
-    );
-    for (const [op, arg] of scenario.steps) {
-      if (op === "focus") await c.focus(arg);
-      else if (op === "type") await c.type(arg);
-      else await c.key(arg);
-    }
-    await c.sleep(500);
-    const got = await c.page.evaluate(
-      `(() => { const r = ${root}; return { submits: window.__submits, summary: !!r.querySelector(".datum-live-summary"), page: (r.querySelector("[data-journey-heading]")?.textContent ?? "").trim(), values: bc.values() }; })()`
-    );
-    const want = scenario.expect;
-    const problems = [];
-    for (const key of ["submits", "summary", "page"])
-      if (got[key] !== want[key])
-        problems.push(`${key} ${JSON.stringify(got[key])}, expected ${JSON.stringify(want[key])}`);
-    for (const [key, value] of Object.entries(want.values ?? {}))
-      if (got.values[key] !== value)
-        problems.push(`answer ${key} ${JSON.stringify(got.values[key])}, expected ${JSON.stringify(value)}`);
-    console.log(
-      `${problems.length === 0 ? "PASS" : "FAIL"}  ${scenario.name}${problems.length ? ` (${problems.join("; ")})` : ""}`
-    );
-    if (problems.length > 0) failed += 1;
-    await c.page.close();
-  }
+  for (const scenario of SCENARIOS)
+    await check(scenario.name, async () => {
+      const c = await open();
+      await mountDefinition(c, scenario.def, { assets });
+      await c.sleep(300);
+      const root = `document.querySelector("[data-bc-host]").shadowRoot`;
+      await c.page.evaluate(
+        `window.__submits = 0; ${root}.addEventListener("submit", () => { window.__submits += 1; }, true);`
+      );
+      for (const [op, arg] of scenario.steps) {
+        if (op === "focus") await c.focus(arg);
+        else if (op === "type") await c.type(arg);
+        else await c.key(arg);
+      }
+      await c.sleep(500);
+      const got = await c.page.evaluate(
+        `(() => { const r = ${root}; return { submits: window.__submits, summary: !!r.querySelector(".datum-live-summary"), page: (r.querySelector("[data-journey-heading]")?.textContent ?? "").trim(), values: bc.values() }; })()`
+      );
+      const want = scenario.expect;
+      const problems = [];
+      for (const key of ["submits", "summary", "page"])
+        if (got[key] !== want[key])
+          problems.push(`${key} ${JSON.stringify(got[key])}, expected ${JSON.stringify(want[key])}`);
+      for (const [key, value] of Object.entries(want.values ?? {}))
+        if (got.values[key] !== value)
+          problems.push(`answer ${key} ${JSON.stringify(got.values[key])}, expected ${JSON.stringify(value)}`);
+      await c.page.close();
+      assert(problems.length === 0, problems.join("; "));
+    });
 } finally {
-  await browser.close();
-  built.dispose();
+  await close();
 }
-process.exitCode = failed === 0 ? 0 : 1;
+finish();

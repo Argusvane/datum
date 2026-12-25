@@ -1,17 +1,23 @@
 import { createHash } from "node:crypto";
 
 import { compactObservation } from "../../compact.js";
-import { buildRoot, resolveGenerators } from "../../fixtures/builders.js";
+import { resolveGenerators } from "../../fixtures/builders.js";
 import { baseTypes, resolveDefinitionText } from "../../fixtures/definitions.js";
-import { BASE_FORM_ID } from "../../fixtures/base-form.js";
 import type { GoldenFile } from "../../fixtures/golden.js";
 import { CUSTOM_PREDICATES } from "../../customs.js";
 import { judge, scaleBound, statusFor } from "../../judge.js";
 import type { Json, Observation } from "../../observation.js";
 import type { PredicateEnv } from "../../predicates.js";
 import { describe as describeExpectation } from "../../predicates.js";
-import type { ProgramReport, ResultStatus, VariantResult, VectorResult } from "../../report/model.js";
+import {
+  bareResult,
+  type ProgramReport,
+  type ResultStatus,
+  type VariantResult,
+  type VectorResult
+} from "../../report/model.js";
 import type { Fixture, PluginSource, Vector, VectorInput } from "../../vectors/schema.js";
+import { valuesContext } from "../context.js";
 import { detectAbi, type AbiDetection } from "./detect-abi.js";
 import type { LoadedProgram } from "./load-program.js";
 import type { QjsWasiModule } from "./qjs-wasi.js";
@@ -137,36 +143,18 @@ export class ProgramRunner {
   public async runVector(vector: Vector): Promise<VectorResult> {
     const applies = vector.applies.program;
     const base = {
-      id: vector.id,
-      title: vector.title,
-      class: vector.class,
-      severity: vector.severity,
-      attacker: vector.attacker,
-      runner: "program" as const,
-      gate: vector.gate.status,
-      blockedBy: vector.gate.status === "pending" ? vector.gate.blockedBy : null,
+      ...bareResult(vector, "program", describeExpectation(vector.expect, CUSTOM_PREDICATES)),
       ...(vector.hostSensitive === true ? { hostSensitive: true } : {})
     };
-    const expectedText = describeExpectation(vector.expect, CUSTOM_PREDICATES);
     if (applies === false) {
       return {
         ...base,
-        status: "SKIP",
-        expected: expectedText,
-        observed: null,
-        durationMs: 0,
-        limitMs: null,
         notes: "does not apply to a program file"
       };
     }
     if (applies.heavy === true && this.config.heavy !== true) {
       return {
         ...base,
-        status: "SKIP",
-        expected: expectedText,
-        observed: null,
-        durationMs: 0,
-        limitMs: null,
         notes: "heavy vector; run with --heavy or --gate full"
       };
     }
@@ -174,10 +162,6 @@ export class ProgramRunner {
       return {
         ...base,
         status: "ERROR",
-        expected: expectedText,
-        observed: null,
-        durationMs: 0,
-        limitMs: null,
         notes: `the program did not start: ${this.startupError}`
       };
     }
@@ -206,11 +190,6 @@ export class ProgramRunner {
     ) {
       return {
         ...base,
-        status: "SKIP",
-        expected: expectedText,
-        observed: null,
-        durationMs: 0,
-        limitMs: null,
         notes:
           "needs the Node worker host (@argusvane/datum-quickjs-wasm-host/worker), which this build cannot reach (the bundled command line keeps it external); run from the repository with npm run check:source"
       };
@@ -266,11 +245,6 @@ export class ProgramRunner {
     if (rowStatuses.length === 0) {
       return {
         ...base,
-        status: "SKIP",
-        expected: expectedText,
-        observed: null,
-        durationMs: 0,
-        limitMs: null,
         notes: skippedRows.join("; ")
       };
     }
@@ -280,7 +254,6 @@ export class ProgramRunner {
       gate: vectorGate.status,
       blockedBy: vectorGate.status === "pending" ? vectorGate.blockedBy : null,
       status,
-      expected: expectedText,
       observed: compactObservation(first?.observation ?? null),
       durationMs: performance.now() - started,
       limitMs: first?.limitMs ?? null,
@@ -445,7 +418,7 @@ export class ProgramRunner {
         return { observation: output.observation, elapsedMs: output.elapsedMs };
       }
       case "values": {
-        const context = this.buildContext(fixture, input);
+        const context = valuesContext(fixture, input);
         let text: string;
         try {
           text = session.serialize(context);
@@ -457,61 +430,6 @@ export class ProgramRunner {
         return { observation: output.observation, elapsedMs: output.elapsedMs };
       }
     }
-  }
-
-  private buildContext(fixture: Fixture, input: Extract<VectorInput, { kind: "values" }>): Record<string, unknown> {
-    const context: Record<string, unknown> = {
-      formId: BASE_FORM_ID,
-      values: resolveGenerators(input.values),
-      locale: "locale" in input ? input.locale : "en",
-      form: input.formPatch !== undefined ? input.formPatch(buildRoot(fixture)) : buildRoot(fixture)
-    };
-    if (input.externalData !== undefined) {
-      context["externalData"] = resolveGenerators(input.externalData);
-    }
-    if (input.translations !== undefined) {
-      context["translations"] = input.translations;
-    }
-    if (input.catalog !== undefined) {
-      context["catalog"] = input.catalog;
-    }
-    if (input.kinds !== undefined) {
-      context["kinds"] = input.kinds;
-    }
-    if (input.today !== undefined) {
-      context["today"] = input.today;
-    }
-    if (input.hostContext !== undefined) {
-      context["hostContext"] = input.hostContext;
-    }
-    if (input.document !== undefined) {
-      context["document"] = input.document;
-    }
-    if (input.journey !== undefined) {
-      context["journey"] = input.journey;
-    }
-    if (input.logLevel !== undefined) {
-      context["logLevel"] = input.logLevel;
-    }
-    if (input.rowsCap !== undefined) {
-      context["rowsCap"] = input.rowsCap;
-    }
-    if (input.choiceOptions !== undefined) {
-      context["choiceOptions"] = input.choiceOptions;
-    }
-    if (fixture.policy?.formulaErrors !== undefined) {
-      context["formulaErrors"] = fixture.policy.formulaErrors;
-    }
-    if (fixture.policy?.riskyPatterns !== undefined) {
-      context["riskyPatterns"] = fixture.policy.riskyPatterns;
-    }
-    if (fixture.policy?.unknownFields !== undefined) {
-      context["unknownFields"] = fixture.policy.unknownFields;
-    }
-    if (fixture.snapshot !== undefined) {
-      context["optionSnapshot"] = fixture.snapshot;
-    }
-    return context;
   }
 
   /**

@@ -107,7 +107,7 @@ export const GCDS_CSS = `
     border: var(--gcds-input-border-width) solid currentColor;
     border-radius: var(--gcds-input-border-radius);
   }
-  .datum-gcds-date__part--day .datum-gcds-date__control, .datum-gcds-date__part--month .datum-gcds-date__control--text { width: 4.5rem; }
+  .datum-gcds-date__part--day .datum-gcds-date__control { width: 4.5rem; }
   .datum-gcds-date__part--year .datum-gcds-date__control { width: 7rem; }
   .datum-gcds-date__control--select { padding: var(--gcds-select-padding); min-width: 10rem; }
   .datum-gcds-date__control:focus { outline: var(--gcds-input-outline-width) solid var(--gcds-input-focus-border); outline-offset: var(--gcds-input-border-width); box-shadow: var(--gcds-input-focus-box-shadow); }

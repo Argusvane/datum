@@ -7,60 +7,20 @@
 // forwards focus()), Datum's date in Ontario's HTML and the official date under its own type, steps
 // driven by ontario-button and the stepper. Real headless Chromium over the tester's own
 // Playwright driver, host page and build (packages/conformance-suite/binding-check).
-//   node bindings/ontario/tests/checks.mjs [--port 5440] [--shots <dir>]
+//   node bindings/ontario/tests/checks.mjs [--port <n>] [--shots <dir>]
 // Exit 0 when every check passes, 1 when one fails.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildRun, form, openCase, startBrowser } from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { form } from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { browserChecks } from "../../../packages/datum/binding-kit/testing/browser-checks.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "..", "..", "..");
-const args = process.argv.slice(2);
-const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
-const port = Number(option("--port", "5440"));
-const shots = option("--shots", undefined);
-if (shots) mkdirSync(shots, { recursive: true });
-
-const assetsDoc = JSON.parse(readFileSync(join(repo, "bindings", "ontario", "binding-check.json"), "utf8"));
-const source = (item) => (typeof item === "string" ? { url: item } : item);
-const assets = { stylesheets: assetsDoc.stylesheets.map(source), scripts: assetsDoc.scripts.map(source) };
-
-const results = [];
-async function check(name, run) {
-  try {
-    await run();
-    results.push({ name, ok: true });
-    console.log(`PASS  ${name}`);
-  } catch (error) {
-    results.push({ name, ok: false, message: String(error.message ?? error) });
-    console.log(`FAIL  ${name}\n      ${String(error.message ?? error).split("\n")[0]}`);
+const { builds, open, mountDefinition, shot, check, assert, eq, close, finish } = await browserChecks(
+  import.meta.url,
+  "ontario checks",
+  {
+    // The official date lives in the package's plugin: the same binding with the plugin's adapter laid over it, as a host that registered the plugin has.
+    extraBuilds: ["official-date/plugin-binding.ts"]
   }
-}
-const assert = (condition, message) => {
-  if (!condition) throw new Error(message);
-};
-const eq = (actual, expected, what) =>
-  assert(
-    JSON.stringify(actual) === JSON.stringify(expected),
-    `${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
-  );
-
-const built = await buildRun({ binding: join(here, "..", "src", "binding.ts"), name: "ontario-checks" });
-// The official date lives in the package's plugin: the same binding with the plugin's adapter laid over it, as a host that registered the plugin has.
-const withPlugin = await buildRun({
-  binding: join(here, "official-date", "plugin-binding.ts"),
-  name: "ontario-plugin-checks"
-});
-const browser = await startBrowser({ port, roots: [join(repo, "bindings", "ontario")], builds: [built, withPlugin] });
-const open = (extra = {}) =>
-  openCase(browser, { hostUrl: built.hostUrl, bindingUrl: built.bindingUrl, assets, ...extra });
-const openPlugin = () => openCase(browser, { hostUrl: withPlugin.hostUrl, bindingUrl: withPlugin.bindingUrl, assets });
-const mountDefinition = (c, definition, options = {}) =>
-  c.page.evaluate(`bc.mount(${JSON.stringify({ definition, assets: options.assets, locale: options.locale })})`);
-const shot = async (c, name) => {
-  if (shots) writeFileSync(join(shots, `${name}.png`), Buffer.from(await c.shot(), "base64"));
-};
+);
+const openPlugin = () => open({ build: builds[1] });
 
 try {
   // ── Notices: Ontario's callout, never an error ──────────────────────────────────────────────
@@ -540,9 +500,6 @@ try {
     }
   );
 } finally {
-  await browser.close?.();
+  await close();
 }
-
-const failed = results.filter((r) => !r.ok);
-console.log(`\nontario checks: ${results.length - failed.length} pass, ${failed.length} fail`);
-process.exit(failed.length === 0 ? 0 : 1);
+finish();

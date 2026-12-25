@@ -12,15 +12,15 @@ import type { GoldenFile } from "../../fixtures/golden.js";
 import { resolveGenerators } from "../../fixtures/builders.js";
 import { statusFor } from "../../judge.js";
 import type { Json, Observation } from "../../observation.js";
-import type { ParityReport, ResultStatus, VectorResult } from "../../report/model.js";
+import { bareResult, type ParityReport, type ResultStatus, type VectorResult } from "../../report/model.js";
 import { matchesSelector } from "../../vectors/index.js";
 import type { Fixture, Vector, VectorInput } from "../../vectors/schema.js";
 import type { LoadedProgram } from "../program/load-program.js";
 import type { QjsWasiModule } from "../program/qjs-wasi.js";
 import { ProgramSession } from "../program/session.js";
+import { valuesContext } from "../context.js";
 import { openParityAdapters } from "./adapters.js";
 import { compareBytes } from "./compare.js";
-import { contextFor } from "./context.js";
 import { digestParity } from "./digest.js";
 import { DIVERGENCES, settleAgainstLedger, type Divergence, type LedgerOutcome } from "./divergences.js";
 import { FUNCTION_CASES, FUNCTION_TODAY } from "./functions.js";
@@ -116,7 +116,7 @@ function wireFor(abi: JsonWasmAbi, row: CorpusRow): string {
     return typeof row.input.body === "string" ? row.input.body : String(resolveGenerators(row.input.body));
   }
   return abi.serializeContext(
-    contextFor(row.fixture, row.input as Extract<VectorInput, { kind: "values" }>) as never,
+    valuesContext(row.fixture, row.input as Extract<VectorInput, { kind: "values" }>) as never,
     WasmValidationHost.STRICT_POLICY
   );
 }
@@ -179,7 +179,7 @@ function answer(json: Json): Observation {
   return { kind: "answer", json };
 }
 
-/** Runs every selected `PAR` vector. PAR-06 (endpoint projection) stays pending on the endpoint runner. */
+/** Runs every selected `PAR` vector. */
 export async function runParityVectors(options: ParityRunOptions): Promise<ParityRunOutput> {
   const ledger = options.ledger ?? DIVERGENCES;
   const gate = options.gate ?? "release";
@@ -196,17 +196,7 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
   const declaredAll: ParityReport["divergences"] = [];
   const corpus = { core: coreValidationVectors.length, adversarial: adversarialValueVectors.length, suite: 0 };
 
-  const base = (vector: Vector) => ({
-    id: vector.id,
-    title: vector.title,
-    class: vector.class,
-    severity: vector.severity,
-    attacker: vector.attacker,
-    runner: "parity" as const,
-    gate: vector.gate.status,
-    blockedBy: vector.gate.status === "pending" ? vector.gate.blockedBy : null,
-    limitMs: null
-  });
+  const base = (vector: Vector) => bareResult(vector, "parity");
 
   const settle = (
     vector: Vector,
@@ -253,8 +243,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
   const failed = (vector: Vector, started: number, error: unknown): VectorResult => ({
     ...base(vector),
     status: "ERROR",
-    expected: "",
-    observed: null,
     durationMs: performance.now() - started,
     notes: `the parity run could not complete: ${error instanceof Error ? error.message : String(error)}`
   });
@@ -264,10 +252,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
     if (vector.gate.status === "pending" && gate === "release") {
       emit({
         ...base(vector),
-        status: "SKIP",
-        expected: "",
-        observed: null,
-        durationMs: 0,
         notes: `pending (blocked by ${vector.gate.blockedBy}); run with --gate full`
       });
       continue;
@@ -291,7 +275,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
             const differing = report.mismatches.map((mismatch: ParityMismatch) => mismatch.vectorId);
             const outcome = settleAgainstLedger(
               vector.id,
-              "kernel-program",
               corpusVectors.map((entry) => entry.id),
               differing,
               ledger,
@@ -330,7 +313,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
           const diff = differences(table);
           const outcome = settleAgainstLedger(
             vector.id,
-            "kernel-program",
             rows.map((row) => row.key),
             diff.differing,
             ledger,
@@ -384,7 +366,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
           const diff = differences(table);
           const outcome = settleAgainstLedger(
             vector.id,
-            "kernel-program",
             FUNCTION_CASES.map((entry) => entry.id),
             diff.differing,
             ledger,
@@ -417,7 +398,6 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
             const differing = rows.filter((row) => row.disagree.length > 0).map((row) => row.name);
             const outcome = settleAgainstLedger(
               vector.id,
-              "kernel-program",
               rows.map((row) => row.name),
               differing,
               ledger,
@@ -442,15 +422,7 @@ export async function runParityVectors(options: ParityRunOptions): Promise<Parit
           break;
         }
         default:
-          // PAR-06 and anything a later stage adds: reported honestly, not guessed at.
-          emit({
-            ...base(vector),
-            status: vector.gate.status === "pending" ? "XFAIL" : "SKIP",
-            expected: "",
-            observed: null,
-            durationMs: 0,
-            notes: "needs the endpoint runner"
-          });
+          throw new Error(`no parity check is written for ${vector.id}`);
       }
     } catch (error) {
       emit(failed(vector, started, error));

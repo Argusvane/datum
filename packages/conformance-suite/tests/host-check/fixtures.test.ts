@@ -12,6 +12,13 @@ import { PACKAGE_ROOT, REPO_ROOT } from "../helpers/paths.js";
 const JAVA_RESOURCES = join(REPO_ROOT, "integrations/jvm/tck/datum-host-tck/src/main/resources/META-INF/datum-tck");
 const OWN = join(PACKAGE_ROOT, "src/host-check/fixtures");
 
+/** The text `fixtures --out` writes under `name`. */
+const ownText = (name: string): string => {
+  const file = fixtures.FIXTURE_FILES.find((entry) => entry.name === name);
+  if (!file) throw new Error(`no fixture file is named ${name}`);
+  return file.text;
+};
+
 describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, theHardeningResourcesAreInTheJar)", () => {
   // The suite is the home of the two hostile files; the Java kit's copies must stay byte for byte equal while both exist.
   for (const name of ["hardening-rules.js", "stale-program.js", "fixture-pdf-theme.json", "host-context-form.json"]) {
@@ -21,7 +28,7 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
   }
 
   it("carry the host context fixture the Java kit ships, byte for byte, as the form the host-context cases post", () => {
-    const text = fixtures.hostContextFormText();
+    const text = ownText("fixture-host-context-form.json");
     const form = JSON.parse(text) as {
       id: string;
       version: string;
@@ -76,7 +83,7 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
       // It fits the fixture's name (maxLength 40).
       expect(trigger.length).toBeLessThanOrEqual(40);
     }
-    expect(fixtures.staleProgram()).toContain('"0.9.0"');
+    expect(ownText("stale-program.js")).toContain('"0.9.0"');
     expect(capabilityOf("hardening")).toBe("hardening");
   });
 

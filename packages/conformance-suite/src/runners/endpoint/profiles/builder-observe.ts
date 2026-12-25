@@ -1,6 +1,6 @@
 import type { Json, Observation } from "../../../observation.js";
 import type { Exchange, HttpResponse } from "../http.js";
-import { LEAK_MARKERS } from "../wire.js";
+import { clip, LEAK_MARKERS } from "../wire.js";
 
 /**
  * Normalises the answer of a definition-saving route into the one Observation shape:
@@ -114,11 +114,6 @@ function codesOf(body: Record<string, unknown> | undefined): { code: string | un
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max)}...` : flat;
 }
 
 /** The statuses whose body may be the web framework's HTML page. */

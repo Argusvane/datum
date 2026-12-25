@@ -10,13 +10,14 @@ import type { Report } from "../src/report/model.js";
 import { programFromText } from "../src/runners/program/load-program.js";
 import { compareBytes } from "../src/runners/parity/compare.js";
 import { digestParity, submissionDigestOf } from "../src/runners/parity/digest.js";
-import { DIVERGENCES, settleAgainstLedger, type Divergence } from "../src/runners/parity/divergences.js";
+import { settleAgainstLedger, type Divergence } from "../src/runners/parity/divergences.js";
 import { FUNCTION_CASES } from "../src/runners/parity/functions.js";
 import { corpusRows, runParityVectors } from "../src/runners/parity/parity-runner.js";
 import { pluginFunctionParity } from "../src/runners/parity/plugin-functions.js";
 import { ProgramSession } from "../src/runners/program/session.js";
 import { runSuite } from "./helpers/time-scale.js";
 import { VECTORS } from "../src/vectors/index.js";
+import type { Vector } from "../src/vectors/schema.js";
 import { builtProgram, builtProgramText } from "./helpers/programs.js";
 import { REPO_ROOT } from "./helpers/paths.js";
 
@@ -71,34 +72,26 @@ describe("the divergence ledger", () => {
   const entry = (extra: Partial<Divergence> = {}): Divergence => ({
     vector: "PAR-03/CTL-01",
     reason: "r",
-    between: "kernel-program",
     ...extra
   });
 
   it("fails what no entry declares and excuses what one does", () => {
-    const outcome = settleAgainstLedger(
-      "PAR-03",
-      "kernel-program",
-      ["CTL-01", "CTL-02"],
-      ["CTL-01", "CTL-02"],
-      [entry()]
-    );
+    const outcome = settleAgainstLedger("PAR-03", ["CTL-01", "CTL-02"], ["CTL-01", "CTL-02"], [entry()]);
     expect(outcome.undeclared).toEqual(["CTL-02"]);
     expect(outcome.declared.map((row) => row.key)).toEqual(["CTL-01"]);
     expect(outcome.stale).toEqual([]);
   });
 
   it("calls an entry stale when the run compared its vector and found it agreeing, and ignores one it never compared", () => {
-    expect(
-      settleAgainstLedger("PAR-03", "kernel-program", ["CTL-01"], [], [entry()]).stale.map((row) => row.why)
-    ).toEqual(["no longer diverges"]);
-    expect(settleAgainstLedger("PAR-03", "kernel-program", ["CTL-02"], [], [entry()]).stale).toEqual([]);
+    expect(settleAgainstLedger("PAR-03", ["CTL-01"], [], [entry()]).stale.map((row) => row.why)).toEqual([
+      "no longer diverges"
+    ]);
+    expect(settleAgainstLedger("PAR-03", ["CTL-02"], [], [entry()]).stale).toEqual([]);
   });
 
   it("lets an expired entry excuse nothing", () => {
     const outcome = settleAgainstLedger(
       "PAR-03",
-      "kernel-program",
       ["CTL-01"],
       ["CTL-01"],
       [entry({ expires: "2020-01-01" })],
@@ -107,15 +100,10 @@ describe("the divergence ledger", () => {
     expect(outcome.undeclared).toEqual(["CTL-01"]);
     expect(outcome.stale.map((row) => row.why)).toEqual(["expired 2020-01-01"]);
   });
-
-  it("holds the two known entries, neither exercised by the kernel-versus-program comparison", () => {
-    expect(DIVERGENCES.map((row) => row.vector)).toEqual(["PAR-06/risky-pattern-composed", "PAR-06/CAN-07"]);
-    expect(DIVERGENCES.some((row) => row.between === "kernel-program")).toBe(false);
-  });
 });
 
 describe("parity over the built program", () => {
-  it("passes PAR-01 to PAR-05, leaves PAR-06 pending on the endpoint runner, and reports the corpus", async () => {
+  it("passes PAR-01 to PAR-05 with nothing on the ledger, and reports the corpus", async () => {
     const output = await run(builtProgramText());
     const statuses = Object.fromEntries(output.results.map((result) => [result.id, result.status]));
     expect(statuses).toEqual({
@@ -123,8 +111,7 @@ describe("parity over the built program", () => {
       "PAR-02": "PASS",
       "PAR-03": "PASS",
       "PAR-04": "PASS",
-      "PAR-05": "PASS",
-      "PAR-06": "XFAIL"
+      "PAR-05": "PASS"
     });
     expect(output.report.adapters).toEqual(["kernel", "program"]);
     expect(output.report.corpus.core).toBe(7);
@@ -133,12 +120,15 @@ describe("parity over the built program", () => {
     expect(output.report.divergences).toEqual([]);
   });
 
-  it("registers PAR-06 as pending: SKIP under the release gate, XFAIL under full", async () => {
-    const release = await run(builtProgramText(), { gate: "release", only: ["PAR-06"] });
-    expect(release.results.map((result) => result.status)).toEqual(["SKIP"]);
-    expect(release.results[0]?.blockedBy).toBe("the endpoint parity runner");
-    const full = await run(builtProgramText(), { only: ["PAR-06"] });
-    expect(full.results.map((result) => result.status)).toEqual(["XFAIL"]);
+  it("reports a parity vector no check is written for as an ERROR, never as a pass", async () => {
+    const known = VECTORS.find((vector) => vector.id === "PAR-01") as Vector;
+    const output = await runParityVectors({
+      program: builtProgram(),
+      golden: BUNDLED_GOLDEN,
+      vectors: [{ ...known, id: "PAR-99" }]
+    });
+    expect(output.results.map((result) => result.status)).toEqual(["ERROR"]);
+    expect(output.results[0]?.notes).toContain("no parity check is written for PAR-99");
   });
 
   it("takes every vector that opted into parity as a PAR-03 row, and says what it left out", () => {
@@ -205,8 +195,7 @@ describe("a program with an injected divergence", () => {
     expect(keys.length).toBeGreaterThan(0);
     const ledger: Divergence[] = keys.map((key) => ({
       vector: `PAR-03/${key}`,
-      reason: "renamed on purpose",
-      between: "kernel-program"
+      reason: "renamed on purpose"
     }));
     const second = await run(broken, { only: ["PAR-03"], ledger });
     expect(second.results[0]?.status).toBe("PASS");
@@ -217,9 +206,7 @@ describe("a program with an injected divergence", () => {
 
 describe("a stale ledger entry", () => {
   it("warns (not fails) when the declared divergence is gone", async () => {
-    const ledger: Divergence[] = [
-      { vector: "PAR-03/CTL-01", reason: "was a drift in 2.11", between: "kernel-program" }
-    ];
+    const ledger: Divergence[] = [{ vector: "PAR-03/CTL-01", reason: "was a drift in 2.11" }];
     const output = await run(builtProgramText(), { only: ["PAR-03"], ledger });
     expect(output.results[0]?.status).toBe("WARN");
     expect(output.results[0]?.notes).toMatch(/stale ledger: PAR-03\/CTL-01 no longer diverges/);
@@ -229,7 +216,7 @@ describe("a stale ledger entry", () => {
   });
 
   it("does not fail the run unless --fail-on warn", async () => {
-    const ledger: Divergence[] = [{ vector: "PAR-03/CTL-01", reason: "r", between: "kernel-program" }];
+    const ledger: Divergence[] = [{ vector: "PAR-03/CTL-01", reason: "r" }];
     const lenient = await runSuite({ program: builtProgram(), modes: ["parity"], only: ["PAR-03"], ledger });
     expect(lenient.results.map((result) => result.status)).toEqual(["WARN"]);
     expect(lenient.verdict).toBe("PASS");

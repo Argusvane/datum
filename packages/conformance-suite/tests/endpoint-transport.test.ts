@@ -17,7 +17,7 @@ import { Budget } from "../src/runners/endpoint/budget.js";
 import { EARLIER_ENDPOINT_SPECS } from "../src/runners/endpoint/applicability.js";
 import { runEndpoint } from "../src/runners/endpoint/endpoint-runner.js";
 import { HttpClient, routesFor, type EndpointTarget } from "../src/runners/endpoint/http.js";
-import { withEndpoint } from "../src/runners/endpoint/report.js";
+import { withEndpoint } from "../src/report/merge.js";
 import { exchangeOverHttp } from "../src/runners/endpoint/transport.js";
 import { catalogueWithEveryEndpointSpec } from "./helpers/catalogue.js";
 import { configFor } from "./helpers/endpoint.js";

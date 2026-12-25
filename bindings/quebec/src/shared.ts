@@ -37,10 +37,6 @@ export const sizeOf = (s: Pick<FieldState, "classNames">): string | undefined =>
 
 export const hasClass = (s: Pick<FieldState, "classNames">, name: string): boolean => s.classNames.includes(name);
 
-/** A heading of `level` (1 to 6), clamped. */
-export const levelOf = (level: number): number =>
-  Math.min(6, Math.max(1, Math.round(Number.isFinite(level) ? level : 1)));
-
 /** The design system's warning icon as `FormError` draws it (`qc-icon`, `warning`, red). */
 export const errorIcon = (lit: Lit): TemplateResult =>
   lit.html`<qc-icon icon="warning" color="red-regular" width="var(--error-icon-width)" height="var(--error-icon-height)" aria-hidden="true"></qc-icon>`;
@@ -246,35 +242,3 @@ export const readyWhen =
       await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     }
   };
-
-/**
- * Refuses the pointer and the keys that open or change a component while the field is read-only
- * (Tab still moves on): the binding's own guard beside the renderer's (`read-only.ts`), which knows
- * native radios, checkboxes and selects only. It reads the `data-readonly` the renderer sets on the
- * wrapper.
- */
-export function readOnlyGuard(...tags: string[]): (field: HTMLElement) => () => void {
-  return (field) => {
-    const refuse = (event: Event): void => {
-      if (field.dataset["readonly"] !== "true") {
-        return;
-      }
-      if (event instanceof KeyboardEvent && (event.key === "Tab" || event.key === "Shift")) {
-        return;
-      }
-      if (event.composedPath().some((node) => node instanceof HTMLElement && tags.includes(node.localName))) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    const types = ["mousedown", "click", "keydown"];
-    for (const type of types) {
-      field.addEventListener(type, refuse, true);
-    }
-    return () => {
-      for (const type of types) {
-        field.removeEventListener(type, refuse, true);
-      }
-    };
-  };
-}

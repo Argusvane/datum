@@ -18,6 +18,7 @@ export { readTypedMonth, readTypedNumber } from "../../core/localization/typed-a
 export { monthNamesFor } from "./datum/month-names.js";
 export { headingAt } from "./heading-at.js";
 export { leaveListeners } from "./leave-listeners.js";
+export { readOnlyGuard } from "./read-only-guard.js";
 export { countCharacters } from "../../core/schema/length-limits.js";
 export * from "../core/presentation-tree.js";
 export type { ErrorSummaryEntry, ErrorSummaryFormEntry, ErrorSummaryWording } from "../core/error-summary.js";

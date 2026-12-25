@@ -1,27 +1,33 @@
-import { BASE_FORM_ID } from "../../fixtures/base-form.js";
-import { buildRoot, resolveGenerators } from "../../fixtures/builders.js";
-import type { Fixture, VectorInput } from "../../vectors/schema.js";
+import { BASE_FORM_ID } from "../fixtures/base-form.js";
+import { buildRoot, resolveGenerators } from "../fixtures/builders.js";
+import type { Fixture, VectorInput } from "../vectors/schema.js";
 
 /**
- * The context a values input stands for, as the program runner builds it (a copy: that runner's
- * method is private and another stage owns the file). Both parity sides serialize this one object
- * with the same ABI, so any difference they show is the engines', never the inputs'.
+ * The validation context a `values` input stands for. The program runner sends it to the program, and
+ * the parity runner gives the kernel and the program this one object, so any difference those two
+ * show is the engines', never the inputs'.
  */
-export function contextFor(
-  fixture: Pick<Fixture, "definition" | "patch" | "policy" | "snapshot">,
+export function valuesContext(
+  fixture: Fixture,
   input: Extract<VectorInput, { kind: "values" }>
 ): Record<string, unknown> {
   const context: Record<string, unknown> = {
     formId: BASE_FORM_ID,
     values: resolveGenerators(input.values),
     locale: "locale" in input ? input.locale : "en",
-    form: buildRoot(fixture)
+    form: input.formPatch !== undefined ? input.formPatch(buildRoot(fixture)) : buildRoot(fixture)
   };
+  if (input.externalData !== undefined) {
+    context["externalData"] = resolveGenerators(input.externalData);
+  }
   if (input.translations !== undefined) {
     context["translations"] = input.translations;
   }
   if (input.catalog !== undefined) {
     context["catalog"] = input.catalog;
+  }
+  if (input.kinds !== undefined) {
+    context["kinds"] = input.kinds;
   }
   if (input.today !== undefined) {
     context["today"] = input.today;
@@ -31,6 +37,9 @@ export function contextFor(
   }
   if (input.document !== undefined) {
     context["document"] = input.document;
+  }
+  if (input.journey !== undefined) {
+    context["journey"] = input.journey;
   }
   if (input.logLevel !== undefined) {
     context["logLevel"] = input.logLevel;

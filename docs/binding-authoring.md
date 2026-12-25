@@ -44,6 +44,7 @@ bindings/<id>/
   binding-check.json  the host's asset list as the kit and datum-binding-check use it
   src/index.ts        createBinding(lit, datum)
   reference/*.html    the design system's own markup, one case per file (section 9)
+  tests/*.mjs         optional: the package's own checks (`datumBinding.checks`)
   tests/tier2/*.json  tier-2 cases and their baselines (section 9)
   docs/side-effects.md   what the binding does outside the form (section 7)
   tokens.json         optional: the token contract (section 10)
@@ -95,7 +96,7 @@ Fill the files in this order:
 | `bundle` | the ES module the build writes (`dist/govuk.js`); the IIFE has the same name with `.iife.js` |
 | `global` | the IIFE's global (`DatumBindingGovuk`) |
 | `budgetKb` | the gzip budget of the ES bundle; the kit build fails over it |
-| `checks` | optional: scripts (relative to the package) that `kit:check` runs for what the corpus does not assert for this design system; each exits 0, or 1 for a failure |
+| `checks` | optional: scripts (relative to the package) that `kit:check` runs for what the corpus does not assert for this design system; each exits 0, or 1 for a failure. Keep them in the package's `tests/` and start them from the kit's `testing/browser-checks.mjs` (Chromium) or `testing/hooks.mjs` (jsdom), so a script holds only its cases |
 | `entry` | optional: the binding module when it is not `src/index.ts` or `src/binding.ts` (or `binding` in `binding-check.json`) |
 
 **What a host imports.** The reference packages' `exports` point `import` and `types` at the
@@ -137,8 +138,13 @@ export const createBinding: BindingFactory = (lit, datum): LiveBinding => ({
 
 The binding never imports lit by specifier. `createBinding(lit, datum)` receives the renderer's
 one lit namespace (`html`, `svg`, `nothing`, `live`, `repeat`, `ifDefined`, `ref`, `unsafeSVG`)
-and Datum's own binding. Import types only from the engine. The kit build fails if the bundle
-carries lit-html or imports anything.
+and Datum's own binding. From the engine, import types and the few functions
+`engine/form-engine/render/live/index.ts` exports for bindings (`headingAt`, `leaveListeners`,
+`monthNamesFor`, `readOnlyGuard`): they take lit as an argument or need none. A binding that draws a
+tooltip itself gives it the id `tooltipIdOf` (`render/live/contract.ts`) answers, and a print theme
+can write an answer with `printAnswerText` (`render/print/answer-text.ts`). A plugin can list its types' settings
+with `core/schema/property-capability.ts`. The kit build fails if the bundle carries lit-html or
+imports anything.
 
 A host registers the binding once per page, with the design system's files:
 
@@ -270,7 +276,8 @@ The write guard drops `input`, `parts`, `commit`, `files` and `remove` whenever 
 interactive or the field is read-only or disabled, and the stored answer is drawn back. A
 read-only radio, checkbox or select takes focus but no change, so read-only never has to mean
 disabled. An adapter with a custom control the generic guards cannot reach (a listbox of buttons)
-adds `guard(field)`, which returns its cleanup.
+adds `guard(field)`, which returns its cleanup: `readOnlyGuard("<tag>", …)` makes one that refuses
+the pointer, the keys and pasted text on the named components while the field is read-only.
 
 Focus is the renderer's. After a check that finds errors, where focus goes is the binding's call,
 `errorFocus`. `"summary"` (the default) focuses the summary, with the tab or step holding the first

@@ -14,7 +14,7 @@
  * one inline, or a host stores it and the engine's resolver hands it to the request.
  */
 import { getDefaultSRGBProfile } from "@cantoo/pdf-lib";
-import { PDF_BUILTIN_PROFILES, type PdfBuiltinProfileId } from "@argusvane/datum-engine/core";
+import type { PdfBuiltinProfileId } from "@argusvane/datum-engine/core";
 import { base64ToBytes } from "@argusvane/datum-engine/render";
 import { CGATS_TR001_COMPAT_MICRO_BASE64 } from "./profiles/cgats-tr001-compat-micro.js";
 
@@ -144,11 +144,4 @@ export function builtinProfile(id: string): Uint8Array | undefined {
     default:
       return undefined;
   }
-}
-
-/** Every built-in profile's bytes match what the schema says of it — a check the tests run. */
-export function builtinProfileSizes(): Record<string, number> {
-  return Object.fromEntries(
-    PDF_BUILTIN_PROFILES.map((profile) => [profile.id, builtinProfile(profile.id)?.length ?? -1])
-  );
 }

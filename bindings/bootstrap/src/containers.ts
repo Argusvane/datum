@@ -24,35 +24,12 @@ import type {
   TabsState,
   View
 } from "../../../engine/form-engine/render/live/contract.js";
+import { headingAt } from "../../../engine/form-engine/render/live/index.js";
 import type { Lit, TemplateResult } from "../../../engine/form-engine/render/live/lit.js";
 import { cls } from "./fields.js";
 
 export function createContainers(lit: Lit) {
   const { html, ifDefined, nothing } = lit;
-
-  /** A heading of `level`, clamped to what HTML has. */
-  const heading = (
-    level: number,
-    props: { id?: string | undefined; className: string; focusable?: boolean },
-    content: View | string
-  ): TemplateResult => {
-    const id = ifDefined(props.id);
-    const tabindex = props.focusable === true ? "-1" : nothing;
-    switch (Math.min(6, Math.max(1, Math.round(level)))) {
-      case 1:
-        return html`<h1 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h1>`;
-      case 2:
-        return html`<h2 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h2>`;
-      case 3:
-        return html`<h3 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h3>`;
-      case 4:
-        return html`<h4 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h4>`;
-      case 5:
-        return html`<h5 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h5>`;
-      default:
-        return html`<h6 id=${id} class=${props.className} tabindex=${tabindex}>${content}</h6>`;
-    }
-  };
 
   /** The mark a labelled container's legend carries when it is required (the form's word, `text-danger`). */
   const requiredOf = (s: Pick<GroupState, "legendMark" | "words">): View => {
@@ -113,7 +90,7 @@ export function createContainers(lit: Lit) {
       if (s.flat) {
         // A review or a print: every tab as a headed section.
         return html`<div class=${cls("datum-bs-tabs", ...s.classNames)}>
-          ${legend}${hint}${s.tabs.map((tab) => html`<section id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${heading(s.level + 1, { id: `${tab.panelId}__heading`, className: "h5" }, tab.label)}${tab.content}</section>`)}
+          ${legend}${hint}${s.tabs.map((tab) => html`<section id=${tab.panelId} data-tab-panel=${tab.slotId} data-tab-container=${s.id} aria-labelledby="${tab.panelId}__heading">${headingAt(lit, s.level + 1, { id: `${tab.panelId}__heading`, className: "h5" }, tab.label)}${tab.content}</section>`)}
         </div>`;
       }
 
@@ -259,8 +236,9 @@ export function createContainers(lit: Lit) {
     template(s: StepsState): TemplateResult {
       const heading_ = (step: StepState, index: number): TemplateResult =>
         s.flat
-          ? heading(s.level + 1, { id: step.headingId, className: "h5", focusable: true }, step.label)
-          : heading(
+          ? headingAt(lit, s.level + 1, { id: step.headingId, className: "h5", focusable: true }, step.label)
+          : headingAt(
+              lit,
               s.level + 1,
               { id: step.headingId, className: "visually-hidden", focusable: true },
               `${s.words("stepOf", { n: index + 1, total: s.steps.length })}${s.words("stepTagSeparator")}${step.label}`

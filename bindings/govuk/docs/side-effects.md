@@ -3,7 +3,7 @@
 The binding draws inside the form's shadow root and writes nothing outside it. What GOV.UK
 Frontend's own script does beyond that, and how the binding undoes it, is listed here (6.6.0, the
 release this package pins). Behaviour of the design system's script is read from that release's
-source; the cross-checks are in `src/checks.mjs` (real Chromium) and `datum-binding-check`.
+source; the cross-checks are in `tests/checks.mjs` (real Chromium) and `datum-binding-check`.
 
 ## Document-level styles and fonts
 

@@ -15,13 +15,8 @@
  * adapter is a factory `(lit) => adapter`: the host passes the renderer's one lit, so this file
  * imports none (type imports only).
  */
-import type {
-  CapabilityDefinition,
-  ComponentDefinition,
-  FormPlugin,
-  PropertyEditorField
-} from "../../../engine/form-engine/core/schema/contracts.js";
-import { mergeConfiguration } from "../../../engine/form-engine/core/schema/merge-configuration.js";
+import type { ComponentDefinition, FormPlugin } from "../../../engine/form-engine/core/schema/contracts.js";
+import { flag, property, text, words } from "../../../engine/form-engine/core/schema/property-capability.js";
 import { createSelects } from "./select.js";
 import type { Lit } from "./shared.js";
 
@@ -35,23 +30,6 @@ const GROUP = "Québec design system";
 
 /** The binding the type belongs to: the builder offers it only while it draws the canvas. */
 const BINDING = "quebec";
-
-const property = (
-  id: string,
-  field: Omit<PropertyEditorField, "id" | "propertyPath"> & { propertyPath?: string }
-): CapabilityDefinition => ({
-  id,
-  version: "1.0.0",
-  configureEditor: () => ({ fields: [{ id, propertyPath: id, ...field }] }),
-  apply: mergeConfiguration
-});
-
-const text = (id: string, label: string, description?: string): CapabilityDefinition =>
-  property(id, { type: "text", label, ...(description !== undefined ? { description } : {}) });
-const words = (id: string, label: string, description?: string): CapabilityDefinition =>
-  property(id, { type: "localized-text", label, ...(description !== undefined ? { description } : {}) });
-const flag = (id: string, label: string, description?: string): CapabilityDefinition =>
-  property(id, { type: "boolean", label, ...(description !== undefined ? { description } : {}) });
 
 const listbox: ComponentDefinition = {
   type: QUEBEC_SELECT_TYPE,

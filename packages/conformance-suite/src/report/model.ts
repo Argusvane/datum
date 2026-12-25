@@ -1,5 +1,5 @@
 import type { Observation } from "../observation.js";
-import type { Gate, Severity, Attacker, VectorClass } from "../vectors/schema.js";
+import type { Gate, Severity, Attacker, Vector, VectorClass } from "../vectors/schema.js";
 
 export type ResultStatus = "PASS" | "FAIL" | "WARN" | "SKIP" | "XFAIL" | "XPASS" | "ERROR";
 export type Verdict = "PASS" | "FAIL" | "INCONCLUSIVE";
@@ -52,6 +52,25 @@ export interface VectorResult {
   notes?: string;
   /** True when the vector says nothing about a wasmtime host (ISO-02). */
   hostSensitive?: boolean;
+}
+
+/** `vector`'s result on `runner` with no verdict yet: SKIP, nothing observed, no notes. */
+export function bareResult(vector: Vector, runner: RunnerName, expected = ""): Omit<VectorResult, "notes"> {
+  return {
+    id: vector.id,
+    title: vector.title,
+    class: vector.class,
+    severity: vector.severity,
+    attacker: vector.attacker,
+    runner,
+    status: "SKIP",
+    gate: vector.gate.status,
+    blockedBy: vector.gate.status === "pending" ? vector.gate.blockedBy : null,
+    expected,
+    observed: null,
+    durationMs: 0,
+    limitMs: null
+  };
 }
 
 export interface ProgramReport {
@@ -172,7 +191,7 @@ export function summarize(results: readonly { status: ResultStatus }[]): Summary
 
 export interface VerdictOptions {
   failOn: "fail" | "warn";
-  /** The endpoint preflight failed or the run was rate limited out. */
+  /** Why a run could not finish: a preflight that failed, a run that was rate limited out. Each reason is reported once. */
   inconclusive?: string[];
 }
 
@@ -204,6 +223,6 @@ export function decideVerdict(
     }
   }
   return inconclusive.length > 0
-    ? { verdict: "INCONCLUSIVE", reasons: inconclusive }
+    ? { verdict: "INCONCLUSIVE", reasons: [...new Set(inconclusive)] }
     : { verdict: "PASS", reasons: [] };
 }

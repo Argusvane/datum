@@ -24,7 +24,7 @@ import {
   readMetadataXml,
   trueTypeGlyphCount
 } from "../src/kernel/pdfa.js";
-import { builtinProfile, builtinProfileSizes, grayGamma22Profile } from "../src/kernel/profiles.js";
+import { builtinProfile, grayGamma22Profile } from "../src/kernel/profiles.js";
 import { renderDocument, layoutOnly } from "../src/kernel/render.js";
 import { fillClaim, fillTemplate, inspectTemplate } from "../src/kernel/template.js";
 import { ENV, extractText, fonts, paragraph, PLAN_THEME, reload } from "./helpers.js";
@@ -818,10 +818,8 @@ describe("PDF/A", () => {
 
   describe("built-in profiles", () => {
     it("carries sRGB, a grey it builds itself and a compact CMYK, each the size the schema says", () => {
-      expect(builtinProfileSizes()).toEqual(
-        Object.fromEntries(PDF_BUILTIN_PROFILES.map((profile) => [profile.id, profile.size]))
-      );
       for (const profile of PDF_BUILTIN_PROFILES) {
+        expect(builtinProfile(profile.id)?.length, profile.id).toBe(profile.size);
         expect(iccComponents(builtinProfile(profile.id)!)).toBe(profile.components);
       }
       const gray = grayGamma22Profile();

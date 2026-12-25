@@ -8,7 +8,7 @@ Datum is not affiliated with or endorsed by the Government of Alberta. The Alber
 |---|---|
 | `src/` | the binding (`createBinding(lit, datum)`) and `albertaPlugin`, the package's FormPlugin |
 | `reference/*.html` | the design system's markup per case, each citing its source (the kit's equality gate); `reference/generate.mjs` writes them |
-| `tests/` | tier-2 cases and their baselines (`tests/tier2`), extra probes (`extras.mjs`, `host.ts`) |
+| `tests/` | tier-2 cases and their baselines (`tests/tier2`), extra probes (`extras.mjs`, `page-heading.mjs`) |
 | `docs/side-effects.md` | what the binding and the design system's script do outside the form |
 
 ## Two tiers

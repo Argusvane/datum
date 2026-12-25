@@ -43,7 +43,7 @@ scope. Bootstrap's behaviour is a set of plugins (`Tab`, `Collapse`, `Dropdown`,
 
 So every component is drawn as Bootstrap's no-JavaScript markup, and **no `data-bs-*` attribute is
 drawn at all**, so Bootstrap's script, if the host loads it, finds nothing in the form to act on
-(checked by `src/checks.mjs`: with the script on the page a tab strip still switches by the renderer
+(checked by `tests/checks.mjs`: with the script on the page a tab strip still switches by the renderer
 alone and no tooltip, popover or backdrop node is added to the page). The capability answers follow
 what is drawn: notices, prefix, suffix, the count and the hidden label are `drawn`; the tooltip is
 `degraded` (Bootstrap's tooltip is Popper and a script's, so the renderer folds the help into the

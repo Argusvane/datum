@@ -4,90 +4,13 @@
 // busy buttons, read-only marks on a component's inner controls, the date's drawn order, the
 // binding's language pack, and the cross-boundary description. Prints PASS / FAIL / NOTE lines;
 // FAIL lines are findings (a binding bug, or a contract gap, said in the message).
-//   node extras.mjs [--port 4670]
-import { mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildRun, startBrowser } from "../../../packages/conformance-suite/binding-check/api.mjs";
+//   node tests/extras.mjs [--port <n>] [--shots <dir>]
+import { join } from "node:path";
+import { form } from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { browserChecks, wrap } from "../../../packages/datum/binding-kit/testing/browser-checks.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = join(here, "..", "..", "..");
-const port = Number(process.argv[process.argv.indexOf("--port") + 1] || 4670);
-
-// The tester's host page, build and Playwright driver (packages/conformance-suite/binding-check), with this
-// folder's own host module (host.ts: mountProbe) built beside the GCDS binding.
-const built = await buildRun({
-  binding: join(here, "..", "src", "binding.ts"),
-  name: "gcds-extras",
-  extraEntries: { probe: join(here, "host.ts") }
-});
-const browser = await startBrowser({ port, roots: [join(repo, "bindings", "gcds")], builds: [built] });
-const results = [];
-// Findings that are contract gaps, not binding bugs: printed GAP, not FAIL. The four
-// Gaps an earlier run found were closed by the contract and are asserted as passes.
-const GAPS = new Set([]);
-const say = (status, id, message) => {
-  if (status === "FAIL" && GAPS.has(id)) status = "GAP";
-  results.push({ status, id, message });
-  console.log(`${status.padEnd(5)} ${id.padEnd(10)} ${message}`);
-};
-const assets = {
-  stylesheets: [{ url: "/node_modules/gcds-components-1.7.0/dist/gcds/gcds.css" }],
-  scripts: [{ url: "/node_modules/gcds-components-1.7.0/dist/gcds/gcds.esm.js" }]
-};
-
-const form = (content, extra = {}) => ({
-  id: "x" + Math.random().toString(36).slice(2, 6),
-  version: "1.0.0",
-  schemaVersion: "1",
-  localization: {
-    defaultLocale: "en",
-    supportedLocales: [
-      { code: "en", label: "English" },
-      { code: "fr-CA", label: "Français" }
-    ]
-  },
-  root: { id: "root", type: "form", configuration: {}, children: { content } },
-  ...extra
-});
-
-async function open() {
-  const page = await browser.open("/binding-check.html");
-  await page.waitForFunction("window.bindingCheckReady === true", undefined, { timeout: 30000 });
-  await page.evaluate(
-    `(async () => { window.__host = await import(${JSON.stringify(built.urlOf("probe"))}); window.__binding = (await import(${JSON.stringify(built.bindingUrl)})); })()`
-  );
-  const api = {
-    page,
-    ev: (expr) => page.evaluate(expr),
-    async mount(options) {
-      const payload = JSON.stringify({ ...options, assets: options.assets === false ? undefined : assets });
-      await page.evaluate(
-        `(async () => { const o = ${payload}; o.binding = window.__binding.createBinding(window.__host.lit, window.__host.datum); await window.__host.mountProbe(o); })()`
-      );
-    },
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    close: () => page.close()
-  };
-  return api;
-}
-const wrap = (id) => `__probe.root.querySelector('.datum-live-field[data-component-id="${id}"]')`;
-
-async function probe(id, run) {
-  let p;
-  try {
-    p = await open();
-    await run(p);
-  } catch (error) {
-    say("FAIL", id, `probe error: ${String(error.message ?? error).split("\n")[0]}`);
-  } finally {
-    try {
-      await p?.close();
-    } catch {
-      // Closing only tidies up: a page that fails to close does not change the probe's result.
-    }
-  }
-}
+const { probes, say, shots, close, finish } = await browserChecks(import.meta.url, "gcds extras", { pageHost: true });
+const probe = probes();
 
 try {
   // ── 1. gcds-date: the official component under its own type, read as `date` through the kinds map ──
@@ -924,9 +847,7 @@ try {
   });
 
   // ── 11. a picture of everything, for the eye ──
-  if (process.argv.includes("--shots")) {
-    const dir = process.argv[process.argv.indexOf("--shots") + 1];
-    mkdirSync(dir, { recursive: true });
+  if (shots) {
     await probe("SHOT", async (p) => {
       const def = form(
         [
@@ -1003,19 +924,12 @@ try {
       await p.mount({ definition: def, binding: null, stages: ["advice:warning:name"] });
       await p.ev(`__probe.runtime.validate().then(() => __probe.form.updated())`);
       await p.sleep(900);
-      const shot = await p.page.screenshot({ type: "png", fullPage: true });
-      const { writeFileSync } = await import("node:fs");
-      writeFileSync(join(dir, "gcds-all.png"), shot);
-      say("NOTE", "SHOT", `wrote ${join(dir, "gcds-all.png")}`);
+      const file = join(shots, "gcds-all.png");
+      await p.page.screenshot({ type: "png", fullPage: true, path: file });
+      say("NOTE", "SHOT", `wrote ${file}`);
     });
   }
 } finally {
-  await browser.close();
-  built.dispose();
+  await close();
 }
-const failed = results.filter((r) => r.status === "FAIL");
-console.log(`${results.filter((r) => r.status === "GAP").length} contract gap(s) shown`);
-console.log(
-  `\n${results.filter((r) => r.status === "PASS").length} pass, ${failed.length} fail, ${results.filter((r) => r.status === "NOTE").length} note`
-);
-process.exit(failed.length ? 1 : 0);
+finish();

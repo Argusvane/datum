@@ -112,16 +112,6 @@ export function hardeningRules(): string {
   return hardeningRulesText;
 }
 
-/** The stale sandbox program's source (ABI 0.9.0), for the runtime-down capability. */
-export function staleProgram(): string {
-  return staleProgramText;
-}
-
-/** The host context fixture definition's bytes as text (the Java kit's host-context-form.json, byte for byte). */
-export function hostContextFormText(): string {
-  return hostContextFormJson;
-}
-
 /** The kit's PDF theme object ({@link PDF_THEME_ID}), as `fixtures --out` writes it. */
 export function pdfTheme(): Record<string, JsonValue> {
   return JSON.parse(pdfThemeText) as Record<string, JsonValue>;
