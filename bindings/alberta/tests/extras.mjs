@@ -5,78 +5,18 @@
 // the count and the notices named in the control's description, busy and pressed buttons, the
 // receipt, the summary and a journey page's heading level, the date's drawn order and a grid left to
 // the form. Prints PASS / FAIL lines; a FAIL is a binding bug or a contract gap, said in the message.
-//   node tests/extras.mjs [--port 5410]
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildRun, startBrowser } from "../../../packages/conformance-suite/binding-check/api.mjs";
+//   node tests/extras.mjs [--port <n>]
+import { form as suiteForm } from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { browserChecks, wrap } from "../../../packages/datum/binding-kit/testing/browser-checks.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = join(here, "..", "..", "..");
-const at = process.argv.indexOf("--port");
-const port = at >= 0 ? Number(process.argv[at + 1]) : 5410;
+const form = (content, extra = {}) =>
+  suiteForm(content, {
+    localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }] },
+    ...extra
+  });
 
-const built = await buildRun({
-  binding: join(here, "..", "src", "index.ts"),
-  name: "alberta-extras",
-  extraEntries: { probe: join(here, "host.ts") }
-});
-const browser = await startBrowser({ port, roots: [join(repo, "bindings", "alberta")], builds: [built] });
-const results = [];
-const say = (status, id, message) => {
-  results.push({ status, id, message });
-  console.log(`${status.padEnd(5)} ${id.padEnd(8)} ${message}`);
-};
-const assets = {
-  stylesheets: [{ url: "/node_modules/abgov-web-components-3.2.0/index.css" }],
-  scripts: [{ url: "/node_modules/abgov-web-components-3.2.0/index.js" }]
-};
-
-const form = (content, extra = {}) => ({
-  id: "x" + Math.random().toString(36).slice(2, 6),
-  version: "1.0.0",
-  schemaVersion: "1",
-  localization: { defaultLocale: "en", supportedLocales: [{ code: "en", label: "English" }] },
-  root: { id: "root", type: "form", configuration: {}, children: { content } },
-  ...extra
-});
-
-async function open() {
-  const page = await browser.open("/binding-check.html");
-  await page.waitForFunction("window.bindingCheckReady === true", undefined, { timeout: 30000 });
-  await page.evaluate(
-    `(async () => { window.__host = await import(${JSON.stringify(built.urlOf("probe"))}); window.__binding = (await import(${JSON.stringify(built.bindingUrl)})); })()`
-  );
-  return {
-    page,
-    ev: (expr) => page.evaluate(expr),
-    async mount(options) {
-      const payload = JSON.stringify({ ...options, assets: options.assets === false ? undefined : assets });
-      await page.evaluate(
-        `(async () => { const o = ${payload}; o.binding = window.__binding.createBinding(window.__host.lit, window.__host.datum); await window.__host.mountProbe(o); })()`
-      );
-      await new Promise((resolve) => setTimeout(resolve, 600));
-    },
-    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-    close: () => page.close()
-  };
-}
-const wrap = (id) => `__probe.root.querySelector('.datum-live-field[data-component-id="${id}"]')`;
-
-async function probe(id, run) {
-  let p;
-  try {
-    p = await open();
-    await run(p);
-  } catch (error) {
-    say("FAIL", id, `probe error: ${String(error.message ?? error).split("\n")[0]}`);
-  } finally {
-    try {
-      await p?.close();
-    } catch {
-      // Closing only tidies up: a page that fails to close does not change the probe's result.
-    }
-  }
-}
+const { probes, say, close, finish } = await browserChecks(import.meta.url, "alberta extras", { pageHost: true });
+const probe = probes({ settle: 600 });
 
 try {
   // ── 1. goa-date-picker: the official component under its own type, read as `date` ─────────
@@ -595,10 +535,6 @@ try {
     );
   });
 } finally {
-  await browser.close();
-  built.dispose();
+  await close();
 }
-
-const failed = results.filter((r) => r.status === "FAIL");
-console.log(`\nalberta extras: ${results.length - failed.length} pass, ${failed.length} fail`);
-process.exitCode = failed.length === 0 ? 0 : 1;
+finish();

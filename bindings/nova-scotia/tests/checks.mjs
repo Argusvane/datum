@@ -4,62 +4,15 @@
 // progress tracker, tabs left to Datum and reported, the required mark, the type=number box. Real
 // headless Chromium over the tester's own Playwright driver, host page and build
 // (packages/conformance-suite/binding-check).
-//   node bindings/nova-scotia/tests/checks.mjs [--port 5390] [--shots <dir>]
+//   node bindings/nova-scotia/tests/checks.mjs [--port <n>] [--shots <dir>]
 // Exit 0 when every check passes, 1 when one fails.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import {
-  buildRun,
-  FIXTURES,
-  form,
-  openCase,
-  startBrowser
-} from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { FIXTURES, form } from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { browserChecks } from "../../../packages/datum/binding-kit/testing/browser-checks.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "..", "..", "..");
-const args = process.argv.slice(2);
-const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
-const port = Number(option("--port", "5390"));
-const shots = option("--shots", undefined);
-if (shots) mkdirSync(shots, { recursive: true });
-
-const assetsDoc = JSON.parse(readFileSync(join(repo, "bindings", "nova-scotia", "binding-check.json"), "utf8"));
-const source = (item) => (typeof item === "string" ? { url: item } : item);
-const assets = { stylesheets: assetsDoc.stylesheets.map(source) };
-
-const results = [];
-async function check(name, run) {
-  try {
-    await run();
-    results.push({ name, ok: true });
-    console.log(`PASS  ${name}`);
-  } catch (error) {
-    results.push({ name, ok: false, message: String(error.message ?? error) });
-    console.log(`FAIL  ${name}\n      ${String(error.message ?? error).split("\n")[0]}`);
-  }
-}
-const assert = (condition, message) => {
-  if (!condition) throw new Error(message);
-};
-const eq = (actual, expected, what) =>
-  assert(
-    JSON.stringify(actual) === JSON.stringify(expected),
-    `${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`
-  );
-
-const built = await buildRun({ binding: join(here, "..", "src", "index.ts"), name: "nova-scotia-checks" });
-const browser = await startBrowser({ port, roots: [join(repo, "bindings", "nova-scotia")], builds: [built] });
-const open = (extra = {}) =>
-  openCase(browser, { hostUrl: built.hostUrl, bindingUrl: built.bindingUrl, assets, ...extra });
-const mountDefinition = (c, definition, options = {}) =>
-  c.page.evaluate(
-    `bc.mount(${JSON.stringify({ definition, assets: options.assets, expectFailure: options.expectFailure, locale: options.locale })})`
-  );
-const shot = async (c, name) => {
-  if (shots) writeFileSync(join(shots, `${name}.png`), Buffer.from(await c.shot(), "base64"));
-};
+const { open, mountDefinition, shot, check, assert, eq, close, finish } = await browserChecks(
+  import.meta.url,
+  "nova-scotia checks"
+);
 
 try {
   // ── Notices: the library's warning colour and glyphs, never an error ─────────────────────────
@@ -494,9 +447,6 @@ try {
     c.page.close();
   });
 } finally {
-  await browser.close();
+  await close();
 }
-
-const failed = results.filter((r) => !r.ok);
-console.log(`\nnova-scotia checks: ${results.length - failed.length} pass, ${failed.length} fail`);
-process.exit(failed.length === 0 ? 0 : 1);
+finish();

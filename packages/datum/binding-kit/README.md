@@ -12,7 +12,8 @@ is [docs/binding-authoring.md](../../../docs/binding-authoring.md); this is the 
 | `conformance.ts` | delegates to `datum-binding-check` in `@argusvane/datum-conformance-suite` (one definition of "conforms"); takes an id, `datum` or a package folder (`.`) |
 | `serve.mjs` | a viewer: reference in the document, reference in a shadow root, the binding, side by side |
 | `tokens.mjs`, `lib/token-units.mjs` | the token contract pattern (GCDS): `tokens.json` checked against the pinned release; px/rem/pt only to PDF points |
-| `lib/` | session (esbuild build, server, Playwright), reference files, comparison, tier-2 baselines, ports |
+| `testing/` | what a package's own checks (`datumBinding.checks`, scripts in its `tests/`) start from: `browser-checks.mjs` (the binding built, Chromium, `open`, `check`, `probes`, `shot`), `page-host.ts` (the page its probes draw forms on), `hooks.mjs` (the form-level hooks drawn into jsdom), `results.mjs` (the lines, the tally and the exit code) |
+| `lib/` | the command line every command shares, session (esbuild build, server, Playwright), reference files, comparison, tier-2 baselines, ports |
 | `page/kit-page.js`, `host/entry.ts` | the page side and the extra host module the session builds with the suite's |
 
 ```

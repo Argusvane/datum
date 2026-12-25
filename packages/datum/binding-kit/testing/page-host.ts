@@ -1,27 +1,37 @@
-// The page side of the extra probes (extras.mjs): what the tester's cases
-// do not reach. Mounts a form through the engine renderer with the Québec binding, a runtime of its
-// own (so a probe can add validation stages: a warning, an async check) and keeps handles for
-// the probe to read. Built with the binding by extras.mjs.
-import { SubmissionModeRegistry } from "../../../engine/form-engine/core/submission/submission-modes.js";
-import type { ValidationResult, ValidationStage } from "../../../engine/form-engine/core/schema/contracts.js";
-import type { FormDefinition } from "../../../engine/form-engine/core/schema/types.js";
-import { componentDrawingOf, withComponentDrawing } from "../../../engine/form-engine/plugins/component-adapters.js";
-import { quebecPlugin } from "../src/plugin.js";
-import { createDatumBinding, createDatumFeatures } from "../../../engine/form-engine/render/live/datum/options.js";
-import { lit } from "../../../engine/form-engine/render/live/lit.js";
-import { mountLive, type LiveContext, type LiveFeature } from "../../../engine/form-engine/render/live/mount.js";
-import { FormRuntime } from "../../../engine/form-engine/runtime/browser/form-runtime.js";
-import { createFieldConstraintsStage } from "../../../engine/form-engine/validation/core/field-constraints.js";
-import { ValidationPipeline } from "../../../engine/form-engine/validation/core/validation-pipeline.js";
+// The page side of a binding's own probes (browser-checks.mjs `probes`): what the conformance corpus does
+// not reach. Mounts a form through the engine renderer with the binding and its plugin, over a runtime of
+// its own (so a probe can add validation stages: a warning, an async check), and keeps handles for the
+// probe to read. Built with the binding.
+import { SubmissionModeRegistry } from "../../../../engine/form-engine/core/submission/submission-modes.js";
+import type {
+  FormPlugin,
+  ValidationResult,
+  ValidationStage
+} from "../../../../engine/form-engine/core/schema/contracts.js";
+import type { FormDefinition } from "../../../../engine/form-engine/core/schema/types.js";
+import { componentDrawingOf, withComponentDrawing } from "../../../../engine/form-engine/plugins/component-adapters.js";
+import { createDatumBinding, createDatumFeatures } from "../../../../engine/form-engine/render/live/datum/options.js";
+import { lit } from "../../../../engine/form-engine/render/live/lit.js";
+import {
+  mountLive,
+  type LiveContext,
+  type LiveFeature,
+  type LiveMountOptions
+} from "../../../../engine/form-engine/render/live/mount.js";
+import { FormRuntime } from "../../../../engine/form-engine/runtime/browser/form-runtime.js";
+import { createFieldConstraintsStage } from "../../../../engine/form-engine/validation/core/field-constraints.js";
+import { ValidationPipeline } from "../../../../engine/form-engine/validation/core/validation-pipeline.js";
 
 export { lit };
 
-/** The Datum binding the Québec binding is created with (`createBinding(lit, datum)`) and mounted behind. */
+/** The Datum binding the binding under test is created with (`createBinding(lit, datum)`) and mounted behind. */
 export const datum = createDatumBinding();
 
 export interface ProbeOptions {
   definition: FormDefinition;
   binding: ReturnType<typeof createDatumBinding>;
+  /** The package's plugin: its component types draw over the binding, as a host that registers both draws. */
+  plugin: FormPlugin;
   assets?: unknown;
   locale?: string;
   preset?: Record<string, unknown>;
@@ -32,11 +42,25 @@ export interface ProbeOptions {
   notice?: Record<string, unknown>;
   /** The form's own heading level (the host's `headingLevel`). */
   headingLevel?: number;
+  /** Where the error summary is drawn; both ends draw it twice. */
+  summaryAt?: Array<"top" | "bottom">;
   /** The host's colour scheme. */
   colorScheme?: "light" | "dark";
   /** Records the date state's missingParts the adapter was handed, in `window.__seen`. */
   spyDate?: boolean;
 }
+
+/** The data source `letters`: an option for every letter of the answer to `k`, a moment after it is asked. */
+const letters: NonNullable<LiveMountOptions["dataSources"]> = {
+  has: (id) => id === "letters",
+  ids: () => ["letters"],
+  async load(_id, _query, context) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return {
+      items: Array.from(String(context?.values?.["k"] ?? ""), (value) => ({ value, label: value.toUpperCase() }))
+    };
+  }
+};
 
 const pendingAnswers: Array<() => void> = [];
 
@@ -110,16 +134,19 @@ export async function mountProbe(options: ProbeOptions) {
   };
   const form = mountLive(host.attachShadow({ mode: "open" }), {
     runtime,
-    // The package's plugin lies over the binding, as a host that registers both draws.
-    binding: withComponentDrawing(options.binding, componentDrawingOf(quebecPlugin.components ?? [], { lit, datum })),
+    binding: withComponentDrawing(options.binding, componentDrawingOf(options.plugin.components ?? [], { lit, datum })),
     datum,
+    dataSources: letters,
     ...(options.assets ? { assets: options.assets as never } : {}),
-    ...(options.mode ? { mode: options.mode } : {}),
     ...(options.colorScheme ? { colorScheme: options.colorScheme } : {}),
+    ...(options.mode ? { mode: options.mode } : {}),
     features: [
       ...createDatumFeatures(
         {},
-        { formNotices: { notice: () => options.notice as never, headingLevel: () => options.headingLevel ?? 1 } }
+        {
+          formNotices: { notice: () => options.notice as never, headingLevel: () => options.headingLevel ?? 1 },
+          ...(options.summaryAt ? { summary: { placement: () => options.summaryAt! } } : {})
+        }
       ),
       probe
     ]

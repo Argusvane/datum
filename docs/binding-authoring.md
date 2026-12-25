@@ -44,6 +44,7 @@ bindings/<id>/
   binding-check.json  the host's asset list as the kit and datum-binding-check use it
   src/index.ts        createBinding(lit, datum)
   reference/*.html    the design system's own markup, one case per file (section 9)
+  tests/*.mjs         optional: the package's own checks (`datumBinding.checks`)
   tests/tier2/*.json  tier-2 cases and their baselines (section 9)
   docs/side-effects.md   what the binding does outside the form (section 7)
   tokens.json         optional: the token contract (section 10)
@@ -95,7 +96,7 @@ Fill the files in this order:
 | `bundle` | the ES module the build writes (`dist/govuk.js`); the IIFE has the same name with `.iife.js` |
 | `global` | the IIFE's global (`DatumBindingGovuk`) |
 | `budgetKb` | the gzip budget of the ES bundle; the kit build fails over it |
-| `checks` | optional: scripts (relative to the package) that `kit:check` runs for what the corpus does not assert for this design system; each exits 0, or 1 for a failure |
+| `checks` | optional: scripts (relative to the package) that `kit:check` runs for what the corpus does not assert for this design system; each exits 0, or 1 for a failure. Keep them in the package's `tests/` and start them from the kit's `testing/browser-checks.mjs` (Chromium) or `testing/hooks.mjs` (jsdom), so a script holds only its cases |
 | `entry` | optional: the binding module when it is not `src/index.ts` or `src/binding.ts` (or `binding` in `binding-check.json`) |
 
 **What a host imports.** The reference packages' `exports` point `import` and `types` at the

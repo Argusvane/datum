@@ -30,7 +30,7 @@
     "global": "DatumBindingGovuk",
     "budgetKb": 10,
     "checks": [
-      "src/checks.mjs"
+      "tests/checks.mjs"
     ]
   },
   "scripts": {

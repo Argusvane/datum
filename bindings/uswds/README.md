@@ -8,8 +8,8 @@ Datum is not affiliated with or endorsed by the U.S. General Services Administra
 npm install
 npm run build            # dist/uswds.js and dist/uswds.iife.js (budget 12 KB gzip)
 npm run kit:check        # package, types, build, equality, behaviour, datum-binding-check
-node src/checks.mjs      # notices, the DS script left out of the form's way, focus, grid, steps
-node src/hooks-check.mjs # language selector, receipt, required note, summary, journey page
+node tests/checks.mjs      # notices, the DS script left out of the form's way, focus, grid, steps
+node tests/hooks-check.mjs # language selector, receipt, required note, summary, journey page
 ```
 
 - `src/` the binding: `fields.ts`, `containers.ts`, `form.ts`, `texts.ts` (English, Spanish, French), `index.ts`.

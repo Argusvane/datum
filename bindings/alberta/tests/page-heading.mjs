@@ -2,29 +2,15 @@
 // A journey page's heading takes the form's level (PageState.headingLevel): h1 by default, h3 under a
 // form at level 3, focusable by script, with the progress caption above it and the buttons as
 // goa-buttons. Real headless Chromium over the tester's own host page and build.
-//   node tests/page-heading.mjs [--port 5412]
-import { readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { buildRun, FIXTURES, openCase, startBrowser } from "../../../packages/conformance-suite/binding-check/api.mjs";
+//   node tests/page-heading.mjs [--port <n>]
+import { FIXTURES } from "../../../packages/conformance-suite/binding-check/api.mjs";
+import { browserChecks } from "../../../packages/datum/binding-kit/testing/browser-checks.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
-const repo = resolve(here, "..", "..", "..");
-const at = process.argv.indexOf("--port");
-const port = at >= 0 ? Number(process.argv[at + 1]) : 5412;
-const doc = JSON.parse(readFileSync(join(repo, "bindings", "alberta", "binding-check.json"), "utf8"));
-const source = (item) => (typeof item === "string" ? { url: item } : item);
-const assets = { stylesheets: doc.stylesheets.map(source), scripts: doc.scripts.map(source) };
-
-const built = await buildRun({ binding: join(here, "..", "src", "index.ts"), name: "alberta-page" });
-const browser = await startBrowser({ port, roots: [join(repo, "bindings", "alberta")], builds: [built] });
-let failed = 0;
-const check = (ok, message) => {
-  console.log(`${ok ? "PASS" : "FAIL"}  ${message}`);
-  if (!ok) failed += 1;
-};
+const { builds, open, say, close, finish } = await browserChecks(import.meta.url, "alberta page heading");
+const [{ hostUrl, bindingUrl }] = builds;
+const check = (ok, message) => say(ok ? "PASS" : "FAIL", message);
 try {
-  const c = await openCase(browser, { hostUrl: built.hostUrl, bindingUrl: built.bindingUrl, assets });
+  const c = await open();
   const read = await c.page.evaluate(
     async ({ hostUrl, bindingUrl, journey, level }) => {
       const dm = await import(hostUrl);
@@ -63,7 +49,7 @@ try {
       }
       return out;
     },
-    { hostUrl: built.hostUrl, bindingUrl: built.bindingUrl, journey: FIXTURES.journey.definition, level: 3 }
+    { hostUrl, bindingUrl, journey: FIXTURES.journey.definition, level: 3 }
   );
   check(read.default.tag === "H1", `default page heading is h1 (${read.default.tag})`);
   check(read.level.tag === "H3", `page heading under a form at level 3 is h3 (${read.level.tag})`);
@@ -77,7 +63,6 @@ try {
     `the page's buttons are goa-buttons in a goa-button-group (${read.default.buttons})`
   );
 } finally {
-  await browser.close();
-  built.dispose();
+  await close();
 }
-process.exitCode = failed === 0 ? 0 : 1;
+finish();

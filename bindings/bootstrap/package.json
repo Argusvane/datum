@@ -30,8 +30,8 @@
     "global": "DatumBindingBootstrap",
     "budgetKb": 12,
     "checks": [
-      "src/checks.mjs",
-      "src/hooks-check.mjs"
+      "tests/checks.mjs",
+      "tests/hooks-check.mjs"
     ]
   },
   "devDependencies": {
@@ -49,8 +49,8 @@
     "kit:behaviour": "node ../../packages/datum/binding-kit/behaviour.mjs --binding bootstrap",
     "kit:conformance": "node ../../packages/datum/binding-kit/conformance.ts --binding bootstrap",
     "kit:serve": "node ../../packages/datum/binding-kit/serve.mjs --binding bootstrap",
-    "checks": "node ./src/checks.mjs",
-    "checks:hooks": "node ./src/hooks-check.mjs"
+    "checks": "node ./tests/checks.mjs",
+    "checks:hooks": "node ./tests/hooks-check.mjs"
   },
   "exports": {
     ".": {
