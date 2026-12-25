@@ -22,14 +22,14 @@
 // (4 internal, 3 preflight, 1 a case failed, 2 usage or nothing asserted).
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join } from "node:path";
 import { PreflightError, readRouting } from "@argusvane/datum-conformance-suite/binding-check";
 import { knownOf, runBehaviour } from "./behaviour.mjs";
 import { buildBinding } from "./build.mjs";
 import { conformanceTarget, runConformance } from "./conformance.ts";
 import { runEquality } from "./equality.mjs";
 import { resolveBinding } from "./lib/binding-package.mjs";
+import { folder, list, port, runAsScript, runCommand, text, UsageError } from "./lib/command.mjs";
 import { pickPort } from "./lib/ports.mjs";
 import { openSession } from "./lib/session.mjs";
 import { checkBindingTokens } from "./tokens.mjs";
@@ -52,7 +52,7 @@ const STEPS = ["package", "types", "build", "tokens", "binding", "equality", "be
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 
 /** Runs one of the package's own commands, its output passed to `log`; resolves to its exit code. */
-function runCommand(command, args, cwd, log) {
+function runPackageCommand(command, args, cwd, log) {
   return new Promise((resolveExit) => {
     const child = spawn(command, args, { cwd, stdio: ["ignore", "pipe", "pipe"], shell: command.endsWith(".cmd") });
     let rest = "";
@@ -109,7 +109,7 @@ export async function runCheck(binding, options = {}) {
   if (wanted("types") && !pkg.isDatum) {
     if (!pkg.manifest?.scripts?.typecheck) record("types", 0, "the package has no typecheck script");
     else {
-      const code = await runCommand(npm, ["run", "--silent", "typecheck"], pkg.dir, log);
+      const code = await runPackageCommand(npm, ["run", "--silent", "typecheck"], pkg.dir, log);
       // tsc exits 1 or 2 when it finds errors; 127 is a shell that found no tsc.
       if (code === 127)
         log("  FAIL no tsc: run npm install in the package (typescript is a devDependency of every binding)");
@@ -215,7 +215,12 @@ export async function runCheck(binding, options = {}) {
       for (const script of scripts) {
         const file = join(pkg.dir, script);
         const code = existsSync(file)
-          ? await runCommand(process.execPath, [file, "--port", String(await pickPort(options.port))], pkg.dir, log)
+          ? await runPackageCommand(
+              process.execPath,
+              [file, "--port", String(await pickPort(options.port))],
+              pkg.dir,
+              log
+            )
           : (log(`  FAIL ${script}: no such file`), 1);
         const mapped = code === 0 || code === 1 ? code : 4;
         log(`  ${script}: ${mapped === 0 ? "ok" : `exit ${code}`}`);
@@ -248,62 +253,25 @@ export async function runCheck(binding, options = {}) {
   return { exit: worst, steps };
 }
 
-export async function main(argv) {
-  const args = {};
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    const next = () => {
-      if (i + 1 >= argv.length) throw new Error(`${arg} needs a value`);
-      return argv[++i];
-    };
-    const list = () =>
-      next()
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-    try {
-      if (arg === "--binding") args.binding = next();
-      else if (arg === "--skip") args.skip = list();
-      else if (arg === "--only") args.only = list();
-      else if (arg === "--update-baseline") args.update = true;
-      else if (arg === "--report") args.report = resolve(next());
-      else if (arg === "--browser") args.browser = next();
-      else if (arg === "--port") args.port = Number(next());
-      else if (arg === "--help" || arg === "-h") args.help = true;
-      else throw new Error(`unknown option ${arg}`);
-    } catch (error) {
-      console.error(`${error.message}\n${USAGE}`);
-      return 2;
-    }
-  }
-  if (args.help || !args.binding) {
-    console.log(USAGE);
-    return args.help ? 0 : 2;
-  }
-  for (const step of [...(args.skip ?? []), ...(args.only ?? [])]) {
-    if (!STEPS.includes(step)) {
-      console.error(`unknown step "${step}" (${STEPS.join(", ")})`);
-      return 2;
-    }
-  }
-  let pkg;
-  try {
-    pkg = resolveBinding(args.binding);
-  } catch (error) {
-    console.error(error.message);
-    return 2;
-  }
-  return (await runCheck(pkg, args)).exit;
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv.slice(2)).then(
-    (code) => {
-      process.exitCode = code;
+export const main = (argv) =>
+  runCommand(
+    {
+      usage: USAGE,
+      options: {
+        "--skip": ["skip", list],
+        "--only": ["only", list],
+        "--update-baseline": ["update"],
+        "--report": ["report", folder],
+        "--browser": ["browser", text],
+        "--port": ["port", port]
+      },
+      async run(pkg, args) {
+        for (const step of [...(args.skip ?? []), ...(args.only ?? [])])
+          if (!STEPS.includes(step)) throw new UsageError(`unknown step "${step}" (${STEPS.join(", ")})`);
+        return (await runCheck(pkg, args)).exit;
+      }
     },
-    (error) => {
-      console.error(`kit:check: ${error?.stack ?? error}`);
-      process.exitCode = 4;
-    }
+    argv
   );
-}
+
+runAsScript(import.meta.url, "kit:check", main);

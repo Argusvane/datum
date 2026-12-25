@@ -30,15 +30,11 @@
 //
 // Exit: 0 pass, 1 a case failed, 2 usage error or nothing asserted, 3 preflight, 4 internal.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import {
-  CASES as CONFORMANCE_CASES,
-  PreflightError,
-  readRouting
-} from "@argusvane/datum-conformance-suite/binding-check";
+import { join } from "node:path";
+import { CASES as CONFORMANCE_CASES, readRouting } from "@argusvane/datum-conformance-suite/binding-check";
 import { formOf } from "./lib/reference.mjs";
 import { resolveBinding } from "./lib/binding-package.mjs";
+import { folder, list, port, runAsScript, runCommand, text } from "./lib/command.mjs";
 import { openSession } from "./lib/session.mjs";
 
 export const USAGE = `behaviour: holds a binding to the states a page puts a form through
@@ -362,7 +358,7 @@ export async function runBehaviour(binding, options = {}) {
       .map((entry) => [entry.case, entry])
   );
   const own = !options.session;
-  const session = options.session ?? (await openSession(pkg, { browserName: options.browserName, port: options.port }));
+  const session = options.session ?? (await openSession(pkg, { browserName: options.browser, port: options.port }));
   const results = [];
   try {
     log(`behaviour ${pkg.id} on ${session.browser.version}: ${selected.length} case(s)`);
@@ -477,64 +473,25 @@ export async function runBehaviour(binding, options = {}) {
   return { exit, cases: results, summary };
 }
 
-export async function main(argv) {
-  const args = { only: [] };
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    const next = () => {
-      if (i + 1 >= argv.length) throw new Error(`${arg} needs a value`);
-      return argv[++i];
-    };
-    if (arg === "--binding") args.binding = next();
-    else if (arg === "--only")
-      args.only = next()
-        .split(",")
-        .map((s) => s.trim().toUpperCase())
-        .filter(Boolean);
-    else if (arg === "--browser") args.browserName = next();
-    else if (arg === "--port") args.port = Number(next());
-    else if (arg === "--report") args.report = resolve(next());
-    else if (arg === "--list") args.list = true;
-    else if (arg === "--help" || arg === "-h") args.help = true;
-    else {
-      console.error(`unknown option ${arg}\n${USAGE}`);
-      return 2;
-    }
-  }
-  if (args.list) {
-    for (const c of CASES) console.log(`${c.id.padEnd(6)} ${c.title}`);
-    return 0;
-  }
-  if (args.help || !args.binding) {
-    console.log(USAGE);
-    return args.help ? 0 : 2;
-  }
-  let pkg;
-  try {
-    pkg = resolveBinding(args.binding);
-  } catch (error) {
-    console.error(error.message);
-    return 2;
-  }
-  try {
-    return (await runBehaviour(pkg, args)).exit;
-  } catch (error) {
-    if (error instanceof PreflightError) {
-      console.error(error.message);
-      return 3;
-    }
-    throw error;
-  }
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv.slice(2)).then(
-    (code) => {
-      process.exitCode = code;
+export const main = (argv) =>
+  runCommand(
+    {
+      usage: USAGE,
+      options: {
+        "--only": ["only", (ids) => list(ids.toUpperCase())],
+        "--browser": ["browser", text],
+        "--port": ["port", port],
+        "--report": ["report", folder],
+        "--list": ["list"]
+      },
+      withoutBinding(args) {
+        if (!args.list) return undefined;
+        for (const c of CASES) console.log(`${c.id.padEnd(6)} ${c.title}`);
+        return 0;
+      },
+      run: async (pkg, args) => (await runBehaviour(pkg, args)).exit
     },
-    (error) => {
-      console.error(`behaviour: ${error?.stack ?? error}`);
-      process.exitCode = 4;
-    }
+    argv
   );
-}
+
+runAsScript(import.meta.url, "behaviour", main);

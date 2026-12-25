@@ -20,14 +20,13 @@
 //
 // Exit: 0 pass, 1 a case failed, 2 usage error or nothing asserted, 3 preflight, 4 internal.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
-import { PreflightError } from "@argusvane/datum-conformance-suite/binding-check";
+import { join } from "node:path";
 import { baselineDir, baselineStatus, readManifest, writeCandidates } from "./lib/baseline.mjs";
 import { compareBoxes, compareTexts, describeMismatch } from "./lib/compare.mjs";
 import { definitionOf, loadReferences, loadTier2 } from "./lib/reference.mjs";
 import { openSession } from "./lib/session.mjs";
 import { resolveBinding } from "./lib/binding-package.mjs";
+import { folder, list, port, runAsScript, runCommand, text } from "./lib/command.mjs";
 
 export const USAGE = `equality: holds a binding's drawing to the design system's own markup
 
@@ -334,7 +333,7 @@ function judgeTier2(pkg, result, manifest, environmentMismatch) {
 
 /**
  * Runs the equality cases of a binding. Resolves to `{ exit, cases, summary, candidates }`.
- * `options`: { only, update, report, browserName, port, keep, log, session }.
+ * `options`: { only, update, report, browser, port, keep, log, session }.
  */
 export async function runEquality(binding, options = {}) {
   const log = options.log ?? ((line) => console.log(line));
@@ -355,7 +354,7 @@ export async function runEquality(binding, options = {}) {
     return { exit: 2, cases: [], summary: { pass: 0, fail: 0, skip: 0 } };
   }
   const own = !options.session;
-  const session = options.session ?? (await openSession(pkg, { browserName: options.browserName, port: options.port }));
+  const session = options.session ?? (await openSession(pkg, { browserName: options.browser, port: options.port }));
   const results = [];
   const candidates = {};
   try {
@@ -477,67 +476,29 @@ function writeReport(dir, pkg, session, results) {
 
 // ── Command line ──────────────────────────────────────────────────────────────────────────
 
-export async function main(argv) {
-  const args = { only: [] };
-  for (let i = 0; i < argv.length; i += 1) {
-    const arg = argv[i];
-    const next = () => {
-      if (i + 1 >= argv.length) throw new Error(`${arg} needs a value`);
-      return argv[++i];
-    };
-    if (arg === "--binding") args.binding = next();
-    else if (arg === "--only")
-      args.only = next()
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-    else if (arg === "--update-baseline") args.update = true;
-    else if (arg === "--report") args.report = resolve(next());
-    else if (arg === "--browser") args.browserName = next();
-    else if (arg === "--port") args.port = Number(next());
-    else if (arg === "--keep") args.keep = true;
-    else if (arg === "--list") args.list = true;
-    else if (arg === "--help" || arg === "-h") args.help = true;
-    else {
-      console.error(`unknown option ${arg}\n${USAGE}`);
-      return 2;
-    }
-  }
-  if (args.help || !args.binding) {
-    console.log(USAGE);
-    return args.help ? 0 : 2;
-  }
-  let pkg;
-  try {
-    pkg = resolveBinding(args.binding);
-  } catch (error) {
-    console.error(error.message);
-    return 2;
-  }
-  if (args.list) {
-    for (const r of loadReferences(pkg)) console.log(`${r.id}  (${r.meta.source ?? "no source"})`);
-    for (const r of loadTier2(pkg)) console.log(`tier2/${r.id}`);
-    return 0;
-  }
-  try {
-    return (await runEquality(pkg, args)).exit;
-  } catch (error) {
-    if (error instanceof PreflightError) {
-      console.error(error.message);
-      return 3;
-    }
-    throw error;
-  }
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv.slice(2)).then(
-    (code) => {
-      process.exitCode = code;
+export const main = (argv) =>
+  runCommand(
+    {
+      usage: USAGE,
+      options: {
+        "--only": ["only", list],
+        "--update-baseline": ["update"],
+        "--report": ["report", folder],
+        "--browser": ["browser", text],
+        "--port": ["port", port],
+        "--keep": ["keep"],
+        "--list": ["list"]
+      },
+      async run(pkg, args) {
+        if (args.list) {
+          for (const r of loadReferences(pkg)) console.log(`${r.id}  (${r.meta.source ?? "no source"})`);
+          for (const r of loadTier2(pkg)) console.log(`tier2/${r.id}`);
+          return 0;
+        }
+        return (await runEquality(pkg, args)).exit;
+      }
     },
-    (error) => {
-      console.error(`equality: ${error?.stack ?? error}`);
-      process.exitCode = 4;
-    }
+    argv
   );
-}
+
+runAsScript(import.meta.url, "equality", main);

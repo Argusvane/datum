@@ -7,12 +7,13 @@
 // Ports 5200-5219. The server builds the binding from source at start; restart it after an edit.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { buildRun, loadEsbuild, RUN_PREFIX, startServer } from "@argusvane/datum-conformance-suite/binding-check";
 import { assetsOf } from "./lib/session.mjs";
 import { pickPort } from "./lib/ports.mjs";
 import { definitionOf, loadReferences, loadTier2 } from "./lib/reference.mjs";
 import { resolveBinding } from "./lib/binding-package.mjs";
+import { port, runAsScript, runCommand } from "./lib/command.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const json = (value) => ({ contents: Buffer.from(JSON.stringify(value)), type: "application/json; charset=utf-8" });
@@ -91,22 +92,19 @@ export async function serve(binding, { port } = {}) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2);
-  const at = (name) => (args.indexOf(name) >= 0 ? args[args.indexOf(name) + 1] : undefined);
-  if (!at("--binding")) {
-    console.error("usage: node binding-kit/serve.mjs --binding <id | package path> [--port 5200]");
-    process.exitCode = 2;
-  } else {
-    serve(at("--binding"), { port: at("--port") ? Number(at("--port")) : undefined }).then(
-      (server) => {
-        console.log(`serving ${at("--binding")} at ${server.url}\n(Ctrl-C stops it)`);
+export const main = (argv) =>
+  runCommand(
+    {
+      usage: "usage: node binding-kit/serve.mjs --binding <id | package path> [--port 5200]",
+      options: { "--port": ["port", port] },
+      async run(pkg, args) {
+        const server = await serve(pkg, { port: args.port });
+        console.log(`serving ${args.binding} at ${server.url}\n(Ctrl-C stops it)`);
         process.once("SIGINT", () => server.close().finally(() => process.exit(0)));
-      },
-      (error) => {
-        console.error(`serve: ${error?.stack ?? error}`);
-        process.exitCode = 4;
+        return 0;
       }
-    );
-  }
-}
+    },
+    argv
+  );
+
+runAsScript(import.meta.url, "serve", main);

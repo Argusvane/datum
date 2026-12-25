@@ -12,9 +12,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
-import { resolveBinding } from "./lib/binding-package.mjs";
+import { runAsScript, runCommand } from "./lib/command.mjs";
 
 function loadEsbuild(pkg) {
   for (const base of [join(pkg.dir, "package.json"), import.meta.url.replace("file://", "")]) {
@@ -92,19 +91,7 @@ export async function buildBinding(pkg, { write = true } = {}) {
   return { outputs, problems, engineBytes };
 }
 
-export async function main(argv) {
-  const at = argv.indexOf("--binding");
-  if (at < 0 || !argv[at + 1]) {
-    console.error("usage: node binding-kit/build.mjs --binding <id | package path>");
-    return 2;
-  }
-  let pkg;
-  try {
-    pkg = resolveBinding(argv[at + 1]);
-  } catch (error) {
-    console.error(error.message);
-    return 2;
-  }
+async function run(pkg) {
   const { outputs, problems, engineBytes } = await buildBinding(pkg);
   for (const o of outputs)
     console.log(`${o.file.padEnd(18)} ${String(o.bytes).padStart(7)} B  ${String(o.gzip).padStart(6)} B gzip`);
@@ -115,14 +102,7 @@ export async function main(argv) {
   return problems.length === 0 ? 0 : 1;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main(process.argv.slice(2)).then(
-    (code) => {
-      process.exitCode = code;
-    },
-    (error) => {
-      console.error(`build: ${error?.stack ?? error}`);
-      process.exitCode = 4;
-    }
-  );
-}
+export const main = (argv) =>
+  runCommand({ usage: "usage: node binding-kit/build.mjs --binding <id | package path>", run }, argv);
+
+runAsScript(import.meta.url, "build", main);
