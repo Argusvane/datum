@@ -33,8 +33,8 @@ const SECTIONS = Object.keys({
 /**
  * The report of one runner's run: on its own, or merged into the report of the runners before it, so
  * one file carries every runner's section and results. The verdict is recomputed over all the
- * results; a program that did not start and the reasons the run gives make it INCONCLUSIVE (a FAIL
- * still outranks that).
+ * results; a program that did not start, the reasons the run gives and the reasons the report before
+ * it was INCONCLUSIVE for make it INCONCLUSIVE (a FAIL still outranks that).
  */
 function withRunner<Name extends RunnerName>(
   base: Report | undefined,
@@ -48,6 +48,7 @@ function withRunner<Name extends RunnerName>(
     failOn: context.failOn,
     inconclusive: [
       ...(startupError !== null ? [`the program did not start: ${startupError}`] : []),
+      ...(base?.verdict === "INCONCLUSIVE" ? base.reasons : []),
       ...run.inconclusive
     ]
   });

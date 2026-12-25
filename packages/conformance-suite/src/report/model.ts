@@ -191,7 +191,7 @@ export function summarize(results: readonly { status: ResultStatus }[]): Summary
 
 export interface VerdictOptions {
   failOn: "fail" | "warn";
-  /** The endpoint preflight failed or the run was rate limited out. */
+  /** Why a run could not finish: a preflight that failed, a run that was rate limited out. Each reason is reported once. */
   inconclusive?: string[];
 }
 
@@ -223,6 +223,6 @@ export function decideVerdict(
     }
   }
   return inconclusive.length > 0
-    ? { verdict: "INCONCLUSIVE", reasons: inconclusive }
+    ? { verdict: "INCONCLUSIVE", reasons: [...new Set(inconclusive)] }
     : { verdict: "PASS", reasons: [] };
 }

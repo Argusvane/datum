@@ -106,6 +106,38 @@ describe("a report merged runner by runner", () => {
     expect(report?.summary.pass).toBe(3);
     expect(Object.keys(report ?? {}).filter((key) => key in steps)).toEqual(["endpoint", "builder", "pdf"]);
   });
+
+  it.each([
+    ["endpoint", "builder", "pdf"],
+    ["endpoint", "pdf", "builder"],
+    ["builder", "endpoint", "pdf"],
+    ["builder", "pdf", "endpoint"],
+    ["pdf", "endpoint", "builder"],
+    ["pdf", "builder", "endpoint"]
+  ])("keeps the reason a run could not finish in the order %s, %s, %s", (...order) => {
+    const unfinished: typeof steps = {
+      ...steps,
+      endpoint: (base) =>
+        withEndpoint(
+          base,
+          { results: [result("SEC-05", "ERROR")], endpoint, inconclusive: ["writes were refused"] },
+          context
+        )
+    };
+    const report = order.reduce<Report | undefined>((base, name) => unfinished[name]?.(base), undefined);
+    expect(report?.verdict).toBe("INCONCLUSIVE");
+    expect([...(report?.reasons ?? [])].sort()).toEqual(["SEC-05 could not run", "writes were refused"]);
+  });
+
+  it("is FAIL when a later run fails, whatever the runs before it could not finish", () => {
+    const unfinished = withEndpoint(
+      undefined,
+      { results: [], endpoint, inconclusive: ["writes were refused"] },
+      context
+    );
+    const report = withPdf(unfinished, { results: [result("OUT-01", "FAIL")], report: pdf }, context);
+    expect(report).toMatchObject({ verdict: "FAIL", reasons: ["OUT-01 FAILED"] });
+  });
 });
 
 describe("verdict", () => {
