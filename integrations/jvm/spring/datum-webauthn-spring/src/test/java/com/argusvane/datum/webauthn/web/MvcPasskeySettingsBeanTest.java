@@ -39,28 +39,11 @@ class MvcPasskeySettingsBeanTest {
 
         @Bean
         PasskeySettings applicationPasskeySettings(DatumWebAuthnProperties properties) {
-            PasskeySettings s = properties.toSettings();
-            return new PasskeySettings(
-                    s.enabled(),
-                    s.rpId(),
-                    s.rpName(),
-                    s.origins(),
-                    s.anonymous(),
-                    false,
-                    s.window(),
-                    s.challengeTtl(),
-                    "/keys",
-                    s.passkeys(),
-                    s.secret(),
-                    "applicant.name",
-                    s.keepYears(),
-                    s.siteSigning(),
-                    s.forms(),
-                    s.allowMemoryStores(),
-                    s.residentKey(),
-                    s.challengeSkew(),
-                    s.signedAtSkew(),
-                    s.anonymousGrace());
+            return properties.toSettings().toBuilder()
+                    .registerAtSubmit(false)
+                    .path("/keys")
+                    .labelPath("applicant.name")
+                    .build();
         }
     }
 

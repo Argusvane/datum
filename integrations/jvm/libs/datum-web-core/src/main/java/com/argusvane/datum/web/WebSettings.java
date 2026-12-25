@@ -20,39 +20,6 @@ import java.util.Objects;
  * @param openapi  {@code datum.web.openapi.*}
  */
 public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Throttle throttle, OpenApi openapi) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
-
-    /** A copy with {@code enabled} replaced and every other component kept. */
-    public WebSettings withEnabled(boolean value) {
-        return new WebSettings(value, api, assets, csrf, throttle, openapi);
-    }
-
-    /** A copy with {@code api} replaced and every other component kept. */
-    public WebSettings withApi(Api value) {
-        return new WebSettings(enabled, value, assets, csrf, throttle, openapi);
-    }
-
-    /** A copy with {@code assets} replaced and every other component kept. */
-    public WebSettings withAssets(Assets value) {
-        return new WebSettings(enabled, api, value, csrf, throttle, openapi);
-    }
-
-    /** A copy with {@code csrf} replaced and every other component kept. */
-    public WebSettings withCsrf(Csrf value) {
-        return new WebSettings(enabled, api, assets, value, throttle, openapi);
-    }
-
-    /** A copy with {@code throttle} replaced and every other component kept. */
-    public WebSettings withThrottle(Throttle value) {
-        return new WebSettings(enabled, api, assets, csrf, value, openapi);
-    }
-
-    /** A copy with {@code openapi} replaced and every other component kept. */
-    public WebSettings withOpenapi(OpenApi value) {
-        return new WebSettings(enabled, api, assets, csrf, throttle, value);
-    }
 
     public WebSettings {
         api = api == null ? Api.defaults() : api;
@@ -83,35 +50,6 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
             boolean problemDetails,
             Map<String, Boolean> endpoints,
             Duration busyRetryAfter) {
-        // Copies: one component changed, the rest kept; the canonical constructor
-        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
-        // that
-        // breaks whenever a component is added.
-
-        /** A copy with {@code path} replaced and every other component kept. */
-        public Api withPath(String value) {
-            return new Api(value, maxBodyBytes, problemDetails, endpoints, busyRetryAfter);
-        }
-
-        /** A copy with {@code maxBodyBytes} replaced and every other component kept. */
-        public Api withMaxBodyBytes(long value) {
-            return new Api(path, value, problemDetails, endpoints, busyRetryAfter);
-        }
-
-        /** A copy with {@code problemDetails} replaced and every other component kept. */
-        public Api withProblemDetails(boolean value) {
-            return new Api(path, maxBodyBytes, value, endpoints, busyRetryAfter);
-        }
-
-        /** A copy with {@code endpoints} replaced and every other component kept. */
-        public Api withEndpoints(Map<String, Boolean> value) {
-            return new Api(path, maxBodyBytes, problemDetails, value, busyRetryAfter);
-        }
-
-        /** A copy with {@code busyRetryAfter} replaced and every other component kept. */
-        public Api withBusyRetryAfter(Duration value) {
-            return new Api(path, maxBodyBytes, problemDetails, endpoints, value);
-        }
 
         /** {@code /api}. */
         public static final String DEFAULT_PATH = "/api";
@@ -167,6 +105,52 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
         public boolean endpointEnabled(String name) {
             return Boolean.TRUE.equals(endpoints.get(name));
         }
+
+        /** A builder that starts from these settings: what is not set on it is kept. */
+        public Builder toBuilder() {
+            return new Builder();
+        }
+
+        /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+        public final class Builder {
+
+            private String path = Api.this.path;
+            private long maxBodyBytes = Api.this.maxBodyBytes;
+            private boolean problemDetails = Api.this.problemDetails;
+            private Map<String, Boolean> endpoints = Api.this.endpoints;
+            private Duration busyRetryAfter = Api.this.busyRetryAfter;
+
+            private Builder() {}
+
+            public Builder path(String value) {
+                this.path = value;
+                return this;
+            }
+
+            public Builder maxBodyBytes(long value) {
+                this.maxBodyBytes = value;
+                return this;
+            }
+
+            public Builder problemDetails(boolean value) {
+                this.problemDetails = value;
+                return this;
+            }
+
+            public Builder endpoints(Map<String, Boolean> value) {
+                this.endpoints = value;
+                return this;
+            }
+
+            public Builder busyRetryAfter(Duration value) {
+                this.busyRetryAfter = value;
+                return this;
+            }
+
+            public Api build() {
+                return new Api(path, maxBodyBytes, problemDetails, endpoints, busyRetryAfter);
+            }
+        }
     }
 
     /**
@@ -178,30 +162,6 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
      * @param omitFeatures feature tokens whose files answer 404, added to what the build left out
      */
     public record Assets(boolean enabled, String path, Duration cachePeriod, List<String> omitFeatures) {
-        // Copies: one component changed, the rest kept; the canonical constructor
-        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
-        // that
-        // breaks whenever a component is added.
-
-        /** A copy with {@code enabled} replaced and every other component kept. */
-        public Assets withEnabled(boolean value) {
-            return new Assets(value, path, cachePeriod, omitFeatures);
-        }
-
-        /** A copy with {@code path} replaced and every other component kept. */
-        public Assets withPath(String value) {
-            return new Assets(enabled, value, cachePeriod, omitFeatures);
-        }
-
-        /** A copy with {@code cachePeriod} replaced and every other component kept. */
-        public Assets withCachePeriod(Duration value) {
-            return new Assets(enabled, path, value, omitFeatures);
-        }
-
-        /** A copy with {@code omitFeatures} replaced and every other component kept. */
-        public Assets withOmitFeatures(List<String> value) {
-            return new Assets(enabled, path, cachePeriod, value);
-        }
 
         public static final String DEFAULT_PATH = "/datum/assets";
 
@@ -222,29 +182,50 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
         public static Assets defaults() {
             return new Assets(false, DEFAULT_PATH, DEFAULT_CACHE_PERIOD, List.of());
         }
+
+        /** A builder that starts from these settings: what is not set on it is kept. */
+        public Builder toBuilder() {
+            return new Builder();
+        }
+
+        /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+        public final class Builder {
+
+            private boolean enabled = Assets.this.enabled;
+            private String path = Assets.this.path;
+            private Duration cachePeriod = Assets.this.cachePeriod;
+            private List<String> omitFeatures = Assets.this.omitFeatures;
+
+            private Builder() {}
+
+            public Builder enabled(boolean value) {
+                this.enabled = value;
+                return this;
+            }
+
+            public Builder path(String value) {
+                this.path = value;
+                return this;
+            }
+
+            public Builder cachePeriod(Duration value) {
+                this.cachePeriod = value;
+                return this;
+            }
+
+            public Builder omitFeatures(List<String> value) {
+                this.omitFeatures = value;
+                return this;
+            }
+
+            public Assets build() {
+                return new Assets(enabled, path, cachePeriod, omitFeatures);
+            }
+        }
     }
 
     /** {@code datum.web.csrf.*}: the header, cookie and meta names the page glue reads. */
     public record Csrf(String headerName, String cookieName, String metaName) {
-        // Copies: one component changed, the rest kept; the canonical constructor
-        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
-        // that
-        // breaks whenever a component is added.
-
-        /** A copy with {@code headerName} replaced and every other component kept. */
-        public Csrf withHeaderName(String value) {
-            return new Csrf(value, cookieName, metaName);
-        }
-
-        /** A copy with {@code cookieName} replaced and every other component kept. */
-        public Csrf withCookieName(String value) {
-            return new Csrf(headerName, value, metaName);
-        }
-
-        /** A copy with {@code metaName} replaced and every other component kept. */
-        public Csrf withMetaName(String value) {
-            return new Csrf(headerName, cookieName, value);
-        }
 
         public static final String DEFAULT_HEADER = "X-XSRF-TOKEN";
         public static final String DEFAULT_COOKIE = "XSRF-TOKEN";
@@ -253,6 +234,40 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
         public static Csrf defaults() {
             return new Csrf(DEFAULT_HEADER, DEFAULT_COOKIE, DEFAULT_META);
         }
+
+        /** A builder that starts from these settings: what is not set on it is kept. */
+        public Builder toBuilder() {
+            return new Builder();
+        }
+
+        /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+        public final class Builder {
+
+            private String headerName = Csrf.this.headerName;
+            private String cookieName = Csrf.this.cookieName;
+            private String metaName = Csrf.this.metaName;
+
+            private Builder() {}
+
+            public Builder headerName(String value) {
+                this.headerName = value;
+                return this;
+            }
+
+            public Builder cookieName(String value) {
+                this.cookieName = value;
+                return this;
+            }
+
+            public Builder metaName(String value) {
+                this.metaName = value;
+                return this;
+            }
+
+            public Csrf build() {
+                return new Csrf(headerName, cookieName, metaName);
+            }
+        }
     }
 
     /**
@@ -260,30 +275,6 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
      * limit below 1, a window that is not positive and an unknown {@code by} word each stop the start there).
      */
     public record Throttle(boolean enabled, int limit, Duration window, List<String> by) {
-        // Copies: one component changed, the rest kept; the canonical constructor
-        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
-        // that
-        // breaks whenever a component is added.
-
-        /** A copy with {@code enabled} replaced and every other component kept. */
-        public Throttle withEnabled(boolean value) {
-            return new Throttle(value, limit, window, by);
-        }
-
-        /** A copy with {@code limit} replaced and every other component kept. */
-        public Throttle withLimit(int value) {
-            return new Throttle(enabled, value, window, by);
-        }
-
-        /** A copy with {@code window} replaced and every other component kept. */
-        public Throttle withWindow(Duration value) {
-            return new Throttle(enabled, limit, value, by);
-        }
-
-        /** A copy with {@code by} replaced and every other component kept. */
-        public Throttle withBy(List<String> value) {
-            return new Throttle(enabled, limit, window, value);
-        }
 
         public static final int DEFAULT_LIMIT = 60;
         public static final Duration DEFAULT_WINDOW = Duration.ofMinutes(1);
@@ -296,24 +287,50 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
         public static Throttle defaults() {
             return new Throttle(true, DEFAULT_LIMIT, DEFAULT_WINDOW, DEFAULT_BY);
         }
+
+        /** A builder that starts from these settings: what is not set on it is kept. */
+        public Builder toBuilder() {
+            return new Builder();
+        }
+
+        /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+        public final class Builder {
+
+            private boolean enabled = Throttle.this.enabled;
+            private int limit = Throttle.this.limit;
+            private Duration window = Throttle.this.window;
+            private List<String> by = Throttle.this.by;
+
+            private Builder() {}
+
+            public Builder enabled(boolean value) {
+                this.enabled = value;
+                return this;
+            }
+
+            public Builder limit(int value) {
+                this.limit = value;
+                return this;
+            }
+
+            public Builder window(Duration value) {
+                this.window = value;
+                return this;
+            }
+
+            public Builder by(List<String> value) {
+                this.by = value;
+                return this;
+            }
+
+            public Throttle build() {
+                return new Throttle(enabled, limit, window, by);
+            }
+        }
     }
 
     /** {@code datum.web.openapi.*}: whether Datum's OpenAPI groups exist, and the prefix of their names. */
     public record OpenApi(boolean enabled, String groupPrefix) {
-        // Copies: one component changed, the rest kept; the canonical constructor
-        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
-        // that
-        // breaks whenever a component is added.
-
-        /** A copy with {@code enabled} replaced and every other component kept. */
-        public OpenApi withEnabled(boolean value) {
-            return new OpenApi(value, groupPrefix);
-        }
-
-        /** A copy with {@code groupPrefix} replaced and every other component kept. */
-        public OpenApi withGroupPrefix(String value) {
-            return new OpenApi(enabled, value);
-        }
 
         public static final String DEFAULT_GROUP_PREFIX = "datum-";
 
@@ -323,6 +340,34 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
 
         public static OpenApi defaults() {
             return new OpenApi(true, DEFAULT_GROUP_PREFIX);
+        }
+
+        /** A builder that starts from these settings: what is not set on it is kept. */
+        public Builder toBuilder() {
+            return new Builder();
+        }
+
+        /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+        public final class Builder {
+
+            private boolean enabled = OpenApi.this.enabled;
+            private String groupPrefix = OpenApi.this.groupPrefix;
+
+            private Builder() {}
+
+            public Builder enabled(boolean value) {
+                this.enabled = value;
+                return this;
+            }
+
+            public Builder groupPrefix(String value) {
+                this.groupPrefix = value;
+                return this;
+            }
+
+            public OpenApi build() {
+                return new OpenApi(enabled, groupPrefix);
+            }
         }
     }
 
@@ -336,5 +381,57 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
             trimmed = trimmed.substring(0, trimmed.length() - 1);
         }
         return trimmed.startsWith("/") ? trimmed : "/" + trimmed;
+    }
+
+    /** A builder that starts from these settings: what is not set on it is kept. */
+    public Builder toBuilder() {
+        return new Builder();
+    }
+
+    /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+    public final class Builder {
+
+        private boolean enabled = WebSettings.this.enabled;
+        private Api api = WebSettings.this.api;
+        private Assets assets = WebSettings.this.assets;
+        private Csrf csrf = WebSettings.this.csrf;
+        private Throttle throttle = WebSettings.this.throttle;
+        private OpenApi openapi = WebSettings.this.openapi;
+
+        private Builder() {}
+
+        public Builder enabled(boolean value) {
+            this.enabled = value;
+            return this;
+        }
+
+        public Builder api(Api value) {
+            this.api = value;
+            return this;
+        }
+
+        public Builder assets(Assets value) {
+            this.assets = value;
+            return this;
+        }
+
+        public Builder csrf(Csrf value) {
+            this.csrf = value;
+            return this;
+        }
+
+        public Builder throttle(Throttle value) {
+            this.throttle = value;
+            return this;
+        }
+
+        public Builder openapi(OpenApi value) {
+            this.openapi = value;
+            return this;
+        }
+
+        public WebSettings build() {
+            return new WebSettings(enabled, api, assets, csrf, throttle, openapi);
+        }
     }
 }

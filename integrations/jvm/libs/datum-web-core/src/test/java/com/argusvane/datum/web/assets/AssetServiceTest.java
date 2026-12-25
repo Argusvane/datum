@@ -33,8 +33,7 @@ class AssetServiceTest {
     }
 
     private static WebSettings withAssets(WebSettings.Assets assets) {
-        WebSettings d = WebSettings.defaults();
-        return new WebSettings(d.enabled(), d.api(), assets, d.csrf(), d.throttle(), d.openapi());
+        return WebSettings.defaults().toBuilder().assets(assets).build();
     }
 
     @Test
@@ -119,9 +118,9 @@ class AssetServiceTest {
 
     @Test
     void withheldAndOmittedFilesAreNotFoundInAnyCase() {
-        WebSettings.Assets d = WebSettings.Assets.defaults();
-        WebSettings settings = withAssets(new WebSettings.Assets(
-                d.enabled(), d.path(), d.cachePeriod(), List.of("journeys", "signing", "unknown-token")));
+        WebSettings settings = withAssets(WebSettings.Assets.defaults().toBuilder()
+                .omitFeatures(List.of("journeys", "signing", "unknown-token"))
+                .build());
         AssetService service = service(settings, path -> path.equals("datum-builder.js"));
         assertThat(service.gate("testbuild1/datum-builder.js")).isEmpty();
         assertThat(service.gate("testbuild1/datum-journey-chunk.js")).isEmpty();
@@ -143,14 +142,11 @@ class AssetServiceTest {
 
     @Test
     void hostJsonNamesTheBuildAndTheCsrfNames() {
-        WebSettings d = WebSettings.defaults();
-        WebSettings settings = new WebSettings(
-                d.enabled(),
-                d.api(),
-                d.assets(),
-                new WebSettings.Csrf("X-CSRF", WebSettings.Csrf.DEFAULT_COOKIE, WebSettings.Csrf.DEFAULT_META),
-                d.throttle(),
-                d.openapi());
+        WebSettings settings = WebSettings.defaults().toBuilder()
+                .csrf(WebSettings.Csrf.defaults().toBuilder()
+                        .headerName("X-CSRF")
+                        .build())
+                .build();
         JsonNode host = JSON.readTree(service(settings).hostJson());
         assertThat(host.get("buildId").asString()).isEqualTo("testbuild1");
         assertThat(host.get("assetsBase").asString()).isEqualTo("/datum/assets/testbuild1");
@@ -242,9 +238,9 @@ class AssetServiceTest {
     @Test
     void cacheControlFollowsTheCachePeriod() {
         assertThat(service(WebSettings.defaults()).cachePeriod()).isEqualTo(Duration.ofDays(365));
-        WebSettings.Assets d = WebSettings.Assets.defaults();
-        WebSettings fiveMinutes =
-                withAssets(new WebSettings.Assets(d.enabled(), d.path(), Duration.ofMinutes(5), d.omitFeatures()));
+        WebSettings fiveMinutes = withAssets(WebSettings.Assets.defaults().toBuilder()
+                .cachePeriod(Duration.ofMinutes(5))
+                .build());
         assertThat(service(fiveMinutes).cachePeriod()).isEqualTo(Duration.ofMinutes(5));
     }
 

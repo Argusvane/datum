@@ -117,6 +117,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Engine: a builder mode is no longer lent `textCatalog()`, and `createJourneyBuilderMode` and `createPdfBuilderMode` no
   longer take it. `textWords()` answers the builder's language and catalog together. The builder's own `textCatalog`
   property stays.
+- Java hosts: every settings type makes a changed copy the same way, with `toBuilder()`. The `withX` methods of
+  `FormsSettings`, `UiSettings`, `PdfSettings`, `TsaSettings`, `PasskeySettings`, `WebAuthnSettings`, `WebSettings`
+  and `EngineSettings`, and of their parts, are gone: write
+  `PdfSettings.defaults().toBuilder().fonts("all").build()` for `PdfSettings.defaults().withFonts("all")`, and
+  `new TsaSettings.Signer(true)` for `withSelfSigned(true)`. `SandboxSettings` has `toBuilder()` too, so you can change
+  one setting of the ones your properties made.
+- Spring Boot: the `@ConfigurationProperties` classes of `datum.tsa`, `datum.webauthn`, `datum.runtime`, `datum.host`,
+  `datum.pdf`, `datum.forms`, `datum.builder` and `datum.jdbc` are immutable records, as the `datum` one is. No property
+  changes its name, type or default. Code that reads one of these beans calls `properties.path()` for
+  `properties.getPath()` (a slot wait is `slotWait()`), and nothing can set a value on one, or make one with no
+  arguments: start from the settings instead, `properties.toSettings().toBuilder()` or `TsaSettings.defaults().toBuilder()`.
+  A group with nothing under it (`datum.tsa.flood:` alone in `application.yml`) now reads as not set; it stopped the start.
+  Actuator's `configprops` endpoint no longer lists `datum.runtime.verify-max-bytes` when it is not set.
 
 ### Removed
 

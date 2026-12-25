@@ -37,123 +37,6 @@ public record WebAuthnSettings(
         Duration challengeSkew,
         Duration signedAtSkew,
         Duration anonymousGrace) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
-
-    /** A copy with {@code rpId} replaced and every other component kept. */
-    public WebAuthnSettings withRpId(String value) {
-        return new WebAuthnSettings(
-                value,
-                rpName,
-                origins,
-                window,
-                anonymous,
-                perForm,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code rpName} replaced and every other component kept. */
-    public WebAuthnSettings withRpName(String value) {
-        return new WebAuthnSettings(
-                rpId,
-                value,
-                origins,
-                window,
-                anonymous,
-                perForm,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code origins} replaced and every other component kept. */
-    public WebAuthnSettings withOrigins(List<String> value) {
-        return new WebAuthnSettings(
-                rpId,
-                rpName,
-                value,
-                window,
-                anonymous,
-                perForm,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code window} replaced and every other component kept. */
-    public WebAuthnSettings withWindow(Duration value) {
-        return new WebAuthnSettings(
-                rpId,
-                rpName,
-                origins,
-                value,
-                anonymous,
-                perForm,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code anonymous} replaced and every other component kept. */
-    public WebAuthnSettings withAnonymous(boolean value) {
-        return new WebAuthnSettings(
-                rpId,
-                rpName,
-                origins,
-                window,
-                value,
-                perForm,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code perForm} replaced and every other component kept. */
-    public WebAuthnSettings withPerForm(boolean value) {
-        return new WebAuthnSettings(
-                rpId,
-                rpName,
-                origins,
-                window,
-                anonymous,
-                value,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code residentKey} replaced and every other component kept. */
-    public WebAuthnSettings withResidentKey(String value) {
-        return new WebAuthnSettings(
-                rpId, rpName, origins, window, anonymous, perForm, value, challengeSkew, signedAtSkew, anonymousGrace);
-    }
-
-    /** A copy with {@code challengeSkew} replaced and every other component kept. */
-    public WebAuthnSettings withChallengeSkew(Duration value) {
-        return new WebAuthnSettings(
-                rpId, rpName, origins, window, anonymous, perForm, residentKey, value, signedAtSkew, anonymousGrace);
-    }
-
-    /** A copy with {@code signedAtSkew} replaced and every other component kept. */
-    public WebAuthnSettings withSignedAtSkew(Duration value) {
-        return new WebAuthnSettings(
-                rpId, rpName, origins, window, anonymous, perForm, residentKey, challengeSkew, value, anonymousGrace);
-    }
-
-    /** A copy with {@code anonymousGrace} replaced and every other component kept. */
-    public WebAuthnSettings withAnonymousGrace(Duration value) {
-        return new WebAuthnSettings(
-                rpId, rpName, origins, window, anonymous, perForm, residentKey, challengeSkew, signedAtSkew, value);
-    }
 
     /** The default signing window: ten minutes between the client's signing time and the signature's arrival. */
     public static final Duration WINDOW = Duration.ofSeconds(600);
@@ -244,5 +127,91 @@ public record WebAuthnSettings(
     /** Whether someone may make passkeys and sign: anyone signed in, a visitor when {@link #anonymous()}. */
     public boolean maySign(PasskeySubject subject) {
         return !subject.isAnonymous() || anonymous;
+    }
+
+    /** A builder that starts from these settings: what is not set on it is kept. */
+    public Builder toBuilder() {
+        return new Builder();
+    }
+
+    /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+    public final class Builder {
+
+        private String rpId = WebAuthnSettings.this.rpId;
+        private String rpName = WebAuthnSettings.this.rpName;
+        private List<String> origins = WebAuthnSettings.this.origins;
+        private Duration window = WebAuthnSettings.this.window;
+        private boolean anonymous = WebAuthnSettings.this.anonymous;
+        private boolean perForm = WebAuthnSettings.this.perForm;
+        private String residentKey = WebAuthnSettings.this.residentKey;
+        private Duration challengeSkew = WebAuthnSettings.this.challengeSkew;
+        private Duration signedAtSkew = WebAuthnSettings.this.signedAtSkew;
+        private Duration anonymousGrace = WebAuthnSettings.this.anonymousGrace;
+
+        private Builder() {}
+
+        public Builder rpId(String value) {
+            this.rpId = value;
+            return this;
+        }
+
+        public Builder rpName(String value) {
+            this.rpName = value;
+            return this;
+        }
+
+        public Builder origins(List<String> value) {
+            this.origins = value;
+            return this;
+        }
+
+        public Builder window(Duration value) {
+            this.window = value;
+            return this;
+        }
+
+        public Builder anonymous(boolean value) {
+            this.anonymous = value;
+            return this;
+        }
+
+        public Builder perForm(boolean value) {
+            this.perForm = value;
+            return this;
+        }
+
+        public Builder residentKey(String value) {
+            this.residentKey = value;
+            return this;
+        }
+
+        public Builder challengeSkew(Duration value) {
+            this.challengeSkew = value;
+            return this;
+        }
+
+        public Builder signedAtSkew(Duration value) {
+            this.signedAtSkew = value;
+            return this;
+        }
+
+        public Builder anonymousGrace(Duration value) {
+            this.anonymousGrace = value;
+            return this;
+        }
+
+        public WebAuthnSettings build() {
+            return new WebAuthnSettings(
+                    rpId,
+                    rpName,
+                    origins,
+                    window,
+                    anonymous,
+                    perForm,
+                    residentKey,
+                    challengeSkew,
+                    signedAtSkew,
+                    anonymousGrace);
+        }
     }
 }

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class WebAuthnSettingsCopiesTest {
 
     @Test
-    void everyComponentHasACopyThatChangesItAlone() throws ReflectiveOperationException {
+    void everyComponentHasASetterThatChangesItAlone() throws ReflectiveOperationException {
         assertThat(RecordCopies.assertCopies(new WebAuthnSettings(
                         "localhost",
                         "Petition",

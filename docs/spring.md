@@ -1015,18 +1015,30 @@ style, so a seam added later is one more method and not another positional const
 `BuilderService.builder()` (`repository`, `definitions`, `translations` required; `types`, `maxDefinitionBytes`, `clock`,
 `customizers`, `validators`) and `DatumSandbox.builder()` (nothing required: `settings`, `runtime`, `limits`, `hostOptions`, `events`, `runLog`,
 `probes`, `sandboxDecorators`, `pdfKernelDecorators`, `observations`, `runTrace`, `captureSink`; see "The sandbox as a
-library"), beside `SubmissionService.builder()` and `SubmissionReceiver.builder()`. The settings records (`FormsSettings`, `UiSettings`, `PdfSettings` with its
-`Signing`, `Seal` and `Tsa`, `TsaSettings`, `PasskeySettings`, `WebAuthnSettings`, `WebSettings` with its parts,
-`EngineSettings`) have `defaults()` and a `withX` copy for every component, so a replacement bean is one line (the sandbox's `SandboxSettings` is a tree with a `builder()` instead: see "The sandbox as a library"):
+library"), beside `SubmissionService.builder()` and `SubmissionReceiver.builder()`. The settings
+types (`FormsSettings`, `UiSettings`, `PdfSettings` with its `Signing`, `Seal` and `Tsa`, `TsaSettings`,
+`PasskeySettings`, `WebAuthnSettings`, `WebSettings` with its parts, `EngineSettings` and the sandbox's
+`SandboxSettings`) are immutable, and all of them make a changed copy the same way: `toBuilder()` starts from the
+settings you have, takes a value by the setting's own name, keeps what you do not set, and `build()` checks the result
+as it checks new settings. Start from `defaults()`, or from the settings of the properties to change one thing about them:
 
 ```java
 @Bean
 PdfSettings pdfSettings() {
-    return PdfSettings.defaults().withFonts("all").withSeal(PdfSettings.Seal.defaults().withEnabled(true));
+    return PdfSettings.defaults().toBuilder().fonts("all").verifyMaxBytes(50L * 1024 * 1024).build();
+}
+
+@Bean
+PasskeySettings passkeySettings(DatumWebAuthnProperties properties) {
+    return properties.toSettings().toBuilder().path("/keys").build();
 }
 ```
 
-A copy goes through the record's constructor, so it is checked as a new value is.
+A part is a settings type of its own, with the same builder:
+`.seal(PdfSettings.Seal.defaults().toBuilder().enabled(true).build())`; `TsaSettings.Signer`, one switch, is
+`new TsaSettings.Signer(true)`. `SandboxSettings` also has a `builder()` with nothing set, where a setter also takes null
+for "not set". A copy of it starts from what was asked for, before any clamp, so its report still names a clamped value
+and `build()` logs that WARN again. `WebAuthnSettings` has no `defaults()`: it is made from `PasskeySettings`.
 
 **Submissions.** `SubmissionService` (`submissions.service`, a bean of the submissions starter, web application or not):
 

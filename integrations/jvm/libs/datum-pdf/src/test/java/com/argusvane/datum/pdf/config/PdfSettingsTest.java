@@ -60,17 +60,20 @@ class PdfSettingsTest {
     /** A settings record in a debug line or a failed assertion shows no credential of the timestamp server. */
     @Test
     void theSettingsTextCarriesNoCredential() {
-        PdfSettings.Tsa tsa = PdfSettings.Tsa.defaults()
-                .withUrl("https://datum:url-secret@tsa.example/tsa")
-                .withBearerToken("token-secret")
-                .withBasicUser("intake")
-                .withBasicPassword("password-secret")
-                .withPolicy("1.2.3.4");
+        PdfSettings.Tsa tsa = PdfSettings.Tsa.defaults().toBuilder()
+                .url("https://datum:url-secret@tsa.example/tsa")
+                .bearerToken("token-secret")
+                .basicUser("intake")
+                .basicPassword("password-secret")
+                .policy("1.2.3.4")
+                .build();
         assertThat(tsa)
                 .hasToString("Tsa[url=https://tsa.example/tsa, timeout=PT10S, bearerToken=***, basicUser=intake, "
                         + "basicPassword=***, policy=1.2.3.4]");
-        PdfSettings.Signing signing = PdfSettings.Signing.defaults().withTsa(tsa);
-        assertThat(signing.toString() + PdfSettings.defaults().withSigning(signing))
+        PdfSettings.Signing signing =
+                PdfSettings.Signing.defaults().toBuilder().tsa(tsa).build();
+        assertThat(signing.toString()
+                        + PdfSettings.defaults().toBuilder().signing(signing).build())
                 .contains("https://tsa.example/tsa")
                 .doesNotContain("secret");
         assertThat(PdfSettings.Tsa.defaults())
@@ -81,12 +84,17 @@ class PdfSettingsTest {
 
     @Test
     void theRecordRefusesAValueThatDidNotComeThroughTheClamp() {
-        assertThatThrownBy(() -> PdfSettings.defaults().withVerifyMaxBytes(0))
+        assertThatThrownBy(() ->
+                        PdfSettings.defaults().toBuilder().verifyMaxBytes(0).build())
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("clampVerifyMaxBytes");
-        assertThatThrownBy(() -> PdfSettings.defaults().withVerifyMaxBytes(PdfSettings.VERIFY_MIN_BYTES - 1))
+        assertThatThrownBy(() -> PdfSettings.defaults().toBuilder()
+                        .verifyMaxBytes(PdfSettings.VERIFY_MIN_BYTES - 1)
+                        .build())
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> PdfSettings.defaults().withVerifyMaxBytes(PdfSettings.VERIFY_MAX_BYTES + 1))
+        assertThatThrownBy(() -> PdfSettings.defaults().toBuilder()
+                        .verifyMaxBytes(PdfSettings.VERIFY_MAX_BYTES + 1)
+                        .build())
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(PdfSettings.defaults().verifyMaxBytes()).isEqualTo(PdfSettings.VERIFY_DEFAULT_BYTES);
     }

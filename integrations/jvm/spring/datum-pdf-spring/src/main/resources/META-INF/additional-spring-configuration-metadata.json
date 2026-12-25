@@ -1,4 +1,10 @@
 {
+  "properties": [
+    {
+      "name": "datum.runtime.verify-max-bytes",
+      "defaultValue": "20MB"
+    }
+  ],
   "hints": [
     {
       "name": "datum.pdf.fonts",

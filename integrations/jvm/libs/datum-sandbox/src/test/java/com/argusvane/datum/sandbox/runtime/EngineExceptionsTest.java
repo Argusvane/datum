@@ -4,9 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.DatumConfigurationException;
-import com.argusvane.datum.core.RecordCopies;
 import com.argusvane.datum.sandbox.wasi.EngineInfo;
-import com.argusvane.datum.sandbox.wasi.EngineSettings;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -67,10 +65,5 @@ class EngineExceptionsTest {
         assertThatThrownBy(() -> new EngineBytecodeException("p", new EngineInfo("x", null, "jffi", "")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .isNotInstanceOf(DatumConfigurationException.class);
-    }
-
-    @Test
-    void theEngineSettingsCopiesKeepEveryOtherComponent() throws ReflectiveOperationException {
-        assertThat(RecordCopies.assertCopies(EngineSettings.defaults())).isEqualTo(2);
     }
 }

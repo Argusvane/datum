@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.DatumConfigurationException;
+import com.argusvane.datum.core.RecordCopies;
 import com.argusvane.datum.core.io.ResourceHandle;
 import com.argusvane.datum.sandbox.diagnostics.SettingsReport;
 import com.argusvane.datum.sandbox.diagnostics.SettingsReport.Entry;
@@ -11,11 +12,14 @@ import com.argusvane.datum.sandbox.diagnostics.SettingsReport.Source;
 import com.argusvane.datum.sandbox.protocol.HostOptions;
 import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +46,100 @@ class SandboxSettingsTest {
         SandboxSettings.Builder builder = SandboxSettings.builder().warnings(warnings::add);
         set.accept(builder);
         return new Built(builder.build(), warnings);
+    }
+
+    /** Every setter of the builder, with a value that is neither its default nor clamped. */
+    private static final Map<String, Object> ALL_SET = Map.ofEntries(
+            Map.entry("engine", "other"),
+            Map.entry("allowBytecode", true),
+            Map.entry("stopGrace", Duration.ofSeconds(9)),
+            Map.entry("maxStrays", 7),
+            Map.entry("failFast", false),
+            Map.entry("warmUpRuns", 1),
+            Map.entry("startupBudget", Duration.ofSeconds(45)),
+            Map.entry("shutdownGrace", Duration.ofSeconds(3)),
+            Map.entry("validationTimeLimit", Duration.ofSeconds(4)),
+            Map.entry("validationMemory", 64 * ProgramLimits.MIB),
+            Map.entry("validationConcurrency", 3),
+            Map.entry("validationWait", Duration.ofSeconds(1)),
+            Map.entry("pdfTimeLimit", Duration.ofSeconds(20)),
+            Map.entry("pdfMemory", 128 * ProgramLimits.MIB),
+            Map.entry("pdfConcurrency", 1),
+            Map.entry("pdfWait", Duration.ofSeconds(3)),
+            Map.entry("sandboxProgram", ResourceHandle.of(Path.of("/opt/sandbox.js"))),
+            Map.entry("pdfProgram", ResourceHandle.of(Path.of("/opt/pdf.js"))),
+            Map.entry("formulaErrors", "warn"),
+            Map.entry("riskyPatterns", "allow"),
+            Map.entry("timeZone", "America/Toronto"),
+            Map.entry("unknownFields", "keep"),
+            Map.entry("logLevel", "debug"),
+            Map.entry("lockedAnswers", "reset"),
+            Map.entry("rowsCap", 2000L),
+            Map.entry("trace", "all"),
+            Map.entry("captureEnabled", true),
+            Map.entry("captureDirectory", "/var/tmp/datum-captures"),
+            Map.entry("captureMaxRuns", 5),
+            Map.entry("captureMaxBytes", 1000L),
+            Map.entry("captureQueueBytes", 2000L),
+            Map.entry("report", false));
+
+    // ---------------------------------------------------------------------------------------------- a changed copy
+
+    @Test
+    void aCopyKeepsEverySettingItDoesNotSet() throws ReflectiveOperationException {
+        SandboxSettings.Builder builder = SandboxSettings.builder();
+        for (Method setter : SandboxSettings.Builder.class.getDeclaredMethods()) {
+            if (Modifier.isPublic(setter.getModifiers())
+                    && setter.getParameterCount() == 1
+                    && !setter.getName().equals("warnings")) {
+                assertThat(ALL_SET).as("a value for " + setter.getName()).containsKey(setter.getName());
+                setter.invoke(builder, ALL_SET.get(setter.getName()));
+            }
+        }
+        SandboxSettings set = builder.build();
+        assertThat(set.explain().entries())
+                .hasSize(ALL_SET.size())
+                .allSatisfy(entry -> assertThat(entry.source()).as(entry.key()).isEqualTo(Source.CONFIGURED));
+        SandboxSettings same = set.toBuilder().build();
+        assertThat(same).isEqualTo(set);
+        assertThat(same.explain().entries()).isEqualTo(set.explain().entries());
+
+        SandboxSettings changed = set.toBuilder().pdfConcurrency(2).build();
+        assertThat(changed.pdf().concurrency()).isEqualTo(2);
+        assertThat(changed.pdf().memoryBytes()).isEqualTo(set.pdf().memoryBytes());
+        assertThat(changed.validation()).isEqualTo(set.validation());
+        assertThat(set.pdf().concurrency()).as("the original is not touched").isEqualTo(1);
+    }
+
+    @Test
+    void aCopyStillSaysWhatWasAskedForAndWarnsAgainWhereItIsClamped() {
+        Built built = build(b -> b.validationTimeLimit(Duration.ofSeconds(90)));
+        String key = RT + "validation.time-limit";
+        List<String> first = List.copyOf(built.warnings());
+        assertThat(first).hasSize(1);
+        SandboxSettings copy = built.settings().toBuilder().warmUpRuns(1).build();
+        assertThat(copy.explain().get(key)).isEqualTo(built.entry(key));
+        assertThat(built.warnings()).containsExactly(first.get(0), first.get(0));
+        assertThat(copy.toBuilder()
+                        .validationTimeLimit(null)
+                        .build()
+                        .explain()
+                        .get(key)
+                        .source())
+                .isEqualTo(Source.DEFAULT);
+    }
+
+    @Test
+    void settingTheBuilderAfterwardsDoesNotReachTheSettingsItMade() {
+        SandboxSettings.Builder builder = SandboxSettings.builder().warmUpRuns(1);
+        SandboxSettings settings = builder.build();
+        builder.warmUpRuns(2).validationConcurrency(4);
+        assertThat(settings.toBuilder().build()).isEqualTo(settings);
+    }
+
+    @Test
+    void theEngineSettingsHaveASetterForEveryComponent() throws ReflectiveOperationException {
+        assertThat(RecordCopies.assertCopies(EngineSettings.defaults())).isEqualTo(2);
     }
 
     // ---------------------------------------------------------------------------------------------- DEFAULT

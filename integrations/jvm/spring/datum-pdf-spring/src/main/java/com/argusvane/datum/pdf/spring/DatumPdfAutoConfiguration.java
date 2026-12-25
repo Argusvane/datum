@@ -158,7 +158,7 @@ public final class DatumPdfAutoConfiguration {
                         factories.getIfAvailable(ClientHttpRequestFactoryBuilder::detect),
                         settings.getIfAvailable(HttpClientSettings::defaults),
                         bundle,
-                        properties.getSigning().getTsa().getTimeout(),
+                        properties.signing().tsa().timeout(),
                         transportExecutor(
                                 executors.getIfAvailable(SimpleAsyncTaskExecutorBuilder::new),
                                 taskDecorators.orderedStream().toList(),
@@ -208,7 +208,7 @@ public final class DatumPdfAutoConfiguration {
         }
 
         private static SslBundle sslBundle(DatumPdfProperties properties, ObjectProvider<SslBundles> bundles) {
-            String bundleName = properties.getSigning().getTsa().getSslBundle();
+            String bundleName = properties.signing().tsa().sslBundle();
             if (bundleName == null) {
                 return null;
             }
@@ -276,7 +276,9 @@ public final class DatumPdfAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         PdfSettings datumPdfSettings(DatumPdfProperties properties, DatumPdfVerifyProperties verify) {
-            return properties.toSettings().withVerifyMaxBytes(verify.toBytes());
+            return properties.toSettings().toBuilder()
+                    .verifyMaxBytes(verify.toBytes())
+                    .build();
         }
 
         /**
@@ -318,7 +320,7 @@ public final class DatumPdfAutoConfiguration {
         @ConditionalOnMissingBean(PdfSigner.class)
         @ConditionalOnProperty(prefix = "datum.pdf.signing", name = "ssl-bundle")
         PdfSigner datumPdfSigner(DatumPdfProperties properties, ObjectProvider<SslBundles> bundles) {
-            String bundle = properties.getSigning().getSslBundle();
+            String bundle = properties.signing().sslBundle();
             if (bundle == null) {
                 // An empty ssl-bundle is unset: no server signer.
                 return null;
@@ -585,11 +587,11 @@ public final class DatumPdfAutoConfiguration {
          * (and logged its clamp), so a cap that matches it needs no second WARN.
          */
         private static long verifyMaxBytes(PdfSettings settings, DatumPdfVerifyProperties verify) {
-            if (!verify.wasSet() || verify.getVerifyMaxBytes() == null) {
+            if (!verify.wasSet()) {
                 return settings.verifyMaxBytes();
             }
             long bounded =
-                    PdfSettings.clampVerifyMaxBytes(verify.getVerifyMaxBytes().toBytes(), message -> {});
+                    PdfSettings.clampVerifyMaxBytes(verify.verifyMaxBytes().toBytes(), message -> {});
             return bounded == settings.verifyMaxBytes() ? bounded : verify.toBytes();
         }
 

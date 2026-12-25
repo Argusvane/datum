@@ -40,28 +40,7 @@ class MovedPasskeyRoutesIT {
 
         @Bean
         PasskeySettings applicationPasskeySettings(DatumWebAuthnProperties properties) {
-            PasskeySettings s = properties.toSettings();
-            return new PasskeySettings(
-                    s.enabled(),
-                    s.rpId(),
-                    s.rpName(),
-                    s.origins(),
-                    s.anonymous(),
-                    s.registerAtSubmit(),
-                    s.window(),
-                    s.challengeTtl(),
-                    "/keys",
-                    s.passkeys(),
-                    s.secret(),
-                    s.labelPath(),
-                    s.keepYears(),
-                    s.siteSigning(),
-                    s.forms(),
-                    s.allowMemoryStores(),
-                    s.residentKey(),
-                    s.challengeSkew(),
-                    s.signedAtSkew(),
-                    s.anonymousGrace());
+            return properties.toSettings().toBuilder().path("/keys").build();
         }
     }
 

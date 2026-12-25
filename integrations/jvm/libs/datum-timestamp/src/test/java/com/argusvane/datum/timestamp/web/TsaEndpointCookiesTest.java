@@ -42,8 +42,11 @@ class TsaEndpointCookiesTest {
 
     @Test
     void aNamedListRefusesOnlyThoseNamesWhateverTheCase() {
-        TsaEndpoint endpoint =
-                endpoint(TsaSettings.defaults().withSessionCookies(List.of("JSESSIONID", "Sid")), Set.of());
+        TsaEndpoint endpoint = endpoint(
+                TsaSettings.defaults().toBuilder()
+                        .sessionCookies(List.of("JSESSIONID", "Sid"))
+                        .build(),
+                Set.of());
         assertThat(status(endpoint, "jsessionid")).isEqualTo(403);
         assertThat(status(endpoint, "SID")).isEqualTo(403);
         assertThat(status(endpoint, "theme", "sid"))
@@ -55,22 +58,29 @@ class TsaEndpointCookiesTest {
 
     @Test
     void aStarInAConfiguredListMeansAny() {
-        TsaEndpoint endpoint =
-                endpoint(TsaSettings.defaults().withSessionCookies(List.of("JSESSIONID", "*")), Set.of());
+        TsaEndpoint endpoint = endpoint(
+                TsaSettings.defaults().toBuilder()
+                        .sessionCookies(List.of("JSESSIONID", "*"))
+                        .build(),
+                Set.of());
         assertThat(status(endpoint, "a")).isEqualTo(403);
         assertThat(status(endpoint)).isEqualTo(200);
     }
 
     @Test
     void anEmptyListRefusesNone() {
-        TsaEndpoint endpoint = endpoint(TsaSettings.defaults().withSessionCookies(List.of()), Set.of());
+        TsaEndpoint endpoint = endpoint(
+                TsaSettings.defaults().toBuilder().sessionCookies(List.of()).build(), Set.of());
         assertThat(status(endpoint, "JSESSIONID")).isEqualTo(200);
     }
 
     @Test
     void theHostsRenamedCookieAddsToAListAndIsRedundantBesideAStar() {
-        TsaEndpoint named =
-                endpoint(TsaSettings.defaults().withSessionCookies(List.of("JSESSIONID")), Set.of("MVCSESSION"));
+        TsaEndpoint named = endpoint(
+                TsaSettings.defaults().toBuilder()
+                        .sessionCookies(List.of("JSESSIONID"))
+                        .build(),
+                Set.of("MVCSESSION"));
         assertThat(status(named, "mvcsession")).isEqualTo(403);
         assertThat(status(named, "theme")).isEqualTo(200);
         TsaEndpoint any = endpoint(TsaSettings.defaults(), Set.of("MVCSESSION"));
@@ -99,7 +109,7 @@ class TsaEndpointCookiesTest {
                 key -> Optional.of(client),
                 open,
                 new TsaCertificates(keys, List.of()),
-                settings.withAccess(TsaSettings.Access.OPEN),
+                settings.toBuilder().access(TsaSettings.Access.OPEN).build(),
                 event -> {},
                 extra);
     }

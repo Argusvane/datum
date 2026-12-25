@@ -85,28 +85,16 @@ class ConfigurableDefaultsTest {
 
     @Test
     void thePasskeySettingsCarryThemToTheCeremonysSettings() {
-        PasskeySettings defaults = PasskeySettings.defaults();
-        PasskeySettings mine = new PasskeySettings(
-                defaults.enabled(),
-                "localhost",
-                "Petition",
-                List.of("http://localhost"),
-                true,
-                true,
-                defaults.window(),
-                defaults.challengeTtl(),
-                defaults.path(),
-                defaults.passkeys(),
-                "",
-                "",
-                0,
-                defaults.siteSigning(),
-                defaults.forms(),
-                false,
-                "discouraged",
-                Duration.ofSeconds(5),
-                Duration.ofSeconds(7),
-                Duration.ofHours(2));
+        PasskeySettings mine = PasskeySettings.defaults().toBuilder()
+                .rpId("localhost")
+                .rpName("Petition")
+                .origins(List.of("http://localhost"))
+                .anonymous(true)
+                .residentKey("discouraged")
+                .challengeSkew(Duration.ofSeconds(5))
+                .signedAtSkew(Duration.ofSeconds(7))
+                .anonymousGrace(Duration.ofHours(2))
+                .build();
         WebAuthnSettings ceremony = mine.webAuthnSettings("Petition");
         assertThat(ceremony.residentKey()).isEqualTo("discouraged");
         assertThat(ceremony.challengeSkew()).hasSeconds(5);

@@ -63,509 +63,6 @@ public record PasskeySettings(
         Duration challengeSkew,
         Duration signedAtSkew,
         Duration anonymousGrace) {
-    // Copies: one component changed, the rest kept; the canonical constructor
-    // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call that
-    // breaks whenever a component is added.
-
-    /** A copy with {@code enabled} replaced and every other component kept. */
-    public PasskeySettings withEnabled(boolean value) {
-        return new PasskeySettings(
-                value,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code rpId} replaced and every other component kept. */
-    public PasskeySettings withRpId(String value) {
-        return new PasskeySettings(
-                enabled,
-                value,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code rpName} replaced and every other component kept. */
-    public PasskeySettings withRpName(String value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                value,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code origins} replaced and every other component kept. */
-    public PasskeySettings withOrigins(List<String> value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                value,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code anonymous} replaced and every other component kept. */
-    public PasskeySettings withAnonymous(boolean value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                value,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code registerAtSubmit} replaced and every other component kept. */
-    public PasskeySettings withRegisterAtSubmit(boolean value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                value,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code window} replaced and every other component kept. */
-    public PasskeySettings withWindow(Duration value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                value,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code challengeTtl} replaced and every other component kept. */
-    public PasskeySettings withChallengeTtl(Duration value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                value,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code path} replaced and every other component kept. */
-    public PasskeySettings withPath(String value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                value,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code passkeys} replaced and every other component kept. */
-    public PasskeySettings withPasskeys(Passkeys value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                value,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code secret} replaced and every other component kept. */
-    public PasskeySettings withSecret(String value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                value,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code labelPath} replaced and every other component kept. */
-    public PasskeySettings withLabelPath(String value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                value,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code keepYears} replaced and every other component kept. */
-    public PasskeySettings withKeepYears(int value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                value,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code siteSigning} replaced and every other component kept. */
-    public PasskeySettings withSiteSigning(FormSettings value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                value,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code forms} replaced and every other component kept. */
-    public PasskeySettings withForms(Map<String, FormSettings> value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                value,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code allowMemoryStores} replaced and every other component kept. */
-    public PasskeySettings withAllowMemoryStores(boolean value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                value,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code residentKey} replaced and every other component kept. */
-    public PasskeySettings withResidentKey(String value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                value,
-                challengeSkew,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code challengeSkew} replaced and every other component kept. */
-    public PasskeySettings withChallengeSkew(Duration value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                value,
-                signedAtSkew,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code signedAtSkew} replaced and every other component kept. */
-    public PasskeySettings withSignedAtSkew(Duration value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                value,
-                anonymousGrace);
-    }
-
-    /** A copy with {@code anonymousGrace} replaced and every other component kept. */
-    public PasskeySettings withAnonymousGrace(Duration value) {
-        return new PasskeySettings(
-                enabled,
-                rpId,
-                rpName,
-                origins,
-                anonymous,
-                registerAtSubmit,
-                window,
-                challengeTtl,
-                path,
-                passkeys,
-                secret,
-                labelPath,
-                keepYears,
-                siteSigning,
-                forms,
-                allowMemoryStores,
-                residentKey,
-                challengeSkew,
-                signedAtSkew,
-                value);
-    }
 
     private static final Logger LOG = LoggerFactory.getLogger("datum.webauthn");
 
@@ -590,45 +87,6 @@ public record PasskeySettings(
             @Nullable String statement,
             @Nullable Boolean verify,
             @Nullable String unavailable) {
-        // Copies: one component changed, the rest kept; the canonical constructor
-        // checks the result, so a copy cannot hold what a new value could not. Replaces a positional constructor call
-        // that
-        // breaks whenever a component is added.
-
-        /** A copy with {@code mode} replaced and every other component kept. */
-        public FormSettings withMode(@Nullable String value) {
-            return new FormSettings(value, scope, placement, userVerification, statement, verify, unavailable);
-        }
-
-        /** A copy with {@code scope} replaced and every other component kept. */
-        public FormSettings withScope(@Nullable String value) {
-            return new FormSettings(mode, value, placement, userVerification, statement, verify, unavailable);
-        }
-
-        /** A copy with {@code placement} replaced and every other component kept. */
-        public FormSettings withPlacement(@Nullable String value) {
-            return new FormSettings(mode, scope, value, userVerification, statement, verify, unavailable);
-        }
-
-        /** A copy with {@code userVerification} replaced and every other component kept. */
-        public FormSettings withUserVerification(@Nullable String value) {
-            return new FormSettings(mode, scope, placement, value, statement, verify, unavailable);
-        }
-
-        /** A copy with {@code statement} replaced and every other component kept. */
-        public FormSettings withStatement(@Nullable String value) {
-            return new FormSettings(mode, scope, placement, userVerification, value, verify, unavailable);
-        }
-
-        /** A copy with {@code verify} replaced and every other component kept. */
-        public FormSettings withVerify(@Nullable Boolean value) {
-            return new FormSettings(mode, scope, placement, userVerification, statement, value, unavailable);
-        }
-
-        /** A copy with {@code unavailable} replaced and every other component kept. */
-        public FormSettings withUnavailable(@Nullable String value) {
-            return new FormSettings(mode, scope, placement, userVerification, statement, verify, value);
-        }
 
         /** The site defaults: off, envelope, embedded, preferred, no statement, verify, refuse. */
         public static FormSettings siteDefaults() {
@@ -638,6 +96,64 @@ public record PasskeySettings(
         /** No override at all. */
         public static FormSettings none() {
             return new FormSettings(null, null, null, null, null, null, null);
+        }
+
+        /** A builder that starts from these settings: what is not set on it is kept. */
+        public Builder toBuilder() {
+            return new Builder();
+        }
+
+        /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+        public final class Builder {
+
+            private @Nullable String mode = FormSettings.this.mode;
+            private @Nullable String scope = FormSettings.this.scope;
+            private @Nullable String placement = FormSettings.this.placement;
+            private @Nullable String userVerification = FormSettings.this.userVerification;
+            private @Nullable String statement = FormSettings.this.statement;
+            private @Nullable Boolean verify = FormSettings.this.verify;
+            private @Nullable String unavailable = FormSettings.this.unavailable;
+
+            private Builder() {}
+
+            public Builder mode(@Nullable String value) {
+                this.mode = value;
+                return this;
+            }
+
+            public Builder scope(@Nullable String value) {
+                this.scope = value;
+                return this;
+            }
+
+            public Builder placement(@Nullable String value) {
+                this.placement = value;
+                return this;
+            }
+
+            public Builder userVerification(@Nullable String value) {
+                this.userVerification = value;
+                return this;
+            }
+
+            public Builder statement(@Nullable String value) {
+                this.statement = value;
+                return this;
+            }
+
+            public Builder verify(@Nullable Boolean value) {
+                this.verify = value;
+                return this;
+            }
+
+            public Builder unavailable(@Nullable String value) {
+                this.unavailable = value;
+                return this;
+            }
+
+            public FormSettings build() {
+                return new FormSettings(mode, scope, placement, userVerification, statement, verify, unavailable);
+            }
         }
     }
 
@@ -813,5 +329,161 @@ public record PasskeySettings(
                 + keepYears + ", siteSigning=" + siteSigning + ", forms=" + forms + ", allowMemoryStores="
                 + allowMemoryStores + ", residentKey=" + residentKey + ", challengeSkew=" + challengeSkew
                 + ", signedAtSkew=" + signedAtSkew + ", anonymousGrace=" + anonymousGrace + "]";
+    }
+
+    /** A builder that starts from these settings: what is not set on it is kept. */
+    public Builder toBuilder() {
+        return new Builder();
+    }
+
+    /** Makes a changed copy: a setter per component, named as it is. {@link #build()} checks the copy as any new value. */
+    public final class Builder {
+
+        private boolean enabled = PasskeySettings.this.enabled;
+        private String rpId = PasskeySettings.this.rpId;
+        private String rpName = PasskeySettings.this.rpName;
+        private List<String> origins = PasskeySettings.this.origins;
+        private boolean anonymous = PasskeySettings.this.anonymous;
+        private boolean registerAtSubmit = PasskeySettings.this.registerAtSubmit;
+        private Duration window = PasskeySettings.this.window;
+        private Duration challengeTtl = PasskeySettings.this.challengeTtl;
+        private String path = PasskeySettings.this.path;
+        private Passkeys passkeys = PasskeySettings.this.passkeys;
+        private String secret = PasskeySettings.this.secret;
+        private String labelPath = PasskeySettings.this.labelPath;
+        private int keepYears = PasskeySettings.this.keepYears;
+        private FormSettings siteSigning = PasskeySettings.this.siteSigning;
+        private Map<String, FormSettings> forms = PasskeySettings.this.forms;
+        private boolean allowMemoryStores = PasskeySettings.this.allowMemoryStores;
+        private String residentKey = PasskeySettings.this.residentKey;
+        private Duration challengeSkew = PasskeySettings.this.challengeSkew;
+        private Duration signedAtSkew = PasskeySettings.this.signedAtSkew;
+        private Duration anonymousGrace = PasskeySettings.this.anonymousGrace;
+
+        private Builder() {}
+
+        public Builder enabled(boolean value) {
+            this.enabled = value;
+            return this;
+        }
+
+        public Builder rpId(String value) {
+            this.rpId = value;
+            return this;
+        }
+
+        public Builder rpName(String value) {
+            this.rpName = value;
+            return this;
+        }
+
+        public Builder origins(List<String> value) {
+            this.origins = value;
+            return this;
+        }
+
+        public Builder anonymous(boolean value) {
+            this.anonymous = value;
+            return this;
+        }
+
+        public Builder registerAtSubmit(boolean value) {
+            this.registerAtSubmit = value;
+            return this;
+        }
+
+        public Builder window(Duration value) {
+            this.window = value;
+            return this;
+        }
+
+        public Builder challengeTtl(Duration value) {
+            this.challengeTtl = value;
+            return this;
+        }
+
+        public Builder path(String value) {
+            this.path = value;
+            return this;
+        }
+
+        public Builder passkeys(Passkeys value) {
+            this.passkeys = value;
+            return this;
+        }
+
+        public Builder secret(String value) {
+            this.secret = value;
+            return this;
+        }
+
+        public Builder labelPath(String value) {
+            this.labelPath = value;
+            return this;
+        }
+
+        public Builder keepYears(int value) {
+            this.keepYears = value;
+            return this;
+        }
+
+        public Builder siteSigning(FormSettings value) {
+            this.siteSigning = value;
+            return this;
+        }
+
+        public Builder forms(Map<String, FormSettings> value) {
+            this.forms = value;
+            return this;
+        }
+
+        public Builder allowMemoryStores(boolean value) {
+            this.allowMemoryStores = value;
+            return this;
+        }
+
+        public Builder residentKey(String value) {
+            this.residentKey = value;
+            return this;
+        }
+
+        public Builder challengeSkew(Duration value) {
+            this.challengeSkew = value;
+            return this;
+        }
+
+        public Builder signedAtSkew(Duration value) {
+            this.signedAtSkew = value;
+            return this;
+        }
+
+        public Builder anonymousGrace(Duration value) {
+            this.anonymousGrace = value;
+            return this;
+        }
+
+        public PasskeySettings build() {
+            return new PasskeySettings(
+                    enabled,
+                    rpId,
+                    rpName,
+                    origins,
+                    anonymous,
+                    registerAtSubmit,
+                    window,
+                    challengeTtl,
+                    path,
+                    passkeys,
+                    secret,
+                    labelPath,
+                    keepYears,
+                    siteSigning,
+                    forms,
+                    allowMemoryStores,
+                    residentKey,
+                    challengeSkew,
+                    signedAtSkew,
+                    anonymousGrace);
+        }
     }
 }

@@ -9,10 +9,17 @@ import com.argusvane.datum.sandbox.protocol.ProgramLimits;
 import com.argusvane.datum.sandbox.runtime.SandboxSettings;
 import com.argusvane.datum.sandbox.wasi.EngineSettings;
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.actuate.context.properties.ConfigurationPropertiesReportEndpoint;
+import org.springframework.boot.actuate.endpoint.Show;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.util.unit.DataSize;
 
 /**
@@ -21,21 +28,37 @@ import org.springframework.util.unit.DataSize;
  */
 class SandboxPropertiesTest {
 
+    /** {@code datum.runtime.*} bound from pairs of a key without its prefix and a value. */
+    private static DatumSandboxProperties runtime(String... pairs) {
+        return bound("datum.runtime", DatumSandboxProperties.class, pairs);
+    }
+
+    /** {@code datum.host.*} bound the same way. */
+    private static DatumHostProperties host(String... pairs) {
+        return bound("datum.host", DatumHostProperties.class, pairs);
+    }
+
+    private static <T> T bound(String prefix, Class<T> type, String... pairs) {
+        Map<String, String> values = new HashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            values.put(prefix + "." + pairs[i], pairs[i + 1]);
+        }
+        return new Binder(new MapConfigurationPropertySource(values)).bindOrCreate(prefix, type);
+    }
+
     @Test
     void thePropertiesDefaultsAreTheSettingsDefaults() {
-        assertThat(new DatumSandboxProperties().toSettings()).isEqualTo(SandboxSettings.defaults());
-        assertThat(new DatumSandboxProperties().toSettings(new DatumHostProperties()))
-                .isEqualTo(SandboxSettings.defaults());
-        assertThat(new DatumSandboxProperties().toSettings().explain().entries())
+        assertThat(runtime().toSettings()).isEqualTo(SandboxSettings.defaults());
+        assertThat(runtime().toSettings(host())).isEqualTo(SandboxSettings.defaults());
+        assertThat(runtime().toSettings().explain().entries())
                 .allSatisfy(entry -> assertThat(entry.source()).isEqualTo(Source.DEFAULT));
     }
 
     @Test
     void theBytecodeAllowanceIsOffUnlessSetAndReachesTheSettings() {
-        DatumSandboxProperties properties = new DatumSandboxProperties();
-        assertThat(properties.isAllowBytecode()).isFalse();
-        assertThat(properties.toSettings().engine().allowBytecode()).isFalse();
-        properties.setAllowBytecode(true);
+        assertThat(runtime().allowBytecode()).isFalse();
+        assertThat(runtime().toSettings().engine().allowBytecode()).isFalse();
+        DatumSandboxProperties properties = runtime("allow-bytecode", "true");
         assertThat(properties.toSettings().engine().allowBytecode()).isTrue();
         assertThat(properties
                         .toSettings()
@@ -47,32 +70,26 @@ class SandboxPropertiesTest {
 
     @Test
     void theEngineKeysAreTheSettingsEngine() {
-        DatumSandboxProperties properties = new DatumSandboxProperties();
-        properties.setStopGrace(Duration.ofSeconds(9));
-        properties.setMaxStrays(11);
+        DatumSandboxProperties properties = runtime("stop-grace", "9s", "max-strays", "11");
         assertThat(properties.toSettings().engine().engineSettings())
                 .isEqualTo(new EngineSettings(Duration.ofSeconds(9), 11));
-        assertThat(new DatumSandboxProperties().toSettings().engine().engineSettings())
-                .isEqualTo(EngineSettings.defaults());
-        properties.setStopGrace(Duration.ofSeconds(-1));
-        assertThatThrownBy(properties::toSettings)
+        assertThat(runtime().toSettings().engine().engineSettings()).isEqualTo(EngineSettings.defaults());
+        assertThatThrownBy(runtime("stop-grace", "-1s")::toSettings)
                 .isInstanceOf(DatumConfigurationException.class)
                 .hasMessageContaining("datum.runtime.stop-grace");
-        DatumSandboxProperties strays = new DatumSandboxProperties();
-        strays.setMaxStrays(-2);
-        assertThatThrownBy(strays::toSettings)
+        assertThatThrownBy(runtime("max-strays", "-2")::toSettings)
                 .isInstanceOf(DatumConfigurationException.class)
                 .hasMessageContaining("datum.runtime.max-strays");
     }
 
     @Test
     void limitsAndLifecycleAreClamped() {
-        DatumSandboxProperties properties = new DatumSandboxProperties();
-        properties.getValidation().setTimeLimit(Duration.ofMillis(2500));
-        properties.getValidation().setMemory(DataSize.ofGigabytes(8));
-        properties.getPdf().setConcurrency(500);
-        properties.getPdf().setWait(Duration.ofSeconds(30));
-        properties.setStartupBudget(Duration.ofHours(2));
+        DatumSandboxProperties properties = runtime(
+                "validation.time-limit", "2500ms",
+                "validation.memory", "8GB",
+                "pdf.concurrency", "500",
+                "pdf.wait", "30s",
+                "startup-budget", "2h");
         SandboxSettings settings = properties.toSettings();
         ProgramLimits limits = settings.limits(null);
         assertThat(limits.validationSeconds()).isEqualTo(2);
@@ -81,8 +98,8 @@ class SandboxPropertiesTest {
         assertThat(settings.pdfSlots()).isEqualTo(64);
         assertThat(settings.pdf().slotWait()).isEqualTo(Duration.ofSeconds(10));
         assertThat(settings.lifecycle().startupBudget()).isEqualTo(Duration.ofMinutes(5));
-        assertThat(new DatumSandboxProperties().toSettings().pdfSlots()).isEqualTo(Math.min(2, ProgramLimits.cpus()));
-        assertThat(new DatumSandboxProperties().toSettings().pdf().slotWait()).isEqualTo(Duration.ofSeconds(2));
+        assertThat(runtime().toSettings().pdfSlots()).isEqualTo(Math.min(2, ProgramLimits.cpus()));
+        assertThat(runtime().toSettings().pdf().slotWait()).isEqualTo(Duration.ofSeconds(2));
         assertThat(settings.explain().entries().stream()
                         .filter(entry -> entry.source() == Source.CLAMPED)
                         .map(entry -> entry.key())
@@ -95,16 +112,44 @@ class SandboxPropertiesTest {
                         "datum.runtime.startup-budget");
     }
 
+    /** Actuator's configprops endpoint finds a record's value by the property's name, and leaves out one it cannot find. */
+    @Test
+    void theConfigpropsEndpointListsTheSlotWaitsUnderTheirPropertyName() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(PropertiesOnly.class)
+                .withPropertyValues("datum.runtime.pdf.wait=4s")
+                .run(context -> {
+                    ConfigurationPropertiesReportEndpoint endpoint =
+                            new ConfigurationPropertiesReportEndpoint(List.of(), Show.ALWAYS);
+                    endpoint.setApplicationContext(context);
+                    Map<String, Object> runtime = endpoint.configurationPropertiesWithPrefix("datum.runtime")
+                            .getContexts()
+                            .get(context.getId())
+                            .getBeans()
+                            .values()
+                            .iterator()
+                            .next()
+                            .getProperties();
+                    assertThat(runtime.get("pdf"))
+                            .asInstanceOf(InstanceOfAssertFactories.MAP)
+                            .containsEntry("wait", "PT4S")
+                            .doesNotContainKey("slotWait");
+                    assertThat(runtime.get("validation"))
+                            .asInstanceOf(InstanceOfAssertFactories.MAP)
+                            .containsEntry("wait", "PT2S")
+                            .doesNotContainKey("slotWait");
+                });
+    }
+
+    @EnableConfigurationProperties(DatumSandboxProperties.class)
+    static class PropertiesOnly {}
+
     @Test
     void aNegativeWarmUpOrGraceStopsTheStartNamingTheProperty() {
-        DatumSandboxProperties warm = new DatumSandboxProperties();
-        warm.setWarmUpRuns(-3);
-        assertThatThrownBy(warm::toSettings)
+        assertThatThrownBy(runtime("warm-up-runs", "-3")::toSettings)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("datum.runtime.warm-up-runs");
-        DatumSandboxProperties grace = new DatumSandboxProperties();
-        grace.setShutdownGrace(Duration.ofSeconds(-10));
-        assertThatThrownBy(grace::toSettings)
+        assertThatThrownBy(runtime("shutdown-grace", "-10s")::toSettings)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("datum.runtime.shutdown-grace");
     }
@@ -116,24 +161,13 @@ class SandboxPropertiesTest {
      */
     @Test
     void theRowCapIsSetOnTheSettingsAndAValueThatIsNoRowCountStopsTheStart() {
-        assertThat(new DatumSandboxProperties()
-                        .toSettings(new DatumHostProperties())
-                        .host()
-                        .rowsCap())
-                .isNull();
-        DatumHostProperties bound = new Binder(
-                        new MapConfigurationPropertySource(Map.of("datum.host.rows-cap", "2000")))
-                .bind("datum.host", DatumHostProperties.class)
-                .get();
-        assertThat(bound.getRowsCap()).isEqualTo(2000L);
-        assertThat(new DatumSandboxProperties().toSettings(bound).host().rowsCap())
-                .isEqualTo(2000L);
+        assertThat(runtime().toSettings(host()).host().rowsCap()).isNull();
+        DatumHostProperties bound = host("rows-cap", "2000");
+        assertThat(bound.rowsCap()).isEqualTo(2000L);
+        assertThat(runtime().toSettings(bound).host().rowsCap()).isEqualTo(2000L);
         for (String bad : new String[] {"0", "-1", "9007199254740992"}) {
-            DatumHostProperties host = new Binder(
-                            new MapConfigurationPropertySource(Map.of("datum.host.rows-cap", bad)))
-                    .bind("datum.host", DatumHostProperties.class)
-                    .get();
-            assertThatThrownBy(() -> new DatumSandboxProperties().toSettings(host))
+            DatumHostProperties host = host("rows-cap", bad);
+            assertThatThrownBy(() -> runtime().toSettings(host))
                     .as(bad)
                     .hasMessageContaining("datum.host.rows-cap is " + bad);
         }
@@ -147,26 +181,21 @@ class SandboxPropertiesTest {
 
     @Test
     void theHostWordsAreSetOnTheSettingsAndAWordTheProgramDoesNotReadStopsTheStart() {
-        DatumHostProperties host = new DatumHostProperties();
-        host.setFormulaErrors(DatumHostProperties.FormulaErrors.WARN);
-        host.setRiskyPatterns(DatumHostProperties.RiskyPatterns.ALLOW);
-        host.setTimeZone("America/Toronto");
-        host.setUnknownFields(DatumHostProperties.UnknownFields.REJECT);
-        host.setLogLevel(DatumHostProperties.LogLevel.DEBUG);
-        assertThat(new DatumSandboxProperties().toSettings(host).host())
+        DatumHostProperties host = host(
+                "formula-errors", "warn",
+                "risky-patterns", "allow",
+                "time-zone", "America/Toronto",
+                "unknown-fields", "reject",
+                "log-level", "debug");
+        assertThat(runtime().toSettings(host).host())
                 .isEqualTo(new SandboxSettings.Host("warn", "allow", "America/Toronto", "reject", "debug"));
-        DatumHostProperties zone = new DatumHostProperties();
-        zone.setTimeZone("Not/AZone");
-        assertThatThrownBy(() -> new DatumSandboxProperties().toSettings(zone))
-                .hasMessageContaining("datum.host.time-zone");
+        DatumHostProperties zone = host("time-zone", "Not/AZone");
+        assertThatThrownBy(() -> runtime().toSettings(zone)).hasMessageContaining("datum.host.time-zone");
         // Every word is an enum, bound relaxed as any Boot enum; Boot's own binding refuses one the program does not
         // read.
-        Binder binder = new Binder(new MapConfigurationPropertySource(
-                Map.of("datum.host.formula-errors", "Warn", "datum.host.unknown-fields", "REJECT")));
-        DatumHostProperties bound =
-                binder.bind("datum.host", DatumHostProperties.class).get();
-        assertThat(bound.getFormulaErrors()).isEqualTo(DatumHostProperties.FormulaErrors.WARN);
-        assertThat(bound.getUnknownFields()).isEqualTo(DatumHostProperties.UnknownFields.REJECT);
+        DatumHostProperties bound = host("formula-errors", "Warn", "unknown-fields", "REJECT");
+        assertThat(bound.formulaErrors()).isEqualTo(DatumHostProperties.FormulaErrors.WARN);
+        assertThat(bound.unknownFields()).isEqualTo(DatumHostProperties.UnknownFields.REJECT);
         assertThatThrownBy(() -> new Binder(new MapConfigurationPropertySource(Map.of("datum.host.log-level", "loud")))
                         .bind("datum.host", DatumHostProperties.class))
                 .hasMessageContaining("datum.host");
@@ -174,16 +203,14 @@ class SandboxPropertiesTest {
 
     @Test
     void theDiagnosticsKeysBindOntoTheSettingsAndAWordNoModeHasStopsTheStart() {
-        Binder binder = new Binder(new MapConfigurationPropertySource(Map.of(
-                "datum.runtime.diagnostics.trace", "Failures",
-                "datum.runtime.diagnostics.report", "false",
-                "datum.runtime.diagnostics.capture.enabled", "true",
-                "datum.runtime.diagnostics.capture.directory", "/var/tmp/datum-captures",
-                "datum.runtime.diagnostics.capture.max-runs", "5",
-                "datum.runtime.diagnostics.capture.max-bytes", "1MB",
-                "datum.runtime.diagnostics.capture.queue-bytes", "2MB")));
-        DatumSandboxProperties bound =
-                binder.bind("datum.runtime", DatumSandboxProperties.class).get();
+        DatumSandboxProperties bound = runtime(
+                "diagnostics.trace", "Failures",
+                "diagnostics.report", "false",
+                "diagnostics.capture.enabled", "true",
+                "diagnostics.capture.directory", "/var/tmp/datum-captures",
+                "diagnostics.capture.max-runs", "5",
+                "diagnostics.capture.max-bytes", "1MB",
+                "diagnostics.capture.queue-bytes", "2MB");
         SandboxSettings settings = bound.toSettings();
         assertThat(settings.diagnostics())
                 .isEqualTo(new SandboxSettings.Diagnostics(
@@ -202,17 +229,33 @@ class SandboxPropertiesTest {
                         .value())
                 .isEqualTo("/var/tmp/datum-captures");
 
-        DatumSandboxProperties defaults = new DatumSandboxProperties();
+        DatumSandboxProperties defaults = runtime();
         assertThat(defaults.toSettings().diagnostics()).isEqualTo(SandboxSettings.Diagnostics.defaults());
         assertThatThrownBy(() -> new Binder(
                                 new MapConfigurationPropertySource(Map.of("datum.runtime.diagnostics.trace", "loud")))
                         .bind("datum.runtime", DatumSandboxProperties.class))
                 .hasMessageContaining("datum.runtime");
-        DatumSandboxProperties none = new DatumSandboxProperties();
-        none.getDiagnostics().getCapture().setMaxRuns(0);
-        assertThatThrownBy(none::toSettings)
+        assertThatThrownBy(runtime("diagnostics.capture.max-runs", "0")::toSettings)
                 .isInstanceOf(DatumConfigurationException.class)
                 .hasMessageContaining("datum.runtime.diagnostics.capture.max-runs");
+    }
+
+    /** An empty value is not set: the default is used and the report says so. */
+    @Test
+    void anEmptyValueReadsAsNotSet() {
+        SandboxSettings settings = runtime(
+                        "stop-grace", "",
+                        "validation.wait", "",
+                        "pdf.memory", "",
+                        "diagnostics.trace", "",
+                        "diagnostics.capture.directory", "")
+                .toSettings(host("rows-cap", "", "time-zone", "", "log-level", ""));
+        assertThat(settings).isEqualTo(SandboxSettings.defaults());
+        assertThat(settings.explain().entries())
+                .allSatisfy(entry -> assertThat(entry.source()).as(entry.key()).isEqualTo(Source.DEFAULT));
+        assertThat(runtime().programs().sandbox()).isNull();
+        assertThat(host().rowsCap()).isNull();
+        assertThat(host().timeZone()).isNull();
     }
 
     /** The configuration metadata the IDE shows: datum.runtime.* and datum.host.* are this module's. */

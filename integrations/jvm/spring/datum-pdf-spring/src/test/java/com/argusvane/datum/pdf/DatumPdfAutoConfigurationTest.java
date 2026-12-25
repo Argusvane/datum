@@ -133,7 +133,9 @@ class DatumPdfAutoConfigurationTest {
     void theVerifyCapPropertyAppliesToAnApplicationsOwnPdfSettingsBean(
             org.springframework.boot.test.system.CapturedOutput output) {
         com.argusvane.datum.pdf.config.PdfSettings mine =
-                com.argusvane.datum.pdf.config.PdfSettings.defaults().withFonts("standard");
+                com.argusvane.datum.pdf.config.PdfSettings.defaults().toBuilder()
+                        .fonts("standard")
+                        .build();
         runner.withBean(com.argusvane.datum.pdf.config.PdfSettings.class, () -> mine)
                 .withPropertyValues("datum.runtime.verify-max-bytes=50MB")
                 .run(context -> {
@@ -150,7 +152,7 @@ class DatumPdfAutoConfigurationTest {
         // Without the property the application's own bean keeps its own cap.
         runner.withBean(
                         com.argusvane.datum.pdf.config.PdfSettings.class,
-                        () -> mine.withVerifyMaxBytes(7L * 1024 * 1024))
+                        () -> mine.toBuilder().verifyMaxBytes(7L * 1024 * 1024).build())
                 .run(context -> assertThat(context.getBean(PdfService.class).verifyMaxBytes())
                         .isEqualTo(7L * 1024 * 1024));
         // A property outside the bounds on the application's bean is clamped there too, with the WARN.

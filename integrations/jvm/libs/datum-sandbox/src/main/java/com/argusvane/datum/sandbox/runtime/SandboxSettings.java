@@ -239,6 +239,8 @@ public final class SandboxSettings {
     private final Diagnostics diagnostics;
     /** One entry per key: the provenance the effective values do not carry. Not part of equality. */
     private final SettingsReport report;
+    /** What was set, for {@link #toBuilder()}. Not part of equality. */
+    private final Builder asked;
 
     private SandboxSettings(
             Engine engine,
@@ -248,7 +250,8 @@ public final class SandboxSettings {
             Programs programs,
             Host host,
             Diagnostics diagnostics,
-            SettingsReport report) {
+            SettingsReport report,
+            Builder asked) {
         this.engine = engine;
         this.lifecycle = lifecycle;
         this.validation = validation;
@@ -257,6 +260,7 @@ public final class SandboxSettings {
         this.host = host;
         this.diagnostics = diagnostics;
         this.report = report;
+        this.asked = asked;
     }
 
     /** The engine. */
@@ -302,6 +306,15 @@ public final class SandboxSettings {
     /** A builder over the defaults; each setter takes what a configuration holds, null meaning "not set". */
     public static Builder builder() {
         return new Builder();
+    }
+
+    /**
+     * A builder that starts from what these settings were asked for: what is not set on it is kept. It holds the values as
+     * they were set, not as they were clamped, so {@link #explain()} on the copy still names what was asked for and
+     * {@link Builder#build()} repeats the WARN of a value that is still clamped.
+     */
+    public Builder toBuilder() {
+        return new Builder(asked);
     }
 
     /** Every key with its effective value and where it came from. */
@@ -406,6 +419,36 @@ public final class SandboxSettings {
         private Consumer<String> warnings = LOG::warn;
 
         private Builder() {}
+
+        private Builder(Builder from) {
+            engineId = from.engineId;
+            allowBytecode = from.allowBytecode;
+            stopGrace = from.stopGrace;
+            maxStrays = from.maxStrays;
+            failFast = from.failFast;
+            warmUpRuns = from.warmUpRuns;
+            startupBudget = from.startupBudget;
+            shutdownGrace = from.shutdownGrace;
+            validation.set(from.validation);
+            pdf.set(from.pdf);
+            sandboxProgram = from.sandboxProgram;
+            pdfProgram = from.pdfProgram;
+            formulaErrors = from.formulaErrors;
+            riskyPatterns = from.riskyPatterns;
+            timeZone = from.timeZone;
+            unknownFields = from.unknownFields;
+            logLevel = from.logLevel;
+            lockedAnswers = from.lockedAnswers;
+            rowsCap = from.rowsCap;
+            trace = from.trace;
+            captureEnabled = from.captureEnabled;
+            captureDirectory = from.captureDirectory;
+            captureMaxRuns = from.captureMaxRuns;
+            captureMaxBytes = from.captureMaxBytes;
+            captureQueueBytes = from.captureQueueBytes;
+            report = from.report;
+            warnings = from.warnings;
+        }
 
         /** {@code datum.runtime.engine}. */
         public Builder engine(@Nullable String id) {
@@ -681,7 +724,15 @@ public final class SandboxSettings {
                 warnings.accept(warning);
             }
             return new SandboxSettings(
-                    engine, lifecycle, validationRun, pdfRun, programs, host, diagnostics, settingsReport);
+                    engine,
+                    lifecycle,
+                    validationRun,
+                    pdfRun,
+                    programs,
+                    host,
+                    diagnostics,
+                    settingsReport,
+                    new Builder(this));
         }
 
         /**
@@ -797,6 +848,13 @@ public final class SandboxSettings {
 
         @Nullable
         Duration wait;
+
+        void set(RunValues from) {
+            timeLimit = from.timeLimit;
+            memory = from.memory;
+            concurrency = from.concurrency;
+            wait = from.wait;
+        }
 
         Run resolve(List<Entry> entries, String prefix, boolean pdfRun) {
             String name = pdfRun ? "pdf" : "validation";

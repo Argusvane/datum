@@ -135,6 +135,8 @@ try (DatumSandbox datum = DatumSandbox.builder().settings(settings).build()) {
 }
 ```
 
+To change some settings of a `SandboxSettings` you already have, start from it: `settings.toBuilder().trace("all").build()` keeps the rest.
+
 How `build()` treats a value:
 
 - **Out of bounds.** It is clamped to its bound, with one warning.

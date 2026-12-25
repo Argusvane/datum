@@ -14,14 +14,22 @@ import com.argusvane.datum.web.monitoring.DatumHealthContributors;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /** The default beans, what replaces them, the signer's sources and the settings that stop the start. */
 class DatumTimestampAutoConfigurationTest {
+
+    private static DatumTsaProperties bound(Map<String, String> values) {
+        return new Binder(new MapConfigurationPropertySource(values))
+                .bindOrCreate("datum.tsa", DatumTsaProperties.class);
+    }
 
     @TempDir
     Path dir;
@@ -318,13 +326,13 @@ class DatumTimestampAutoConfigurationTest {
         runner().withPropertyValues("datum.tsa.enabled=true", "datum.tsa.signer.self-signed=true")
                 .run(context -> {
                     DatumTsaProperties p = context.getBean(DatumTsaProperties.class);
-                    assertThat(p.getPath()).isEqualTo("/tsa");
-                    assertThat(p.getAccess()).isEqualTo(com.argusvane.datum.timestamp.web.TsaSettings.Access.CLIENTS);
-                    assertThat(p.getAccuracy()).isEqualTo(java.time.Duration.ofSeconds(1));
-                    assertThat(p.getMaxRequestSize().toBytes()).isEqualTo(16 * 1024);
-                    assertThat(p.getFlood().getLimit()).isEqualTo(1000);
-                    assertThat(p.getFlood().getWindow()).isEqualTo(java.time.Duration.ofHours(1));
-                    assertThat(p.getClientStore())
+                    assertThat(p.path()).isEqualTo("/tsa");
+                    assertThat(p.access()).isEqualTo(com.argusvane.datum.timestamp.web.TsaSettings.Access.CLIENTS);
+                    assertThat(p.accuracy()).isEqualTo(java.time.Duration.ofSeconds(1));
+                    assertThat(p.maxRequestSize().toBytes()).isEqualTo(16 * 1024);
+                    assertThat(p.flood().limit()).isEqualTo(1000);
+                    assertThat(p.flood().window()).isEqualTo(java.time.Duration.ofHours(1));
+                    assertThat(p.clientStore())
                             .isEqualTo(com.argusvane.datum.timestamp.web.TsaSettings.ClientStore.PROPERTIES);
                     assertThat(context.getBean(TimestampAuthority.class).policy())
                             .isEqualTo(TimestampAuthority.DEFAULT_POLICY);
@@ -339,11 +347,55 @@ class DatumTimestampAutoConfigurationTest {
         return out.toString();
     }
 
+    @Test
+    void blankAndPaddedValuesAreReadAsNotSet() {
+        DatumTsaProperties p = bound(Map.of(
+                "datum.tsa.path", "stamps/",
+                "datum.tsa.policy", " ",
+                "datum.tsa.clients", "",
+                "datum.tsa.signer.ssl-bundle", " ",
+                "datum.tsa.max-request-size", ""));
+        assertThat(p.path()).isEqualTo("/stamps");
+        assertThat(p.policy()).isNull();
+        assertThat(p.clients()).isEmpty();
+        assertThat(p.acceptedPolicies()).isEmpty();
+        assertThat(p.retiredCertificates()).isEmpty();
+        assertThat(p.signer().sslBundle()).isNull();
+        assertThat(p.maxRequestSize().toKilobytes()).isEqualTo(16);
+        assertThat(bound(Map.of("datum.tsa.policy", " 1.2.3 ")).policy()).isEqualTo("1.2.3");
+    }
+
+    /** {@code flood:} alone in a YAML file is an empty value. */
+    @Test
+    void aGroupWithNothingUnderItReadsAsNotSet() {
+        assertThat(bound(Map.of("datum.tsa.flood", "", "datum.tsa.signer", ""))).isEqualTo(bound(Map.of()));
+    }
+
+    /** Any cookie is refused unless the property names some; set to nothing, no cookie is. */
+    @Test
+    void theSessionCookiesAreAnyUnsetAndNoneWhenEmpty() {
+        assertThat(bound(Map.of()).sessionCookies()).containsExactly("*");
+        assertThat(bound(Map.of("datum.tsa.session-cookies", "")).sessionCookies())
+                .isEmpty();
+        assertThat(bound(Map.of("datum.tsa.session-cookies", "JSESSIONID,Sid")).sessionCookies())
+                .containsExactly("JSESSIONID", "Sid");
+    }
+
+    @Test
+    void aRequestCapOutsideOneByteToOneMebibyteStopsTheBinding() {
+        for (String bad : new String[] {"0B", "2MB"}) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> bound(Map.of("datum.tsa.max-request-size", bad)))
+                    .as(bad)
+                    .rootCause()
+                    .isInstanceOf(com.argusvane.datum.core.DatumConfigurationException.class)
+                    .hasMessageContaining("datum.tsa.max-request-size must be between 1B and 1MB");
+        }
+    }
+
     /** The literal defaults (kept for the configuration metadata) are the library's, and the cap is checked there. */
     @Test
     void thePropertiesDefaultsAreTheSettingsDefaults() {
-        assertThat(new DatumTsaProperties().toSettings())
-                .isEqualTo(com.argusvane.datum.timestamp.web.TsaSettings.defaults());
+        assertThat(bound(Map.of()).toSettings()).isEqualTo(com.argusvane.datum.timestamp.web.TsaSettings.defaults());
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new com.argusvane.datum.timestamp.web.TsaSettings(
                         true,
                         "/",
@@ -376,11 +428,12 @@ class DatumTimestampAutoConfigurationTest {
      */
     @Test
     void theRouteBaseForTheSecurityMatchersIsTheSettingsBeans() {
-        DatumTsaProperties mine = new DatumTsaProperties();
-        mine.setPath("/stamps");
-        mine.setAllowMemoryStores(true);
-        mine.getSigner().setSelfSigned(true);
-        com.argusvane.datum.timestamp.web.TsaSettings settings = mine.toSettings();
+        com.argusvane.datum.timestamp.web.TsaSettings settings =
+                com.argusvane.datum.timestamp.web.TsaSettings.defaults().toBuilder()
+                        .path("/stamps")
+                        .allowMemoryStores(true)
+                        .signer(new com.argusvane.datum.timestamp.web.TsaSettings.Signer(true))
+                        .build();
         runner().withBean(com.argusvane.datum.timestamp.web.TsaSettings.class, () -> settings)
                 .withPropertyValues(
                         "datum.tsa.enabled=true", "datum.tsa.signer.self-signed=true", "datum.tsa.path=/property-tsa")
@@ -394,8 +447,9 @@ class DatumTimestampAutoConfigurationTest {
                                     com.argusvane.datum.web.openapi.DatumEndpointCatalog.Base.TSA, "/stamps"));
                 });
         // The security WARN's access is the settings bean's too: open in the bean, clients in the property.
-        mine.setAccess(com.argusvane.datum.timestamp.web.TsaSettings.Access.OPEN);
-        com.argusvane.datum.timestamp.web.TsaSettings open = mine.toSettings();
+        com.argusvane.datum.timestamp.web.TsaSettings open = settings.toBuilder()
+                .access(com.argusvane.datum.timestamp.web.TsaSettings.Access.OPEN)
+                .build();
         runner().withBean(com.argusvane.datum.timestamp.web.TsaSettings.class, () -> open)
                 .withPropertyValues(
                         "datum.tsa.enabled=true", "datum.tsa.signer.self-signed=true", "datum.tsa.access=clients")

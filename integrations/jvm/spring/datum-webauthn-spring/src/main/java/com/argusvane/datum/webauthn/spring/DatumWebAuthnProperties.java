@@ -4,11 +4,12 @@ import com.argusvane.datum.webauthn.PasskeySettings;
 import com.argusvane.datum.webauthn.PasskeySettings.Passkeys;
 import com.argusvane.datum.webauthn.WebAuthnSettings;
 import java.time.Duration;
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * {@code datum.webauthn.*}: passkey registration and passkey-signed submissions (the site's signing settings
@@ -28,187 +29,98 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * <p>The Spring binding of {@link PasskeySettings}: {@link #toSettings()} is what the library reads,
  * and {@code passkeys} binds the library's enum.
+ *
+ * @param enabled Turn passkeys on.
+ * @param rpId The relying-party id: the registrable domain passkeys are bound to ({@code example.org}); empty means
+ *     not set up.
+ * @param rpName The name the browser shows for the site; empty means the rp-id.
+ * @param origins The origins a client may write, exactly: scheme, host and port, no path
+ *     ({@code https://forms.example.org}).
+ * @param anonymous Let visitors who are not signed in make passkeys and sign.
+ * @param registerAtSubmit Let people register a passkey when they submit a form (the Test context still may).
+ * @param window How long a signature may take to arrive (whole seconds, at least one).
+ * @param challengeTtl How long a registration challenge holds: 10 seconds to an hour (the start fails outside that),
+ *     300 s by default (five minutes by default). It bounds the page's whole ceremony, from the challenge to the
+ *     register call.
+ * @param path The base path of the endpoints; {@code /challenge}, {@code /register} and {@code /passkeys} hang below
+ *     it.
+ * @param passkeys Passkeys sign for every form (site) or only the one they were made on (form).
+ * @param secret The HMAC key of registration challenges: at least 32 bytes, the same on every instance. Empty: one is
+ *     made at start.
+ * @param labelPath The answer (value path) that names a visitor's passkey, told to the page.
+ * @param testRoles The roles that may make a passkey in a form's Test context, read from the Spring Security
+ *     authentication ({@code FORM_ADMIN} matches {@code ROLE_FORM_ADMIN}). Empty, the default: nobody may. Who may
+ *     reach the passkey routes at all is the application's security (DatumRequestMatchers.passkeys()).
+ * @param keepYears Years signed submissions are kept at least, whatever retention says (0: retention decides). For
+ *     the application's retention job.
+ * @param mode The form default: whether a form's submissions are signed with a passkey: off, optional or required.
+ * @param scope The form default: what a signature covers: envelope, submission or values.
+ * @param placement The form default: where signatures land: embedded or wrapper (what the page is told; the verifier
+ *     reads both).
+ * @param userVerification The form default: the user verification a signature asks for: required or preferred.
+ * @param statement The form default: the statement the signer sees and signs; empty for none.
+ * @param verify The form default: whether a signature that cannot be verified refuses the submission (an invalid one
+ *     always does).
+ * @param unavailable The form default: refuse or accept a required form's submission from a browser without passkeys.
+ * @param forms Per-form overrides of the defaults above, by form key.
+ * @param allowMemoryStores Acknowledge single-instance use: the passkey, replay-guard and challenge stores may live
+ *     in this process's memory. Without it the application refuses to start unless a SQL store is configured (a
+ *     replay guard in memory is one per process: a second instance accepts the same signed document again).
+ * @param residentKey The residentKey requirement a registration asks the authenticator for: required (the default: a
+ *     passkey the browser can offer without being told which), preferred or discouraged. Anything else stops the
+ *     start.
+ * @param challengeSkew How far ahead of this server's clock a registration challenge's issue time may be, for a
+ *     challenge made on another server whose clock runs ahead. From 0 to 5 minutes.
+ * @param signedAtSkew How far apart the two signing times a signature carries (the result's and the assertion's) may
+ *     be. From 0 to 10 minutes.
+ * @param anonymousGrace How long an anonymous passkey that signed nothing is kept before the purge removes it. From 1
+ *     hour to 30 days.
  */
 @ConfigurationProperties(prefix = "datum.webauthn", ignoreUnknownFields = false)
-public class DatumWebAuthnProperties {
+public record DatumWebAuthnProperties(
+        @DefaultValue("false") boolean enabled,
+        @DefaultValue("") String rpId,
+        @DefaultValue("") String rpName,
+        List<String> origins,
+        @DefaultValue("false") boolean anonymous,
+        @DefaultValue("true") boolean registerAtSubmit,
+        @DefaultValue("600s") Duration window,
+        @DefaultValue("300s") Duration challengeTtl,
+        @DefaultValue("/api/webauthn") String path,
+        @DefaultValue("site") Passkeys passkeys,
+        @DefaultValue("") String secret,
+        @DefaultValue("") String labelPath,
+        List<String> testRoles,
+        @DefaultValue("0") int keepYears,
+        @DefaultValue("off") String mode,
+        @DefaultValue("envelope") String scope,
+        @DefaultValue("embedded") String placement,
+        @DefaultValue("preferred") String userVerification,
+        @DefaultValue("") String statement,
+        @DefaultValue("true") boolean verify,
+        @DefaultValue("refuse") String unavailable,
+        Map<String, FormSettings> forms,
+        @DefaultValue("false") boolean allowMemoryStores,
+        String residentKey,
+        Duration challengeSkew,
+        Duration signedAtSkew,
+        Duration anonymousGrace) {
 
-    /** Turn passkeys on. */
-    private boolean enabled = false;
-
-    /** The relying-party id: the registrable domain passkeys are bound to ({@code example.org}); empty means not set up. */
-    private String rpId = "";
-
-    /** The name the browser shows for the site; empty means the rp-id. */
-    private String rpName = "";
-
-    /** The origins a client may write, exactly: scheme, host and port, no path ({@code https://forms.example.org}). */
-    private List<String> origins = new ArrayList<>();
-
-    /** Let visitors who are not signed in make passkeys and sign. */
-    private boolean anonymous = false;
-
-    /** Let people register a passkey when they submit a form (the Test context still may). */
-    private boolean registerAtSubmit = true;
-
-    /** How long a signature may take to arrive (whole seconds, at least one). */
-    private Duration window = Duration.ofSeconds(600);
-
-    /**
-     * How long a registration challenge holds: 10 seconds to an hour (the start fails outside that), 300 s by default
-     * (five minutes by default). It bounds the page's whole ceremony, from the challenge to the register call.
-     */
-    private Duration challengeTtl = Duration.ofSeconds(300);
-
-    /** The base path of the endpoints; {@code /challenge}, {@code /register} and {@code /passkeys} hang below it. */
-    private String path = "/api/webauthn";
-
-    /** Passkeys sign for every form (site) or only the one they were made on (form). */
-    private Passkeys passkeys = Passkeys.SITE;
-
-    /** The HMAC key of registration challenges: at least 32 bytes, the same on every instance. Empty: one is made at start. */
-    private String secret = "";
-
-    /** The answer (value path) that names a visitor's passkey, told to the page. */
-    private String labelPath = "";
-
-    /**
-     * The roles that may make a passkey in a form's Test context, read from the Spring
-     * Security authentication ({@code FORM_ADMIN} matches {@code ROLE_FORM_ADMIN}). Empty, the default: nobody may.
-     * Who may reach the passkey routes at all is the application's security (DatumRequestMatchers.passkeys()).
-     */
-    private List<String> testRoles = new ArrayList<>();
-
-    /** Years signed submissions are kept at least, whatever retention says (0: retention decides). For the application's retention job. */
-    private int keepYears = 0;
-
-    /** The form default: whether a form's submissions are signed with a passkey: off, optional or required. */
-    private String mode = "off";
-
-    /** The form default: what a signature covers: envelope, submission or values. */
-    private String scope = "envelope";
-
-    /** The form default: where signatures land: embedded or wrapper (what the page is told; the verifier reads both). */
-    private String placement = "embedded";
-
-    /** The form default: the user verification a signature asks for: required or preferred. */
-    private String userVerification = "preferred";
-
-    /** The form default: the statement the signer sees and signs; empty for none. */
-    private String statement = "";
-
-    /** The form default: whether a signature that cannot be verified refuses the submission (an invalid one always does). */
-    private boolean verify = true;
-
-    /** The form default: refuse or accept a required form's submission from a browser without passkeys. */
-    private String unavailable = "refuse";
-
-    /** Per-form overrides of the defaults above, by form key. */
-    private Map<String, FormSettings> forms = new LinkedHashMap<>();
-
-    /**
-     * Acknowledge single-instance use: the passkey, replay-guard and challenge stores may live in this process's
-     * memory. Without it the application refuses to start unless a SQL store is configured (a replay guard in
-     * memory is one per process: a second instance accepts the same signed document again).
-     */
-    private boolean allowMemoryStores = false;
-
-    /**
-     * The residentKey requirement a registration asks the authenticator for: required (the default: a passkey the browser can
-     * offer without being told which), preferred or discouraged. Anything else stops the start.
-     */
-    private String residentKey = WebAuthnSettings.DEFAULT_RESIDENT_KEY;
-
-    /**
-     * How far ahead of this server's clock a registration challenge's issue time may be, for a challenge made on another
-     * server whose clock runs ahead. From 0 to 5 minutes.
-     */
-    private Duration challengeSkew = WebAuthnSettings.DEFAULT_CHALLENGE_SKEW;
-
-    /** How far apart the two signing times a signature carries (the result's and the assertion's) may be. From 0 to 10 minutes. */
-    private Duration signedAtSkew = WebAuthnSettings.DEFAULT_SIGNED_AT_SKEW;
-
-    /** How long an anonymous passkey that signed nothing is kept before the purge removes it. From 1 hour to 30 days. */
-    private Duration anonymousGrace = WebAuthnSettings.DEFAULT_ANONYMOUS_GRACE;
-
-    /** One form's overrides: a field left unset keeps the default. */
-    public static class FormSettings {
-
-        /** This form's signing mode: off, optional or required; unset keeps the default. */
-        private String mode;
-
-        /** What a signature covers: envelope, submission or values; unset keeps the default. */
-        private String scope;
-
-        /** Where signatures land: embedded or wrapper; unset keeps the default. */
-        private String placement;
-
-        /** The user verification a signature asks for: required or preferred; unset keeps the default. */
-        private String userVerification;
-
-        /** The statement the signer sees and signs; unset keeps the default. */
-        private String statement;
-
-        /** Whether a signature that cannot be verified refuses the submission; unset keeps the default. */
-        private Boolean verify;
-
-        /** Refuse or accept a required form's submission from a browser without passkeys; unset keeps the default. */
-        private String unavailable;
-
-        public String getMode() {
-            return mode;
-        }
-
-        public void setMode(String mode) {
-            this.mode = mode;
-        }
-
-        public String getScope() {
-            return scope;
-        }
-
-        public void setScope(String scope) {
-            this.scope = scope;
-        }
-
-        public String getPlacement() {
-            return placement;
-        }
-
-        public void setPlacement(String placement) {
-            this.placement = placement;
-        }
-
-        public String getUserVerification() {
-            return userVerification;
-        }
-
-        public void setUserVerification(String userVerification) {
-            this.userVerification = userVerification;
-        }
-
-        public String getStatement() {
-            return statement;
-        }
-
-        public void setStatement(String statement) {
-            this.statement = statement;
-        }
-
-        public Boolean getVerify() {
-            return verify;
-        }
-
-        public void setVerify(Boolean verify) {
-            this.verify = verify;
-        }
-
-        public String getUnavailable() {
-            return unavailable;
-        }
-
-        public void setUnavailable(String unavailable) {
-            this.unavailable = unavailable;
-        }
+    public DatumWebAuthnProperties {
+        rpId = rpId == null ? "" : rpId.strip();
+        rpName = rpName == null ? "" : rpName.strip();
+        origins = origins == null ? List.of() : List.copyOf(origins);
+        path = PasskeySettings.normalisePath(path);
+        passkeys = passkeys == null ? Passkeys.SITE : passkeys;
+        secret = secret == null ? "" : secret;
+        labelPath = labelPath == null ? "" : labelPath.strip();
+        testRoles = testRoles == null ? List.of() : List.copyOf(testRoles);
+        // Unset is the library's own default, as in the settings' constructor.
+        residentKey = residentKey == null ? WebAuthnSettings.DEFAULT_RESIDENT_KEY : residentKey;
+        challengeSkew = challengeSkew == null ? WebAuthnSettings.DEFAULT_CHALLENGE_SKEW : challengeSkew;
+        signedAtSkew = signedAtSkew == null ? WebAuthnSettings.DEFAULT_SIGNED_AT_SKEW : signedAtSkew;
+        anonymousGrace = anonymousGrace == null ? WebAuthnSettings.DEFAULT_ANONYMOUS_GRACE : anonymousGrace;
+        forms = forms == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(forms));
     }
 
     /** These properties as the library's settings. */
@@ -219,13 +131,13 @@ public class DatumWebAuthnProperties {
                 form == null
                         ? null
                         : new PasskeySettings.FormSettings(
-                                form.getMode(),
-                                form.getScope(),
-                                form.getPlacement(),
-                                form.getUserVerification(),
-                                form.getStatement(),
-                                form.getVerify(),
-                                form.getUnavailable())));
+                                form.mode(),
+                                form.scope(),
+                                form.placement(),
+                                form.userVerification(),
+                                form.statement(),
+                                form.verify(),
+                                form.unavailable())));
         return new PasskeySettings(
                 enabled,
                 rpId,
@@ -250,219 +162,31 @@ public class DatumWebAuthnProperties {
                 anonymousGrace);
     }
 
-    public String getResidentKey() {
-        return residentKey;
+    /** Names the site only: the secret is among the values. */
+    @Override
+    public String toString() {
+        return "DatumWebAuthnProperties[enabled=" + enabled + ", rpId=" + rpId + ", path=" + path + "]";
     }
 
-    public void setResidentKey(String residentKey) {
-        this.residentKey = residentKey;
-    }
-
-    public Duration getChallengeSkew() {
-        return challengeSkew;
-    }
-
-    public void setChallengeSkew(Duration challengeSkew) {
-        this.challengeSkew = challengeSkew;
-    }
-
-    public Duration getSignedAtSkew() {
-        return signedAtSkew;
-    }
-
-    public void setSignedAtSkew(Duration signedAtSkew) {
-        this.signedAtSkew = signedAtSkew;
-    }
-
-    public Duration getAnonymousGrace() {
-        return anonymousGrace;
-    }
-
-    public void setAnonymousGrace(Duration anonymousGrace) {
-        this.anonymousGrace = anonymousGrace;
-    }
-
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public String getRpId() {
-        return rpId;
-    }
-
-    public void setRpId(String rpId) {
-        this.rpId = rpId == null ? "" : rpId.strip();
-    }
-
-    public String getRpName() {
-        return rpName;
-    }
-
-    public void setRpName(String rpName) {
-        this.rpName = rpName == null ? "" : rpName.strip();
-    }
-
-    public List<String> getOrigins() {
-        return origins;
-    }
-
-    public void setOrigins(List<String> origins) {
-        this.origins = origins == null ? new ArrayList<>() : new ArrayList<>(origins);
-    }
-
-    public boolean isAnonymous() {
-        return anonymous;
-    }
-
-    public void setAnonymous(boolean anonymous) {
-        this.anonymous = anonymous;
-    }
-
-    public boolean isRegisterAtSubmit() {
-        return registerAtSubmit;
-    }
-
-    public void setRegisterAtSubmit(boolean registerAtSubmit) {
-        this.registerAtSubmit = registerAtSubmit;
-    }
-
-    public Duration getWindow() {
-        return window;
-    }
-
-    public void setWindow(Duration window) {
-        this.window = window;
-    }
-
-    public Duration getChallengeTtl() {
-        return challengeTtl;
-    }
-
-    public void setChallengeTtl(Duration challengeTtl) {
-        this.challengeTtl = challengeTtl;
-    }
-
-    public String getPath() {
-        return path;
-    }
-
-    public void setPath(String path) {
-        this.path = PasskeySettings.normalisePath(path);
-    }
-
-    public Passkeys getPasskeys() {
-        return passkeys;
-    }
-
-    public void setPasskeys(Passkeys passkeys) {
-        this.passkeys = passkeys == null ? Passkeys.SITE : passkeys;
-    }
-
-    public String getSecret() {
-        return secret;
-    }
-
-    public void setSecret(String secret) {
-        this.secret = secret == null ? "" : secret;
-    }
-
-    public String getLabelPath() {
-        return labelPath;
-    }
-
-    public void setLabelPath(String labelPath) {
-        this.labelPath = labelPath == null ? "" : labelPath.strip();
-    }
-
-    public List<String> getTestRoles() {
-        return testRoles;
-    }
-
-    public void setTestRoles(List<String> testRoles) {
-        this.testRoles = testRoles == null ? new ArrayList<>() : new ArrayList<>(testRoles);
-    }
-
-    public int getKeepYears() {
-        return keepYears;
-    }
-
-    public void setKeepYears(int keepYears) {
-        this.keepYears = keepYears;
-    }
-
-    public String getMode() {
-        return mode;
-    }
-
-    public void setMode(String mode) {
-        this.mode = mode;
-    }
-
-    public String getScope() {
-        return scope;
-    }
-
-    public void setScope(String scope) {
-        this.scope = scope;
-    }
-
-    public String getPlacement() {
-        return placement;
-    }
-
-    public void setPlacement(String placement) {
-        this.placement = placement;
-    }
-
-    public String getUserVerification() {
-        return userVerification;
-    }
-
-    public void setUserVerification(String userVerification) {
-        this.userVerification = userVerification;
-    }
-
-    public String getStatement() {
-        return statement;
-    }
-
-    public void setStatement(String statement) {
-        this.statement = statement;
-    }
-
-    public boolean isVerify() {
-        return verify;
-    }
-
-    public void setVerify(boolean verify) {
-        this.verify = verify;
-    }
-
-    public String getUnavailable() {
-        return unavailable;
-    }
-
-    public void setUnavailable(String unavailable) {
-        this.unavailable = unavailable;
-    }
-
-    public Map<String, FormSettings> getForms() {
-        return forms;
-    }
-
-    public void setForms(Map<String, FormSettings> forms) {
-        this.forms = forms == null ? new LinkedHashMap<>() : new LinkedHashMap<>(forms);
-    }
-
-    public boolean isAllowMemoryStores() {
-        return allowMemoryStores;
-    }
-
-    public void setAllowMemoryStores(boolean allowMemoryStores) {
-        this.allowMemoryStores = allowMemoryStores;
-    }
+    /**
+     * One form's overrides: a field left unset keeps the default.
+     *
+     * @param mode This form's signing mode: off, optional or required; unset keeps the default.
+     * @param scope What a signature covers: envelope, submission or values; unset keeps the default.
+     * @param placement Where signatures land: embedded or wrapper; unset keeps the default.
+     * @param userVerification The user verification a signature asks for: required or preferred; unset keeps the
+     *     default.
+     * @param statement The statement the signer sees and signs; unset keeps the default.
+     * @param verify Whether a signature that cannot be verified refuses the submission; unset keeps the default.
+     * @param unavailable Refuse or accept a required form's submission from a browser without passkeys; unset
+     *     keeps the default.
+     */
+    public record FormSettings(
+            String mode,
+            String scope,
+            String placement,
+            String userVerification,
+            String statement,
+            Boolean verify,
+            String unavailable) {}
 }

@@ -3,9 +3,9 @@ package com.argusvane.datum.pdf.spring;
 import com.argusvane.datum.pdf.config.PdfSettings;
 import com.argusvane.datum.springweb.config.SpringResources;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.core.io.Resource;
 
 /**
@@ -31,300 +31,136 @@ import org.springframework.core.io.Resource;
  * datum.pdf.seal.reason= / location= / visible=
  * datum.pdf.seal.posted-answers=false         # true: POST /pdf* seals posted, unstored answers with the server's key
  * </pre>
+ *
+ * @param enabled Whether the PDF capability is on.
+ * @param fonts The fonts a request carries unless the caller asks for another pack: default, standard or all.
+ * @param signing {@code datum.pdf.signing.*}
+ * @param seal {@code datum.pdf.seal.*}
  */
 @ConfigurationProperties(prefix = "datum.pdf")
-public class DatumPdfProperties {
-
-    /** Whether the PDF capability is on. */
-    private boolean enabled = true;
-
-    /** The fonts a request carries unless the caller asks for another pack: default, standard or all. */
-    private String fonts = "default";
-
-    private final Signing signing = new Signing();
-
-    private final Seal seal = new Seal();
-
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public String getFonts() {
-        return fonts;
-    }
-
-    public void setFonts(String fonts) {
-        this.fonts = fonts;
-    }
-
-    public Signing getSigning() {
-        return signing;
-    }
-
-    public Seal getSeal() {
-        return seal;
-    }
+public record DatumPdfProperties(
+        @DefaultValue("true") boolean enabled,
+        @DefaultValue("default") String fonts,
+        @DefaultValue Signing signing,
+        @DefaultValue Seal seal) {
 
     /** These properties as the library's settings; a test holds the defaults equal. */
     public PdfSettings toSettings() {
-        Tsa tsa = signing.getTsa();
+        Tsa tsa = signing.tsa();
         return new PdfSettings(
                 enabled,
                 fonts,
                 new PdfSettings.Signing(
-                        SpringResources.handle(signing.getRetiredCertificates()),
-                        SpringResources.handle(signing.getTrustAnchors()),
+                        SpringResources.handle(signing.retiredCertificates()),
+                        SpringResources.handle(signing.trustAnchors()),
                         new PdfSettings.Tsa(
-                                tsa.getUrl(),
-                                tsa.getTimeout(),
-                                tsa.getBearerToken(),
-                                tsa.getBasicUser(),
-                                tsa.getBasicPassword(),
-                                tsa.getPolicy())),
+                                tsa.url(),
+                                tsa.timeout(),
+                                tsa.bearerToken(),
+                                tsa.basicUser(),
+                                tsa.basicPassword(),
+                                tsa.policy())),
                 new PdfSettings.Seal(
-                        seal.isEnabled(),
-                        seal.getLayouts(),
-                        seal.getCertify(),
-                        seal.isTimestamp(),
-                        seal.getReason(),
-                        seal.getLocation(),
-                        seal.getVisible(),
-                        seal.isPostedAnswers()));
+                        seal.enabled(),
+                        seal.layouts(),
+                        seal.certify(),
+                        seal.timestamp(),
+                        seal.reason(),
+                        seal.location(),
+                        seal.visible(),
+                        seal.postedAnswers()));
     }
 
-    /** {@code datum.pdf.signing.*}: the server's key and what verification trusts. */
-    public static class Signing {
+    /**
+     * {@code datum.pdf.signing.*}: the server's key and what verification trusts.
+     *
+     * @param sslBundle The name of the Spring Boot SSL bundle ({@code spring.ssl.bundle.jks.<name>} or
+     *     {@code .pem.<name>}) whose key store holds the server's PDF signing key and its chain; the bundle's
+     *     {@code key.alias} and {@code key.password} pick and unlock the key. Boot reads, types, unlocks and can
+     *     reload the store.
+     * @param retiredCertificates PEM: certificates the server signed with before a rotation ("site_retired" when
+     *     verified).
+     * @param trustAnchors PEM: trust anchors for signers and timestamp authorities ("trusted" when verified).
+     * @param tsa {@code datum.pdf.signing.tsa.*}
+     */
+    public record Signing(
+            String sslBundle,
+            Resource retiredCertificates,
+            Resource trustAnchors,
+            @DefaultValue Tsa tsa) {
 
-        /**
-         * The name of the Spring Boot SSL bundle ({@code spring.ssl.bundle.jks.<name>} or {@code .pem.<name>}) whose key
-         * store holds the server's PDF signing key and its chain; the bundle's {@code key.alias} and {@code key.password}
-         * pick and unlock the key. Boot reads, types, unlocks and can reload the store.
-         */
-        private String sslBundle;
-
-        /** PEM: certificates the server signed with before a rotation ("site_retired" when verified). */
-        private Resource retiredCertificates;
-
-        /** PEM: trust anchors for signers and timestamp authorities ("trusted" when verified). */
-        private Resource trustAnchors;
-
-        private final Tsa tsa = new Tsa();
-
-        public String getSslBundle() {
-            return sslBundle;
-        }
-
-        public void setSslBundle(String sslBundle) {
-            this.sslBundle = sslBundle == null || sslBundle.isBlank() ? null : sslBundle.strip();
-        }
-
-        public Resource getRetiredCertificates() {
-            return retiredCertificates;
-        }
-
-        public void setRetiredCertificates(Resource retiredCertificates) {
-            this.retiredCertificates = retiredCertificates;
-        }
-
-        public Resource getTrustAnchors() {
-            return trustAnchors;
-        }
-
-        public void setTrustAnchors(Resource trustAnchors) {
-            this.trustAnchors = trustAnchors;
-        }
-
-        public Tsa getTsa() {
-            return tsa;
+        public Signing {
+            sslBundle = sslBundle == null || sslBundle.isBlank() ? null : sslBundle.strip();
         }
     }
 
-    /** {@code datum.pdf.signing.tsa.*}: a named timestamp server for seals. */
-    public static class Tsa {
+    /**
+     * {@code datum.pdf.signing.tsa.*}: a named timestamp server for seals.
+     *
+     * @param url The timestamp server's URL; empty uses the in-process authority when it is active.
+     * @param timeout How long a whole request may take.
+     * @param sslBundle The Spring Boot SSL bundle ({@code spring.ssl.bundle.*}) for the TLS connection to the
+     *     timestamp server: its trust store checks the server, its key store (when it has one) presents a client
+     *     certificate. Unset: the JDK's trust.
+     * @param bearerToken A bearer token sent to the named timestamp server in the Authorization header; empty for
+     *     none. Never logged.
+     * @param basicUser The user name for HTTP Basic authentication to the named timestamp server; empty for none.
+     * @param basicPassword The password for HTTP Basic authentication to the named timestamp server. Never
+     *     logged.
+     * @param policy The {@code reqPolicy} object identifier (dotted) every request to the timestamp server
+     *     carries, for a server that issues under several policies. Unset asks for none, and the server uses its
+     *     own. Read only with {@code url}; the in-process authority issues under one policy
+     *     ({@code datum.tsa.policy}).
+     */
+    public record Tsa(
+            String url,
+            @DefaultValue("10s") Duration timeout,
+            String sslBundle,
+            String bearerToken,
+            String basicUser,
+            String basicPassword,
+            String policy) {
 
-        /** The timestamp server's URL; empty uses the in-process authority when it is active. */
-        private String url;
-
-        /** How long a whole request may take. */
-        private Duration timeout = Duration.ofSeconds(10);
-
-        /**
-         * The Spring Boot SSL bundle ({@code spring.ssl.bundle.*}) for the TLS connection to the timestamp server: its
-         * trust store checks the server, its key store (when it has one) presents a client certificate. Unset: the
-         * JDK's trust.
-         */
-        private String sslBundle;
-
-        /** A bearer token sent to the named timestamp server in the Authorization header; empty for none. Never logged. */
-        private String bearerToken;
-
-        /** The user name for HTTP Basic authentication to the named timestamp server; empty for none. */
-        private String basicUser;
-
-        /** The password for HTTP Basic authentication to the named timestamp server. Never logged. */
-        private String basicPassword;
-
-        /**
-         * The {@code reqPolicy} object identifier (dotted) every request to the timestamp server carries, for a server that issues
-         * under several policies. Unset asks for none, and the server uses its own. Read only with {@code url}; the in-process
-         * authority issues under one policy ({@code datum.tsa.policy}).
-         */
-        private String policy;
-
-        public String getPolicy() {
-            return policy;
+        public Tsa {
+            sslBundle = sslBundle == null || sslBundle.isBlank() ? null : sslBundle.strip();
+            policy = policy == null || policy.isBlank() ? null : policy.strip();
         }
 
-        public void setPolicy(String policy) {
-            this.policy = policy == null || policy.isBlank() ? null : policy.strip();
-        }
-
-        public String getUrl() {
-            return url;
-        }
-
-        public void setUrl(String url) {
-            this.url = url;
-        }
-
-        public Duration getTimeout() {
-            return timeout;
-        }
-
-        public void setTimeout(Duration timeout) {
-            this.timeout = timeout;
-        }
-
-        public String getSslBundle() {
-            return sslBundle;
-        }
-
-        public void setSslBundle(String sslBundle) {
-            this.sslBundle = sslBundle == null || sslBundle.isBlank() ? null : sslBundle.strip();
-        }
-
-        public String getBearerToken() {
-            return bearerToken;
-        }
-
-        public void setBearerToken(String bearerToken) {
-            this.bearerToken = bearerToken;
-        }
-
-        public String getBasicUser() {
-            return basicUser;
-        }
-
-        public void setBasicUser(String basicUser) {
-            this.basicUser = basicUser;
-        }
-
-        public String getBasicPassword() {
-            return basicPassword;
-        }
-
-        public void setBasicPassword(String basicPassword) {
-            this.basicPassword = basicPassword;
+        /** Names no credential: the token, the password and a URL with user-info are among the values. */
+        @Override
+        public String toString() {
+            return "Tsa[timeout=" + timeout + ", sslBundle=" + sslBundle + ", policy=" + policy + "]";
         }
     }
 
-    /** {@code datum.pdf.seal.*}: the seal every issued PDF gets. */
-    public static class Seal {
+    /**
+     * {@code datum.pdf.seal.*}: the seal every issued PDF gets.
+     *
+     * @param enabled Whether issued PDFs are sealed with the server's key.
+     * @param layouts The layouts sealed; empty for every layout.
+     * @param certify The certification: noChanges, formFill, annotate or none (DocMDP P=1, 2, 3, or an approval
+     *     signature).
+     * @param timestamp Whether to ask a timestamp server for a token over the seal, when one is available.
+     * @param reason The signature's reason.
+     * @param location The signature's location.
+     * @param visible False for an invisible signature.
+     * @param postedAnswers Whether the PDFs of posted, unstored answers ({@code POST /pdf}, {@code /pdf/fill},
+     *     {@code /pdf/sign}) are sealed with the server's key. Off: a throwaway test certificate seals them, so
+     *     the server's key only ever says "this server issued this" about documents the application itself
+     *     issued.
+     */
+    public record Seal(
+            @DefaultValue("false") boolean enabled,
+            List<String> layouts,
+            @DefaultValue("noChanges") String certify,
+            @DefaultValue("true") boolean timestamp,
+            String reason,
+            String location,
+            Boolean visible,
+            @DefaultValue("false") boolean postedAnswers) {
 
-        /** Whether issued PDFs are sealed with the server's key. */
-        private boolean enabled;
-
-        /** The layouts sealed; empty for every layout. */
-        private List<String> layouts = new ArrayList<>();
-
-        /** The certification: noChanges, formFill, annotate or none (DocMDP P=1, 2, 3, or an approval signature). */
-        private String certify = "noChanges";
-
-        /** Whether to ask a timestamp server for a token over the seal, when one is available. */
-        private boolean timestamp = true;
-
-        /** The signature's reason. */
-        private String reason;
-
-        /** The signature's location. */
-        private String location;
-
-        /** False for an invisible signature. */
-        private Boolean visible;
-
-        /**
-         * Whether the PDFs of posted, unstored answers ({@code POST /pdf}, {@code /pdf/fill}, {@code /pdf/sign}) are sealed
-         * with the server's key. Off: a throwaway test certificate seals them, so the server's key only ever says "this
-         * server issued this" about documents the application itself issued.
-         */
-        private boolean postedAnswers;
-
-        public boolean isEnabled() {
-            return enabled;
-        }
-
-        public void setEnabled(boolean enabled) {
-            this.enabled = enabled;
-        }
-
-        public List<String> getLayouts() {
-            return layouts;
-        }
-
-        public void setLayouts(List<String> layouts) {
-            this.layouts = layouts == null ? new ArrayList<>() : layouts;
-        }
-
-        public String getCertify() {
-            return certify;
-        }
-
-        public void setCertify(String certify) {
-            this.certify = certify;
-        }
-
-        public boolean isTimestamp() {
-            return timestamp;
-        }
-
-        public void setTimestamp(boolean timestamp) {
-            this.timestamp = timestamp;
-        }
-
-        public String getReason() {
-            return reason;
-        }
-
-        public void setReason(String reason) {
-            this.reason = reason;
-        }
-
-        public String getLocation() {
-            return location;
-        }
-
-        public void setLocation(String location) {
-            this.location = location;
-        }
-
-        public Boolean getVisible() {
-            return visible;
-        }
-
-        public boolean isPostedAnswers() {
-            return postedAnswers;
-        }
-
-        public void setPostedAnswers(boolean postedAnswers) {
-            this.postedAnswers = postedAnswers;
-        }
-
-        public void setVisible(Boolean visible) {
-            this.visible = visible;
+        public Seal {
+            layouts = layouts == null ? List.of() : List.copyOf(layouts);
         }
     }
 }

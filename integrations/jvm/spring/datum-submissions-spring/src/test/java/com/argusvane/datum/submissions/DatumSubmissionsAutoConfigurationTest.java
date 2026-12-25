@@ -585,7 +585,7 @@ class DatumSubmissionsAutoConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(com.argusvane.datum.sandbox.spring.DatumSandboxProperties.class)
-                                    .getStartupBudget())
+                                    .startupBudget())
                             .isEqualTo(java.time.Duration.ofHours(2));
                     assertThat(context.getBean(WithRuntime.class)).isNotNull();
                 });
