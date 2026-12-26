@@ -172,6 +172,9 @@ class KitTest {
         properties.setProperty("datum.tck.pdf-layouts", "true");
         properties.setProperty("datum.tck.pdf-seal", "true");
         properties.setProperty("datum.tck.tsa-client-key", "dtsa_x");
+        properties.setProperty("datum.tck.webauthn-origin", "https://id.example");
+        properties.setProperty("datum.tck.passkey-owners", "true");
+        properties.setProperty("datum.tck.signing-window", "600");
         properties.setProperty("datum.tck.header.X-Tenant", "a");
         properties.setProperty("datum.tck.person.header.Authorization", "Bearer p");
         HostTarget target = HostTck.target(properties);
@@ -189,6 +192,26 @@ class KitTest {
         assertThat(target.tsaClientKey()).isEqualTo("dtsa_x");
         assertThat(target.toBuilder().build().tsaClientKey()).isEqualTo("dtsa_x");
         assertThat(HostTarget.of("http://localhost").tsaClientKey()).isNull();
+        for (HostTarget copy : List.of(target, target.toBuilder().build())) {
+            assertThat(copy.webAuthnOrigin()).isEqualTo("https://id.example");
+            assertThat(copy.passkeyOwners()).isTrue();
+            assertThat(copy.signingWindow()).isEqualTo(600);
+        }
+        HostTarget plain = HostTarget.of("http://localhost:8080/app/");
+        assertThat(plain.webAuthnOrigin()).isEqualTo("http://localhost:8080");
+        Map.of(
+                        "https://forms.example:443", "https://forms.example",
+                        "HTTPS://Forms.Example/app", "https://forms.example",
+                        "http://forms.example:80", "http://forms.example",
+                        "http://forms.example:443", "http://forms.example:443",
+                        "https://[::1]:8443/", "https://[::1]:8443",
+                        "http://forms_app:8080", "http://forms_app:8080")
+                .forEach((url, origin) ->
+                        assertThat(HostTarget.of(url).webAuthnOrigin()).as(url).isEqualTo(origin));
+        assertThat(plain.passkeyOwners()).isFalse();
+        assertThat(plain.signingWindow()).isZero();
+        properties.setProperty("datum.tck.signing-window", "10m");
+        assertThatThrownBy(() -> HostTck.target(properties)).hasMessageContaining("signing-window takes seconds > 0");
         assertThat(target.headers()).containsEntry("X-Tenant", "a");
         HttpRequest.Builder request = HttpRequest.newBuilder(java.net.URI.create("https://forms.example/"));
         target.decorator().decorate(request, "GET", HostTarget.Who.PERSON);

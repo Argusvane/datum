@@ -91,4 +91,5 @@ address limit (`datum.web.throttle.address-limit`), which counts a request befor
 
 `PasskeysExampleIT` runs the story on the real sandbox runtime with a software authenticator: challenge, register,
 unsigned refused, signed accepted, the same signed document sent again refused as a replay, a changed document refused,
-and a removed passkey refused.
+and a removed passkey refused. The authenticator is the host test kit's, and the kit's passkeys contract runs there too,
+with registrations and signatures of its own.

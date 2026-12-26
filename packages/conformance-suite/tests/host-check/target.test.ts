@@ -79,6 +79,22 @@ describe("the target (KitTest.aTargetIsReadFromProperties)", () => {
     expect(target.timeoutMs).toBe(5000);
   });
 
+  it("reads what the passkey cases need: the origin, the owners and the signing window", () => {
+    const plain = targetOf(["--endpoint", "http://localhost:8080/app"]);
+    expect(plain.webAuthnOrigin).toBe("http://localhost:8080");
+    expect(plain.passkeyOwners).toBe(false);
+    expect(plain.signingWindow).toBeUndefined();
+    const spring = targetOf([
+      ...["--endpoint", "http://localhost:8080", "--webauthn-origin", "https://id.example"],
+      ...["--passkey-owners", "--signing-window", "600"]
+    ]);
+    expect(spring.webAuthnOrigin).toBe("https://id.example");
+    expect(spring.passkeyOwners).toBe(true);
+    expect(spring.signingWindow).toBe(600);
+    const wrong = ["--endpoint", "http://x", "--signing-window", "10m"];
+    expect(() => targetOf(wrong)).toThrow(/signing-window takes seconds > 0/);
+  });
+
   it("refuses what HostTck refuses, and a bit more, as usage errors", () => {
     expect(() => targetOf(["--capabilities", "forms"])).toThrow(/base-url/);
     expect(() => targetOf(["--endpoint", "http://x", "--capabilities", "nope"])).toThrow(TargetError);

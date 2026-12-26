@@ -2,12 +2,12 @@ package com.argusvane.datum.webauthn.registration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.tck.SoftwareAuthenticator;
 import com.argusvane.datum.webauthn.PasskeyContext;
 import com.argusvane.datum.webauthn.PasskeyException;
 import com.argusvane.datum.webauthn.PasskeyRecord;
 import com.argusvane.datum.webauthn.PasskeySubject;
 import com.argusvane.datum.webauthn.Passkeys;
-import com.argusvane.datum.webauthn.SoftwareAuthenticator;
 import com.argusvane.datum.webauthn.WebAuthnSettings;
 import com.argusvane.datum.webauthn.codec.Base64Url;
 import com.argusvane.datum.webauthn.codec.CoseKey;

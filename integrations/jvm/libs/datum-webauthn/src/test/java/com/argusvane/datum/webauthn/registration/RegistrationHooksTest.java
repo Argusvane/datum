@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.hooks.HookProblem;
 import com.argusvane.datum.core.hooks.HookRefusedException;
+import com.argusvane.datum.tck.SoftwareAuthenticator;
 import com.argusvane.datum.web.error.ErrorItem;
 import com.argusvane.datum.web.error.ErrorMapper;
 import com.argusvane.datum.web.error.ErrorResponse;
@@ -13,7 +14,6 @@ import com.argusvane.datum.webauthn.PasskeyException;
 import com.argusvane.datum.webauthn.PasskeyRecord;
 import com.argusvane.datum.webauthn.PasskeySubject;
 import com.argusvane.datum.webauthn.Passkeys;
-import com.argusvane.datum.webauthn.SoftwareAuthenticator;
 import com.argusvane.datum.webauthn.WebAuthnSettings;
 import com.argusvane.datum.webauthn.codec.Base64Url;
 import com.argusvane.datum.webauthn.signing.FormSigning;

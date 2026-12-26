@@ -102,13 +102,24 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   of your own may fail these cases on its first run.
 - `datum-host-check` and the Java host kit: the new case FRM-11 checks that a host refuses `?sha256=` on a form's
   definition, FRM-06 that the translations are `Cache-Control: no-cache`, and every reply is held to the host's sentence
-  for its status and code (the table under "What a host says with a code" on the codes page). The case set is
-  `2026.12.26-6`. A host of your own may fail them on its first run.
+  for its status and code (the table under "What a host says with a code" on the codes page). A host of your own may fail
+  them on its first run.
+- `datum-host-check` and the Java host kit sign with a software passkey of their own, a test tool that needs no browser.
+  12 new cases, PKY-10 to PKY-21, hold a host to the passkey routes (registering, listing, checking and removing) and to
+  a signed submission: taken once, refused when it was changed, replayed, made elsewhere or signed without the user
+  verification the form asks for; a passkey that keeps no counter (always 0) signs as any other. Each case removes the
+  passkeys it made. `--webauthn-origin` names the passkeys' origin when it is not the endpoint's, and
+  `--passkey-owners` and `--signing-window` say that a host has the two rules Spring Boot adds. The case set is
+  `2026.12.27-1`. A host of your own may fail them on its first run.
+- Java host kit: `SoftwareAuthenticator` is public in `datum-host-tck`, for a test of your own that signs a submission.
 - FastAPI: every 500 carries `X-Datum-Correlation-Id`, the id its log entry has, as on Spring Boot, with problem details
   on or off.
 
 ### Changed
 
+- Java host kit (breaking for code that calls the record's constructor): `HostTarget` has three more members,
+  `webAuthnOrigin`, `passkeyOwners` and `signingWindow`. Make a target with `HostTarget.builder`. The kit now depends on
+  `io.github.erdtman:java-json-canonicalization`: add it to the class path when you run `HostTck` from a jar.
 - **Spring Boot (breaking): a form's definition is no longer served by its hash.** `GET /api/forms/{key}/definition?sha256=...`
   is 400 `bad_request` with `field: "sha256"`, on FastAPI too, which used to ignore the parameter and answer with the
   current version. The setting `datum.forms.cache.snapshot` is gone; remove it from your configuration. In Java,

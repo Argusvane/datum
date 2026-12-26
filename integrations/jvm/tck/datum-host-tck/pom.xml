@@ -34,6 +34,12 @@
       <groupId>tools.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
     </dependency>
+    <!-- The software authenticator signs the RFC 8785 text of a submission. The reference implementation writes it, not one of
+         the kit's own: datum-webauthn's tests sign with this authenticator too, over numbers ECMAScript spells in its own way. -->
+    <dependency>
+      <groupId>io.github.erdtman</groupId>
+      <artifactId>java-json-canonicalization</artifactId>
+    </dependency>
   </dependencies>
   <build>
     <resources>

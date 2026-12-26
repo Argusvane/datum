@@ -21,6 +21,7 @@ import {
 } from "../../src/host-check/crypto/tsa-der.js";
 import type { HostCheckReport } from "../../src/host-check/report.js";
 import { errorEntry } from "./helpers/mock-host.js";
+import { PasskeyBook } from "./helpers/passkey-book.js";
 
 // A small host with the TSA and the passkey routes as the Spring examples answer them, and a `broken` switch per
 // rule, so each assertion of the ports is shown to fail when its rule is broken.
@@ -92,7 +93,9 @@ const refuse = (response: ServerResponse, code: number, id: string): void =>
   json(response, code, { errors: [{ message: id, ...errorEntry(code, id) }] });
 
 async function start(options: Options = {}): Promise<{ url: string; server: Server }> {
-  const issued = new Map<string, string>();
+  const origins: string[] = [];
+  const book = new PasskeyBook("localhost", () => origins);
+  if (options.broken === "token-reusable") book.broken = "takes-a-token-twice";
   const ready = options.notSetUp !== true;
   /** The status and code that refuse a form's key, or [0, ""] for the form that is signed. */
   const formRefusal = (form: string): [number, string] => {
@@ -104,7 +107,7 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
   const server = createServer((request, response) => {
     void (async () => {
       const url = new URL(request.url ?? "/", "http://x");
-      const who = request.headers["x-person"];
+      const who = request.headers["x-person"] as string | undefined;
       const body = await read(request);
       if (url.pathname === "/") return void response.end("ok");
       if (request.method === "HEAD")
@@ -177,11 +180,11 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
       }
       if (url.pathname === "/api/webauthn/passkeys" && request.method === "GET") {
         const form = url.searchParams.get("form");
-        if (form === null) return json(response, 200, { passkeys: [] });
+        if (form === null) return json(response, 200, { passkeys: book.list(who, false) });
         const [status, code] = formRefusal(form);
         if (status !== 0) return refuse(response, status, code);
         return json(response, 200, {
-          passkeys: [],
+          passkeys: book.list(who, true),
           signing: {
             mode: "required",
             scope: "document",
@@ -197,9 +200,10 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
         });
       }
       if (url.pathname.startsWith("/api/webauthn/passkeys/")) {
-        return options.broken === "other-sees-passkey"
-          ? json(response, 200, {})
-          : refuse(response, 404, "passkey.notFound");
+        if (options.broken === "other-sees-passkey") return json(response, 200, {});
+        const [id = "", action = ""] = url.pathname.slice("/api/webauthn/passkeys/".length).split("/");
+        const posted: unknown = JSON.parse(body.length === 0 ? "{}" : body.toString("utf8"));
+        return json(response, ...(await book.one(request.method ?? "", id, action, who, posted)));
       }
       if (url.pathname === "/api/webauthn/challenge" || url.pathname === "/api/webauthn/register") {
         const registering = url.pathname.endsWith("/register");
@@ -229,35 +233,19 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
           options.broken === "token-of-anyone"
             ? ""
             : `${String(who)} ${String(form)} ${options.broken === "token-of-any-context" ? "" : String(context)}`;
-        if (!registering) {
-          const token = `t${issued.size}`;
-          issued.set(token, bound);
-          return json(response, 200, {
-            challenge: "c",
-            token,
-            expires: 1,
-            rp: { id: "localhost" },
-            user: { id: "u" },
-            userVerification: "preferred",
-            residentKey: "preferred",
-            excludeCredentials: [],
-            pubKeyCredParams: [{ type: "public-key", alg: -7 }],
-            attestation: "none"
-          });
-        }
-        const mine = posted.token !== undefined && issued.get(posted.token) === bound;
-        if (options.broken === "challenge-before-bad-request" && !mine)
+        const owner = who ?? "a visitor";
+        if (!registering) return json(response, ...book.challenge(owner, bound));
+        if (options.broken === "challenge-before-bad-request" && posted.credential === undefined)
           return refuse(response, 400, "passkey.challenge");
-        if (posted.credential === undefined) return refuse(response, 400, "passkey.bad_request");
-        if (!mine) return refuse(response, 400, "passkey.challenge");
-        if (options.broken !== "token-reusable") issued.set(posted.token as string, "spent");
-        return refuse(response, 422, "passkey.invalid");
+        return json(response, ...book.register(owner, bound, posted));
       }
       response.writeHead(404).end();
     })();
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, server };
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  origins.push(url);
+  return { url, server };
 }
 
 const servers: Server[] = [];
@@ -384,7 +372,19 @@ describe("passkeys", () => {
       "PKY-06:PASS",
       "PKY-07:PASS",
       "PKY-08:SKIP",
-      "PKY-09:SKIP"
+      "PKY-09:SKIP",
+      "PKY-10:PASS",
+      "PKY-11:PASS",
+      "PKY-12:PASS",
+      "PKY-13:PASS",
+      "PKY-14:SKIP",
+      "PKY-15:SKIP",
+      "PKY-16:SKIP",
+      "PKY-17:SKIP",
+      "PKY-18:SKIP",
+      "PKY-19:SKIP",
+      "PKY-20:SKIP",
+      "PKY-21:SKIP"
     ]);
   });
 
@@ -415,7 +415,19 @@ describe("passkeys", () => {
       "PKY-06:SKIP",
       "PKY-07:SKIP",
       "PKY-08:SKIP",
-      "PKY-09:SKIP"
+      "PKY-09:SKIP",
+      "PKY-10:SKIP",
+      "PKY-11:SKIP",
+      "PKY-12:SKIP",
+      "PKY-13:SKIP",
+      "PKY-14:SKIP",
+      "PKY-15:SKIP",
+      "PKY-16:SKIP",
+      "PKY-17:SKIP",
+      "PKY-18:SKIP",
+      "PKY-19:SKIP",
+      "PKY-20:SKIP",
+      "PKY-21:SKIP"
     ]);
   });
 

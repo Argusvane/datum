@@ -2,6 +2,7 @@ package com.argusvane.datum.webauthn;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.tck.SoftwareAuthenticator;
 import com.argusvane.datum.webauthn.codec.Base64Url;
 import com.argusvane.datum.webauthn.signing.FormSigning;
 import com.argusvane.datum.webauthn.signing.SignatureVerification;

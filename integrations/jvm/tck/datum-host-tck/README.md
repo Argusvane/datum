@@ -17,7 +17,7 @@ a binding is judged by its answers, never by code it shares with the kit.
 | `AssetsContract` | `assets` | `host.json` (`no-cache`; the bases, the CSRF names, the bindings), the immutable bundles under the build id, each with its SHA-256 as the `ETag` and the 304 that earns (AST-06), the glue, the builder's files following the builder switch, no path out of the assets; `host.json`, the glue and a bundle answer `HEAD` too |
 | `PdfContract` | `pdf` | posted answers print (sealed with a test certificate when the host holds a key), refused answers and signed documents do not, sign seals with the server's own key, the server's chain (no `HEAD`), every member of the verify report, what it says of a sealed PDF that was changed or added to, the body `{document, layoutId, locale, options}` and nothing else, every refusal with its status and code, a form's own layouts, a host with no key, an RSA signature over each SHA-2 digest, the file's name and what the headers say of its seal |
 | `TsaContract` | `tsa` | a granted RFC 3161 token over the digest and nonce, a rejection that names what was wrong, 403 for any cookie (the default rule, a plain `a=b` included) then 415 then 413, the certificates in PEM and DER (no `HEAD`), an open server that reads no key, and a server for clients that locks an address out after too many wrong ones |
-| `PasskeysContract` | `passkeys` | the signing block, who may ask for a challenge, the challenge's shape, the register refusals in order, a person's list (no `HEAD`), 404 for another person's passkey, the shape of a request and the two 404s of a form, the contexts (the other person must be no tester), what a token is bound to, 503 `signing.not_set_up` before the caller is judged (a host without passkeys set up runs that case and skips those that need a challenge), and what a form asks of the signature on a delivery: one, over the form's scope and statement, by a passkey the host knows, judged after the answers (skipped unless the signing form is `datum-security-suite-b` and the submissions and validate routes are on) |
+| `PasskeysContract` | `passkeys` | the signing block, who may ask for a challenge, the challenge's shape, the register refusals in order, a person's list (no `HEAD`), 404 for another person's passkey, the shape of a request and the two 404s of a form, the contexts (the other person must be no tester), what a token is bound to, 503 `signing.not_set_up` before the caller is judged (a host without passkeys set up runs that case and skips those that need a challenge), and what a form asks of the signature on a delivery: one, over the form's scope and statement, by a passkey the host knows, judged after the answers (skipped unless the signing form is `datum-security-suite-b` and the submissions and validate routes are on). From `@Order(1610)` on it registers and signs with the kit's own `SoftwareAuthenticator`: a registration and its refusals, `deleted` and `removed`, the check route and its counter, a signed submission taken once, real signatures that do not cover it, user verification, `X-Datum-Signing: unavailable`, the dry run; the owner alone with `passkey-owners`, and the signing window with `signing-window` |
 | `BuilderContract` | `builder` | only someone who may build saves or reads the author's copy (the application's security refuses 401 or 403 before the form is looked for, body unchecked), `If-Match` read strictly and 409 with the current `ETag`, the kernel's 422s with a place and a sentence each, id rules, 409 `form.exists`, the author's copy with its 304 and 409, what a create answers, warnings in words and as `{code, where}`, the languages a save drops, removes and renames, the grammar of `X-Datum-Locale-Changes`, and the translations' shape, `ETag` and refusals. The cases put the form and its translations back; one creates a form named `datum-tck-<number>`, which stays |
 | `HardeningContract` | `hardening` | with the kit's hostile rule module registered for the fixture form (`TckFixtures.HARDENING_RULES`): a looping validator is cut within the budget, memory without bound and a 40 MiB answer are refused, a rule that imports the engine's own module to forge an outcome refuses the run (its run fails on the import nobody handles, or its answer frame refuses the bytes; a host on the page's sandbox does neither and does not pass that case, though nothing is forged there), and the next submission answers as before. A run that gave no verdict is 503 with its code (`wasm.execution_error`, `outcome_too_large`) and no `Retry-After`, on a delivery, a journey check and a dry run alike; only a verdict the kernel reached (`validator.failed`) is 422; never 200 or 500. A warning the module gives is a check's note, on neither a receipt nor a 422 |
 | `RuntimeDownContract` | `runtime-down` | a runtime that could not prove its program (an unreadable one, or the kit's `TckFixtures.STALE_PROGRAM` below the ABI floor) answers 503 `server.unavailable` to every submission and check, and to a print and a verify when the PDF routes are on, with no `Retry-After` |
@@ -70,7 +70,7 @@ Spring Boot (the Node kit's preflight, `datum-host-check`, names the same proper
 | `builder` | `datum.builder.enabled=true` and `datum.web.api.endpoints.definition=true` |
 | `pdf` | `datum.web.api.endpoints.pdf`, `fill`, `sign`, `verify`, `certificate` set to `true` |
 | `tsa` | `datum.tsa.enabled=true` |
-| `passkeys` | `datum.webauthn.enabled=true` (and `datum.web.api.endpoints.submissions=true`, `datum.web.api.endpoints.validate=true` for the test of a delivery's signature) |
+| `passkeys` | `datum.webauthn.enabled=true` (and `datum.web.api.endpoints.submissions=true`, `datum.web.api.endpoints.validate=true` for the tests of a delivery's signature) |
 
 The `flood` capability also needs throttle settings it can reach from one address: a per-form limit FLD-01 reaches within 120
 posts and an address limit above the rest of a whole kit run that FLD-02 reaches within 400 bodies that do not parse. On
@@ -105,14 +105,14 @@ the forms the passkeys and builder contracts use, and a `RequestDecorator` that 
 ## Against a deployed application
 
 ```sh
-java -cp "datum-host-tck.jar:<junit-jupiter, junit-platform-launcher, assertj, jackson-databind>" \
+java -cp "datum-host-tck.jar:<junit-jupiter, junit-platform-launcher, assertj, jackson-databind, java-json-canonicalization>" \
   com.argusvane.datum.tck.HostTck \
   datum.tck.base-url=https://forms.example datum.tck.capabilities=submissions,forms,assets \
   datum.tck.person.header.Authorization="Bearer ..."
 ```
 
 Keys: `datum.tck.base-url`, `capabilities`, `api-path`, `assets-path`, `tsa-path`, `webauthn-path`,
-`builder-enabled`, `pdf-signing`, `pdf-bindings`, `pdf-layouts`, `pdf-seal`, `tsa-client-key`, `signing-form`, `build-form`, `header.<Name>`, `person.header.<Name>`,
+`builder-enabled`, `pdf-signing`, `pdf-bindings`, `pdf-layouts`, `pdf-seal`, `tsa-client-key`, `webauthn-origin`, `passkey-owners`, `signing-window`, `signing-form`, `build-form`, `header.<Name>`, `person.header.<Name>`,
 `other-person.header.<Name>`, `csrf`, or `--config tck.properties`. Each capability runs as its own launcher execution in a
 fixed order (flood last), without reading `junit-platform.properties` or `junit.*` system properties, so a CI
 setting such as a random order cannot reorder the contracts. Exit 0 when every selected contract passed and each
@@ -124,8 +124,13 @@ kit's `--csrf` recipe: the token cookie any earlier reply set (else the cookie o
 write and as the cookie on every request, one token per person (visitor, person, other person), so a host that guards its writes can be
 judged by the kit; a host that hands out no token fails the first write by name, and a value that is not `cookie:<name>:<header>`
 is a usage error (exit 2).
-The submissions, builder and passkeys contracts write (accepted documents, a saved version, a refused passkey);
-run them against a test deployment.
+The submissions, builder and passkeys contracts write (accepted documents, a saved version, passkeys);
+run them against a test deployment. Each passkeys test removes the passkeys it registered, passed or failed; the host keeps one that
+signed a stored submission, with its label cleared.
+The passkeys contract signs with `SoftwareAuthenticator`, a test tool and never a person's passkey: a key and a credential id made anew for each
+passkey, on the JCA, with no browser. Its origin is `webauthn-origin`, one of the host's own (the base URL's unless given). `passkey-owners=true`
+says the host takes a signature from the passkey's owner alone, and `signing-window` how many seconds old or new a signature may be
+(`datum.webauthn.window`): without them the two tests of those rules are skipped.
 
 ## And the security suite
 

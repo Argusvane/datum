@@ -158,7 +158,7 @@ licence texts sit in `integrations/jvm/scripts/notices/`. A jar's NOTICE repeats
 | Jimfs 1.3.2 and Guava 33.7.1 (dependency), the in-memory file system of each sandbox run (optional in `datum-sandbox`, declared by the engine module) | `datum-sandbox`, `datum-sandbox-endive` | Apache-2.0 |
 | jffi 1.4.7 (dependency), the native-call library behind the JFFI runner. Upstream offers it under Apache-2.0 or LGPL-3.0; Datum elects Apache-2.0 | `datum-sandbox-endive-jffi` | Apache-2.0 (elected from Apache-2.0 / LGPL-3.0) |
 | JSpecify 1.0.1 (pinned by `datum-bom`), the nullability annotations on the public SPI packages (optional, never repackaged) | `datum-core`, `datum-submissions`, `datum-web-core`, `datum-webauthn` | Apache-2.0 |
-| java-json-canonicalization 1.1 (erdtman, RFC 8785; test scope, ships in no jar) | `datum-webauthn` tests, `examples/passkeys` | Apache-2.0 |
+| java-json-canonicalization 1.1 (dependency; erdtman, RFC 8785), the canonical text the host test kit's software passkey signs | `datum-host-tck` | Apache-2.0 |
 | springdoc-openapi 3.2.1 (`springdoc-openapi-starter-webflux-api`; test scope in `examples/webflux-pdf`, ships in no jar) | `examples/webflux-pdf` | Apache-2.0 |
 | Bouncy Castle 1.87 (dependency; bcprov, bcpkix, bcutil jdk18on) | `datum-timestamp` | MIT-style Bouncy Castle licence |
 | Caffeine 3.3.1 (dependency), the in-memory cache behind the forms module's public-copy and too-costly memories | `datum-forms` | Apache-2.0 |

@@ -1,4 +1,4 @@
-package com.argusvane.datum.webauthn.codec;
+package com.argusvane.datum.tck;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A CBOR (RFC 8949) writer for tests: the software authenticators' attestation objects and COSE keys, and the deliberately
- * malformed ones the refusal tests need (a COSE list where the map belongs, a short RSA modulus, a repeated key). Test
- * scope only: the site reads CBOR through {@link CborGate} and webauthn4j, and writes none of its own.
+ * A CBOR (RFC 8949) writer for tests: the {@link SoftwareAuthenticator}'s attestation objects and COSE keys, and the
+ * deliberately malformed ones a refusal test needs (a COSE list where the map belongs, a short RSA modulus, a repeated
+ * key).
  *
  * <p>Writes integers (Long, Integer), text, {@link Bytes}, {@link Raw} bytes as they are, booleans, null, lists and maps, in definite lengths and the
  * shortest argument. An empty list is written as an empty map (the shape the test authenticators' fixtures were made

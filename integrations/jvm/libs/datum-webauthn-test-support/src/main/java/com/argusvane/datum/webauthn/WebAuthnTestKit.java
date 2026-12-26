@@ -1,5 +1,6 @@
 package com.argusvane.datum.webauthn;
 
+import com.argusvane.datum.tck.SoftwareAuthenticator;
 import com.argusvane.datum.webauthn.codec.Base64Url;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
@@ -8,7 +9,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * The software authenticator for tests outside this package (the web and Spring layers): a platform
  * authenticator that answers a registration challenge's options as the engine's {@code registerCredential()}
- * would, and signs envelopes as the glue does. Wraps the package-private {@link SoftwareAuthenticator}.
+ * would, and signs envelopes as the glue does. Wraps the host
+ * test kit's {@link SoftwareAuthenticator}.
  */
 public final class WebAuthnTestKit {
 

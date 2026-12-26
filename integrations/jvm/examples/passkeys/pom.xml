@@ -50,17 +50,10 @@
       <artifactId>spring-boot-starter-test</artifactId>
       <scope>test</scope>
     </dependency>
-    <!-- The host test kit's wire contracts (datum-host-tck, through the test starter's DatumTck). -->
+    <!-- The host test kit's wire contracts (datum-host-tck, through the test starter's DatumTck), and its software passkey. -->
     <dependency>
       <groupId>com.argusvane</groupId>
       <artifactId>datum-spring-boot-starter-test</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <!-- The software passkey the integration test signs with; the module is never published. -->
-    <dependency>
-      <groupId>com.argusvane</groupId>
-      <artifactId>datum-webauthn-test-support</artifactId>
-      <version>${project.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -73,12 +66,7 @@
       <artifactId>assertj-core</artifactId>
       <scope>test</scope>
     </dependency>
-          <dependency>
-            <groupId>io.github.erdtman</groupId>
-            <artifactId>java-json-canonicalization</artifactId>
-            <scope>test</scope>
-        </dependency>
-</dependencies>
+  </dependencies>
 
   <build>
     <plugins>

@@ -21,44 +21,30 @@ import {
 import { asBoolean, asString, isRecord, path, type JsonValue } from "../json.js";
 import { CSRF_TOKEN, REACHABLE } from "../preflight.js";
 import type { Who } from "../target.js";
+import {
+  JSON_ACCEPT,
+  NO_SUCH_FORM,
+  PASSKEY_ID,
+  post,
+  readyBlock,
+  refused,
+  routeIsOff,
+  signingBlock,
+  signingForm,
+  webauthn
+} from "./passkey-routes.js";
+import { SIGNED_CASES } from "./passkeys-signed.js";
 
 /**
- * PKY: the passkey endpoints' wire contract without an authenticator (the Java kit's PasskeysContract): the signing
- * block a page reads, who may ask for a registration challenge, the challenge's shape, the order of the register
+ * PKY: the passkey endpoints' wire contract (the Java kit's PasskeysContract). The cases here need no authenticator: the
+ * signing block a page reads, who may ask for a registration challenge, the challenge's shape, the order of the register
  * refusals (400 passkey.bad_request, 400 passkey.challenge for a token never issued, 422 passkey.invalid for a credential
  * that does not verify, then the token is spent), a person's own list, 404 for a passkey that is not theirs, what each
  * context of a challenge asks, what a token is bound to, 503 where passkeys are not set up, and what a form asks of the
- * signature on a delivery (one, over the form's scope and statement, by a passkey the host knows). The host
- * names a form that asks for a signature (--signing-form) and the kit makes requests as --person-header and
- * --other-person-header. The full ceremony (register, sign, replay, revoke) stays in the Spring passkeys example; the
- * Java contract asserts nothing that needs an authenticator, so neither does this port (a software authenticator is
- * not needed for these nine cases, and is not built).
+ * signature on a delivery (one, over the form's scope and statement, by a passkey the host knows). The cases that
+ * register a passkey and sign with it follow, from passkeys-signed.ts. The host names a form that asks for a signature
+ * (--signing-form) and the kit makes requests as --person-header and --other-person-header.
  */
-const JSON_ACCEPT = { Accept: "application/json" };
-const PASSKEY_ID = "AAAAAAAAAAAAAAAAAAAAAA";
-const NO_SUCH_FORM = "datum-tck-no-such-form";
-
-const webauthn = (context: CaseContext, rest: string): string => `${context.target.webAuthnPath}${rest}`;
-
-function signingForm(context: CaseContext): string {
-  const form = context.target.signingForm;
-  assume(form !== undefined, "the host names no form that asks for a passkey signature");
-  return form;
-}
-
-function post(context: CaseContext, rest: string, json: string, who: Who): Promise<Reply> {
-  return context.http.send("POST", webauthn(context, rest), {
-    contentType: "application/json",
-    body: json,
-    who,
-    headers: JSON_ACCEPT
-  });
-}
-
-/** Whether nothing answers at the route: a 404 without a Datum error code. */
-function routeIsOff(reply: Reply): boolean {
-  return reply.status === 404 && !(reply.isJson() && reply.code() !== "");
-}
 
 /** A signature entry over this scope and statement, by a passkey no host has stored: its assertion verifies nowhere. */
 function assertion(scope: string, statement: string): Record<string, JsonValue> {
@@ -82,36 +68,6 @@ function assertion(scope: string, statement: string): Record<string, JsonValue> 
 
 const challengeBody = (context: CaseContext): string =>
   JSON.stringify({ form: signingForm(context), context: "submit" });
-
-/** The signing block the page reads, as the visitor or the person. */
-async function signingBlock(context: CaseContext, who: Who): Promise<unknown> {
-  const page = await context.http.get(webauthn(context, `/passkeys?form=${signingForm(context)}`), who, JSON_ACCEPT);
-  expectStatus(page, 200, "the signing block");
-  return path(page.json(), "signing");
-}
-
-/** The signing block of a host with passkeys set up; the case is skipped on a host without. */
-async function readyBlock(context: CaseContext): Promise<unknown> {
-  const signing = await signingBlock(context, "visitor");
-  assume(asBoolean(path(signing, "ready")), "passkeys are not set up on this host");
-  return signing;
-}
-
-/** A challenge or registration that is refused with this status and code. */
-async function refused(
-  context: CaseContext,
-  rest: string,
-  body: unknown,
-  who: Who,
-  status: number,
-  code: string
-): Promise<Reply> {
-  const text = JSON.stringify(body);
-  const reply = await post(context, rest, text, who);
-  expectStatus(reply, status, `${who}: ${text}`);
-  expectCode(reply, code, `${who}: ${text}`);
-  return reply;
-}
 
 /** The WebAuthn routes are on: a router's 404 (no Datum error body) for the passkeys read means off or elsewhere. */
 const PASSKEY_ROUTE: Probe = {
@@ -461,6 +417,7 @@ export const PASSKEYS: CapabilityModule = {
         expectStatus(verdict, 200, "a check");
         expectEqual(path(verdict.json(), "accepted"), true, "a check says nothing of the signature: accepted");
       }
-    })
+    }),
+    ...SIGNED_CASES
   ]
 };

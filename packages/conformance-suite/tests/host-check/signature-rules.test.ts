@@ -1,110 +1,26 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import type { FormSigningSettings } from "@argusvane/datum-submissions";
+import { describe, expect, it } from "vitest";
 
-import type { FormDefinition } from "@argusvane/datum-engine";
-import {
-  InMemorySubmissionStore,
-  createKernelValidator,
-  createSubmissionService,
-  errorResponse,
-  parseReceiveRequest,
-  parseStrictJson,
-  parseValidateRequest,
-  receiveResponse,
-  validateResponse,
-  type FormSigningSettings
-} from "@argusvane/datum-submissions";
-import { afterEach, describe, expect, it } from "vitest";
-
-import { runHostCheckCli } from "../../src/host-check/cli.js";
-import { FORM_B, form } from "../../src/host-check/fixtures.js";
-import type { HostCheckReport } from "../../src/host-check/report.js";
+import type { Answer } from "./helpers/passkey-book.js";
+import { runOnPasskeyHost, type HostRun, type PasskeyHostOptions } from "./helpers/passkey-host.js";
 
 // The TypeScript submissions service behind the routes a host has, held to the kit's signature cases as the Spring Boot
-// example is: the fixture form takes no signature (SUB-14), and its copy takes one under `signing` (PKY-09). The signing
-// block says `told`, which is the form's own unless a test makes the two differ.
-const servers: Server[] = [];
-afterEach(() => {
-  while (servers.length > 0) servers.pop()?.close();
-});
-
-async function run(
+// example is: the fixture form takes no signature (SUB-14), and its copy takes one under `signing` (PKY-09 onwards). The
+// signing block says `told`, which is the form's own unless a test makes the two differ.
+const run = (
   signing: FormSigningSettings,
   told: FormSigningSettings = signing,
-  answered: (status: number, body: unknown) => [number, unknown] = (status, body) => [status, body],
+  answered: (status: number, body: unknown) => Answer = (status, body) => [status, body],
   off?: string
-): Promise<{ code: number; out: string; statuses: string[] }> {
-  const service = createSubmissionService({
-    store: new InMemorySubmissionStore(),
-    validator: createKernelValidator(),
-    envelopeVerifier: {
-      credentials: () => undefined,
-      expectedOrigins: ["http://localhost"],
-      rpId: "localhost",
-      requireUserVerification: false
-    }
-  });
-  await service.register(form() as unknown as FormDefinition);
-  await service.register({ ...form(), id: FORM_B } as unknown as FormDefinition, { signing });
-  const server = createServer((request, response) => {
-    void (async () => {
-      const url = new URL(request.url ?? "/", "http://x");
-      const chunks: Buffer[] = [];
-      for await (const chunk of request) chunks.push(chunk as Buffer);
-      const send = (status: number, body: unknown): void => {
-        response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-        response.end(JSON.stringify(body));
-      };
-      if (url.pathname === "/api/webauthn/passkeys") {
-        const block = { scope: "envelope", statement: "", ...told, ready: true, signIn: false };
-        return send(200, { passkeys: [], signing: block });
-      }
-      // What Spring Boot answers where nothing is mapped.
-      if (url.pathname === off) return send(404, { status: 404, error: "Not Found", path: off });
-      const text = Buffer.concat(chunks).toString();
-      try {
-        const body = parseStrictJson(text === "" ? "{}" : text);
-        if (url.pathname === "/api/submissions") {
-          const reply = receiveResponse(await service.receive(parseReceiveRequest(body)));
-          return send(...answered(reply.status, reply.body));
-        }
-        if (url.pathname === "/api/submissions/validate") {
-          const reply = validateResponse(await service.validate(parseValidateRequest(body)));
-          return send(reply.status, reply.body);
-        }
-        return send(404, { errors: [{ code: "not_found" }] });
-      } catch (error) {
-        const refusal = errorResponse(error);
-        if (refusal === undefined) return send(500, { errors: [{ code: "server.error" }] });
-        return send(...answered(refusal.status, refusal.body));
-      }
-    })();
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  servers.push(server);
-  const dir = mkdtempSync(join(tmpdir(), "datum-host-check-signatures-"));
-  let out = "";
-  const write = (text: string): void => void (out += text);
-  try {
-    const code = await runHostCheckCli(
-      [
-        ...["--endpoint", `http://127.0.0.1:${(server.address() as AddressInfo).port}`, "--out", dir],
-        // With a route off the host names no submissions capability: its preflight would stop the run.
-        ...["--capabilities", off === undefined ? "submissions,passkeys" : "passkeys", "--signing-form", FORM_B],
-        ...["--only", off === undefined ? "SUB-14,PKY-09" : "PKY-09"],
-        ...["--person-header", "X-Person=person", "--other-person-header", "X-Person=other"]
-      ],
-      { stdout: write, stderr: write }
-    );
-    const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as HostCheckReport;
-    return { code, out, statuses: report.results.map((entry) => `${entry.id}:${entry.status}`) };
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
+): Promise<HostRun> =>
+  runOnPasskeyHost(
+    {
+      ...{ signing, told },
+      answered: ({ route, answer }) => (route === "submissions" ? answered(...answer) : answer),
+      ...(off === undefined ? {} : { off })
+    },
+    off === undefined ? "SUB-14,PKY-09" : "PKY-09"
+  );
 
 const STATEMENT = "I confirm that these answers are mine.";
 
@@ -150,4 +66,299 @@ describe("the signature cases against the TypeScript submissions service", () =>
     expect(result.out).toContain(message);
     expect(result.statuses).toContain("PKY-09:FAIL");
   });
+});
+
+/** The cases from PKY-10 on, which sign with the kit's own passkey. */
+const SIGNED = Array.from({ length: 12 }, (_none, at) => `PKY-${at + 10}`);
+const OWNERS: PasskeyHostOptions = {
+  signing: { mode: "required", statement: STATEMENT },
+  userVerification: "required",
+  register: true,
+  owners: { signIn: true, windowSeconds: 600 },
+  dryRun: true
+};
+const OWNERS_FLAGS = ["--passkey-owners", "--signing-window", "600"];
+const all = (skipped: Record<string, true> = {}): string[] =>
+  SIGNED.map((id) => `${id}:${skipped[id] === true ? "SKIP" : "PASS"}`);
+
+describe("the cases signed with the kit's passkey against the TypeScript submissions service", () => {
+  it.each([
+    ["required, over a statement", { mode: "required", statement: STATEMENT }],
+    ["optional", { mode: "optional" }],
+    ["over the submission alone", { mode: "optional", scope: "submission", statement: STATEMENT }],
+    ["over the values alone", { mode: "required", scope: "values" }]
+  ] as const)(
+    "passes a form whose signature is %s, and skips the rules the package has not",
+    async (_what, signing) => {
+      const result = await runOnPasskeyHost({ signing }, SIGNED.join(","));
+      const skipped: Record<string, true> = { "PKY-19": true, "PKY-20": true, "PKY-21": true };
+      if (signing.mode === "optional") skipped["PKY-18"] = true;
+      expect(result.statuses, result.out).toEqual(all(skipped));
+      expect(result.code).toBe(0);
+      expect(result.left).toBe(0);
+      expect(result.out).toContain("the dry run is off");
+      expect(result.out).toContain("the host does not check a passkey's owner (--passkey-owners)");
+      expect(result.out).toContain("the host names no signing window (--signing-window)");
+    }
+  );
+
+  it("passes the dry run where the host has one", async () => {
+    const result = await runOnPasskeyHost({ signing: { mode: "optional" }, dryRun: true }, "PKY-19");
+    expect(result.statuses, result.out).toEqual(["PKY-19:PASS"]);
+  });
+
+  it("passes every case on a host that adds owners, a sign-in and a signing window", async () => {
+    const result = await runOnPasskeyHost(OWNERS, SIGNED.join(","), OWNERS_FLAGS);
+    expect(result.statuses, result.out).toEqual(all());
+    expect(result.left).toBe(0);
+  });
+
+  it("skips what it cannot sign for where the submissions route is off", async () => {
+    const result = await runOnPasskeyHost({ signing: { mode: "required" }, off: "/api/submissions" }, SIGNED.join(","));
+    expect(result.out).toContain("the submissions route is off");
+    expect(result.statuses, result.out).toEqual(SIGNED.map((id, at) => `${id}:${at < 4 ? "PASS" : "SKIP"}`));
+  });
+
+  // Every refusal a case waits for, turned into a 200 one at a time: the case must see each of them.
+  it.each([
+    ["PKY-10", 7],
+    ["PKY-11", 8],
+    ["PKY-12", 2],
+    ["PKY-13", 8],
+    ["PKY-14", 3],
+    ["PKY-15", 15],
+    ["PKY-16", 2],
+    ["PKY-17", 2],
+    ["PKY-18", 3],
+    ["PKY-20", 3],
+    ["PKY-21", 2]
+  ] as const)("%s fails a host that takes any one of the %i requests it refuses", async (id, refusals) => {
+    const taking = async (which: number): Promise<{ result: HostRun; seen: number }> => {
+      let seen = 0;
+      const result = await runOnPasskeyHost(
+        {
+          ...OWNERS,
+          answered: ({ route, answer }) => {
+            // The runner's request for "/" and the case's own probe of the submissions route (415) are no rule of it.
+            if (answer[0] < 400 || answer[0] === 415 || route === "/") return answer;
+            seen += 1;
+            return seen === which ? [200, {}] : answer;
+          }
+        },
+        id,
+        OWNERS_FLAGS
+      );
+      return { result, seen };
+    };
+    const good = await taking(0);
+    expect(good.result.statuses, good.result.out).toEqual([`${id}:PASS`]);
+    expect(good.seen).toBe(refusals);
+    for (let which = 1; which <= refusals; which += 1) {
+      const { result } = await taking(which);
+      expect(result.statuses, `refusal ${which}: ${result.out}`).toEqual([`${id}:FAIL`]);
+      expect(result.left, `refusal ${which}: passkeys left`).toBe(0);
+      expect(result.code).toBe(1);
+    }
+  });
+
+  /** The answer with these members of its body changed. */
+  const but = ([status, body]: Answer, changed: object): Answer => [status, { ...(body as object), ...changed }];
+  /** The answer with these members of each listed passkey changed. */
+  const each = ([status, body]: Answer, changed: object): Answer => {
+    const { passkeys } = body as { passkeys: object[] };
+    return [status, { ...(body as object), passkeys: passkeys.map((entry) => ({ ...entry, ...changed })) }];
+  };
+
+  it.each<[string, string, string, Partial<PasskeyHostOptions>]>([
+    [
+      "PKY-10",
+      "excludes no passkey",
+      "the next challenge does not exclude the passkey",
+      {
+        answered: ({ route, answer }) =>
+          route.endsWith("/challenge") ? but(answer, { excludeCredentials: [] }) : answer
+      }
+    ],
+    [
+      "PKY-10",
+      "answers a registration with another key",
+      "the registration: publicKey",
+      { answered: ({ route, answer }) => (route.endsWith("/register") ? but(answer, { publicKey: "AA==" }) : answer) }
+    ],
+    [
+      "PKY-10",
+      "says a new passkey was used",
+      "a passkey never used: lastUsed",
+      {
+        answered: ({ route, answer }) =>
+          route.endsWith("/passkeys") ? each(answer, { lastUsed: "2026-01-01T00:00:00Z" }) : answer
+      }
+    ],
+    [
+      "PKY-10",
+      "lists a member no document names",
+      "the members of the person's list",
+      { answered: ({ route, answer }) => (route.endsWith("/passkeys") ? each(answer, { counter: 1 }) : answer) }
+    ],
+    [
+      "PKY-10",
+      "lists everyone's passkeys",
+      "the other person's list has the passkey",
+      { broken: "lists-everyones-passkeys" }
+    ],
+    ["PKY-12", "lists a deleted passkey", "a deleted passkey is listed", { broken: "lists-removed-passkeys" }],
+    [
+      "PKY-12",
+      "says an unused passkey was kept",
+      "the status",
+      { answered: ({ method, answer }) => (method === "DELETE" ? but(answer, { status: "removed" }) : answer) }
+    ],
+    [
+      "PKY-13",
+      "gives a time in milliseconds",
+      "expires is not in epoch seconds",
+      {
+        answered: ({ route, answer }) =>
+          route.endsWith("/check-challenge") ? but(answer, { expires: Date.now() }) : answer
+      }
+    ],
+    [
+      "PKY-13",
+      "asks for any passkey",
+      "allowCredentials is not the one passkey",
+      {
+        answered: ({ route, answer }) =>
+          route.endsWith("/check-challenge") ? but(answer, { allowCredentials: [] }) : answer
+      }
+    ],
+    [
+      "PKY-13",
+      "asks for less verification than it wants",
+      "without user verification: expected HTTP 200",
+      {
+        answered: ({ route, answer }) =>
+          route.endsWith("/check-challenge") ? but(answer, { userVerification: "preferred" }) : answer
+      }
+    ],
+    ...(
+      [
+        ["PKY-13", "believes the origin beside a signature", "from another origin", "believes-the-origin-label"],
+        ["PKY-15", "believes the origin beside a signature", "another origin", "believes-the-origin-label"],
+        ["PKY-13", "believes the rpId beside a signature", "for another relying party", "believes-the-rp-id-label"],
+        ["PKY-15", "believes the rpId beside a signature", "another relying party", "believes-the-rp-id-label"]
+      ] as const
+    ).map(([id, what, message, broken]): [string, string, string, Partial<PasskeyHostOptions>] => [
+      id,
+      what,
+      `${message}: expected HTTP 422`,
+      { broken }
+    ]),
+    ...(
+      [
+        ["PKY-13", "moves a counter on what it refused", "a good assertion", "counts-refused-signatures"],
+        ["PKY-15", "moves a counter on what it refused", "as it should be", "counts-refused-signatures"],
+        ["PKY-13", "refuses a counter of 0", "a passkey that keeps no counter", "refuses-a-counter-of-zero"],
+        ["PKY-14", "refuses a counter of 0", "a passkey that keeps no counter, again", "refuses-a-counter-of-zero"]
+      ] as const
+    ).map(([id, what, message, broken]): [string, string, string, Partial<PasskeyHostOptions>] => [
+      id,
+      what,
+      `${message}: expected HTTP 200`,
+      { broken }
+    ]),
+    ...(["PKY-13", "PKY-14"] as const).map((id): [string, string, string, Partial<PasskeyHostOptions>] => [
+      id,
+      "does not say when a passkey was used",
+      "the list's lastUsed is not ISO 8601",
+      { answered: ({ route, answer }) => (route.endsWith("/passkeys") ? each(answer, { lastUsed: null }) : answer) }
+    ]),
+    [
+      "PKY-14",
+      "gives a receipt without a digest",
+      "no digest",
+      {
+        answered: ({ route, answer }) =>
+          route === "submissions" && answer[0] === 200 ? but(answer, { digest: "" }) : answer
+      }
+    ],
+    [
+      "PKY-16",
+      "says a passkey a submission names was deleted",
+      "the status of a passkey a stored submission names",
+      { answered: ({ method, answer }) => (method === "DELETE" ? but(answer, { status: "deleted" }) : answer) }
+    ],
+    ["PKY-16", "lists a removed passkey", "a removed passkey is listed", { broken: "lists-removed-passkeys" }],
+    [
+      "PKY-17",
+      "wants a verification its block does not ask for",
+      "a signature without user verification: expected HTTP 200",
+      { told: { ...OWNERS.signing, userVerification: "preferred" } }
+    ],
+    [
+      "PKY-18",
+      "refuses the browser its block accepts",
+      "a browser without passkeys: expected HTTP 200",
+      { told: { ...OWNERS.signing, unavailable: "accept" } }
+    ],
+    [
+      "PKY-19",
+      "uses a signature up in a dry run",
+      "the document delivered after its dry run",
+      { broken: "dry-run-uses-up" }
+    ],
+    [
+      "PKY-19",
+      "rejects a good document in a dry run",
+      "the outcome of a signed document",
+      { answered: ({ route, answer }) => (route.endsWith("/test") ? but(answer, { outcome: "rejected" }) : answer) }
+    ],
+    [
+      "PKY-19",
+      "gives no verdict in a dry run",
+      "no signature verdict",
+      { answered: ({ route, answer }) => (route.endsWith("/test") ? but(answer, { signature: null }) : answer) }
+    ],
+    [
+      "PKY-19",
+      "accepts every dry run",
+      "another scope: the outcome",
+      {
+        answered: ({ route, answer }) =>
+          route.endsWith("/test") ? but(answer, { outcome: "accepted", signature: {} }) : answer
+      }
+    ]
+  ])("%s fails a host that %s", async (id, _what, message, changed) => {
+    const result = await runOnPasskeyHost({ ...OWNERS, ...changed }, id, OWNERS_FLAGS);
+    expect(result.statuses, result.out).toEqual([`${id}:FAIL`]);
+    expect(result.out).toContain(message);
+  });
+
+  // PKY-12 and PKY-18 send nothing here that is taken but the registration, which every case needs.
+  it.each(SIGNED.filter((id) => id !== "PKY-12" && id !== "PKY-18"))(
+    "%s fails a host that refuses the last request it takes",
+    async (id) => {
+      const posts = /register$|check$|submissions$|test$/;
+      const failing = async (which: number): Promise<{ result: HostRun; seen: number }> => {
+        let seen = 0;
+        const result = await runOnPasskeyHost(
+          {
+            ...OWNERS,
+            answered: ({ method, route, answer }) => {
+              if (method !== "POST" || !posts.test(route) || answer[0] >= 400) return answer;
+              seen += 1;
+              return seen === which ? [422, { errors: [{ code: "signature.invalid" }] }] : answer;
+            }
+          },
+          id,
+          OWNERS_FLAGS
+        );
+        return { result, seen };
+      };
+      const { result, seen } = await failing(0);
+      expect(result.statuses, result.out).toEqual([`${id}:PASS`]);
+      expect(seen).toBeGreaterThan(0);
+      const last = await failing(seen);
+      expect(last.result.statuses, last.result.out).toEqual([`${id}:FAIL`]);
+    }
+  );
 });

@@ -3,11 +3,11 @@ package com.argusvane.datum.webauthn.signing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.argusvane.datum.tck.SoftwareAuthenticator;
 import com.argusvane.datum.webauthn.PasskeyRecord;
 import com.argusvane.datum.webauthn.PasskeySubject;
 import com.argusvane.datum.webauthn.Passkeys;
 import com.argusvane.datum.webauthn.SignedText;
-import com.argusvane.datum.webauthn.SoftwareAuthenticator;
 import com.argusvane.datum.webauthn.WebAuthnSettings;
 import com.argusvane.datum.webauthn.WebAuthnVerdict;
 import com.argusvane.datum.webauthn.WebAuthnVerifier;
