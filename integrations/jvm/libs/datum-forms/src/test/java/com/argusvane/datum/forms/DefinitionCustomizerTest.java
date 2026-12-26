@@ -11,6 +11,7 @@ import com.argusvane.datum.forms.web.AuthorCopy;
 import com.argusvane.datum.forms.web.FormsApi;
 import com.argusvane.datum.forms.web.FormsReply;
 import com.argusvane.datum.web.EntityTags;
+import com.argusvane.datum.web.Preconditions;
 import com.argusvane.datum.web.error.ErrorItem;
 import com.argusvane.datum.web.error.ErrorMapper;
 import com.argusvane.datum.web.error.ErrorResponse;
@@ -114,7 +115,7 @@ class DefinitionCustomizerTest {
                 draft.definition().put("stamp", draft.definition().path("stamp").asString() + ",second");
         DefinitionService service = service(List.of(first, second));
 
-        FormsReply reply = api(service).definition(KEY, null, null, null, ADA, Locale.CANADA_FRENCH);
+        FormsReply reply = api(service).definition(KEY, null, null, Preconditions.NONE, ADA, Locale.CANADA_FRENCH);
 
         ObjectNode served = body(reply);
         assertThat(served.path("stamp").asString()).isEqualTo("first,second");
@@ -144,7 +145,7 @@ class DefinitionCustomizerTest {
                 },
                 draft -> ran.add("second")));
 
-        assertThatThrownBy(() -> api(forbidding).definition(KEY, null, null, null, ADA, null))
+        assertThatThrownBy(() -> api(forbidding).definition(KEY, null, null, Preconditions.NONE, ADA, null))
                 .isInstanceOfSatisfying(HookRefusedException.class, e -> {
                     ErrorResponse answer = errors.map(e);
                     assertThat(answer.status()).isEqualTo(403);
@@ -159,7 +160,7 @@ class DefinitionCustomizerTest {
                     HookProblem.at("name", "tenant.field", "Not for this tenant."),
                     HookProblem.of("tenant.other", null)));
         }));
-        assertThatThrownBy(() -> api(invalid).definition(KEY, null, null, null, null, null))
+        assertThatThrownBy(() -> api(invalid).definition(KEY, null, null, Preconditions.NONE, null, null))
                 .isInstanceOfSatisfying(HookRefusedException.class, e -> {
                     ErrorResponse answer = errors.map(e);
                     assertThat(answer.status()).isEqualTo(422);
@@ -171,7 +172,7 @@ class DefinitionCustomizerTest {
         DefinitionService conflict = service(List.of(draft -> {
             throw HookRefusedException.conflict("tenant.moved", null);
         }));
-        assertThatThrownBy(() -> api(conflict).definition(KEY, null, null, null, null, null))
+        assertThatThrownBy(() -> api(conflict).definition(KEY, null, null, Preconditions.NONE, null, null))
                 .isInstanceOfSatisfying(
                         HookRefusedException.class,
                         e -> assertThat(errors.map(e).status()).isEqualTo(409));
@@ -183,7 +184,7 @@ class DefinitionCustomizerTest {
             throw new IllegalStateException("tenant directory down");
         }));
 
-        assertThatThrownBy(() -> api(broken).definition(KEY, null, null, null, ADA, null))
+        assertThatThrownBy(() -> api(broken).definition(KEY, null, null, Preconditions.NONE, ADA, null))
                 .isInstanceOfSatisfying(
                         IllegalStateException.class,
                         e -> assertThat(errors.map(e).status()).isEqualTo(500));
@@ -195,7 +196,7 @@ class DefinitionCustomizerTest {
         for (String member : List.of("id", "version")) {
             DefinitionService changing =
                     service(List.of(draft -> draft.definition().put(member, "other")));
-            assertThatThrownBy(() -> api(changing).definition(KEY, null, null, null, null, null))
+            assertThatThrownBy(() -> api(changing).definition(KEY, null, null, Preconditions.NONE, null, null))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining(member);
         }
@@ -209,7 +210,7 @@ class DefinitionCustomizerTest {
             draft.definition().put("stamp", "x");
         }));
 
-        FormsReply reply = api(service).definition(KEY, "false", null, null, ADA, null);
+        FormsReply reply = api(service).definition(KEY, "false", null, Preconditions.NONE, ADA, null);
 
         assertThat(body(reply).has("stamp")).isFalse();
         assertThat(reply.headers().get("ETag"))
@@ -227,30 +228,37 @@ class DefinitionCustomizerTest {
         FormsApi withheld = api(service, AuthorCopy.WITHHELD);
         long reads = runtime.count("public");
         for (String key : List.of(KEY, "no-such-form", "Not A Key!", KEY + "@1")) {
-            FormsReply reply = withheld.definition(key, "false", null, null, ADA, null);
+            FormsReply reply = withheld.definition(key, "false", null, Preconditions.NONE, ADA, null);
             assertThat(reply.status()).as(key).isEqualTo(404);
             assertThat(reply.body()).as(key).isNull();
             assertThat(reply.headers()).as(key).doesNotContainKey("ETag").containsEntry("Cache-Control", "no-store");
         }
-        assertThat(withheld.definition(KEY, "false", CanonicalJson.digest(Fixtures.endpointFixture()), null, ADA, null)
+        assertThat(withheld.definition(
+                                KEY,
+                                "false",
+                                CanonicalJson.digest(Fixtures.endpointFixture()),
+                                Preconditions.NONE,
+                                ADA,
+                                null)
                         .status())
                 .as("by hash too")
                 .isEqualTo(404);
         assertThat(runtime.count("public")).isEqualTo(reads);
         // A bad value is still the caller's 400, whatever the builder.
-        assertThatThrownBy(() -> withheld.definition(KEY, "maybe", null, null, ADA, null))
+        assertThatThrownBy(() -> withheld.definition(KEY, "maybe", null, Preconditions.NONE, ADA, null))
                 .isInstanceOf(com.argusvane.datum.web.error.BadRequestException.class);
-        FormsReply publicCopy = withheld.definition(KEY, null, null, null, ADA, null);
+        FormsReply publicCopy = withheld.definition(KEY, null, null, Preconditions.NONE, ADA, null);
         assertThat(publicCopy.status()).isEqualTo(200);
         assertThat(new String(publicCopy.body(), java.nio.charset.StandardCharsets.UTF_8))
                 .doesNotContain("server-secret");
         // The constructors without the switch withhold it: a facade nobody told about the builder fails closed.
         FormsApi plain =
                 new FormsApi(service, null, null, null, DatumJsonMapper.create(1 << 20), "no-store", "no-store");
-        assertThat(plain.definition(KEY, "false", null, null, ADA, null).status())
+        assertThat(plain.definition(KEY, "false", null, Preconditions.NONE, ADA, null)
+                        .status())
                 .isEqualTo(404);
         assertThat(api(service, AuthorCopy.SERVED)
-                        .definition(KEY, "false", null, null, ADA, null)
+                        .definition(KEY, "false", null, Preconditions.NONE, ADA, null)
                         .status())
                 .isEqualTo(200);
     }
@@ -325,12 +333,15 @@ class DefinitionCustomizerTest {
     void withCustomizersAVersionByHashNeverGetsTheShareableHeader() {
         String sha = CanonicalJson.digest(Fixtures.endpointFixture());
         DefinitionService plain = service(List.of());
-        assertThat(api(plain).definition(KEY, null, sha, null).headers().get("Cache-Control"))
+        assertThat(api(plain)
+                        .definition(KEY, null, sha, Preconditions.NONE)
+                        .headers()
+                        .get("Cache-Control"))
                 .isEqualTo("public, max-age=60");
 
         DefinitionService customized =
                 service(List.of(draft -> draft.definition().put("tenant", "x")));
-        FormsReply reply = api(customized).definition(KEY, null, sha, null, ADA, null);
+        FormsReply reply = api(customized).definition(KEY, null, sha, Preconditions.NONE, ADA, null);
         assertThat(reply.headers().get("Cache-Control")).isEqualTo("no-store");
         assertThat(body(reply).path("tenant").asString()).isEqualTo("x");
     }

@@ -392,7 +392,7 @@ A submission host answers with the validation codes above and a few of its own. 
 | `server.unavailable` | The host could not judge the answers now: a run was interrupted, the engine is closed, a rule did not answer, or the host's own context provider failed. Nothing is stored and the submission was not let through. 503, with no `Retry-After` |
 | `server.busy` | Every sandbox slot is taken. 503 with `Retry-After` |
 | `outcome_too_large` | The answers produce a verdict larger than the host will judge. 503: no verdict was reached |
-| `form.outdated` | The submission was made for a version of the form the host does not have. 409 |
+| `form.outdated` | The submission was made for a version of the form the host does not have, or the `If-Match` of a save or a read names another copy than the current one. 409 |
 | `form.notFound` | No form is registered under that id. 404 |
 | `bad_document` | The document is not usable, or a signature on it is not an entry a verifier can read (a `participantId`, `algorithm` or `signature` that is not text, a `signedAt` that is not a time). 400 |
 | `signing.not_set_up` | The document is signed (a `{ format, payload, signatures }` wrapper, or an envelope with embedded `signatures`) and the host has no passkey verification, or has it without `rp-id` and `origins`, so nothing signed is taken unverified. 503, with no `Retry-After` |

@@ -17,7 +17,8 @@ response: the default is what keeps FastAPI from adding its own `422` (it adds t
 `default` is documented), and Datum answers a bad parameter as `400 bad_request`. A route that takes a body adds the
 catalog's body defaults (400, 413, 415, 422) and a POST its `429`; the builder's two saves (`saveForm`,
 `saveFormTranslations`) are PUTs, so they document no `429`, and they carry the catalog's `If-Match` header parameter
-(`IfMatch`), which `createForm` does not.
+(`IfMatch`), as the two reads those saves answer to do (`getFormDefinition`, `getFormTranslations`); `createForm` has
+none.
 
 The PDF routes (`routers.pdf`) document raw bodies: `{document, layoutId?, locale?, options?}` JSON for the three that
 print and a binary `application/pdf` for verify, which still takes the catalog's body defaults. The three that print
@@ -299,7 +300,7 @@ class OperationDoc:
     request: Mapping[str, Any] | None = None
     """The JSON schema of a raw request body, or `None` for a route that takes none or one that is not JSON."""
     if_match: bool = False
-    """Whether the operation takes the catalog's `If-Match` header parameter (the builder's two saves)."""
+    """Whether the operation takes the catalog's `If-Match` header parameter (the two saves and their reads)."""
     parameters: tuple[Mapping[str, Any], ...] = ()
     """Parameters the route reads from the request itself, so FastAPI cannot see them in its signature."""
     request_content: Mapping[str, Any] | None = None
@@ -752,17 +753,20 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
         description=(
             "Returns the form's public definition: server-secret rules are removed, and the application's "
             "customizers have run. `key` is the form id, or `id@version` for the current version. Answers 304 for a "
-            "matching `If-None-Match`."
+            "matching `If-None-Match`, and 409 `form.outdated` when `If-Match` names another copy than the current one."
         ),
         parameters=(_PUBLIC_PARAMETER,),
+        if_match=True,
         success=_DEFINITION_BODY,
     ),
     "getFormTranslations": OperationDoc(
         summary="Read a form's translations",
         description=(
             "Returns the form's translations as `{catalog}` (locale, then kind, then owner, then property segments), "
-            "with a strong ETag. Answers 304 for a matching `If-None-Match`."
+            "with a strong ETag. `key` is the form's id alone. Answers 304 for a matching `If-None-Match`, and 409 "
+            "`form.outdated` when `If-Match` names another catalog than the current one."
         ),
+        if_match=True,
         success=_TRANSLATIONS_BODY,
     ),
     "getDataSourceItems": OperationDoc(

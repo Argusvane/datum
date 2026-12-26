@@ -4,10 +4,11 @@ import com.argusvane.datum.forms.spring.openapi.FormsOperations;
 import com.argusvane.datum.forms.web.FormsApi;
 import com.argusvane.datum.springweb.mvc.DatumController;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,10 +29,11 @@ public class DataSourcesMvcController {
 
     @GetMapping(value = "/data-sources/{id}")
     @FormsOperations.GetDataSourceItems
-    public ResponseEntity<byte[]> items(@PathVariable String id, Locale locale, HttpServletRequest request) {
+    public HttpEntity<byte[]> items(
+            @PathVariable String id, Locale locale, HttpServletRequest request, HttpServletResponse response) {
         // Every query parameter goes on (FormsApi reads its own two); of a repeated one, the last value.
         Map<String, String> parameters = new LinkedHashMap<>();
         request.getParameterMap().forEach((name, values) -> parameters.put(name, values[values.length - 1]));
-        return FormsMvcSupport.entity(api.dataSource(id, parameters, locale, request.getUserPrincipal()));
+        return FormsMvcSupport.write(api.dataSource(id, parameters, locale, request.getUserPrincipal()), response);
     }
 }

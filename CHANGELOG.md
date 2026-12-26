@@ -57,15 +57,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   Spring Boot does, and `layoutId: "default"`, the layout made for a form that declares none.
 - FastAPI: the verify report gives each signature `certification` and `timestamp`.
 - `datum-host-check` and the Java host kit: the new cases SUB-11 to SUB-16, DRY-05 to DRY-07, INS-02 to INS-05, HRD-06 and
-  HRD-07 hold a host to the submission and inspect rules of the wire reference; SUB-01, SUB-07,
-  INS-01, DRY-02 to DRY-04, PDF-02, FLD-01 and FLD-02 ask for more. A host of your own may fail
-  them on its first run, and a full run posts about 230 counted requests before the flood cases: set the
-  address limit to 300 (`datum.web.throttle.address-limit`), where the docs said 200.
+  HRD-07 hold a host to the submission and inspect rules of the wire reference; SUB-01, SUB-07, INS-01, DRY-02 to DRY-04,
+  PDF-02, FLD-01 and FLD-02 ask for more. A host of your own may fail them on its first run, and a full run posts about 230
+  counted requests before the flood cases: set the address limit to 300 (`datum.web.throttle.address-limit`), where the docs
+  said 200.
 - `datum-host-check` and the Java host kit: PDF-13 checks that verify reads an RSA signature over SHA-256, SHA-384 and
-  SHA-512, PDF-14 the headers of a print, and PDF-11 that a fill refuses a template layout that cannot be used. The
-  case set is `2026.12.26-2`. Install `fixture-pdf-layouts-form.json` again: it has a fourth layout. Give
-  `--pdf-seal` (`datum.tck.pdf-seal=true` in Java) for a host with `datum.pdf.seal.enabled` on: PDF-14 then wants
-  `X-Datum-Seal-Note` when the host has no signing key. A host of your own may fail these cases on its first run.
+  SHA-512, PDF-14 the headers of a print, and PDF-11 that a fill refuses a template layout that cannot be used. Install
+  `fixture-pdf-layouts-form.json` again: it has a fourth layout. Give `--pdf-seal` (`datum.tck.pdf-seal=true` in Java) for
+  a host with `datum.pdf.seal.enabled` on: PDF-14 then wants `X-Datum-Seal-Note` when the host has no signing key. A host
+  of your own may fail these cases on its first run.
 - FastAPI: a print answers `Content-Disposition` with a file name, `X-Timestamped` when it is sealed, and
   `X-Datum-Seal-Note` when the seal is on and the server has no signing key; the server's certificate has a file name too.
   Spring Boot sent them already, and the wire reference lists them now.
@@ -78,6 +78,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   count before it reads a body, and FLD-01 checks its per-form limit, which the dry runs share. FLD-04 waits for the
   address limit's window to end, so a flood run takes up to a minute longer and needs a window of two minutes or less.
   A host of your own may fail them on its first run.
+- `datum-host-check` and the Java host kit: the new cases FRM-09 (a read answers no `HEAD`) and FRM-10 (conditional
+  reads), and stricter FRM-06, CNV-02, BLD-06 and BLD-14, hold every host to the stricter side of the small differences
+  Spring Boot and FastAPI had. DAT-01, PDF-03, TSA-04 and PKY-04 send `HEAD` to their routes too, and AST-01 to AST-03 to
+  the assets, which answer it. The case set is `2026.12.26-3`. A host of your own may fail them on its first run.
 
 ### Changed
 
@@ -300,6 +304,21 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `receipt` out when there is none, and a 422 lists only what blocks, with its message.
 - `@argusvane/datum-submissions`: `SUBMISSION_ROUTES.inspectDocument` is `POST /api/submissions/inspect`, since
   `POST /api/inspect` asks about a definition.
+- Spring Boot (breaking): Datum's routes no longer answer `HEAD`: 405 with `Allow`, as on FastAPI. The asset routes do,
+  and `host.json` and `datum-host.js` now answer it too, where they were 404.
+- Spring Boot (breaking): `If-None-Match` is read by its grammar on a definition and on the translations, as on FastAPI. A
+  hash without its quotes, or a list that holds anything but tags, no longer earns a 304.
+- Spring Boot (breaking): a read of a definition or of the translations with an `If-Match` that names another copy is 409
+  `form.outdated` with the current `ETag`, as on FastAPI. It was ignored.
+- Spring Boot (breaking): a body with a NUL character in a member's name is 400 `bad_document`, as on FastAPI. A text may
+  still hold one, written `\u0000`.
+- FastAPI (breaking): a raw NUL byte inside a JSON text is 400 `bad_document`, as on Spring Boot: it is not JSON.
+- FastAPI (breaking): `GET /api/forms/{key}/translations` takes the form's id alone, as on Spring Boot. `id@version` is
+  404.
+- FastAPI (breaking): a key of a translation catalogue is at most 190 UTF-16 units, as on Spring Boot. It counted
+  characters, so a key of more than 95 emoji was accepted.
+- Java (breaking): `FormsApi.definition` and `FormsApi.translations` take a request's `Preconditions` in place of the
+  `If-None-Match` text.
 
 ### Removed
 

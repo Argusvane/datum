@@ -37,6 +37,8 @@ const NOT_STRICT_JSON: readonly { what: string; body: (good: string, name: strin
   { what: "the number 1e999", body: (good, name) => beside(good, name, '"n":1e999') },
   { what: "a lone surrogate", body: (good) => good.replace(ECHO, `${ECHO}\\ud800`) },
   { what: "300 nested arrays", body: (good, name) => beside(good, name, `"n":${"[".repeat(300)}${"]".repeat(300)}`) },
+  { what: "a NUL in a member's name", body: (good, name) => beside(good, name, '"n\\u0000":1') },
+  { what: "a NUL byte in a text", body: (good) => good.replace(ECHO, `${ECHO}\0`) },
   {
     what: "a byte that is not UTF-8",
     body: (good) => {

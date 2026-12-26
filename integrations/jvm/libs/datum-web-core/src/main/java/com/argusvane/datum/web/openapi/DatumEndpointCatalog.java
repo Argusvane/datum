@@ -213,7 +213,8 @@ public final class DatumEndpointCatalog {
                     s(304, List.of(), List.of(ETAG)),
                     s(400, "bad_request"),
                     s(403, "access.denied"),
-                    s(404, "form.notFound")),
+                    s(404, "form.notFound"),
+                    s(409, List.of("form.outdated"), List.of(ETAG))),
             get(
                     "forms",
                     List.of("forms"),
@@ -225,7 +226,8 @@ public final class DatumEndpointCatalog {
                     s(200, List.of(), List.of(ETAG)),
                     s(304, List.of(), List.of(ETAG)),
                     s(403, "access.denied"),
-                    s(404, "form.notFound")),
+                    s(404, "form.notFound"),
+                    s(409, List.of("form.outdated"), List.of(ETAG))),
             get(
                     "forms",
                     List.of("forms"),
@@ -802,7 +804,10 @@ public final class DatumEndpointCatalog {
             new HeaderDef("Location", LOCATION, "Where the created form's full definition is read.", "string", null));
 
     private static final List<ParameterDef> PARAMETERS = List.of(new ParameterDef(
-            "IfMatch", "If-Match", "The ETag of the version being replaced; a stale one answers 409.", "string"));
+            "IfMatch",
+            "If-Match",
+            "The ETag of the copy a write replaces or a read insists on; a stale one answers 409.",
+            "string"));
 
     private static final List<SharedResponse> RESPONSES = List.of(
             new SharedResponse(

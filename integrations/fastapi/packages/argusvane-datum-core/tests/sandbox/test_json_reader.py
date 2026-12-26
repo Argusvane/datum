@@ -296,23 +296,22 @@ def test_the_nul_key_scan_runs_only_when_a_nul_spelling_is_present(monkeypatch: 
     ("body", "value"),
     [
         (b'"a\\u0000b"', "a\x00b"),
-        (b'"a\x00b"', "a\x00b"),
         (b'{"a":"ok\\u0000"}', {"a": "ok\x00"}),
-        (b'{"a":"ok\x00"}', {"a": "ok\x00"}),
-        (b'{"a":[{"b":["x\x00"]}]}', {"a": [{"b": ["x\x00"]}]}),
+        (b'{"a":[{"b":["x\\u0000"]}]}', {"a": [{"b": ["x\x00"]}]}),
         (b'{"a\\\\u0000":1}', {"a\\u0000": 1}),
         (b'"\\\\u0000"', "\\u0000"),
     ],
 )
-def test_a_nul_in_a_string_value_is_kept_and_round_trips(body: bytes, value: object) -> None:
+def test_an_escaped_nul_in_a_string_value_is_kept_and_round_trips(body: bytes, value: object) -> None:
     result = read(body, max_depth=256)
     assert result == value
     assert read(jcs_bytes(result), max_depth=256) == value
 
 
-def test_a_raw_nul_outside_a_string_is_a_syntax_refusal() -> None:
+@pytest.mark.parametrize("body", [b'{"a":1}\x00', b'"a\x00b"', b'{"a":[{"b":["x\x00"]}]}'])
+def test_a_raw_nul_is_a_syntax_refusal(body: bytes) -> None:
     with pytest.raises(BadDocumentError) as caught:
-        read(b'{"a":1}\x00', max_depth=256)
+        read(body, max_depth=256)
     assert caught.value.reason is RefusalReason.SYNTAX
 
 

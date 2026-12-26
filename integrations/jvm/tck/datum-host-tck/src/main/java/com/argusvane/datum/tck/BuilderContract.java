@@ -34,6 +34,9 @@ public interface BuilderContract extends HostContract {
     /** The key of a form no host has. */
     String NO_SUCH_FORM = "datum-tck-no-such-form";
 
+    /** One character, two UTF-16 units. */
+    String EMOJI = "\uD83D\uDE00";
+
     /** The request header a save names its language changes in. */
     String CHANGES = "X-Datum-Locale-Changes";
 
@@ -285,6 +288,11 @@ public interface BuilderContract extends HostContract {
             assertThat(again.status()).as(again.toString()).isEqualTo(304);
             assertThat(again.header("ETag")).hasValue(etag);
             assertThat(again.body()).isEmpty();
+            Reply other =
+                    http().get(copyOf(form()), HostTarget.Who.PERSON, Map.of("If-Match", "\"" + "0".repeat(64) + "\""));
+            assertThat(other.status()).as(other.toString()).isEqualTo(409);
+            assertThat(other.code()).isEqualTo("form.outdated");
+            assertThat(other.header("ETag")).hasValue(etag);
         });
         for (Reply reply : List.of(
                 http().get(copyOf(NO_SUCH_FORM), HostTarget.Who.PERSON, Map.of()),
@@ -623,6 +631,7 @@ public interface BuilderContract extends HostContract {
         refuseCatalog("{\"catalog\":{\"qaa\":{\"form\":{\"title\":\"x\"}}},\"other\":1}");
         refuseForm(nested(13), "/qaa/form" + "/k".repeat(13));
         refuseForm(texts(0).put("k".repeat(191), "x"), "/qaa/form/" + "k".repeat(191));
+        refuseForm(texts(0).put(EMOJI.repeat(96), "x"), "/qaa/form/" + EMOJI.repeat(96));
         refuseForm(texts(0).put("t", "x".repeat(16385)), "/qaa/form/t");
         ObjectNode many = TckFixtures.JSON.createObjectNode();
         many.putObject("qaa").set("form", texts(10001));
@@ -636,8 +645,8 @@ public interface BuilderContract extends HostContract {
         puttingBack(loaded -> {
             ObjectNode most = spoken(63);
             ObjectNode own = most.putObject("qaa");
-            own.set("form", nested(12).put("k".repeat(190), "x".repeat(16384)));
-            own.putObject("components").set("name", texts(10000 - 63 - 2));
+            own.set("form", nested(12).put("k".repeat(190), "x".repeat(16384)).put(EMOJI.repeat(95), "x"));
+            own.putObject("components").set("name", texts(10000 - 63 - 3));
             Reply saved = write("PUT", translationsOf(form()), most.toString(), Map.of());
             assertThat(saved.status()).as("a catalogue at its limits").isEqualTo(200);
             JsonNode stored = loadCatalog().json().path("catalog");

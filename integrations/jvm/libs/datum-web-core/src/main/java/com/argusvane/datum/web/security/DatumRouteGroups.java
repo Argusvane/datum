@@ -27,7 +27,8 @@ import java.util.Objects;
  * {@link Group#BUILDER_READS}, and the two never overlap: a request with any {@code public} value other than
  * {@code true} (including {@code public=true&public=false}, which the endpoint refuses 400) counts as the builder's.
  *
- * <p>A {@code GET} route also answers {@code HEAD} (both web stacks serve it implicitly), so its matchers take both.
+ * <p>A {@code GET} route's matchers take {@code HEAD} too, which the route answers with a 405: the application's security
+ * judges it first, as it does the read.
  */
 public final class DatumRouteGroups {
 
@@ -107,7 +108,7 @@ public final class DatumRouteGroups {
             Objects.requireNonNull(copy, "copy");
         }
 
-        /** The HTTP methods it answers: its own, and {@code HEAD} beside a {@code GET}. */
+        /** The HTTP methods its matchers take: its own, and {@code HEAD} beside a {@code GET}. */
         public List<String> methods() {
             return "GET".equals(endpoint.method()) ? List.of("GET", "HEAD") : List.of(endpoint.method());
         }

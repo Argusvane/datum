@@ -42,6 +42,17 @@ class MvcWebTest extends AbstractWebContract {
     }
 
     @Override
+    protected Reply head(String path) {
+        try {
+            return reply(mvc.perform(MockMvcRequestBuilders.head(URI.create(path)))
+                    .andReturn()
+                    .getResponse());
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Override
     protected Reply post(String path, String contentType, byte[] body) {
         try {
             return reply(mvc.perform(MockMvcRequestBuilders.post(URI.create(path))

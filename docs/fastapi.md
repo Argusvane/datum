@@ -605,7 +605,7 @@ key -> form (FormDefinitionRepository) / version (DefinitionSnapshotStore) -> De
 | the key (`id`, or `id@version`), the form, the version | `FormDefinitionRepository`, `DefinitionSnapshotStore` | 404 `form.notFound` |
 | customize (the public copy only) | `DefinitionCustomizer` | its kind: 403, 409, 422; a throw, or a changed `id` or `version`, 500 `internal` |
 | the kernel's public copy of what the customizers left (server-secret rules removed, whoever added them); asked only when the definition carries a server-secret rule | `Sandbox` | 503 `server.unavailable` for a form with secret rules while the runtime is down; 422 `definition.tooDeep` |
-| the effect | | 200 with the `ETag` of the bytes served and `Cache-Control: datum.forms.cache.definition` (`no-store` by default); 304 for a matching `If-None-Match` |
+| the effect | | 200 with the `ETag` of the bytes served and `Cache-Control: datum.forms.cache.definition` (`no-store` by default); 304 for a matching `If-None-Match`; 409 `form.outdated` with the current `ETag` for an `If-Match` that names another copy |
 
 The route has no `public` parameter: it serves the public copy only, and a request whose `public` parameter is `false`
 (percent-decoded, case-insensitive) is not matched by it. The author's copy (server-secret rules included, whose `ETag` the builder's `If-Match`
@@ -620,7 +620,7 @@ cached by the stored hash and each customizer's `cache_key(request)`, or not at 
 `cache_key` (so a customizer's copy is made per request until it declares a key); a cached copy is used only when its
 customized definition is the one this request's customizers left, so a key that names too little serves a fresh copy (with
 a warning), never another request's. The translations and data-source reads have no customizer: the catalog's `ETag` is the
-store's and the builder writes it back with `If-Match`.
+store's (the read takes the form's id alone, and both conditional headers) and the builder writes it back with `If-Match`.
 
 ### Builder: `PUT /forms/{key}`, `POST /forms`
 
@@ -1204,7 +1204,7 @@ traced; every one is held by a test in the library that applies it and by the co
 | a form key of 1 to 128 letters, digits, dots, hyphens or underscores (`id@version` names a version) | `datum_core.forms.keys` (the one rule every route and service asks) | the URL segment |
 | a submitted document nested at most 64 deep, and so a validation context's `values` and `document` and the answers `render_submission` prints, however the call came (`datum_sandbox.protocol.MAX_DOCUMENT_DEPTH`) | `SubmissionService`, `Sandbox.validate`, `PdfService.render_submission` | security suite REC-04; a context past it is `DefinitionTooDeepError` before any guest starts, answers past it a `Malformed` outcome |
 | at most 10,000 components, 2000 options a component and 50,000 in all, 200 problems, a 64-character version | `datum_core.builder.shape` | the builder contract |
-| a translation catalog of at most 10,000 entries, 64 locales of change, 16 KiB of text, 190 characters of key, 12 levels below the form or an owner | `datum_core.builder.catalog` | the translations contract |
+| a translation catalog of at most 10,000 entries, 64 locales of change, 16 KiB of text, 190 UTF-16 units of key, 12 levels below the form or an owner | `datum_core.builder.catalog` | the translations contract |
 | PDF slots `min(2, CPUs)` by default and a wait of at most 10 s | `ProgramLimits` | the PDF pool and the 503 `server.busy` contract |
 | a verify request names at most 64 certificates of 16 KiB | `datum_core.pdf.request` | the PDF program's caps |
 | the seal key rules: RSA PKCS#1 v1.5 (2048 bits or more) or ECDSA P-256/P-384, SHA-256; an ECDSA value as DER or raw `r\|\|s` | `datum_core.pdf.signer` | the PDF program's `pdf.sign` |

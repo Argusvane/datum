@@ -49,6 +49,8 @@ public interface ConventionsContract extends HostContract {
             bodies.put(
                     "300 nested arrays",
                     bytes(good.replace(member, member + ",\"n\":" + "[".repeat(300) + "]".repeat(300))));
+            bodies.put("a NUL in a member's name", bytes(good.replace(member, member + ",\"n\\u0000\":1")));
+            bodies.put("a NUL byte in a text", bytes(good.replace(ECHO, ECHO + "\0")));
             int at = good.indexOf(ECHO) + ECHO.length();
             ByteArrayOutputStream notUtf8 = new ByteArrayOutputStream();
             notUtf8.writeBytes(bytes(good.substring(0, at)));

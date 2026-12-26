@@ -268,6 +268,7 @@ public interface PdfContract extends HostContract {
         assertThat(chain.mediaType()).isEqualTo("application/x-pem-file");
         assertThat(chain.header("Cache-Control").orElse("")).contains("no-cache");
         assertThat(chain.text()).contains("-----BEGIN CERTIFICATE-----");
+        http().head(target().api("/server/certificate")).assertHeadRefused("the server's chain");
 
         Reply signed = post("/pdf/sign", TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
         assertPdf(signed, "sign");

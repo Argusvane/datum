@@ -1,5 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse
+} from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { canonicalizeSubmission } from "@argusvane/datum-engine";
@@ -106,11 +112,19 @@ function error(response: ServerResponse, status: number, code: string, headers: 
 }
 
 /** What a reader that is not strict lets through ({@link MockHostOptions.readsLeniently}). */
-export type Leniency = "a repeated member" | "a number" | "a surrogate" | "depth" | "UTF-8" | "a byte order mark";
+export type Leniency =
+  | "a repeated member"
+  | "a number"
+  | "a surrogate"
+  | "depth"
+  | "a NUL in a name"
+  | "a NUL byte"
+  | "UTF-8"
+  | "a byte order mark";
 
 /**
  * Reads one strict JSON object, or undefined: UTF-8 with no byte order mark, no repeated member (of those the kit
- * repeats, whose value is its marker), no number or text JSON cannot carry, 256 levels. `lenient` leaves checks out.
+ * repeats, whose value is its marker), no number or text JSON cannot carry, no NUL in a member's name, 256 levels. `lenient` leaves checks out.
  */
 function strictObject(body: Buffer, lenient: readonly Leniency[] = []): Record<string, unknown> | undefined {
   const checks = (what: Leniency): boolean => !lenient.includes(what);
@@ -120,7 +134,8 @@ function strictObject(body: Buffer, lenient: readonly Leniency[] = []): Record<s
     );
     if (checks("a repeated member") && text.split('":"ZZECHOZZ"').length > 2) return undefined;
     if (checks("depth") && text.includes("[".repeat(256))) return undefined;
-    const parsed = JSON.parse(text, (_key, value: unknown) => {
+    const parsed = JSON.parse(checks("a NUL byte") ? text : text.replaceAll("\0", ""), (key, value: unknown) => {
+      if (checks("a NUL in a name") && key.includes("\0")) throw new Error("a NUL in a name");
       if (checks("a number") && typeof value === "number" && !Number.isFinite(value))
         throw new Error("a number out of range");
       if (
@@ -137,6 +152,29 @@ function strictObject(body: Buffer, lenient: readonly Leniency[] = []): Record<s
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Whether a header lists `tag`: opaque tags in quotes and nothing else, or `*` alone. `weakly` (If-None-Match) takes a
+ * weak tag for the strong one; If-Match does not.
+ */
+function names(header: string, tag: string, weakly: boolean): boolean {
+  if (header.trim() === "*") return true;
+  const tags = header.split(",").map((part) => part.trim());
+  return (
+    tags.every((part) => /^(W\/)?"[^"]*"$/.test(part)) &&
+    tags.some((part) => (weakly ? part.replace(/^W\//, "") : part) === tag)
+  );
+}
+
+/** Answers a conditional read that is not a plain 200: 409 for an If-Match of another copy, else 304 for this one. */
+function conditional(headers: IncomingHttpHeaders, response: ServerResponse, tag: string): boolean {
+  const ifMatch = headers["if-match"];
+  const ifNoneMatch = headers["if-none-match"];
+  if (ifMatch !== undefined && !names(ifMatch, tag, false)) error(response, 409, "form.outdated", { ETag: tag });
+  else if (ifNoneMatch !== undefined && names(ifNoneMatch, tag, true)) response.writeHead(304, { ETag: tag }).end();
+  else return false;
+  return true;
 }
 
 /** Whether a Content-Type is `application/json`, in UTF-8 when it names a charset. */
@@ -513,6 +551,10 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       response.end("<html>Bad Request</html>");
       return;
     }
+    if (method === "HEAD" && (path.startsWith("/api/forms/") || path.startsWith("/api/data-sources/"))) {
+      response.writeHead(405, { Allow: "GET" }).end();
+      return;
+    }
     const definition = /^\/api\/forms\/([^/]+)\/definition$/.exec(path);
     if (method === "GET" && definition !== null) {
       const key = decodeURIComponent(definition[1] as string);
@@ -551,11 +593,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         error(response, 404, "form.notFound");
         return;
       }
-      if (headers["if-none-match"] === etag) {
-        response.writeHead(304, { ETag: etag });
-        response.end();
-        return;
-      }
+      if (conditional(headers, response, etag)) return;
       response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", ETag: etag });
       response.end(publicText);
       return;
@@ -563,10 +601,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
     const translations = /^\/api\/forms\/([^/]+)\/translations$/.exec(path);
     if (method === "GET" && translations !== null) {
       if (options.fixture === false || translations[1] !== FORM) error(response, 404, "form.notFound");
-      else if (headers["if-none-match"] === '"empty"') {
-        response.writeHead(304, { ETag: '"empty"' });
-        response.end();
-      } else json(response, 200, { catalog: {} }, { ETag: '"empty"' });
+      else if (!conditional(headers, response, '"empty"')) json(response, 200, { catalog: {} }, { ETag: '"empty"' });
       return;
     }
     if (method === "GET" && path.startsWith("/api/data-sources/")) {
@@ -719,7 +754,8 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       written(response, 200, { status: "accepted", id: randomUUID(), reference: `SUB-${receipts}`, digest });
       return;
     }
-    if (method === "GET" && path === "/datum/assets/host.json") {
+    const reads = method === "GET" || method === "HEAD";
+    if (reads && path === "/datum/assets/host.json") {
       json(
         response,
         200,
@@ -734,13 +770,13 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       );
       return;
     }
-    if (method === "GET" && path === "/datum/assets/datum-host.js") {
+    if (reads && path === "/datum/assets/datum-host.js") {
       response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
       response.end("window.DatumHost = { headers: ['If-Match'] };");
       return;
     }
     const asset = /^\/datum\/assets\/([^/]+)\/(.+)$/.exec(path);
-    if (method === "GET" && asset !== null && asset[1] === BUILD) {
+    if (reads && asset !== null && asset[1] === BUILD) {
       const file = asset[2] as string;
       const served = [
         "datum-form.js",

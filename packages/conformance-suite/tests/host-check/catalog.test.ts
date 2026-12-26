@@ -105,6 +105,8 @@ describe("the case catalogue", () => {
       "FRM-06",
       "FRM-07",
       "FRM-08",
+      "FRM-09",
+      "FRM-10",
       "DAT-01",
       "DAT-02",
       "DAT-03",

@@ -203,9 +203,40 @@ def test_the_translations_earn_a_304_for_a_matching_if_none_match(client: TestCl
     assert again.content == b""
 
 
-def test_the_translations_of_a_form_that_does_not_exist_are_404_form_not_found(client: TestClient) -> None:
-    reply = client.get("/api/forms/missing/translations")
+@pytest.mark.parametrize("key", ["missing", f"{FORM}@1"], ids=["no such form", "a version of the form"])
+def test_the_translations_are_read_by_the_id_of_a_form_that_exists(client: TestClient, key: str) -> None:
+    reply = client.get(f"/api/forms/{key}/translations")
     assert (reply.status_code, code(reply)) == (404, "form.notFound")
+
+
+# ---- both reads: conditional requests and HEAD ----------------------------------------------------------------------
+@pytest.mark.parametrize("copy", ["definition", "translations"])
+def test_an_if_none_match_outside_the_grammar_names_no_copy(client: TestClient, copy: str) -> None:
+    url = f"/api/forms/{FORM}/{copy}"
+    etag = client.get(url).headers["etag"]
+    assert client.get(url, headers={"If-None-Match": etag.strip('"')}).status_code == 200
+    assert client.get(url, headers={"If-None-Match": f'"other", W/{etag}'}).status_code == 304
+
+
+@pytest.mark.parametrize("copy", ["definition", "translations"])
+def test_an_if_match_that_names_no_current_copy_is_409_with_the_current_tag(client: TestClient, copy: str) -> None:
+    url = f"/api/forms/{FORM}/{copy}"
+    etag = client.get(url).headers["etag"]
+    for tag in (f'"{"0" * 64}"', f"W/{etag}", etag.strip('"')):
+        refused = client.get(url, headers={"If-Match": tag, "If-None-Match": etag})
+        assert (refused.status_code, code(refused)) == (409, "form.outdated")
+        assert refused.headers["etag"] == etag
+    for tag in (etag, "*"):
+        assert client.get(url, headers={"If-Match": tag}).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "path", [f"/forms/{FORM}/definition", f"/forms/{FORM}/translations", "/data-sources/countries"]
+)
+def test_a_read_does_not_answer_head(client: TestClient, path: str) -> None:
+    reply = client.head(f"/api{path}")
+    assert reply.status_code == 405
+    assert reply.headers["allow"] == "GET"
 
 
 # ---- getDataSourceItems: 200, 403, 404 [data_source.notFound], 503 [... data_source.unavailable] {Retry-After} -------

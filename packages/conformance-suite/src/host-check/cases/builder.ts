@@ -48,6 +48,9 @@ function formOf(context: CaseContext): string {
 }
 
 const NO_SUCH_FORM = "datum-tck-no-such-form";
+
+/** One character, two UTF-16 units. */
+const EMOJI = "\u{1f600}";
 const CHANGES = "X-Datum-Locale-Changes";
 const REMOVED = "X-Datum-Removed-Locales";
 
@@ -355,7 +358,7 @@ export const BUILDER: CapabilityModule = {
       capability: "builder",
       order: 1706,
       oracle: "BuilderContract#theAuthorsCopyIsWholeAndEarnsA304AndAFormNobodyHasIsNotFound",
-      expects: `after a save of a server-secret rule GET ?public=false holds it, and If-None-Match with its ETag -> 304, the same ETag, an empty body; GET ?public=false, PUT and PUT .../translations of ${NO_SUCH_FORM}, and PUT of <build-form>@1 -> 404 form.notFound`,
+      expects: `after a save of a server-secret rule GET ?public=false holds it, and If-None-Match with its ETag -> 304, the same ETag, an empty body, and If-Match with another tag -> 409 form.outdated with the ETag; GET ?public=false, PUT and PUT .../translations of ${NO_SUCH_FORM}, and PUT of <build-form>@1 -> 404 form.notFound`,
       async run(context) {
         const form = formOf(context);
         await puttingBack(context, async (loaded) => {
@@ -375,6 +378,10 @@ export const BUILDER: CapabilityModule = {
           expectStatus(again, 304, "If-None-Match");
           expectHeader(again, "ETag", etag, "the 304");
           expectEqual(again.body.length, 0, "the 304's body length");
+          const other = await context.http.get(copyOf(context, form), "person", { "If-Match": `"${"0".repeat(64)}"` });
+          expectStatus(other, 409, "If-Match with another tag");
+          expectCode(other, "form.outdated", "If-Match with another tag");
+          expectHeader(other, "ETag", etag, "the 409");
         });
         for (const reply of [
           await context.http.get(copyOf(context, NO_SUCH_FORM), "person"),
@@ -681,7 +688,7 @@ export const BUILDER: CapabilityModule = {
       order: 1714,
       oracle: "BuilderContract#whatIsNotACatalogueIs422WithAPointerToEachProblem",
       expects:
-        "PUT .../translations with a text that is a number and a kind that does not exist -> 422, two catalog.invalid errors whose fields are the JSON Pointers /qaa/form/a~1b and /qaa/tck-kind; { catalog, other } -> 422, for only a lone catalog member is unwrapped; [] -> 422 with no field; 13 levels below the form, a key of 191 characters and a text over 16 KiB -> 422 with a field; 65 languages and 10,001 texts -> 422 with no field; the stored ETag is unchanged; a catalogue at every one of these limits -> 200",
+        "PUT .../translations with a text that is a number and a kind that does not exist -> 422, two catalog.invalid errors whose fields are the JSON Pointers /qaa/form/a~1b and /qaa/tck-kind; { catalog, other } -> 422, for only a lone catalog member is unwrapped; [] -> 422 with no field; 13 levels below the form, a key of 191 letters, one of 96 emoji (192 UTF-16 units) and a text over 16 KiB -> 422 with a field; 65 languages and 10,001 texts -> 422 with no field; the stored ETag is unchanged; a catalogue at every one of these limits -> 200",
       async run(context) {
         const url = translationsOf(context, formOf(context));
         const before = await loadCatalog(context);
@@ -704,6 +711,7 @@ export const BUILDER: CapabilityModule = {
         for (const [form, field] of [
           [nested(13), `/qaa/form${"/k".repeat(13)}`],
           [{ ["k".repeat(191)]: "x" }, `/qaa/form/${"k".repeat(191)}`],
+          [{ [EMOJI.repeat(96)]: "x" }, `/qaa/form/${EMOJI.repeat(96)}`],
           [{ t: "x".repeat(16385) }, "/qaa/form/t"]
         ] as const) {
           const errors = await refuse({ qaa: { form } });
@@ -728,8 +736,8 @@ export const BUILDER: CapabilityModule = {
           const most = {
             ...spoken(63),
             qaa: {
-              form: { ...(nested(12) as Definition), ["k".repeat(190)]: "x".repeat(16384) },
-              components: { name: texts(10000 - 63 - 2) }
+              form: { ...(nested(12) as Definition), ["k".repeat(190)]: "x".repeat(16384), [EMOJI.repeat(95)]: "x" },
+              components: { name: texts(10000 - 63 - 3) }
             }
           };
           const saved = await write(context, "PUT", url, { catalog: most });

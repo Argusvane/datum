@@ -224,7 +224,7 @@ public final class ErrorMapper {
         String errorCode = switch (status) {
             case 415 -> UnsupportedMediaTypeException.CODE;
             case 406 -> "not_acceptable";
-            case 405 -> "method_not_allowed";
+            case 405 -> MethodNotAllowedException.CODE;
             case 400 -> "bad_request";
             case 404 -> "not_found";
             case 403 -> "forbidden";

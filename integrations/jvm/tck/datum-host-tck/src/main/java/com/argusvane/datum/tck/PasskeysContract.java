@@ -213,6 +213,7 @@ public interface PasskeysContract extends HostContract {
         Reply none = get("/passkeys", HostTarget.Who.VISITOR);
         assertThat(none.status()).as(none.toString()).isEqualTo(200);
         assertThat(none.json().path("passkeys").toString()).isEqualTo("[]");
+        http().head(path("/passkeys")).assertHeadRefused("a visitor's list");
         String route = path("/passkeys/" + PASSKEY_ID);
         Map<String, String> accept = Map.of("Accept", "application/json");
         for (Reply reply : List.of(

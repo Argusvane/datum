@@ -22,8 +22,8 @@ import org.junit.jupiter.api.Test;
  *       parsed body gives), so a host without the address limit answers 400 {@code bad_document} every time. A request of
  *       the wrong {@code Content-Type} is not counted, one over the body limit is, the check counts with the submission, and a read is never throttled. The kit
  *       runs from one address, so a host sets the address limit above the rest of a whole kit run and low enough for 400
- *       tries to reach it: {@code datum.web.throttle.address-limit=300} on Spring Boot. A full kit run posts about 200
- *       counted requests before FLD-02 with the per-form limit at 30 (the conventions contract 15 for each JSON write
+ *       tries to reach it: {@code datum.web.throttle.address-limit=300} on Spring Boot. A full kit run posts about 230
+ *       counted requests before FLD-02 with the per-form limit at 30 (the conventions contract 17 for each JSON write
  *       route, FLD-01 at most 31 and 31 more where the inspect route is on). FLD-01 posts about 60 more where the PDF routes are on, and the PDF contract its own:
  *       run the flood contract against a deployment of its own there.</li>
  *   <li>FLD-03 ({@code Order.DEFAULT + 9002}): the PDF routes from the address FLD-02 left over its limit. Skipped when they

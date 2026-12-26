@@ -44,7 +44,7 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
 const ALL_N1 = "submissions,submissions-test,inspect,conventions,forms,data-sources,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 54 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
+  it("passes the 56 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
     const good = await host({ pdf: "up" });
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
@@ -59,10 +59,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 54 passed, 0 failed, 1 skipped");
+      expect(result.out).toContain("== PASS: 56 passed, 0 failed, 1 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 54, fail: 0, skip: 1 });
+      expect(report.summary).toMatchObject({ pass: 56, fail: 0, skip: 1 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -106,6 +106,8 @@ describe("datum-host-check against a good host", () => {
         "FRM-06",
         "FRM-07",
         "FRM-08",
+        "FRM-09",
+        "FRM-10",
         "DAT-01",
         "DAT-02",
         "DAT-03",
@@ -355,6 +357,8 @@ describe("datum-host-check against a host that reads JSON leniently", () => {
     ["a number", "the number 1e999"],
     ["a surrogate", "a lone surrogate"],
     ["depth", "300 nested arrays"],
+    ["a NUL in a name", "a NUL in a member's name"],
+    ["a NUL byte", "a NUL byte in a text"],
     ["UTF-8", "a byte that is not UTF-8"],
     ["a byte order mark", "a byte order mark"]
   ];
@@ -420,6 +424,10 @@ describe("datum-host-check against a host that verifies passkeys", () => {
         response.end(JSON.stringify(body));
         return true;
       };
+      if (request.target === "/api/webauthn/passkeys" && request.method === "HEAD") {
+        response.writeHead(405, { Allow: "GET" }).end();
+        return true;
+      }
       if (request.target.startsWith("/api/webauthn/passkeys"))
         return request.method === "GET" ? answer(200, { passkeys: [] }) : answer(404, coded("passkey.notFound"));
       // What is out of shape is 400 before anybody asks about its signature.
@@ -460,6 +468,8 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
   const faults: {
     name: string;
     caseId: string;
+    /** Another case that cannot pass on such a host. */
+    also?: string;
     capabilities: string;
     fault: NonNullable<MockHostOptions["fault"]>;
     message: RegExp;
@@ -531,11 +541,103 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "forms",
       fault: (request, response) => {
         if (request.method !== "GET" || !request.target.endsWith("/translations")) return false;
+        if ("if-match" in request.headers || "if-none-match" in request.headers) return false;
         response.writeHead(200, { "Content-Type": "application/json", ETag: '"empty"' });
         response.end("{}");
         return true;
       },
       message: /no catalog object/
+    },
+    {
+      name: "a definition read by HEAD",
+      caseId: "FRM-09",
+      capabilities: "forms",
+      fault: (request, response) => {
+        if (request.method !== "HEAD") return false;
+        response.writeHead(200, { "Content-Type": "application/json" }).end();
+        return true;
+      },
+      message: /definition: expected HTTP 405/
+    },
+    {
+      name: "an If-None-Match without quotes taken for a tag",
+      caseId: "FRM-10",
+      capabilities: "forms",
+      fault: (request, response) => {
+        const tag = request.headers["if-none-match"];
+        if (tag === undefined || !/^[0-9a-f]{64}$/.test(tag)) return false;
+        response.writeHead(304, { ETag: `"${tag}"` }).end();
+        return true;
+      },
+      message: /"If-None-Match":"[0-9a-f]{64}"}: expected HTTP 200/
+    },
+    {
+      name: "a data source read by HEAD",
+      caseId: "DAT-01",
+      capabilities: "data-sources",
+      fault: (request, response) => {
+        if (request.method !== "HEAD") return false;
+        response.writeHead(200, { "Content-Type": "application/json" }).end();
+        return true;
+      },
+      message: /datum-tck-echo: expected HTTP 405/
+    },
+    {
+      name: "a host.json that does not answer HEAD",
+      caseId: "AST-01",
+      capabilities: "assets",
+      fault: (request, response) => {
+        if (request.method !== "HEAD" || request.target !== "/datum/assets/host.json") return false;
+        response.writeHead(404).end();
+        return true;
+      },
+      message: /HEAD host\.json: expected HTTP 200/
+    },
+    {
+      name: "a glue script that does not answer HEAD",
+      caseId: "AST-03",
+      capabilities: "assets",
+      fault: (request, response) => {
+        if (request.method !== "HEAD" || request.target !== "/datum/assets/datum-host.js") return false;
+        response.writeHead(404).end();
+        return true;
+      },
+      message: /HEAD datum-host\.js: expected HTTP 200/
+    },
+    {
+      name: "a bundle whose HEAD may not be stored",
+      caseId: "AST-02",
+      capabilities: "assets",
+      fault: (request, response) => {
+        if (request.method !== "HEAD" || request.target !== "/datum/assets/b1d2c3/datum-form.js") return false;
+        response.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "no-store" }).end();
+        return true;
+      },
+      message: /HEAD datum-form\.js: Cache-Control: expected/
+    },
+    {
+      name: "an If-None-Match whose list holds more than tags",
+      caseId: "FRM-10",
+      capabilities: "forms",
+      fault: (request, response) => {
+        const tag = /^("[0-9a-f]{64}"), x$/.exec(request.headers["if-none-match"] ?? "")?.[1];
+        if (tag === undefined) return false;
+        response.writeHead(304, { ETag: tag }).end();
+        return true;
+      },
+      message: /, x"}: expected HTTP 200/
+    },
+    {
+      name: "an If-Match that a read ignores",
+      caseId: "FRM-10",
+      capabilities: "forms",
+      fault: (request, response) => {
+        const tag = request.headers["if-none-match"];
+        if (request.headers["if-match"] === undefined || tag === undefined) return false;
+        response.writeHead(304, { ETag: tag }).end();
+        return true;
+      },
+      message: /"If-Match":"\\"0{64}\\"".*expected HTTP 409/
     },
     {
       name: "a definition any site may read",
@@ -901,6 +1003,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
     {
       name: "a definition without an ETag",
       caseId: "FRM-02",
+      also: "FRM-10",
       capabilities: "forms",
       fault: (request, response) => {
         if (request.method === "GET" && request.target === "/api/forms/datum-security-suite/definition") {
@@ -1056,14 +1159,14 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
     }
   ];
 
-  for (const { name, caseId, capabilities, fault, message } of faults) {
+  for (const { name, caseId, also, capabilities, fault, message } of faults) {
     it(`${name}: ${caseId} FAILs, exit 1`, async () => {
       const broken = await host({ fault });
       const result = await check(["--endpoint", broken.url, "--capabilities", capabilities]);
       expect(result.code, result.out).toBe(1);
       expect(result.out).not.toMatch(/^preflight \S+: MISSING/m);
       const failed = [...result.out.matchAll(/^FAIL (\S+)/gm)].map((match) => match[1]);
-      expect(failed).toEqual([caseId]);
+      expect(failed).toEqual(also === undefined ? [caseId] : [caseId, also]);
       expect(result.out).toMatch(message);
     });
   }
@@ -1220,7 +1323,7 @@ describe("the exit codes", () => {
       selectCases(["forms"], [], ["frm-02"])
         .cases.get("forms")
         ?.map((entry) => entry.id)
-    ).toEqual(["FRM-01", "FRM-03", "FRM-04", "FRM-05", "FRM-06", "FRM-07", "FRM-08"]);
+    ).toEqual(["FRM-01", "FRM-03", "FRM-04", "FRM-05", "FRM-06", "FRM-07", "FRM-08", "FRM-09", "FRM-10"]);
   });
 
   it("follows HostTck.Outcome: 1 beats 2, 2 when every case of a capability was skipped, 0 only when each one passed something (KitTest)", () => {
@@ -1252,7 +1355,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(112);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(114);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");
@@ -1279,7 +1382,7 @@ describe("the exit codes", () => {
       expect(inconclusive.out + inconclusive.err).not.toMatch(/\n\s+at /);
       const good = await host();
       const passed = await check(["--endpoint", good.url, "--capabilities", "forms", "--out", join(file, "report")]);
-      expect(passed.out).toContain("== PASS: 8 passed");
+      expect(passed.out).toContain("== PASS: 10 passed");
       expect(passed.code).toBe(4);
     } finally {
       rmSync(scratch, { recursive: true, force: true });

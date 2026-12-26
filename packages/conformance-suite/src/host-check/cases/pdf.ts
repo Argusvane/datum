@@ -15,6 +15,7 @@ import {
   expectContains,
   expectNotContains,
   expectEqual,
+  expectHeadRefused,
   expectHeader,
   expectMatches,
   expectRefusal,
@@ -298,7 +299,7 @@ export const PDF: CapabilityModule = {
       order: 1403,
       oracle: "PdfContract#signSealsWithTheServersOwnKeyAndItsChainIsPublic",
       expects:
-        "(needs --pdf-signing) GET <api>/server/certificate -> 200 application/x-pem-file, Cache-Control no-cache, PEM certificates, the signer's first; POST <api>/pdf/sign {document: CTL-01} -> 200, X-Signed-By the common name of that first certificate; POST <api>/pdf/verify with those bytes -> one signature, valid and intact, trust site",
+        "(needs --pdf-signing) GET <api>/server/certificate -> 200 application/x-pem-file, Cache-Control no-cache, PEM certificates, the signer's first, and HEAD -> 405 with an Allow header that names GET and not HEAD; POST <api>/pdf/sign {document: CTL-01} -> 200, X-Signed-By the common name of that first certificate; POST <api>/pdf/verify with those bytes -> one signature, valid and intact, trust site",
       async run(context) {
         assume(context.target.pdfSigning, NEEDS_KEY);
         const chain = await context.http.send("GET", context.api("/server/certificate"), { jsonRoute: false });
@@ -306,6 +307,8 @@ export const PDF: CapabilityModule = {
         expectEqual(chain.mediaType(), "application/x-pem-file", "the media type of the server's chain");
         expectContains(expectHeader(chain, "Cache-Control"), "no-cache", "Cache-Control of the server's chain");
         expectContains(chain.text(), "-----BEGIN CERTIFICATE-----", "the server's chain");
+        const head = await context.http.send("HEAD", context.api("/server/certificate"));
+        expectHeadRefused(head, "the server's chain");
         const signer = commonNameOf(chain.text());
         const signed = await post(context, "/pdf/sign", wrapped(envelope("CTL-01")));
         expectPdf(signed, "sign");

@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The one reader of entity-tag headers (RFC 9110 section 8.8.3): the weak read of If-None-Match, the strict one of If-Match. */
+/** The one reader of entity-tag headers (RFC 9110 section 8.8.3): If-None-Match compared weakly, If-Match strongly. */
 class EntityTagsTest {
 
     private static final String HASH = "0123abcd";
@@ -17,10 +17,9 @@ class EntityTagsTest {
     }
 
     @Test
-    void ifNoneMatchMatchesAnyListedTagWeakOrBareOrTheStar() {
+    void ifNoneMatchMatchesAnyListedTagWeakOrStrongOrTheStar() {
         assertThat(EntityTags.matchesAny("\"x\", \"" + HASH + "\"", HASH)).isTrue();
         assertThat(EntityTags.matchesAny("W/\"" + HASH + "\"", HASH)).isTrue();
-        assertThat(EntityTags.matchesAny(HASH, HASH)).isTrue();
         assertThat(EntityTags.matchesAny("*", HASH)).isTrue();
         assertThat(EntityTags.matchesAny("\"x\", \"y\"", HASH)).isFalse();
         assertThat(EntityTags.matchesAny(null, HASH)).isFalse();
@@ -31,6 +30,12 @@ class EntityTagsTest {
         assertThat(EntityTags.matchesAny("\"a\", \"d,e\"", "d,e")).isTrue();
         assertThat(EntityTags.matchesAny("\"d,e\"", "e")).isFalse();
         assertThat(EntityTags.matchesAny("  ", HASH)).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0123abcd", "'0123abcd'", "W/0123abcd", "\"0123abcd", "\"0123abcd\" x", "\"0123abcd\", x"})
+    void anIfNoneMatchOutsideTheGrammarNamesNoCopy(String header) {
+        assertThat(EntityTags.matchesAny(header, HASH)).isFalse();
     }
 
     @Test

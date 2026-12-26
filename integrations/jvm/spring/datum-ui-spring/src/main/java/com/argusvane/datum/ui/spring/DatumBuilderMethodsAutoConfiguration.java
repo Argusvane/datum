@@ -27,7 +27,7 @@ import org.springframework.context.annotation.Bean;
  * annotated controllers and the router functions: an application's own {@code DELETE /api/forms/{key}} (a router
  * route or an annotated controller) answers on WebFlux as on MVC, because the mapping is reached only by a request
  * nothing else handles. This class only says which methods the builder serves. It runs before
- * {@link DatumFormsWebAutoConfiguration} so the forms module's GET and HEAD join the same {@code Allow}. The
+ * {@link DatumFormsWebAutoConfiguration} so the forms module's GET joins the same {@code Allow}. The
  * conditions are {@link DatumBuilderAutoConfiguration}'s.
  */
 @AutoConfiguration(
@@ -42,7 +42,7 @@ public final class DatumBuilderMethodsAutoConfiguration {
 
     /**
      * Registers the methods the builder serves on its paths with the shared rules; the union with the forms
-     * module's GET and HEAD is the {@code Allow} value. Held as a bean only so it runs at start.
+     * module's GET is the {@code Allow} value. Held as a bean only so it runs at start.
      */
     @Bean
     BuilderMethodRules datumBuilderMethodRules(

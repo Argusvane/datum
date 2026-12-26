@@ -2,8 +2,6 @@ package com.argusvane.datum.web;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -15,9 +13,8 @@ import java.util.regex.Pattern;
  * <p>Spring's {@code checkNotModified} is not used: it answers 412 for a failed {@code If-Match}, where the wire
  * says 409 with the current {@code ETag}, so the facades (framework-free) decide.
  *
- * <p>{@code If-None-Match} is compared weakly, as RFC 9110 says for a read: a weak marker ({@code W/}) and the quotes
- * are taken off. {@code If-Match} guards a write, so it is read by the RFC's grammar and compared strongly
- * ({@link #preconditionHolds}).
+ * <p>Both headers are read by the RFC's grammar. {@code If-None-Match} is compared weakly, as RFC 9110 says for a read
+ * ({@link #matchesAny}); {@code If-Match} is compared strongly ({@link #preconditionHolds}).
  */
 public final class EntityTags {
 
@@ -31,60 +28,18 @@ public final class EntityTags {
         return "\"" + hash + "\"";
     }
 
-    /** A tag's opaque value, and whether it is the wildcard: only a bare {@code *}; a quoted one is an ordinary tag. */
-    private record Tag(String value, boolean wildcard) {}
-
-    /** The tags an {@code If-None-Match} lists, in order; empty for a missing or blank header. A comma inside quotes belongs to the tag. */
-    private static List<Tag> tagsOf(String header) {
-        List<Tag> tags = new ArrayList<>();
-        if (header == null) {
-            return tags;
-        }
-        int at = 0;
-        int length = header.length();
-        while (at < length) {
-            while (at < length && (header.charAt(at) == ',' || Character.isWhitespace(header.charAt(at)))) {
-                at++;
-            }
-            if (at >= length) {
-                break;
-            }
-            if (header.startsWith("W/", at)) {
-                at += 2;
-            }
-            StringBuilder tag = new StringBuilder();
-            boolean quoted = at < length && header.charAt(at) == '"';
-            if (quoted) {
-                at++;
-                while (at < length && header.charAt(at) != '"') {
-                    tag.append(header.charAt(at++));
-                }
-                at++;
-                // Anything between the closing quote and the next comma is not part of the tag.
-                while (at < length && header.charAt(at) != ',') {
-                    at++;
-                }
-            } else {
-                while (at < length && header.charAt(at) != ',') {
-                    tag.append(header.charAt(at++));
-                }
-            }
-            String opaque = tag.toString().strip();
-            if (!opaque.isEmpty()) {
-                tags.add(new Tag(opaque, !quoted && opaque.equals("*")));
-            }
-        }
-        return tags;
-    }
-
-    /** Whether an {@code If-None-Match} header lists {@code value} or is {@code *}: the client's copy is current. */
+    /**
+     * Whether an {@code If-None-Match} header says the client's copy is current: it is {@code *}, or a list
+     * ({@code #entity-tag}, RFC 9110 section 13.1.2) with a tag, weak or strong, of {@code value}. Any value outside the
+     * grammar names no copy, a hash without its quotes included.
+     *
+     * @param header the header's lines joined with commas, or null when the request has none
+     */
     public static boolean matchesAny(String header, String value) {
-        for (Tag tag : tagsOf(header)) {
-            if (tag.wildcard() || tag.value().equals(value)) {
-                return true;
-            }
+        if (header == null) {
+            return false;
         }
-        return false;
+        return header.strip().equals("*") || lists(header, value, true);
     }
 
     /** Whether an {@code If-Match} asks for a check: no header and {@code *} (over what exists) ask for none. */
@@ -104,7 +59,12 @@ public final class EntityTags {
         if (!isConditional(header)) {
             return true;
         }
-        byte[] expected = of(current).getBytes(StandardCharsets.UTF_8);
+        return lists(header, current, false);
+    }
+
+    /** Whether a header is a list of entity tags and one of them, a weak one only with {@code weak}, is of {@code value}. */
+    private static boolean lists(String header, String value, boolean weak) {
+        byte[] expected = of(value).getBytes(StandardCharsets.UTF_8);
         boolean holds = false;
         Matcher tag = TAG.matcher(header);
         int at = 0;
@@ -120,8 +80,8 @@ public final class EntityTags {
                 return false;
             }
             // No short circuit: how many tags matched is not a timing signal worth leaking, and the list is short.
-            boolean strong = tag.group(1) == null;
-            holds |= strong & MessageDigest.isEqual(expected, tag.group(2).getBytes(StandardCharsets.UTF_8));
+            boolean counts = weak || tag.group(1) == null;
+            holds |= counts & MessageDigest.isEqual(expected, tag.group(2).getBytes(StandardCharsets.UTF_8));
             at = tag.end();
             while (at < end && isBlank(header.charAt(at))) {
                 at++;

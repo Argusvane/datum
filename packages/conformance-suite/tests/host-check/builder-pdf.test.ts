@@ -73,6 +73,7 @@ interface BuilderFaults {
   broken?:
     | "form-looked-for-first"
     | "no-304"
+    | "read-ignores-if-match"
     | "no-location"
     | "weak-tag-taken"
     | "no-kernel-place"
@@ -282,6 +283,8 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
 
     if (method === "GET") {
       const tag = tagOf(form);
+      if (broken !== "read-ignores-if-match" && !matches(headers["if-match"] ?? "*", tag, false))
+        return err(409, "form.outdated", { ETag: tag });
       return headers["if-none-match"] === tag && broken !== "no-304"
         ? { status: 304, headers: { ETag: tag }, body: "" }
         : ok(form, { ETag: tag });
@@ -369,6 +372,7 @@ describe("BLD", () => {
   it.each([
     ["form-looked-for-first", "BLD-05"],
     ["no-304", "BLD-06"],
+    ["read-ignores-if-match", "BLD-06"],
     ["no-location", "BLD-07"],
     ["weak-tag-taken", "BLD-08"],
     ["no-kernel-place", "BLD-09"],
@@ -418,6 +422,8 @@ interface PdfFaults {
   unsealed?: boolean;
   /** The host holds no signing key: no certificate, and a sign that would print is 503. */
   noKey?: boolean;
+  /** The certificate route answers HEAD as its GET. */
+  certificateByHead?: boolean;
   /** Answers in place of the host's own when it returns one. */
   answer?: (route: string, type: string, text: string) => Answer | undefined;
   /** Headers a print carries in place of the host's own. */
@@ -640,7 +646,9 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
     }
     const replaced = faults.answer?.(url, type ?? "", body.toString("latin1"));
     if (replaced !== undefined) return replaced;
-    if (method === "GET" && url === "/api/server/certificate") {
+    if (method === "HEAD" && url === "/api/server/certificate" && faults.certificateByHead !== true)
+      return { status: 405, headers: { Allow: "GET" }, body: "" };
+    if ((method === "GET" || method === "HEAD") && url === "/api/server/certificate") {
       if (faults.noKey === true) return err(404, "certificate.notFound");
       return {
         status: 200,
@@ -926,6 +934,13 @@ describe("PDF", () => {
       const passed = await only14(faults);
       expect(passed.code, passed.out).toBe(0);
     }
+  });
+
+  it("fails PDF-03 when the certificate route answers HEAD", async () => {
+    const url = await pdfHost({ certificateByHead: true });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--pdf-signing", "--only", "PDF-03"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(/FAIL PDF-03[\s\S]*HEAD the server's chain: expected HTTP 405/);
   });
 
   it("fails PDF-12 when a host with no key promises a retry or signs before it judges", async () => {

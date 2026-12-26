@@ -101,6 +101,23 @@ export function expectHeader(
   return value;
 }
 
+/** What a route that serves `GET` and not `HEAD` answers a `HEAD`: 405, with an `Allow` that says so. */
+export function expectHeadRefused(head: Reply, what: string): void {
+  expectStatus(head, 405, `HEAD ${what}`);
+  const allow = expectHeader(head, "Allow", undefined, `HEAD ${what}`).split(/,\s*/);
+  check(
+    allow.includes("GET") && !allow.includes("HEAD"),
+    () => `HEAD ${what}: Allow does not name GET alone of the two: ${JSON.stringify(allow)}`
+  );
+}
+
+/** What a route that serves `HEAD` answers it: 200 with the media type and caching of its `GET`. */
+export function expectHeadOf(head: Reply, served: Reply, what: string): void {
+  expectStatus(head, 200, `HEAD ${what}`);
+  expectEqual(head.mediaType(), served.mediaType(), `HEAD ${what}: the media type`);
+  expectEqual(head.header("Cache-Control"), served.header("Cache-Control"), `HEAD ${what}: Cache-Control`);
+}
+
 /** The body as JSON; fails the case when it is not (Reply.json()). */
 export function expectJson(reply: Reply): unknown {
   return reply.json();

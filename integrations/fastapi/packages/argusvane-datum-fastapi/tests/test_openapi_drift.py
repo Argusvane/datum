@@ -226,7 +226,11 @@ def test_the_defaults_every_route_gets_are_the_500_and_the_503(doc: dict[str, An
 
 def test_the_parameters_the_routes_take_are_documented(doc: dict[str, Any]) -> None:
     definition_params = {p["name"]: p for p in operations(doc)["getFormDefinition"][2]["parameters"]}
-    assert {name: p["in"] for name, p in definition_params.items()} == {"key": "path", "public": "query"}
+    assert {name: p["in"] for name, p in definition_params.items()} == {
+        "key": "path",
+        "public": "query",
+        "If-Match": "header",
+    }
     assert definition_params["public"]["required"] is False
     assert definition_params["public"]["schema"] == {"type": "boolean", "default": True}
     assert "400 bad_request" in definition_params["public"]["description"]
@@ -367,12 +371,12 @@ def test_each_builder_route_documents_a_json_request_body_and_the_defaults_for_a
     assert {str(status) for status in default_statuses(endpoint(operation_id))} <= set(operation["responses"])
 
 
-def test_the_if_match_parameter_is_on_the_two_writes_that_replace_a_version_and_not_on_the_create(
+def test_the_if_match_parameter_is_on_the_two_saves_and_their_reads_and_not_on_the_create(
     doc: dict[str, Any],
 ) -> None:
     parameter = next(item for item in catalog()["parameters"] if item["component"] == "IfMatch")
     assert parameter["name"] == "If-Match"
-    for operation_id in ("saveForm", "saveFormTranslations"):
+    for operation_id in ("getFormDefinition", "getFormTranslations", "saveForm", "saveFormTranslations"):
         found = {p["name"]: p for p in operations(doc)[operation_id][2]["parameters"]}
         assert found["If-Match"]["in"] == "header"
         assert found["If-Match"]["schema"]["type"] == "string"

@@ -4,16 +4,23 @@ import com.argusvane.datum.forms.spring.openapi.FormsOperations;
 import com.argusvane.datum.forms.web.FormsApi;
 import com.argusvane.datum.forms.web.FormsReply;
 import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
+import com.argusvane.datum.web.Preconditions;
 import java.security.Principal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseCookie;
+import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
+import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
@@ -53,7 +60,7 @@ public final class FormsWebFluxHandlers {
                         request.pathVariable("key"),
                         param(request, "public"),
                         param(request, "sha256"),
-                        request.headers().firstHeader("If-None-Match"),
+                        Preconditions.of(request.headers()::header),
                         principal,
                         locale));
     }
@@ -62,8 +69,8 @@ public final class FormsWebFluxHandlers {
     public Mono<ServerResponse> translations(ServerRequest request) {
         return call(
                 request,
-                principal -> api.translations(
-                        request.pathVariable("key"), request.headers().firstHeader("If-None-Match")));
+                principal ->
+                        api.translations(request.pathVariable("key"), Preconditions.of(request.headers()::header)));
     }
 
     @FormsOperations.GetDataSourceItems
@@ -103,12 +110,37 @@ public final class FormsWebFluxHandlers {
     }
 
     private static Mono<ServerResponse> response(FormsReply reply) {
-        ServerResponse.BodyBuilder builder = ServerResponse.status(HttpStatusCode.valueOf(reply.status()));
-        reply.headers().forEach(builder::header);
-        if (reply.body() == null) {
-            return builder.build();
+        HttpHeaders headers = new HttpHeaders();
+        reply.headers().forEach(headers::add);
+        if (reply.body() != null) {
+            headers.setContentType(MediaType.parseMediaType(FormsApi.contentType()));
+            headers.setContentLength(reply.body().length);
         }
-        return builder.contentType(MediaType.parseMediaType(FormsApi.contentType()))
-                .bodyValue(reply.body());
+        return Mono.just(new JudgedResponse(HttpStatusCode.valueOf(reply.status()), headers, reply.body()));
+    }
+
+    /**
+     * A reply written as it stands. The responses {@link ServerResponse}'s builders make judge their {@code ETag} against
+     * the request's {@code If-None-Match} themselves, by a looser reading than {@code EntityTags}, and would answer 304
+     * where {@link FormsApi} found no tag.
+     */
+    private record JudgedResponse(HttpStatusCode statusCode, HttpHeaders headers, byte[] body)
+            implements ServerResponse {
+
+        @Override
+        public MultiValueMap<String, ResponseCookie> cookies() {
+            return new LinkedMultiValueMap<>();
+        }
+
+        @Override
+        public Mono<Void> writeTo(ServerWebExchange exchange, Context context) {
+            ServerHttpResponse response = exchange.getResponse();
+            response.setStatusCode(statusCode);
+            response.getHeaders().putAll(headers);
+            return body == null
+                    ? response.setComplete()
+                    : response.writeWith(
+                            Mono.fromSupplier(() -> response.bufferFactory().wrap(body)));
+        }
     }
 }

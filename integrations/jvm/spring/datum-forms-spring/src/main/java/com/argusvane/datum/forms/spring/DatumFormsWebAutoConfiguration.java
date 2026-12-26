@@ -160,20 +160,17 @@ public final class DatumFormsWebAutoConfiguration {
             registry.register(routes.enabledRoutes().toArray(String[]::new));
             RouterFunctions.Builder router = RouterFunctions.route();
             if (routes.definitionEnabled()) {
-                router.GET(routes.definitionPath(), handlers::definition)
-                        .HEAD(routes.definitionPath(), handlers::definition);
-                router.GET(routes.translationsPath(), handlers::translations)
-                        .HEAD(routes.translationsPath(), handlers::translations);
+                router.GET(routes.definitionPath(), handlers::definition);
+                router.GET(routes.translationsPath(), handlers::translations);
             }
             if (routes.dataSourcesEnabled()) {
-                router.GET(routes.dataSourcePath(), handlers::dataSource)
-                        .HEAD(routes.dataSourcePath(), handlers::dataSource);
+                router.GET(routes.dataSourcePath(), handlers::dataSource);
             }
-            // HEAD is served as MVC serves it for a GET mapping (the server drops the body). A wrong method answers 405
-            // as MVC does, from the shared method rules (DatumMethodNotAllowedMapping): not a path-wide route here,
+            // A wrong method, HEAD included, answers 405 as MVC does, from the shared method rules
+            // (DatumMethodNotAllowedMapping): not a path-wide route here,
             // which would take the path from an application's own controller or router on it.
             for (String path : routes.enabledRoutes()) {
-                methods.allow(path, "GET", "HEAD");
+                methods.allow(path, "GET");
             }
             return router.build();
         }

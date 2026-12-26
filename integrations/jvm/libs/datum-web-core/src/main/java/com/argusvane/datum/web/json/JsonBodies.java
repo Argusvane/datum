@@ -96,7 +96,7 @@ public final class JsonBodies {
      *
      * @throws BadRequestException ({@code bad_document}) for text that is not strict JSON: invalid UTF-8, a byte order
      *         mark, trailing tokens, a key repeated in one object, nesting past 256, a number or string past its limit,
-     *         a number JSON cannot write back (1e999) or an unpaired UTF-16 surrogate escape
+     *         a number JSON cannot write back (1e999), an unpaired UTF-16 surrogate escape or a NUL in a key
      */
     public static JsonNode parse(DatumJsonMapper json, byte[] body) {
         String text;
@@ -122,7 +122,7 @@ public final class JsonBodies {
             if (StrictJson.holdsNonFiniteNumber(node)) {
                 throw new BadRequestException("The submission holds a number outside the range of a number.");
             }
-            if (StrictJson.holdsUnpairedSurrogate(node)) {
+            if (StrictJson.holdsUnpairedSurrogate(node) || StrictJson.holdsNulInKey(node)) {
                 throw new BadRequestException("The submission is not JSON.");
             }
             return node;

@@ -4,6 +4,7 @@ import {
   expectCacheDirective,
   expectContains,
   expectEqual,
+  expectHeadOf,
   expectHeader,
   expectSha256Tag,
   expectStatus,
@@ -69,9 +70,11 @@ export const ASSETS: CapabilityModule = {
       order: 1301,
       oracle: "AssetsContract#hostJsonNamesTheBuildTheAssetsAndTheApi",
       expects:
-        "GET <assets>/host.json -> 200 JSON, Cache-Control no-cache: a buildId, an assetsBase ending in /<buildId>, an apiBase that leads to the API path, csrf.headerName, cookieName and metaName, bindings whose default and routes name entries of its catalog (each an id and a label); with passkeys or tsa named, paths.webauthn or paths.tsa leads to that path",
+        "GET <assets>/host.json -> 200 JSON, Cache-Control no-cache: a buildId, an assetsBase ending in /<buildId>, an apiBase that leads to the API path, csrf.headerName, cookieName and metaName, bindings whose default and routes name entries of its catalog (each an id and a label); with passkeys or tsa named, paths.webauthn or paths.tsa leads to that path; HEAD -> 200 with the same media type and Cache-Control",
       async run(context) {
         const json = await host(context);
+        const route = `${context.target.assetsPath}/host.json`;
+        expectHeadOf(await context.http.send("HEAD", route), await context.http.get(route), "host.json");
         const buildId = textAt(json, "buildId");
         check(buildId.trim() !== "", "host.json: the buildId is blank");
         check(
@@ -106,7 +109,7 @@ export const ASSETS: CapabilityModule = {
       order: 1302,
       oracle: "AssetsContract#theFormsBundlesAreServedImmutableUnderTheBuildId",
       expects:
-        "GET <assetsBase>/datum-form.js -> 200 text/javascript, Cache-Control immutable with a max-age of a day or more, a body; <assetsBase>/datum-wasm.js -> 200",
+        "GET <assetsBase>/datum-form.js -> 200 text/javascript, Cache-Control immutable with a max-age of a day or more, a body, and HEAD -> 200 with the same media type and Cache-Control; <assetsBase>/datum-wasm.js -> 200",
       async run(context) {
         const base = await assetsBase(context);
         const form = await context.http.get(`${base}/datum-form.js`);
@@ -116,6 +119,7 @@ export const ASSETS: CapabilityModule = {
         const maxAge = expectCacheDirective(form, "max-age", "datum-form.js");
         check(Number(maxAge) >= 86_400, () => `datum-form.js: max-age is ${maxAge}, less than a day`);
         check(form.body.length > 0, "datum-form.js: the body is empty");
+        expectHeadOf(await context.http.send("HEAD", `${base}/datum-form.js`), form, "datum-form.js");
         expectStatus(await context.http.get(`${base}/datum-wasm.js`), 200, "datum-wasm.js");
       }
     }),
@@ -125,7 +129,7 @@ export const ASSETS: CapabilityModule = {
       order: 1303,
       oracle: "AssetsContract#theGlueIsServed",
       expects:
-        "GET <assets>/datum-host.js -> 200 text/javascript, Cache-Control no-cache, holding DatumHost and If-Match",
+        "GET <assets>/datum-host.js -> 200 text/javascript, Cache-Control no-cache, holding DatumHost and If-Match; HEAD -> 200 with the same media type and Cache-Control",
       async run(context) {
         const glue = await context.http.get(`${context.target.assetsPath}/datum-host.js`);
         expectStatus(glue, 200, "datum-host.js");
@@ -133,6 +137,8 @@ export const ASSETS: CapabilityModule = {
         expectCacheDirective(glue, "no-cache", "datum-host.js");
         expectContains(glue.text(), "DatumHost", "datum-host.js");
         expectContains(glue.text(), "If-Match", "datum-host.js");
+        const head = await context.http.send("HEAD", `${context.target.assetsPath}/datum-host.js`);
+        expectHeadOf(head, glue, "datum-host.js");
       }
     }),
     hostCase({

@@ -250,7 +250,7 @@ class PdfWebWiringTest {
                     com.argusvane.datum.springweb.webflux.DatumMethodRules methods =
                             context.getBean(com.argusvane.datum.springweb.webflux.DatumMethodRules.class);
                     assertThat(methods.allowed("/api/pdf")).containsExactly("POST");
-                    assertThat(methods.allowed("/api/server/certificate")).containsExactly("GET", "HEAD");
+                    assertThat(methods.allowed("/api/server/certificate")).containsExactly("GET");
                     assertThat(methods.allowed("/api/pdf/sign"))
                             .as("a switched-off route has no rule")
                             .isEmpty();

@@ -108,13 +108,21 @@ public abstract class FormsWebContract {
     @Test
     void ifNoneMatchAnswers304WithNoBodyAndAStaleTagAnswers200() {
         String sha = publicSha();
-        for (String tag : List.of(quoted(sha), "W/" + quoted(sha), sha, "\"other\", " + quoted(sha), "*")) {
+        for (String tag : List.of(quoted(sha), "W/" + quoted(sha), "\"other\", " + quoted(sha), "*")) {
             Reply notModified = get(api() + "/forms/endpoint/definition", "If-None-Match", tag);
             assertThat(notModified.status()).as(tag).isEqualTo(304);
             assertThat(notModified.body()).as(tag).isEmpty();
             assertThat(notModified.headers().getFirst("ETag")).isEqualTo(quoted(sha));
             assertThat(notModified.headers().getFirst("Cache-Control")).isEqualTo("no-store");
         }
+        assertThat(get(api() + "/forms/endpoint/definition", "If-None-Match", sha)
+                        .status())
+                .as("a hash without its quotes is no tag")
+                .isEqualTo(200);
+        assertThat(get(api() + "/forms/endpoint/definition", "If-None-Match", "\"x\"", "If-None-Match", quoted(sha))
+                        .status())
+                .as("a repeated header is one list")
+                .isEqualTo(304);
         // One representation's tag is no proof of the other's: the full definition is not the public copy.
         assertThat(get(api() + "/forms/endpoint/definition", "If-None-Match", quoted(FULL_SHA))
                         .status())
@@ -128,6 +136,59 @@ public abstract class FormsWebContract {
         assertThat(get(api() + "/forms/endpoint/definition?public=false", "If-None-Match", quoted(FULL_SHA))
                         .status())
                 .isEqualTo(304);
+    }
+
+    /** The library's verdict is the reply's: the framework, whose reader takes these for the tag, does not judge again. */
+    @Test
+    void anIfNoneMatchOutsideTheGrammarAnswers200ThoughItHoldsTheTag() {
+        for (String path : List.of(
+                api() + "/forms/endpoint/definition",
+                api() + "/forms/endpoint/definition?public=false",
+                api() + "/forms/endpoint/translations")) {
+            String etag = get(path).headers().getFirst("ETag");
+            for (String header :
+                    List.of(etag + ", x", "x, " + etag, etag + " x", etag + "; t", "*, " + etag, "w/" + etag)) {
+                Reply served = get(path, "If-None-Match", header);
+                assertThat(served.status()).as(path + " " + header).isEqualTo(200);
+                assertThat(served.headers().getFirst("ETag"))
+                        .as(path + " " + header)
+                        .isEqualTo(etag);
+                assertThat(served.headers().getFirst("Content-Type"))
+                        .as(path + " " + header)
+                        .startsWith("application/json");
+                assertThat(served.body()).as(path + " " + header).isNotEmpty();
+            }
+        }
+    }
+
+    /** A read that insists on a copy, by the strict {@code If-Match} of a write: another current one is a 409 that names it. */
+    @Test
+    void anIfMatchThatNamesNoCurrentCopyIs409WithTheCurrentTag() {
+        for (String path : List.of(
+                api() + "/forms/endpoint/definition",
+                api() + "/forms/endpoint/definition?public=false",
+                api() + "/forms/endpoint/translations")) {
+            String etag = get(path).headers().getFirst("ETag");
+            for (String tag : List.of(quoted("0".repeat(64)), "W/" + etag, etag.replace("\"", ""), "\"*\"")) {
+                Reply refused = get(path, "If-Match", tag, "If-None-Match", etag);
+                assertThat(refused.status()).as(path + " " + tag).isEqualTo(409);
+                assertThat(refused.code()).as(path + " " + tag).isEqualTo("form.outdated");
+                assertThat(refused.headers().getFirst("ETag"))
+                        .as(path + " " + tag)
+                        .isEqualTo(etag);
+                assertThat(refused.headers().getFirst("Cache-Control")).isEqualTo("no-store");
+            }
+            for (String tag : List.of(etag, "*", "\"other\", " + etag)) {
+                assertThat(get(path, "If-Match", tag).status())
+                        .as(path + " " + tag)
+                        .isEqualTo(200);
+            }
+            assertThat(get(path, "If-Match", etag, "If-None-Match", etag).status())
+                    .as(path)
+                    .isEqualTo(304);
+        }
+        assertThat(get(api() + "/forms/nope/definition", "If-Match", "*").status())
+                .isEqualTo(404);
     }
 
     @Test
@@ -236,10 +297,13 @@ public abstract class FormsWebContract {
     }
 
     @Test
-    void headIsServedLikeGet() {
-        Reply head = send("HEAD", api() + "/forms/endpoint/definition");
-        assertThat(head.status()).isEqualTo(200);
-        assertThat(head.headers().getFirst("ETag")).isEqualTo(quoted(publicSha()));
+    void headIs405AndTheAllowHeaderNamesTheMethodsServed() {
+        for (String path :
+                List.of("/forms/endpoint/definition", "/forms/endpoint/translations", "/data-sources/colours")) {
+            Reply head = send("HEAD", api() + path);
+            assertThat(head.status()).as(path).isEqualTo(405);
+            assertThat(head.headers().getFirst("Allow")).as(path).isEqualTo("GET");
+        }
     }
 
     // ------------------------------------------------------------------ translations

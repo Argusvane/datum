@@ -1,5 +1,13 @@
 import { hostCase, type CapabilityModule, type CaseContext } from "../case.js";
-import { check, expectCode, expectEqual, expectNotContains, expectStatus, textAt } from "../expect.js";
+import {
+  check,
+  expectCode,
+  expectEqual,
+  expectHeadRefused,
+  expectNotContains,
+  expectStatus,
+  textAt
+} from "../expect.js";
 import { ECHO_SOURCE, FAILING_SOURCE, FORM, SOURCE_MARKER } from "../fixtures.js";
 import type { Reply } from "../http.js";
 import { path } from "../json.js";
@@ -32,7 +40,7 @@ export const DATA_SOURCES: CapabilityModule = {
       capability: "data-sources",
       order: 1251,
       oracle: "DataSourcesContract#theOptionsAreItemsInTheAskedLocale",
-      expects: `GET <api>/data-sources/${ECHO_SOURCE} with Accept-Language: fr-CA -> 200 {items: [{value, label}]} and the provider's locale is fr-CA; ?locale=fr-CA with Accept-Language: en -> fr-CA; ?locale=%21%21bad with Accept-Language: fr-CA -> 200 and fr-CA`,
+      expects: `GET <api>/data-sources/${ECHO_SOURCE} with Accept-Language: fr-CA -> 200 {items: [{value, label}]} and the provider's locale is fr-CA; ?locale=fr-CA with Accept-Language: en -> fr-CA; ?locale=%21%21bad with Accept-Language: fr-CA -> 200 and fr-CA; HEAD -> 405 with an Allow header that names GET and not HEAD`,
       async run(context) {
         const negotiated = await source(context, ECHO_SOURCE, { "Accept-Language": "fr-CA" });
         expectStatus(negotiated, 200, "Accept-Language: fr-CA");
@@ -43,6 +51,8 @@ export const DATA_SOURCES: CapabilityModule = {
         const unusable = await source(context, `${ECHO_SOURCE}?locale=%21%21bad`, { "Accept-Language": "fr-CA" });
         expectStatus(unusable, 200, "?locale=!!bad");
         expectEqual(told(unusable, "locale"), "fr-CA", "the locale of ?locale=!!bad beside Accept-Language: fr-CA");
+        const route = context.api(`/data-sources/${ECHO_SOURCE}`);
+        expectHeadRefused(await context.http.send("HEAD", route), route);
       }
     }),
     hostCase({

@@ -704,7 +704,7 @@ params -> form (FormDefinitionRepository) / version (DefinitionSnapshotStore) ->
 | the form, the version asked by hash, the catalog key's version | `FormDefinitionRepository`, `DefinitionSnapshotStore` | 404 `form.notFound` |
 | customize (the public copy only: no `public` parameter, or `public=true`) | `DefinitionCustomizer` | its kind: 403, 409, 422; a throw, or a changed `id` or `version`, 500 `internal` |
 | the kernel's public copy of what the customizers left (server-secret rules removed, whoever added them) | `Sandbox` | 503 `server.unavailable` for a form with secret rules while the runtime is down; 503 `server.busy` when no validation slot frees within `datum.runtime.validation.wait`; 422 `definition.tooDeep` |
-| the effect | | 200 with the `ETag` of the bytes served; 304 for a matching `If-None-Match` |
+| the effect | | 200 with the `ETag` of the bytes served; 304 for a matching `If-None-Match`; 409 `form.outdated` with the current `ETag` for an `If-Match` that names another copy |
 
 A `DefinitionCustomizer` sees a `DefinitionDraft`: the `DefinitionRequest` (form key, the stored version's hash, current
 or by hash, the principal, the locale Spring resolved from the request: MVC's `LocaleResolver`, WebFlux's
@@ -1342,7 +1342,7 @@ traced; every one is held by a test in the library that applies it and by the co
 | JSON bodies nested at most 256 deep, numbers at most 1000 characters | `DatumJsonMapper` | the wire hardening vectors of the security suite (SEC-*) |
 | a form key of 1 to 128 letters, digits, dots, hyphens or underscores | `FormKeys` (the one rule: the receiver, the PDF routes, the builder, the passkeys and the read routes all ask it) | the URL segment and the snapshot table's `form_key VARCHAR(128)` |
 | 1000 candidate texts of at most 512 bytes per data source | `DataSourceOptions` | the sandbox's option snapshot |
-| 10,000 translation entries, 64 locales, 16 KiB of text, 190 characters of key | `TranslationCatalog` | the sandbox's translation limits |
+| 10,000 translation entries, 64 locales, 16 KiB of text, 190 UTF-16 units of key | `TranslationCatalog` | the sandbox's translation limits |
 | a submitted document nested at most 64 deep, and so a validation context's `values` and `document` and the answers a PDF of a submission prints, however the call came (`DefinitionDepth.MAX_DOCUMENT_DEPTH`) | `SubmissionService` (and the receiver, on the body), `SandboxService.validate`, `PdfService.renderSubmission`, `fillSubmission` and `signSubmission` | security suite REC-04; a context or answers past it are `definition.tooDeep` before any guest starts |
 | 10,000 components, 2000 options a component and 50,000 in all, 200 problems, a 64-character version | `DefinitionShape` | the sandbox's definition limits and the builder contract (`BuilderContract`) |
 | PDF slots `min(2, CPUs)` and a wait of at most 10 s | `SandboxSettings` | the PDF pool plan and the 503 `server.busy` contract |
@@ -1627,7 +1627,7 @@ above the number of CPUs buys nothing. A request that cannot get a slot within `
     definition and its translations), `builderReads()` (the full definition, `?public=false`, server-secret rules
     included; a 404 whatever the rules say while `datum.builder.enabled` is off), `builderWrites()`, `dataSources()`, `submissions()`, `validate()`, `dryRun()`,
     `inspect()`, `pdf()` (render, fill, sign), `pdfVerify()` (verify and the server's certificate), `passkeys()`,
-    `tsa()`, `assets()`, and `all()`. A `GET` route's matcher also takes `HEAD`. The definition route belongs to
+    `tsa()`, `assets()`, and `all()`. A `GET` route's matcher also takes `HEAD`, which only the assets answer: on any other route it is 405. The definition route belongs to
     `formsRead()` only without `public` or with `public=true` alone; any other value is `builderReads()`.
   - **`DatumSecurityResponses`** (servlet) and **`DatumServerSecurityResponses`** (WebFlux): an access-denied handler
     answering 403 `access.denied` and an authentication entry point answering 401 `unauthorized` with the

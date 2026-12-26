@@ -37,7 +37,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
  * {@code AuthorizationManager} through {@code RequestAuthorizationContext.getVariables()}, the standard way: that is
  * the per-form recipe ({@code access((authentication, context) -> ...)}). A definition route's {@code key} may carry
  * the catalog's {@code @version} suffix; a rule that names forms strips it. A {@code GET} route's matcher also takes
- * {@code HEAD}. The full definition ({@code ?public=false}) is {@link #builderReads()}, never {@link #formsRead()}
+ * {@code HEAD}, which the route answers with a 405. The full definition ({@code ?public=false}) is {@link #builderReads()}, never {@link #formsRead()}
  * (see {@link DatumRouteGroups}). A bean of this type exists when Spring Security is on the classpath of a servlet
  * application; it secures nothing by itself.
  */

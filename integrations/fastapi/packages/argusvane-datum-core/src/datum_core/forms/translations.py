@@ -4,7 +4,7 @@ The builder writes the catalog back with `If-Match` against that ETag (a later p
 """
 
 from datum_core.canonical import canonical_bytes
-from datum_core.forms.keys import parse_form_key, version_matches
+from datum_core.forms.keys import parse_form_key
 from datum_core.forms.outcomes import NotFound, TranslationsOutcome, TranslationsServed
 from datum_core.forms.protocols import FormDefinitionRepository, TranslationCatalogStore
 from datum_core.stores import CatalogView, catalog_etag
@@ -26,15 +26,15 @@ class TranslationService:
         self.store = store
 
     def read(self, key: str) -> TranslationsOutcome:
-        """Return the catalog and its ETag, or NotFound for a key that is no form of the repository."""
+        """Return the catalog and its ETag, or NotFound for a key that is no form's id.
+
+        A catalog belongs to the form, not to a version of it, so `id@version` names none.
+        """
         parsed = parse_form_key(key)
         if parsed is None:
             return NotFound()
         form_id, version = parsed
-        current = self.repository.current(form_id)
-        if current is None:
-            return NotFound()
-        if not version_matches(current.definition, version):
+        if version is not None or self.repository.current(form_id) is None:
             return NotFound()
         stored = self.store.read(form_id)
         if stored is None:

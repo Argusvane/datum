@@ -15,6 +15,7 @@ import com.argusvane.datum.forms.translation.StoredCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
 import com.argusvane.datum.web.EntityTags;
+import com.argusvane.datum.web.Preconditions;
 import com.argusvane.datum.web.error.BadParameterException;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import java.security.Principal;
@@ -145,14 +146,15 @@ public final class FormsApi {
      *     puts this request among the builder's reads, never the public reads), and only while the builder is on
      *     ({@link AuthorCopy}): otherwise 404 with no body, as for a route the host does not serve
      * @param sha256 a version to serve instead of the current one (404 when no snapshot has it)
-     * @param ifNoneMatch the request's {@code If-None-Match}, or null
+     * @param conditions the request's conditional headers, judged against the copy served: an {@code If-Match} that names
+     *     another is 409 {@code form.outdated}, and an {@code If-None-Match} that names it is a 304
      */
-    public FormsReply definition(String catalogKey, String publicParam, String sha256, String ifNoneMatch) {
-        return definition(catalogKey, publicParam, sha256, ifNoneMatch, null, null);
+    public FormsReply definition(String catalogKey, String publicParam, String sha256, Preconditions conditions) {
+        return definition(catalogKey, publicParam, sha256, conditions, null, null);
     }
 
     /**
-     * {@link #definition(String, String, String, String)} for someone: the public copy passes the application's
+     * {@link #definition(String, String, String, Preconditions)} for someone: the public copy passes the application's
      * {@code DefinitionCustomizer}s on its way out; the author's copy never does.
      *
      * @param principal who asks (the request's principal), or null
@@ -162,7 +164,7 @@ public final class FormsApi {
             String catalogKey,
             String publicParam,
             String sha256,
-            String ifNoneMatch,
+            Preconditions conditions,
             Principal principal,
             Locale locale) {
         // The submissions contract (packages/submissions, and the security suite's SEC-02) names a form's page by
@@ -234,19 +236,21 @@ public final class FormsApi {
         } else {
             cacheControl = definitionCacheControl;
         }
-        if (EntityTags.matchesAny(ifNoneMatch, etag)) {
-            return notModified(etag, cacheControl);
-        }
-        return ok(served, etag, cacheControl);
+        return heldCurrent(conditions, etag) ? notModified(etag, cacheControl) : ok(served, etag, cacheControl);
     }
 
-    /** {@code GET /forms/{key}/translations}: {@code {catalog: {locale: {kind: {owner: tree}}}}} with the catalog's ETag. */
-    public FormsReply translations(String key, String ifNoneMatch) {
+    /**
+     * {@code GET /forms/{key}/translations}: {@code {catalog: {locale: {kind: {owner: tree}}}}} with the catalog's ETag.
+     *
+     * @param key        the form's id; a catalogue belongs to the form, so {@code id@version} is a 404
+     * @param conditions the request's conditional headers, judged as the definition's are
+     */
+    public FormsReply translations(String key, Preconditions conditions) {
         if (!FormKeys.isValid(key) || repository.find(key).isEmpty()) {
             throw new FormNotFoundException(key);
         }
         StoredCatalog stored = translations.read(key);
-        if (EntityTags.matchesAny(ifNoneMatch, stored.etag())) {
+        if (heldCurrent(conditions, stored.etag())) {
             return notModified(stored.etag(), "no-cache");
         }
         ObjectNode body = JsonNodeFactory.instance.objectNode();
@@ -283,6 +287,19 @@ public final class FormsApi {
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /**
+     * Whether the caller already holds the copy {@code etag} names, a 304.
+     *
+     * @throws ReadOutdatedException when its {@code If-Match} names another copy, which is judged first (RFC 9110 section
+     *     13.2.2)
+     */
+    private static boolean heldCurrent(Preconditions conditions, String etag) {
+        if (!EntityTags.preconditionHolds(conditions.ifMatch(), etag)) {
+            throw new ReadOutdatedException(etag);
+        }
+        return EntityTags.matchesAny(conditions.ifNoneMatch(), etag);
+    }
 
     private FormsReply ok(JsonNode body, String hash, String cacheControl) {
         Map<String, String> headers = new LinkedHashMap<>();

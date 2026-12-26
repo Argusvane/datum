@@ -4,12 +4,14 @@ import {
   check,
   expectCode,
   expectEqual,
+  expectHeadRefused,
   expectHeader,
   expectNotContains,
   expectSha256Tag,
   expectStatus,
   textAt
 } from "../expect.js";
+import type { Reply } from "../http.js";
 import { canonicalJson, has, isRecord, path } from "../json.js";
 import { FORM, SECRET_MARKER, VERSION } from "../fixtures.js";
 import { CSRF_TOKEN, DEFINITION_ROUTE, FIXTURE_FORM, REACHABLE } from "../preflight.js";
@@ -21,10 +23,12 @@ import { CSRF_TOKEN, DEFINITION_ROUTE, FIXTURE_FORM, REACHABLE } from "../prefli
  * that is not current and for a form that does not exist, and, with the builder off, a 404 for the
  * author's copy (`?public=false`) that carries no ETag and none of the secret rule, and no route that writes a form
  * or its translations: a route the host has switched off is the framework's own answer. The translations the form has
- * (an empty catalogue when it has none) are read as the public copy is, another site's page gets no CORS header, and
- * a parameter the host cannot read is named.
+ * (an empty catalogue when it has none) are read as the public copy is, by the form's id alone, another site's page
+ * gets no CORS header, and a parameter the host cannot read is named. A read answers no HEAD, takes If-None-Match by
+ * its grammar and refuses an If-Match that names another copy.
  */
 const definition = (api: (path: string) => string, key: string): string => api(`/forms/${key}/definition`);
+const translations = (api: (path: string) => string, key: string): string => api(`/forms/${key}/translations`);
 
 /** A site no host lets in. */
 const OTHER_SITE = "https://datum-tck.invalid";
@@ -148,9 +152,9 @@ export const FORMS: CapabilityModule = {
       capability: "forms",
       order: 1206,
       oracle: "FormsContract#theTranslationsAreACatalogWithAnETagThatEarnsA304",
-      expects: `GET <api>/forms/${FORM}/translations -> 200 {catalog: {...}} with a quoted ETag; again with If-None-Match -> 304, the same ETag, an empty body; <api>/forms/datum-tck-no-such-form/translations -> 404 form.notFound`,
+      expects: `GET <api>/forms/${FORM}/translations -> 200 {catalog: {...}} with a quoted ETag; again with If-None-Match -> 304, the same ETag, an empty body; <api>/forms/{datum-tck-no-such-form | ${FORM}@${VERSION}}/translations -> 404 form.notFound`,
       async run(context) {
-        const url = context.api(`/forms/${FORM}/translations`);
+        const url = translations(context.api, FORM);
         const reply = await context.http.get(url);
         expectStatus(reply, 200);
         check(isRecord(path(reply.json(), "catalog")), () => `no catalog object: ${reply.describe()}`);
@@ -159,9 +163,12 @@ export const FORMS: CapabilityModule = {
         expectStatus(again, 304, "If-None-Match");
         expectHeader(again, "ETag", etag, "the 304");
         expectEqual(again.body.length, 0, "the 304's body length");
-        const missing = await context.http.get(context.api("/forms/datum-tck-no-such-form/translations"));
-        expectStatus(missing, 404, "a form that does not exist");
-        expectCode(missing, "form.notFound", "a form that does not exist");
+        // A catalogue belongs to the form, not to a version of it.
+        for (const key of ["datum-tck-no-such-form", `${FORM}@${VERSION}`]) {
+          const missing = await context.http.get(translations(context.api, key));
+          expectStatus(missing, 404, key);
+          expectCode(missing, "form.notFound", key);
+        }
       }
     }),
     hostCase({
@@ -201,6 +208,50 @@ export const FORMS: CapabilityModule = {
         expectStatus(reply, 400);
         expectCode(reply, "bad_request");
         expectEqual(textAt(reply.json(), "errors", 0, "field"), "public", "field");
+      }
+    }),
+    hostCase({
+      id: "FRM-09",
+      capability: "forms",
+      order: 1209,
+      oracle: "FormsContract#aReadDoesNotAnswerHead",
+      expects: `HEAD <api>/forms/${FORM}/{definition | translations} -> 405 with an Allow header that names GET and not HEAD`,
+      async run(context) {
+        for (const url of [definition(context.api, FORM), translations(context.api, FORM)]) {
+          expectHeadRefused(await context.http.send("HEAD", url), url);
+        }
+      }
+    }),
+    hostCase({
+      id: "FRM-10",
+      capability: "forms",
+      order: 1210,
+      oracle: "FormsContract#aConditionalReadTakesTagsByTheirGrammar",
+      expects: `GET <api>/forms/${FORM}/{definition | translations}, each reply with the current ETag: If-None-Match with the tag but no quotes, or in quotes beside what is no tag (a bare x, a *) -> 200, with a list that holds it as a weak tag, or * -> 304; If-Match with the tag or * -> 200, with another tag, the tag without its quotes or as a weak tag -> 409 form.outdated, though If-None-Match names the copy`,
+      async run(context) {
+        const other = `"${"0".repeat(64)}"`;
+        for (const url of [definition(context.api, FORM), translations(context.api, FORM)]) {
+          const etag = expectHeader(await context.http.get(url), "ETag", undefined, url);
+          const bare = etag.replaceAll('"', "");
+          const conditional = async (headers: Record<string, string>, status: number): Promise<Reply> => {
+            const what = `${url} ${JSON.stringify(headers)}`;
+            const reply = await context.http.get(url, "visitor", headers);
+            expectStatus(reply, status, what);
+            expectHeader(reply, "ETag", etag, what);
+            return reply;
+          };
+          for (const outside of [bare, `${etag}, x`, `*, ${etag}`]) {
+            await conditional({ "If-None-Match": outside }, 200);
+          }
+          await conditional({ "If-None-Match": `${other}, W/${etag}` }, 304);
+          await conditional({ "If-None-Match": "*" }, 304);
+          await conditional({ "If-Match": etag }, 200);
+          await conditional({ "If-Match": "*" }, 200);
+          for (const tag of [other, bare, `W/${etag}`]) {
+            const refused = await conditional({ "If-Match": tag, "If-None-Match": etag }, 409);
+            expectCode(refused, "form.outdated", `${url} If-Match ${tag}`);
+          }
+        }
       }
     })
   ]

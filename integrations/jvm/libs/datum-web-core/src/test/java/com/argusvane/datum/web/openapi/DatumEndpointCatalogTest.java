@@ -210,7 +210,8 @@ class DatumEndpointCatalogTest {
         JsonNode noHeader = JSON.readTree(
                 "{\"paths\":{\"/api/forms/{key}/translations\":{\"get\":{\"operationId\":\"getFormTranslations\","
                         + "\"tags\":[\"datum-forms\"],\"responses\":{\"200\":{\"description\":\"ok\"},\"304\":{\"description\":\"same\",\"headers\":{\"ETag\":{}}},"
-                        + "\"403\":{\"description\":\"(access.denied)\"},\"404\":{\"description\":\"(form.notFound)\"},\"500\":{\"$ref\":\"x\"},"
+                        + "\"403\":{\"description\":\"(access.denied)\"},\"404\":{\"description\":\"(form.notFound)\"},"
+                        + "\"409\":{\"description\":\"(form.outdated)\",\"headers\":{\"ETag\":{}}},\"500\":{\"$ref\":\"x\"},"
                         + "\"503\":{\"$ref\":\"x\"}}}}}}");
         assertThat(DatumEndpointCatalog.differences(noHeader, Map.of()))
                 .singleElement()

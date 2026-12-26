@@ -3,7 +3,7 @@
 A catalog is `locale -> kind -> owner -> tree`: six fixed kinds (`form`, `components`, `chrome`, `journeys`, `pdf`,
 `texts`), the owner an id one level below the kind (`form` has none: its tree sits directly under the kind), and a tree
 of property segments down to string leaves (a host holds no fingerprints). `read_catalog` judges a strict-JSON value
-against the floors (10,000 leaves, 64 locales, 16 KiB of UTF-8 a leaf, 190 characters a segment, 12 levels of branches
+against the floors (10,000 leaves, 64 locales, 16 KiB of UTF-8 a leaf, 190 UTF-16 units a segment, 12 levels of branches
 below the form's tree or an owner's, no segment the engine's `isSafeSegment` refuses) and answers the normalised catalog
 (keys sorted, blank leaves and the branches they empty dropped) or the problems, each `catalog.invalid` in fixed words,
 its `field` the JSON Pointer of the offence. No text and no key is quoted in a message.
@@ -46,7 +46,7 @@ engine's `form` and `messages` tables)."""
 MAX_CATALOG_ENTRIES: Final = 10_000
 """The most leaves (texts) a catalog holds."""
 MAX_CATALOG_KEY_LENGTH: Final = 190
-"""The longest segment, in characters."""
+"""The longest segment, in UTF-16 units (as JavaScript and the JVM count a text; an emoji is two)."""
 MAX_CATALOG_TEXT_BYTES: Final = 16 * 1024
 """The longest text, in UTF-8 bytes."""
 MAX_CATALOG_DEPTH: Final = 12
@@ -93,7 +93,7 @@ class _Reading:
 def _segment_problem(segment: str) -> str | None:
     if not segment or segment in _UNSAFE_SEGMENTS:
         return "A key is a name the catalog may hold."
-    if len(segment) > MAX_CATALOG_KEY_LENGTH:
+    if len(segment.encode("utf-16-le", "surrogatepass")) > 2 * MAX_CATALOG_KEY_LENGTH:
         return f"A key is at most {MAX_CATALOG_KEY_LENGTH} characters."
     return None
 

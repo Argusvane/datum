@@ -23,8 +23,8 @@ import tools.jackson.databind.json.JsonMapper;
  * nesting past {@link #MAX_DEPTH} (a Jackson {@code StreamReadConstraints} limit) and an unpaired UTF-16 surrogate
  * escape, where Jackson's defaults would accept some of them (an empty text reads as nothing, trailing tokens may be
  * ignored, a repeated key keeps its last value, a lone surrogate escape is a string). A repeated key is refused
- * because two readers of the same answer could disagree on it: one keeping the first value, another the last. A key that starts with NUL is read like any other: nothing on the
- * wire needs the refusal, and the suite's CAN-07 row for it is advisory. A refusal is "not JSON" and the run gives
+ * because two readers of the same answer could disagree on it: one keeping the first value, another the last. A NUL in a key is read here like any other character (the suite's
+ * CAN-07 row for it is advisory); a request body that holds one is refused ({@link #holdsNulInKey}). A refusal is "not JSON" and the run gives
  * no verdict.
  *
  * <p>Writing is compact JSON with slashes and non-ASCII text as they are: a number JSON cannot write (NaN, an
@@ -181,6 +181,26 @@ public final class StrictJson {
             // BigInteger.doubleValue() answers infinity.
             if (node.isNumber() && !Double.isFinite(node.numberValue().doubleValue())) {
                 return true;
+            }
+            if (node.isContainer()) {
+                for (JsonNode child : node.values()) {
+                    stack.push(child);
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Whether a parsed value holds an object with a NUL (U+0000) in a key. Iterative. */
+    public static boolean holdsNulInKey(JsonNode value) {
+        Deque<JsonNode> stack = new ArrayDeque<>();
+        stack.push(value);
+        while (!stack.isEmpty()) {
+            JsonNode node = stack.pop();
+            for (Map.Entry<String, JsonNode> entry : node.properties()) {
+                if (entry.getKey().indexOf('\0') >= 0) {
+                    return true;
+                }
             }
             if (node.isContainer()) {
                 for (JsonNode child : node.values()) {

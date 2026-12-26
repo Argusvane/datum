@@ -20,7 +20,15 @@ import {
   timeStampRequest,
   tokenPolicy
 } from "../crypto/tsa-der.js";
-import { assume, check, expectContains, expectEqual, expectHeader, expectStatus } from "../expect.js";
+import {
+  assume,
+  check,
+  expectContains,
+  expectEqual,
+  expectHeader,
+  expectHeadRefused,
+  expectStatus
+} from "../expect.js";
 import { TransportError, type Reply } from "../http.js";
 import { REACHABLE } from "../preflight.js";
 
@@ -189,7 +197,7 @@ export const TSA: CapabilityModule = {
       order: 1504,
       oracle: "TsaContract#theCertificatesArePublic",
       expects:
-        "with no key: GET <tsa-path>/certificates and /certificate -> 200 application/x-pem-file, Cache-Control no-cache, PEM certificates, /certificates starting with those of /certificate; /certificate?format=der -> 200 application/pkix-cert, one DER element starting with a SEQUENCE (0x30), the first certificate of /certificate",
+        "with no key: GET <tsa-path>/certificates and /certificate -> 200 application/x-pem-file, Cache-Control no-cache, PEM certificates, /certificates starting with those of /certificate; /certificate?format=der -> 200 application/pkix-cert, one DER element starting with a SEQUENCE (0x30), the first certificate of /certificate; HEAD of both -> 405 with an Allow header that names GET and not HEAD",
       async run(context) {
         const all = await context.http.get(`${context.target.tsaPath}/certificates`);
         const chain = await context.http.get(`${context.target.tsaPath}/certificate`);
@@ -201,6 +209,9 @@ export const TSA: CapabilityModule = {
           expectEqual(reply.mediaType(), "application/x-pem-file", `the media type of ${name}`);
           expectCacheControl(reply, "no-cache", name);
           check(certificates(reply).length > 0, () => `${name} holds no PEM certificate: ${reply.describe()}`);
+        }
+        for (const route of ["/certificates", "/certificate"]) {
+          expectHeadRefused(await context.http.send("HEAD", `${context.target.tsaPath}${route}`), route);
         }
         const current = certificates(chain);
         check(

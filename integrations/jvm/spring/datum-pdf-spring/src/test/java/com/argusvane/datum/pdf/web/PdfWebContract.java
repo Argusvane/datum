@@ -342,11 +342,9 @@ abstract class PdfWebContract {
         assertThat(reply.headers().getFirst("Content-Disposition")).contains("server-certificate.pem");
         assertThat(com.argusvane.datum.timestamp.PemCertificates.read(reply.text()))
                 .hasSize(2);
-        // HEAD answers as GET does on both stacks (the WebFlux router maps it by hand).
         Reply head = send("HEAD", api() + "/server/certificate", null, null);
-        assertThat(head.status()).isEqualTo(200);
-        assertThat(head.headers().getContentType().toString()).startsWith("application/x-pem-file");
-        assertThat(head.headers().getFirst("Content-Disposition")).contains("server-certificate.pem");
+        assertThat(head.status()).isEqualTo(405);
+        assertThat(head.headers().getFirst("Allow")).isEqualTo("GET");
     }
 
     @Test
