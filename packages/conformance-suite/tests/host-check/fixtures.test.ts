@@ -26,7 +26,10 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
     "stale-program.js",
     "fixture-pdf-theme.json",
     "host-context-form.json",
-    "pdf-layouts-form.json"
+    "pdf-layouts-form.json",
+    "signed-rsa-sha256.pdf",
+    "signed-rsa-sha384.pdf",
+    "signed-rsa-sha512.pdf"
   ]) {
     it.skipIf(!existsSync(join(JAVA_RESOURCES, name)))(`${name} is the Java kit's resource byte for byte`, () => {
       expect(readFileSync(join(OWN, name)).equals(readFileSync(join(JAVA_RESOURCES, name)))).toBe(true);
@@ -52,7 +55,7 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
     if (existsSync(java)) expect(Buffer.from(text).equals(readFileSync(java))).toBe(true);
   });
 
-  it("carry the PDF layouts form with the three layouts the case names", () => {
+  it("carry the PDF layouts form with the four layouts the case names", () => {
     const form = JSON.parse(ownText("fixture-pdf-layouts-form.json")) as {
       id: string;
       version: string;
@@ -62,7 +65,8 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
     expect(form.pdf.layouts.map((layout) => [layout.id, layout.kind])).toEqual([
       [fixtures.LAYOUT_GENERATED, "generated"],
       [fixtures.LAYOUT_TEMPLATE, "template"],
-      [fixtures.LAYOUT_BROKEN, "template"]
+      [fixtures.LAYOUT_BROKEN, "template"],
+      [fixtures.LAYOUT_UNMAPPED, "template"]
     ]);
     for (const { template } of form.pdf.layouts.slice(1)) {
       const bytes = Buffer.from(template?.data ?? "", "base64");

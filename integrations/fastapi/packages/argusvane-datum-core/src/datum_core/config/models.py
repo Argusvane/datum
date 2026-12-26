@@ -704,6 +704,7 @@ class Flood(_Section):
         "Wrong keys tolerated per address per window; past them every request from the address is refused until the"
         " window ends. 0 turns the lockout off.",
         ge=0,
+        le=10_000,
     )
 
 

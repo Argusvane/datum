@@ -74,7 +74,7 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
     holds:
       "posted answers print, refused answers do not, sign seals with the server's own key and render with a test certificate, the server's chain, every member of the verify report, the body {document, layoutId, locale, options} and nothing else, the refusals (400, 404, 409, 413, 415, 422, and 503 with no key), a form's own layouts; two routes on one host get each route's catalog PDF theme (X-Datum-Pdf-Theme, and drawn into the PDF)",
     needs:
-      "the fixture form installed; --pdf-signing when the host holds a signing key (else the seal cases are skipped); --pdf-bindings when the host routes the fixture form's copy (datum-security-suite-b) to a binding whose PDF theme is the kit's datum-host-check-pdf (fixture-pdf-theme.json) and the fixture form to another (else PDF-06 is skipped); --pdf-layouts when fixture-pdf-layouts-form.json is installed too (else PDF-11 is skipped)"
+      "the fixture form installed; --pdf-signing when the host holds a signing key (else the seal cases are skipped); --pdf-bindings when the host routes the fixture form's copy (datum-security-suite-b) to a binding whose PDF theme is the kit's datum-host-check-pdf (fixture-pdf-theme.json) and the fixture form to another (else PDF-06 is skipped); --pdf-layouts when fixture-pdf-layouts-form.json is installed too (else PDF-11 is skipped); --pdf-seal when the host seals its PDFs (datum.pdf.seal.enabled), so that a host with no key has to say so (PDF-14)"
   },
   tsa: {
     holds:

@@ -75,6 +75,13 @@ def generated_layout(layout_id: str = "g1") -> dict[str, Any]:
     return {"id": layout_id, "kind": "generated", "root": {"id": "doc", "type": "pdf-document", "children": {}}}
 
 
+def layout_kind(request: Mapping[str, Any]) -> str:
+    """Return the kind the form declares for the layout `request` asks for, else `derived`, as the program says it."""
+    layouts = (request.get("pdf") or {}).get("layouts", [])
+    kinds = [str(item["kind"]) for item in layouts if item["id"] == request.get("layoutId")]
+    return kinds[0] if kinds else "derived"
+
+
 def algorithm_of(signature: Mapping[str, Any]) -> str:
     """Return the algorithm the real program picks for a request's `signature`: decided by the leaf's key."""
     from cryptography import x509  # noqa: PLC0415 - tests only
@@ -153,7 +160,7 @@ class ScriptedProgram:
                 "pages": [],
                 "warnings": [],
                 "layoutId": request.get("layoutId") or "default",
-                "layoutKind": "derived",
+                "layoutKind": layout_kind(request),
             }
             if isinstance(request.get("signature"), dict):
                 answer["signing"] = self._handoff(request["signature"], fake_pdf(op))

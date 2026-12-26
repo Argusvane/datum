@@ -112,7 +112,7 @@ Client keys are kept as their SHA-256, never as the key.
 Two limits apply. The second is for `clients` only, since an open server reads no key:
 
 - `datum.tsa.flood.limit` is the number of tokens one client, or one address on an open server, may have per `flood.window` (1,000 an hour by default).
-- `datum.tsa.flood.failed-keys` is the number of wrong keys one address may present per `flood.window` (10 by default). Past it, every request from that address is 429 until the window ends, whatever key it carries and with none.
+- `datum.tsa.flood.failed-keys` is the number of wrong keys one address may present per `flood.window` (10 by default, at most 10,000; 0 turns the lock-out off). Past it, every request from that address is 429 until the window ends, whatever key it carries and with none.
 
 The window is fixed: it opens at the first token or the first wrong key and ends `flood.window` later, when everything counted in it is forgotten together. `Retry-After` is what is left of it, in whole seconds. Both hosts count this way.
 

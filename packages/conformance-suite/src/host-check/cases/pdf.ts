@@ -28,8 +28,10 @@ import {
   LAYOUT_BROKEN,
   LAYOUT_GENERATED,
   LAYOUT_TEMPLATE,
+  LAYOUT_UNMAPPED,
   PDF_THEME_ID,
   PDF_THEME_TEXT,
+  SIGNED_PDFS,
   controlValues,
   envelope,
   envelopeFor,
@@ -44,9 +46,10 @@ import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE } from "../preflight.js";
 
 /**
  * PDF: the server PDF routes over the fixture form with the real PDF program (the Java kit's
- * PdfContract, @Order 1401-1412): posted answers print, refused answers do not, sign seals with the
+ * PdfContract, @Order 1401-1414): posted answers print, refused answers do not, sign seals with the
  * server's own key and its chain is public, posted answers are sealed with a test certificate, never the
- * server's key, verify reports every member and vouches for no signer of a file that was changed, the
+ * server's key, verify reports every member, checks an RSA signature over each SHA-2 digest and vouches for no
+ * signer of a file that was changed, the reply's headers name the file and say how it was sealed, the
  * body is {document, layoutId, locale, options} and nothing else, and every refusal has its status and
  * code. The signing cases are assumptions on --pdf-signing and the layouts case on --pdf-layouts:
  * without the switch they are SKIPPED, never passed. The Java kit reads a PDF as text (the %PDF- header, the media type, the verify route's report); so does
@@ -168,6 +171,21 @@ function expectVerdict(verdict: Readonly<Record<string, unknown>>, expected: Rec
   for (const [member, value] of Object.entries(expected)) {
     expectEqual(verdict[member], value, `verify: ${member} of the signature ${JSON.stringify(verdict)}`);
   }
+}
+
+/** The reply is a download of this name. */
+function expectFileName(reply: Reply, name: string): void {
+  expectEqual(reply.header("Content-Disposition"), `attachment; filename="${name}"`, "Content-Disposition");
+}
+
+/** `X-Timestamped` says whether the file's signature carries a timestamp, and is there only when the file is signed. */
+async function expectTimestamped(context: CaseContext, reply: Reply): Promise<void> {
+  if (reply.header("X-Signed-By") === undefined) {
+    expectEqual(reply.header("X-Timestamped"), undefined, "X-Timestamped of a file that is not signed");
+    return;
+  }
+  const { timestamp } = await onlySignature(context, reply.body);
+  expectEqual(reply.header("X-Timestamped"), String(timestamp !== null), "X-Timestamped");
 }
 
 /** The common name of the first certificate of a PEM chain, the signer's. */
@@ -605,7 +623,7 @@ export const PDF: CapabilityModule = {
       capability: "pdf",
       order: 1411,
       oracle: "PdfContract#aDeclaredLayoutIsPrintedFilledOrRefusedByName",
-      expects: `(needs --pdf-layouts) for ${LAYOUTS_FORM} (fixture-pdf-layouts-form.json): POST <api>/pdf with layoutId ${LAYOUT_GENERATED} and <api>/pdf/fill with ${LAYOUT_TEMPLATE} -> 200 with X-Datum-Layout naming it, and the filled file shows the answer; fill with ${LAYOUT_GENERATED} -> 400 layout.notTemplate; fill with ${LAYOUT_BROKEN}, whose template cannot be read -> 422 template`,
+      expects: `(needs --pdf-layouts) for ${LAYOUTS_FORM} (fixture-pdf-layouts-form.json): POST <api>/pdf with layoutId ${LAYOUT_GENERATED} and <api>/pdf/fill with ${LAYOUT_TEMPLATE} -> 200 with X-Datum-Layout naming it, and the filled file shows the answer; fill with ${LAYOUT_GENERATED} -> 400 layout.notTemplate; fill with ${LAYOUT_BROKEN}, whose template cannot be read, and with ${LAYOUT_UNMAPPED}, whose mapping has no source -> 422 template, never a print of another layout`,
       async run(context) {
         assume(context.target.pdfLayouts, `the host has no fixture form ${LAYOUTS_FORM} (--pdf-layouts)`);
         const send = (route: string, layoutId: string): Promise<Reply> =>
@@ -625,6 +643,8 @@ export const PDF: CapabilityModule = {
         expectRefusal(generated, 400, "layout.notTemplate", "fill with a layout that is not a template");
         const broken = await send("/pdf/fill", LAYOUT_BROKEN);
         expectRefusal(broken, 422, "template", "a template that cannot be read");
+        const unmapped = await send("/pdf/fill", LAYOUT_UNMAPPED);
+        expectRefusal(unmapped, 422, "template", "a template layout that cannot be used");
       }
     }),
     hostCase({
@@ -653,6 +673,68 @@ export const PDF: CapabilityModule = {
         const noKey = await post(context, "/pdf/sign", wrapped(envelope("CTL-01")));
         expectRefusal(noKey, 503, "server.unavailable", "sign with no key");
         expectEqual(noKey.header("Retry-After"), undefined, "Retry-After when there is no key");
+      }
+    }),
+    hostCase({
+      id: "PDF-13",
+      capability: "pdf",
+      order: 1413,
+      oracle: "PdfContract#anRsaSignatureIsCheckedOverEachSha2Digest",
+      expects:
+        "POST <api>/pdf/verify with three PDFs signed with RSA (signature algorithm rsaEncryption, which names no digest) over SHA-256, SHA-384 and SHA-512 -> 200 with one signature of the field Signature1, value valid; the SHA-256 one is intact, trust self_signed",
+      async run(context) {
+        for (const { digest, text } of SIGNED_PDFS) {
+          const verdict = await onlySignature(context, Buffer.from(text, "latin1"));
+          check(
+            verdict.field === "Signature1" && verdict.value === "valid",
+            () => `verify: an RSA signature over ${digest} is not valid: ${JSON.stringify(verdict)}`
+          );
+          if (digest === "SHA-256") expectVerdict(verdict, { intact: true, trust: "self_signed" });
+        }
+      }
+    }),
+    hostCase({
+      id: "PDF-14",
+      capability: "pdf",
+      order: 1414,
+      oracle: "PdfContract#aPrintIsNamedAndSaysHowItWasSealed",
+      expects: `POST <api>/pdf {document: CTL-01} -> 200, Content-Disposition attachment; filename="${FORM}-default.pdf"; sealed: X-Timestamped true or false as verify finds a timestamp; not sealed: no X-Timestamped; X-Datum-Seal-Note, percent-encoded text, only from a host whose <api>/server/certificate is 404 certificate.notFound, and always when such a host sealed the file or --pdf-seal is given; with --pdf-signing <api>/pdf/sign -> "${FORM}-default-signed.pdf", X-Timestamped the same way, no X-Datum-Seal-Note, and the certificate -> "server-certificate.pem"; with --pdf-layouts <api>/pdf/fill -> "${LAYOUTS_FORM}-${LAYOUT_TEMPLATE}-filled.pdf"`,
+      async run(context) {
+        const certificate = await context.http.send("GET", context.api("/server/certificate"), { jsonRoute: false });
+        const printed = await post(context, "/pdf", wrapped(envelope("CTL-01")));
+        expectPdf(printed, "the answers");
+        expectFileName(printed, `${FORM}-default.pdf`);
+        await expectTimestamped(context, printed);
+        const note = decoded(printed, "X-Datum-Seal-Note");
+        check(note === undefined || note.trim() !== "", () => `X-Datum-Seal-Note is blank on ${printed.describe()}`);
+        if (certificate.status === 200) {
+          expectEqual(note, undefined, "X-Datum-Seal-Note of a host that has a key");
+        } else if (certificate.isJson() && certificate.code() === "certificate.notFound") {
+          check(
+            note !== undefined || printed.header("X-Signed-By") === undefined,
+            () => `a host with no key sealed a PDF and does not say why: ${printed.describe()}`
+          );
+          check(
+            note !== undefined || !context.target.pdfSeal,
+            () => `a host that seals its PDFs and has no key does not say so: ${printed.describe()}`
+          );
+        }
+        if (context.target.pdfSigning) {
+          expectStatus(certificate, 200, "the server's chain");
+          expectFileName(certificate, "server-certificate.pem");
+          const signed = await post(context, "/pdf/sign", wrapped(envelope("CTL-01")));
+          expectPdf(signed, "sign");
+          expectFileName(signed, `${FORM}-default-signed.pdf`);
+          await expectTimestamped(context, signed);
+          expectEqual(signed.header("X-Datum-Seal-Note"), undefined, "X-Datum-Seal-Note of the server's own seal");
+        }
+        if (context.target.pdfLayouts) {
+          const document = envelopeFor(LAYOUTS_FORM, VERSION, { name: "Ada Lovelace" });
+          const filled = await post(context, "/pdf/fill", bodyOf(document, { layoutId: LAYOUT_TEMPLATE }));
+          expectPdf(filled, "fill");
+          expectFileName(filled, `${LAYOUTS_FORM}-${LAYOUT_TEMPLATE}-filled.pdf`);
+          await expectTimestamped(context, filled);
+        }
       }
     })
   ]

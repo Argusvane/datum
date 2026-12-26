@@ -4,6 +4,9 @@ import pdfThemeText from "./fixtures/fixture-pdf-theme.json?raw";
 import hardeningRulesText from "./fixtures/hardening-rules.js?raw";
 import hostContextFormJson from "./fixtures/host-context-form.json?raw";
 import pdfLayoutsFormJson from "./fixtures/pdf-layouts-form.json?raw";
+import signedSha256Text from "./fixtures/signed-rsa-sha256.pdf?raw";
+import signedSha384Text from "./fixtures/signed-rsa-sha384.pdf?raw";
+import signedSha512Text from "./fixtures/signed-rsa-sha512.pdf?raw";
 import staleProgramText from "./fixtures/stale-program.js?raw";
 import { asString, isRecord, path, type JsonValue } from "./json.js";
 
@@ -16,7 +19,7 @@ import { asString, isRecord, path, type JsonValue } from "./json.js";
  * both kits hold a host to the same bytes. The hostile rule module and the stale program live here
  * from now on (src/host-check/fixtures/); the Java kit's copies under META-INF/datum-tck/ must stay
  * equal to them (tests/host-check/fixtures.test.ts checks it while the repository is present). The host
- * context and PDF layouts fixtures are in the Java kit's resources too, byte for byte.
+ * context, PDF layouts and signed PDF fixtures are in the Java kit's resources too, byte for byte.
  */
 
 /** The fixture form's id. Never renamed: hosts have it installed under this key. */
@@ -43,14 +46,26 @@ export const PDF_THEME_ID = "datum-host-check-pdf";
 export const PDF_THEME_TEXT = "#123456";
 
 /**
- * The PDF layouts fixture's id (PDF-11), one required text field `name` and three layouts: {@link LAYOUT_GENERATED} is
- * drawn by the program, {@link LAYOUT_TEMPLATE} fills a small PDF that has a text field `Name`, and
- * {@link LAYOUT_BROKEN} names a template that starts as a PDF and holds none.
+ * The PDF layouts fixture's id (PDF-11), one required text field `name` and four layouts: {@link LAYOUT_GENERATED} is
+ * drawn by the program, {@link LAYOUT_TEMPLATE} fills a small PDF that has a text field `Name`,
+ * {@link LAYOUT_BROKEN} names a template that starts as a PDF and holds none, and {@link LAYOUT_UNMAPPED} fills the good
+ * template through a mapping with no source, which the program cannot use.
  */
 export const LAYOUTS_FORM = "datum-host-check-layouts";
 export const LAYOUT_GENERATED = "summary";
 export const LAYOUT_TEMPLATE = "paper";
 export const LAYOUT_BROKEN = "broken";
+export const LAYOUT_UNMAPPED = "unmapped";
+
+/**
+ * One small PDF per digest (PDF-13), signed by one throwaway self-signed RSA key as `openssl cms -sign -cades -md <digest>`
+ * signs: the signature algorithm is `rsaEncryption`, which names no digest. ASCII files, so their text is their bytes.
+ */
+export const SIGNED_PDFS: readonly { digest: string; text: string }[] = [
+  { digest: "SHA-256", text: signedSha256Text },
+  { digest: "SHA-384", text: signedSha384Text },
+  { digest: "SHA-512", text: signedSha512Text }
+];
 
 /**
  * The host context fixture's id and version (the `host-context` capability): `name` required, `admin_note` required and

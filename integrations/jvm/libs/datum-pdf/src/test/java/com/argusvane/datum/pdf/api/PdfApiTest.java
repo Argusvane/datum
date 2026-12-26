@@ -673,6 +673,28 @@ class PdfApiTest {
         assertThat(third.requests()).isEmpty();
     }
 
+    /** The program prints the derived layout when it cannot use the template: that is not the form asked for. */
+    @Test
+    void aFillWhoseTemplateTheProgramCannotUseIsRefusedAndNothingIsSealed() {
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime()
+                .on(
+                        "document",
+                        body ->
+                                "{\"ok\":true,\"op\":\"document\",\"bytes\":\"JVBERi0xLjcK\",\"pageCount\":1,\"pages\":[],"
+                                        + "\"layoutId\":\"default\",\"layoutKind\":\"derived\",\"layoutChoice\":\"asked\","
+                                        + "\"warnings\":[{\"code\":\"layout.notFound\",\"message\":\"m\",\"severity\":\"warning\"}]}");
+        PdfApi api = api(PdfService.builder().runtime(runtime.pdfRuntime()).build(), new Accepting())
+                .build();
+        String request = "{\"document\":" + ENVELOPE + ",\"layoutId\":\"form-a\"}";
+        assertThatThrownBy(() -> api.fill(body(request), json())).isInstanceOfSatisfying(PdfException.class, e -> {
+            assertThat(e.httpStatus()).isEqualTo(422);
+            assertThat(e.code()).isEqualTo(PdfException.TEMPLATE);
+        });
+        assertThat(runtime.count("complete")).isZero();
+        // A print is not a fill: it names the layout it printed instead.
+        assertThat(api.pdf(body(request), json()).headers()).containsEntry("X-Datum-Layout", "default");
+    }
+
     /** What the program refuses in the form or the answers is a 422, a layout it cannot find a 404, the rest a 500. */
     @Test
     void aProgramRefusalIsAnsweredByItsCode() {

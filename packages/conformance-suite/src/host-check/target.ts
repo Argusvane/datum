@@ -26,6 +26,8 @@ export interface HostTarget {
   pdfBindings: boolean;
   /** The host has the kit's PDF layouts fixture form installed (the layouts case, PDF-11). */
   pdfLayouts: boolean;
+  /** The host seals its PDFs (datum.pdf.seal.enabled): with no key it says why in X-Datum-Seal-Note (PDF-14). */
+  pdfSeal: boolean;
   /** A client key of the timestamp server under test (access=clients); undefined for an open server. */
   tsaClientKey: string | undefined;
   signingForm: string | undefined;
@@ -146,6 +148,7 @@ export function targetFrom(properties: ReadonlyMap<string, string>): HostTarget 
     pdfSigning: parseBoolean(get("pdf-signing")),
     pdfBindings: parseBoolean(get("pdf-bindings")),
     pdfLayouts: parseBoolean(get("pdf-layouts")),
+    pdfSeal: parseBoolean(get("pdf-seal")),
     tsaClientKey: blankIsUnset(get("tsa-client-key")),
     signingForm: blankIsUnset(get("signing-form")),
     buildForm: blankIsUnset(get("build-form")),

@@ -68,13 +68,13 @@ type CertificationState = Literal["kept", "allowed", "broken", "changed"]
 it rests on does not hold. `changed`: something follows and the program could not judge it, which is never a pass.
 """
 
-_RSA_HASHES: Final[Mapping[str, type[hashes.HashAlgorithm]]] = {
-    # rsaEncryption names no digest (RFC 3370 section 3.2, what `openssl cms` writes): SHA-256, the one digest the
-    # program reports `digestMatches` for
-    "1.2.840.113549.1.1.1": hashes.SHA256,
-    "1.2.840.113549.1.1.11": hashes.SHA256,  # sha256WithRSAEncryption
-    "1.2.840.113549.1.1.12": hashes.SHA384,
-    "1.2.840.113549.1.1.13": hashes.SHA512,
+_RSA_HASHES: Final[Mapping[str, tuple[type[hashes.HashAlgorithm], ...]]] = {
+    # rsaEncryption names no digest (RFC 3370 section 3.2, what `openssl cms` writes), and the report does not carry
+    # the signer's digest algorithm: it is one of these, and each is tried
+    "1.2.840.113549.1.1.1": (hashes.SHA256, hashes.SHA384, hashes.SHA512),
+    "1.2.840.113549.1.1.11": (hashes.SHA256,),  # sha256WithRSAEncryption
+    "1.2.840.113549.1.1.12": (hashes.SHA384,),
+    "1.2.840.113549.1.1.13": (hashes.SHA512,),
 }
 _ECDSA_HASHES: Final[Mapping[str, type[hashes.HashAlgorithm]]] = {
     "1.2.840.10045.4.3.2": hashes.SHA256,  # ecdsa-with-SHA256
@@ -297,11 +297,11 @@ def _value_of(report: Mapping[str, JsonValue]) -> PdfValueVerdict:  # noqa: PLR0
     algorithm = report.get("signatureAlgorithm")
     if not isinstance(signer, dict) or not isinstance(algorithm, str):
         return "unchecked"
-    rsa_hash, ec_hash = _RSA_HASHES.get(algorithm), _ECDSA_HASHES.get(algorithm)
+    rsa_hashes, ec_hash = _RSA_HASHES.get(algorithm), _ECDSA_HASHES.get(algorithm)
     certificate = _decoded(signer.get("certificate"))
     to_be_verified = _decoded(report.get("toBeVerified"))
     value = _decoded(report.get("signature"))
-    if (rsa_hash is None and ec_hash is None) or certificate is None or to_be_verified is None or value is None:
+    if (rsa_hashes is None and ec_hash is None) or certificate is None or to_be_verified is None or value is None:
         return "unchecked"
     try:
         key = x509.load_der_x509_certificate(certificate).public_key()
@@ -313,17 +313,29 @@ def _value_of(report: Mapping[str, JsonValue]) -> PdfValueVerdict:  # noqa: PLR0
     if _decoded(signer.get("publicKey")) != spki:
         return "unchecked"
     try:
-        if rsa_hash is not None and isinstance(key, rsa.RSAPublicKey):
-            key.verify(value, to_be_verified, padding.PKCS1v15(), rsa_hash())
-        elif ec_hash is not None and isinstance(key, ec.EllipticCurvePublicKey):
+        if rsa_hashes is not None and isinstance(key, rsa.RSAPublicKey):
+            return "valid" if _rsa_holds(key, value, to_be_verified, rsa_hashes) else "invalid"
+        if ec_hash is not None and isinstance(key, ec.EllipticCurvePublicKey):
             key.verify(value, to_be_verified, ec.ECDSA(ec_hash()))
-        else:
-            return "unchecked"  # an RSA algorithm over an EC key, or the reverse
+            return "valid"
     except InvalidSignature:
         return "invalid"
     except (ValueError, TypeError, UnsupportedAlgorithm):
         return "unchecked"
-    return "valid"
+    return "unchecked"  # an RSA algorithm over an EC key, or the reverse
+
+
+def _rsa_holds(
+    key: rsa.RSAPublicKey, value: bytes, signed: bytes, digests: Sequence[type[hashes.HashAlgorithm]]
+) -> bool:
+    """Say whether `value` is a PKCS#1 v1.5 signature of `signed` under `key`, over one of `digests`."""
+    for digest in digests:
+        try:
+            key.verify(value, signed, padding.PKCS1v15(), digest())
+        except InvalidSignature:
+            continue
+        return True
+    return False
 
 
 # -- intact ------------------------------------------------------------------------------------------------------------

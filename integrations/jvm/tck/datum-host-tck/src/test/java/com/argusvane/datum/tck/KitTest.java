@@ -156,6 +156,7 @@ class KitTest {
         properties.setProperty("datum.tck.builder-enabled", "true");
         properties.setProperty("datum.tck.build-form", "intake");
         properties.setProperty("datum.tck.pdf-layouts", "true");
+        properties.setProperty("datum.tck.pdf-seal", "true");
         properties.setProperty("datum.tck.tsa-client-key", "dtsa_x");
         properties.setProperty("datum.tck.header.X-Tenant", "a");
         properties.setProperty("datum.tck.person.header.Authorization", "Bearer p");
@@ -168,6 +169,9 @@ class KitTest {
         assertThat(target.builderEnabled()).isTrue();
         assertThat(target.buildForm()).isEqualTo("intake");
         assertThat(target.pdfLayouts()).isTrue();
+        assertThat(target.pdfSeal()).isTrue();
+        assertThat(target.toBuilder().build().pdfSeal()).isTrue();
+        assertThat(HostTarget.of("http://localhost").pdfSeal()).isFalse();
         assertThat(target.tsaClientKey()).isEqualTo("dtsa_x");
         assertThat(target.toBuilder().build().tsaClientKey()).isEqualTo("dtsa_x");
         assertThat(HostTarget.of("http://localhost").tsaClientKey()).isNull();
@@ -386,8 +390,21 @@ class KitTest {
                     .forEach(layout -> layouts.add(layout.path("id").asString()));
             assertThat(layouts)
                     .containsExactly(
-                            TckFixtures.LAYOUT_GENERATED, TckFixtures.LAYOUT_TEMPLATE, TckFixtures.LAYOUT_BROKEN);
+                            TckFixtures.LAYOUT_GENERATED,
+                            TckFixtures.LAYOUT_TEMPLATE,
+                            TckFixtures.LAYOUT_BROKEN,
+                            TckFixtures.LAYOUT_UNMAPPED);
         }
+    }
+
+    @Test
+    void theSignedPdfsAreInTheJar() {
+        assertThat(TckFixtures.SIGNED_PDF_RESOURCES).containsOnlyKeys("SHA-256", "SHA-384", "SHA-512");
+        TckFixtures.SIGNED_PDF_RESOURCES
+                .values()
+                .forEach(name -> assertThat(TckFixtures.resource(name))
+                        .as(name)
+                        .startsWith("%PDF-1.7\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
     }
 
     @Test

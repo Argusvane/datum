@@ -212,7 +212,7 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
             String layout =
                     body.path("layoutId").isString() ? body.path("layoutId").stringValue() : chosenLayout(body);
             answer.put("layoutId", layout);
-            answer.put("layoutKind", layout.equals("default") ? "derived" : "generated");
+            answer.put("layoutKind", layoutKind(body, layout));
             answer.put(
                     "layoutChoice",
                     body.path("layoutId").isString() ? "asked" : (layout.equals("default") ? "derived" : "default"));
@@ -325,6 +325,16 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
         } catch (java.io.IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** What the printed layout is: the kind the form declares for it, else derived from the form. */
+    private static String layoutKind(ObjectNode body, String layout) {
+        for (JsonNode candidate : body.path("pdf").path("layouts").values()) {
+            if (candidate.path("id").asString("").equals(layout)) {
+                return candidate.path("kind").asString("generated");
+            }
+        }
+        return "derived";
     }
 
     /** The layout the answers choose when none is asked: the declared default, else the first, else derived. */

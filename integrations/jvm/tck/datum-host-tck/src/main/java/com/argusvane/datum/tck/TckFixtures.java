@@ -74,18 +74,30 @@ public final class TckFixtures {
     public static final String PDF_THEME = RESOURCES + "fixture-pdf-theme.json";
 
     /**
-     * The PDF layouts fixture's form ({@link PdfContract}), one required text field {@code name} and three layouts:
+     * The PDF layouts fixture's form ({@link PdfContract}), one required text field {@code name} and four layouts:
      * {@link #LAYOUT_GENERATED} is drawn by the program, {@link #LAYOUT_TEMPLATE} fills a small PDF that has a text field
-     * {@code Name}, and {@link #LAYOUT_BROKEN} names a template that starts as a PDF and holds none.
+     * {@code Name}, {@link #LAYOUT_BROKEN} names a template that starts as a PDF and holds none, and
+     * {@link #LAYOUT_UNMAPPED} fills the good template through a mapping with no source, which the program cannot use.
      */
     public static final String PDF_LAYOUTS_FORM = "datum-host-check-layouts";
 
     public static final String LAYOUT_GENERATED = "summary";
     public static final String LAYOUT_TEMPLATE = "paper";
     public static final String LAYOUT_BROKEN = "broken";
+    public static final String LAYOUT_UNMAPPED = "unmapped";
 
     /** The PDF layouts fixture as a class-path resource, the Node kit's {@code pdf-layouts-form.json} byte for byte. */
     public static final String PDF_LAYOUTS_FORM_RESOURCE = RESOURCES + "pdf-layouts-form.json";
+
+    /**
+     * One small PDF per digest ({@link PdfContract}) as class-path resources, the Node kit's byte for byte, by the digest's
+     * name: signed by one throwaway self-signed RSA key as {@code openssl cms -sign -cades -md <digest>} signs, so the
+     * signature algorithm is {@code rsaEncryption}, which names no digest.
+     */
+    public static final Map<String, String> SIGNED_PDF_RESOURCES = Map.of(
+            "SHA-256", RESOURCES + "signed-rsa-sha256.pdf",
+            "SHA-384", RESOURCES + "signed-rsa-sha384.pdf",
+            "SHA-512", RESOURCES + "signed-rsa-sha512.pdf");
 
     /**
      * The host context fixture's form ({@link HostContextContract}): {@code name} required, and {@code admin_note} required
@@ -227,12 +239,16 @@ public final class TckFixtures {
 
     /** The host context fixture's definition ({@link #HOST_CONTEXT_FORM_RESOURCE}). */
     public static ObjectNode hostContextForm() {
-        try (InputStream in = TckFixtures.class.getClassLoader().getResourceAsStream(HOST_CONTEXT_FORM_RESOURCE)) {
+        return (ObjectNode) JSON.readTree(resource(HOST_CONTEXT_FORM_RESOURCE));
+    }
+
+    /** The bytes of a class-path resource the kit's jar carries. */
+    static byte[] resource(String name) {
+        try (InputStream in = TckFixtures.class.getClassLoader().getResourceAsStream(name)) {
             if (in == null) {
-                throw new IllegalStateException(
-                        "The kit's " + HOST_CONTEXT_FORM_RESOURCE + " is not on the class path.");
+                throw new IllegalStateException("The kit's " + name + " is not on the class path.");
             }
-            return (ObjectNode) JSON.readTree(in.readAllBytes());
+            return in.readAllBytes();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

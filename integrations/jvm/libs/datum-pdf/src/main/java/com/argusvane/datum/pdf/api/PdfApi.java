@@ -67,7 +67,8 @@ import tools.jackson.databind.node.ObjectNode;
  * server's state; a rule that depends on the form the document names is the receiver's
  * {@code SubmissionPreCheck}, which the PDF mode's dry run asks too. No sandbox run is spent on a request the server would refuse anyway. The PDF
  * answers carry {@code X-Page-Count}, {@code X-Datum-Layout}, {@code X-Datum-Pdf-Theme} (the PDF theme the form's binding suggests) and, when sealed, {@code X-Signed-By},
- * {@code X-Signature-Field} and {@code X-Timestamped}, every value percent-encoded UTF-8.
+ * {@code X-Signature-Field} and {@code X-Timestamped}, every value percent-encoded UTF-8; {@code Content-Disposition}
+ * names the file, and {@code X-Datum-Seal-Note} says why a PDF the preset seals went out unsealed.
  *
  * <p>Whose key seals: the answers these endpoints print were never submitted (they passed the receiver's dry run,
  * nothing stored them), so when the preset seals them {@link #pdf} and {@link #fill} use a throwaway
@@ -164,7 +165,7 @@ public final class PdfApi {
     /**
      * {@code POST /pdf/fill}: the answers written into a template layout's PDF. The template is the host's
      * ({@link PdfTemplateSource}) when it has one for the layout, else the layout's inline source. The layout must be a
-     * template layout (400 {@code layout.notTemplate}).
+     * template layout (400 {@code layout.notTemplate}) the program can use (422 {@code template}).
      */
     public PdfReply fill(byte[] body, SubmissionRequest request) {
         Printed printed = judge(body, request, true);

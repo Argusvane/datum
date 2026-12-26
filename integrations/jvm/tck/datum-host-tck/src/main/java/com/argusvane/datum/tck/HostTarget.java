@@ -28,6 +28,8 @@ import java.util.Set;
  * @param pdfBindings      whether the host routes the two fixture forms ({@link TckFixtures#FORM}, {@link TckFixtures#FORM_B}) to
  *                         bindings with different PDF themes ({@code datum.bindings.*}) and has both installed: the per-route case
  * @param pdfLayouts       whether the host has the kit's PDF layouts fixture ({@link TckFixtures#PDF_LAYOUTS_FORM}) installed
+ * @param pdfSeal          whether the host seals its PDFs ({@code datum.pdf.seal.enabled}): with no signing key it then says why in
+ *                         {@code X-Datum-Seal-Note}
  * @param tsaClientKey     a client key of a timestamp server for clients only ({@code datum.tsa.access=clients}), or null
  *                         for an open one
  */
@@ -47,6 +49,7 @@ public record HostTarget(
         Csrf csrf,
         boolean pdfBindings,
         boolean pdfLayouts,
+        boolean pdfSeal,
         String tsaClientKey) {
 
     /**
@@ -188,6 +191,7 @@ public record HostTarget(
                 null,
                 false,
                 false,
+                false,
                 null);
     }
 
@@ -221,6 +225,7 @@ public record HostTarget(
         builder.csrf = csrf;
         builder.pdfBindings = pdfBindings;
         builder.pdfLayouts = pdfLayouts;
+        builder.pdfSeal = pdfSeal;
         builder.tsaClientKey = tsaClientKey;
         return builder;
     }
@@ -248,6 +253,7 @@ public record HostTarget(
         private Csrf csrf;
         private boolean pdfBindings;
         private boolean pdfLayouts;
+        private boolean pdfSeal;
         private String tsaClientKey;
 
         private Builder(String baseUrl) {
@@ -327,6 +333,12 @@ public record HostTarget(
             return this;
         }
 
+        /** Whether the host seals its PDFs ({@code datum.pdf.seal.enabled}): with no signing key it has to say why it did not. */
+        public Builder pdfSeal(boolean pdfSeal) {
+            this.pdfSeal = pdfSeal;
+            return this;
+        }
+
         /** A client key of a timestamp server for clients only; null (the default) for an open server. */
         public Builder tsaClientKey(String tsaClientKey) {
             this.tsaClientKey = tsaClientKey;
@@ -350,6 +362,7 @@ public record HostTarget(
                     csrf,
                     pdfBindings,
                     pdfLayouts,
+                    pdfSeal,
                     tsaClientKey);
         }
     }

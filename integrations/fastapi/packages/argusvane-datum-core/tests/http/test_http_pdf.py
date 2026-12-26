@@ -455,14 +455,48 @@ def test_no_other_header_is_added_to_a_printed_pdf() -> None:
     names = set(pdf_answer(printed(signed_by="a", signature_field="b"), retry_after=5).headers)
     assert names <= {
         "Content-Type",
+        "Content-Disposition",
         "X-Page-Count",
         "X-Signed-By",
         "X-Signature-Field",
+        "X-Timestamped",
         "X-Datum-Layout",
         "X-Datum-Pdf-Theme",
         "Cache-Control",
         "Content-Length",
     }
+
+
+@pytest.mark.parametrize(
+    ("form_key", "layout_id", "operation", "name"),
+    [
+        ("intake", "copy", "renderPdf", "intake-copy.pdf"),
+        ("intake", "form-a", "fillPdf", "intake-form-a-filled.pdf"),
+        ("intake", "copy", "signPdf", "intake-copy-signed.pdf"),
+        ("intake", None, "renderPdf", "intake-default.pdf"),
+        (None, None, "renderPdf", "submission-default.pdf"),
+        ('Zoë / a"b\r\nX: 1', "é;c", "renderPdf", "Zo-a-b-X-1--c.pdf"),
+        ("../..", "x", "renderPdf", "x.pdf"),
+    ],
+)
+def test_a_print_is_a_download_named_by_its_form_layout_and_route_in_safe_characters(
+    form_key: str | None, layout_id: str | None, operation: str, name: str
+) -> None:
+    answer = pdf_answer(printed(form_key=form_key, layout_id=layout_id), retry_after=5, operation=operation)
+    assert answer.headers["Content-Disposition"] == f'attachment; filename="{name}"'
+
+
+def test_a_sealed_print_says_whether_it_is_timestamped_and_an_unsealed_one_says_nothing() -> None:
+    for timestamped, said in ((True, "true"), (False, "false")):
+        sealed = printed(signed_by="a", signature_field="b", timestamped=timestamped)
+        assert pdf_answer(sealed, retry_after=5).headers["X-Timestamped"] == said
+    assert "X-Timestamped" not in pdf_answer(printed(), retry_after=5).headers
+
+
+def test_the_seal_note_travels_percent_encoded_and_only_when_there_is_one() -> None:
+    answer = pdf_answer(printed(seal_note="Sealed with a test certificate."), retry_after=5)
+    assert answer.headers["X-Datum-Seal-Note"] == "Sealed%20with%20a%20test%20certificate."
+    assert "X-Datum-Seal-Note" not in pdf_answer(printed(), retry_after=5).headers
 
 
 # -- the refusals, one by one ------------------------------------------------------------------------------------------
@@ -835,6 +869,7 @@ def test_the_servers_chain_is_pem_200_with_the_pem_media_type() -> None:
     assert answer.status == 200
     assert answer.headers["Content-Type"] == PEM_MEDIA_TYPE == "application/x-pem-file"
     assert answer.body == PEM.encode("ascii")
+    assert answer.headers["Content-Disposition"] == 'attachment; filename="server-certificate.pem"'
     assert answer.headers["Cache-Control"] == "no-cache"
     assert answer.body.startswith(b"-----BEGIN CERTIFICATE-----")
 

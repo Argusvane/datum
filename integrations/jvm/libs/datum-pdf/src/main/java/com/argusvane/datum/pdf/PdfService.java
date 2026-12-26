@@ -375,7 +375,8 @@ public final class PdfService {
      *     is refused for it
      * @throws PdfException {@code layout.notFound} (404) for a layout the definition does not declare,
      *     {@code layout.notTemplate} (400) for one whose kind is not {@code template} (the program would print that
-     *     layout and leave the template unused, so a caller's template must not decide how its PDF is sealed)
+     *     layout and leave the template unused, so a caller's template must not decide how its PDF is sealed),
+     *     {@code template} (422) for a template layout or a template the program cannot use
      */
     public PdfResult fillSubmission(
             ObjectNode definition,
@@ -435,7 +436,8 @@ public final class PdfService {
                 requests.prepareDocument(request, given),
                 definition,
                 given,
-                template != null && callerTemplate ? SealMode.NEVER : mode);
+                template != null && callerTemplate ? SealMode.NEVER : mode,
+                true);
     }
 
     /**

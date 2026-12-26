@@ -57,6 +57,8 @@ class Printed:
     are, in order, the dry run's non-blocking findings, the program's warnings (component id as the field), the result
     validators' warnings and the seal's (`sealing.timestamp`). `seal` names the key: `server`, `test` or `none`.
     `pdf_theme` is the id of the PDF theme the form's binding suggests (`datum.bindings`), None when it suggests none.
+    `form_key` is the form printed. `seal_note` says why a server that seals its PDFs did not use a key of its own (it
+    has none), None otherwise.
     """
 
     data: bytes = field(repr=False)
@@ -68,11 +70,13 @@ class Printed:
     warnings: tuple[HookProblem, ...] = ()
     seal: SealWord = "none"
     pdf_theme: str | None = None
+    form_key: str | None = None
+    seal_note: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
 class LayoutNotFound:
-    """The definition holds no layout of this id, or one whose template is not inline base64."""
+    """The definition holds no layout of this id."""
 
     layout_id: str
 

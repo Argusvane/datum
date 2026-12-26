@@ -174,7 +174,7 @@ PINNED_BOUNDS: list[tuple[str, float | int | None, float | int | None]] = [
     ("tsa.max_request_size", 1, 1048576),
     ("tsa.flood.limit", 0, None),
     ("tsa.flood.window", 1.0, None),
-    ("tsa.flood.failed_keys", 0, None),
+    ("tsa.flood.failed_keys", 0, 10000),
 ]
 
 

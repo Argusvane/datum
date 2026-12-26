@@ -29,7 +29,8 @@ import org.slf4j.LoggerFactory;
  * @param acceptedPolicies    further policy object identifiers a request may ask for ({@code datum.tsa.accepted-policies});
  *                            the issuing policy is always accepted, so empty is the default
  * @param failedKeys          wrong client keys one address may present within the flood window; past them every request
- *                            from it is 429 until the window ends ({@code datum.tsa.flood.failed-keys}; 1 to 10,000)
+ *                            from it is 429 until the window ends ({@code datum.tsa.flood.failed-keys}; 0 to 10,000,
+ *                            and 0 turns the lock-out off)
  */
 public record TsaSettings(
         boolean enabled,
@@ -114,10 +115,11 @@ public record TsaSettings(
         retiredCertificates = retiredCertificates == null ? List.of() : List.copyOf(retiredCertificates);
         sessionCookies = sessionCookies == null ? List.of() : List.copyOf(sessionCookies);
         acceptedPolicies = acceptedPolicies == null ? List.of() : List.copyOf(acceptedPolicies);
-        if (failedKeys < 1 || failedKeys > MAX_FAILED_KEYS) {
+        if (failedKeys < 0 || failedKeys > MAX_FAILED_KEYS) {
             throw new DatumConfigurationException(
                     "datum.tsa.flood.failed-keys",
-                    "datum.tsa.flood.failed-keys must be from 1 to " + MAX_FAILED_KEYS + ", not " + failedKeys + ".");
+                    "datum.tsa.flood.failed-keys must be from 0 (off) to " + MAX_FAILED_KEYS + ", not " + failedKeys
+                            + ".");
         }
     }
 

@@ -4,7 +4,7 @@
 
 - `render` and `fill` of POSTED answers (nothing stored): the throwaway "Datum test seal", made once when the seal is
   built, unless `posted_answers` is true and the server has a key (with no key, posted answers keep the test seal:
-  `datum.W013` says so at start);
+  `datum.W013` says so at start, and the plan's `note` with each PDF);
 - `render_submission` (an accepted submission): the server's key, never the test seal; a sealed layout with no key is
   the 500 `signature` (`PdfSignatureError`);
 - `sign`: the server's key whatever `enabled` and `layouts` say ("keeps its explicit shape": the seal's settings, its
@@ -72,6 +72,7 @@ in-process authority, or nowhere (the `info()` word)."""
 _TIMESTAMP_CODE: Final = "sealing.timestamp"
 _NO_TIMESTAMPER: Final = "The seal asked for a timestamp and no timestamper is set up, so the PDF carries none."
 _REFUSED: Final = "The timestamp authority did not issue a token, so the PDF carries none."
+_NO_KEY: Final = "The PDF is sealed with a test certificate: the server has no PDF signing key (datum.pdf.signing.*)."
 _UNNAMED: Final = "unnamed signer"
 _RANGE_LENGTH: Final = 4
 
@@ -108,6 +109,8 @@ class SealPlan:
     """Ask a token (a timestamper exists and the preset asks one)."""
     timestamp_wanted: bool
     """The preset asks a token, whether or not there is a timestamper (none: the `sealing.timestamp` warning)."""
+    note: str | None = None
+    """Why the server's key is not there to seal with, None when the server has one."""
 
     def signature(self) -> dict[str, JsonValue]:
         """Return the request's `signature` member: the certificates (DER, base64, leaf first) and the settings."""
@@ -212,6 +215,7 @@ class PdfSeal:
             settings=self._signature_settings(),
             timestamp=wanted and self._timestamper is not None,
             timestamp_wanted=wanted,
+            note=_NO_KEY if self._signer is None else None,
         )
 
     def _signature_settings(self) -> dict[str, JsonValue]:

@@ -220,7 +220,7 @@ class ScriptedPdfRuntime:
                 "pages": [],
                 "warnings": [],
                 "layoutId": request.get("layoutId") or "default",
-                "layoutKind": "derived",
+                "layoutKind": layout_kind(request),
             }
             if isinstance(request.get("signature"), dict):
                 produced["signing"] = self._handoff(request["signature"], fake_pdf(op))
@@ -250,6 +250,13 @@ class ScriptedPdfRuntime:
             self.signing_serial += 1
             serial = self.signing_serial
         return signing_handoff(prepared, algorithm=algorithm_of(signature), serial=serial)
+
+
+def layout_kind(request: Mapping[str, Any]) -> str:
+    """Return the kind the form declares for the layout `request` asks for, else `derived`, as the program says it."""
+    layouts = (request.get("pdf") or {}).get("layouts", [])
+    kinds = [str(item["kind"]) for item in layouts if item["id"] == request.get("layoutId")]
+    return kinds[0] if kinds else "derived"
 
 
 def algorithm_of(signature: Mapping[str, Any]) -> str:

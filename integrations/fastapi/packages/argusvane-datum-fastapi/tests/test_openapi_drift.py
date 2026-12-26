@@ -42,8 +42,21 @@ TSA_OPERATIONS = ("issueTimestamp", "getTimestampCertificate", "getTimestampCert
 PDF_OPERATIONS = ("renderPdf", "fillPdf", "signPdf", "verifyPdf", "serverCertificate")
 PDF_ENDPOINTS = {"pdf": True, "fill": True, "sign": True, "verify": True, "certificate": True}
 PRINTING = ("renderPdf", "fillPdf", "signPdf")
-HEADER_ALLOWANCE = {"X-Signed-By", "X-Signature-Field", "X-Datum-Layout", "X-Datum-Pdf-Theme"}
+ENCODED_HEADERS = {"X-Signed-By", "X-Signature-Field", "X-Datum-Layout", "X-Datum-Pdf-Theme", "X-Datum-Seal-Note"}
+"""The headers of a printed PDF whose value is percent-encoded UTF-8."""
+HEADER_ALLOWANCE = ENCODED_HEADERS | {"Content-Disposition", "X-Timestamped"}
 """The headers beyond the catalog's `X-Page-Count` that the three printing routes send, and nothing else."""
+
+
+def allowed_headers(operation_id: str, status: str) -> set[str]:
+    """The headers an answer may document beyond the catalog's: a 200 that is a file has a name, a print says more."""
+    if status != "200":
+        return set()
+    if operation_id == "serverCertificate":
+        return {"Content-Disposition"}
+    return HEADER_ALLOWANCE if operation_id in PRINTING else set()
+
+
 ADMISSION_ALLOWANCE = {"verifyPdf": {"bad_request"}}
 """The one code beyond the catalog's on a PDF operation's 400: verify answers a malformed `Content-Length` as
 `bad_request` (render, fill and sign list it; the catalog's verify row does not)."""
@@ -314,8 +327,7 @@ def test_no_pdf_route_documents_a_header_beyond_the_catalogs_but_the_named_allow
         listed = {name for item in endpoint(operation_id)["statuses"] for name in item["headers"]}
         for status, response in operations(doc)[operation_id][2]["responses"].items():
             extra = set(response.get("headers", {})) - listed - {"Retry-After", "Cache-Control"}
-            wanted = HEADER_ALLOWANCE if status == "200" and operation_id in PRINTING else set()
-            assert extra == wanted, (operation_id, status, extra)
+            assert extra == allowed_headers(operation_id, status), (operation_id, status, extra)
 
 
 @pytest.mark.parametrize("operation_id", BODY_OPERATIONS)
@@ -518,7 +530,7 @@ def test_pdf_verify_and_the_certificate_document_no_403_because_they_are_public(
 
 
 # -- the named allowance -----------------------------------------------------------------------------------------------
-def test_pdf_the_three_extra_headers_are_documented_on_the_200_of_the_printing_routes_and_nowhere_else(
+def test_pdf_the_extra_headers_are_documented_on_the_200_of_the_printing_routes_and_the_certificate_only(
     pdf_doc: dict[str, Any],
 ) -> None:
     for operation_id in PDF_OPERATIONS:
@@ -527,8 +539,7 @@ def test_pdf_the_three_extra_headers_are_documented_on_the_200_of_the_printing_r
         for status, response in responses.items():
             documented = set(response.get("headers", {}))
             extra = documented - catalog_headers - {"Retry-After", "Cache-Control"}
-            expected_status = status == "200" and operation_id in PRINTING
-            assert extra == (HEADER_ALLOWANCE if expected_status else set()), (operation_id, status, extra)
+            assert extra == allowed_headers(operation_id, status), (operation_id, status, extra)
 
 
 def test_pdf_the_printing_routes_500_names_signature_and_every_other_routes_500_names_internal_only(
@@ -542,11 +553,11 @@ def test_pdf_the_printing_routes_500_names_signature_and_every_other_routes_500_
         assert ("signature" in description) == (operation_id in PRINTING), operation_id
 
 
-def test_pdf_the_allowance_headers_are_strings_and_say_they_are_percent_encoded(pdf_doc: dict[str, Any]) -> None:
+def test_pdf_the_allowance_headers_are_strings_and_the_encoded_ones_say_so(pdf_doc: dict[str, Any]) -> None:
     headers = operations(pdf_doc)["renderPdf"][2]["responses"]["200"]["headers"]
     for name in HEADER_ALLOWANCE:
         assert headers[name]["schema"]["type"] == "string"
-        assert "percent" in headers[name]["description"].lower()
+        assert ("percent" in headers[name]["description"].lower()) == (name in ENCODED_HEADERS), name
     assert headers["X-Page-Count"]["schema"]["type"] == "integer"
 
 

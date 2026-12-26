@@ -58,6 +58,14 @@ final class PdfSealing {
      * which; when the layout printed is not the one guessed, it renders again by id under that layout's own plan.
      */
     PdfResult issue(ObjectNode request, ObjectNode definition, PdfOptions options, SealMode mode) {
+        return issue(request, definition, options, mode, false);
+    }
+
+    /**
+     * {@link #issue(ObjectNode, ObjectNode, PdfOptions, SealMode)}, saying whether the request names a template layout
+     * to fill: a file the program made of any other layout is then refused before a validator, a key or an event.
+     */
+    PdfResult issue(ObjectNode request, ObjectNode definition, PdfOptions options, SealMode mode, boolean fill) {
         SealPlanner.TestKey testKey = new SealPlanner.TestKey(clock);
         String asked =
                 request.path("layoutId").isString() ? request.path("layoutId").stringValue() : null;
@@ -66,6 +74,12 @@ final class PdfSealing {
         boolean probe = asked == null && plan.refuse() != null;
         SealPlan rendered = probe ? SealPlan.NONE : plan;
         PdfResult result = attempt(request.deepCopy(), rendered);
+        if (fill && !"template".equals(result.layoutKind())) {
+            LOG.warn(
+                    "Datum PDF: a template layout of {} cannot be used, and nothing was filled.",
+                    options.formKey() == null ? "a form" : options.formKey());
+            throw PdfException.templateNotUsed();
+        }
         String printed = !result.layoutId().isEmpty() ? result.layoutId() : guess;
         if (asked == null && (probe || !printed.equals(guess))) {
             // The answers chose: render the layout they chose by id, under its own plan, when that differs

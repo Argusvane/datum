@@ -10,11 +10,13 @@ verify under `datum.runtime.verify_max_bytes`; whether the uploaded bytes are a 
 so admission hands back whatever was sent. The per-form throttle's 429 and the availability 503 come after, from the
 service.
 
-The answers: a printed PDF is 200 `application/pdf` with `X-Page-Count` (the catalog's header) and the three headers the
-kit reads: `X-Signed-By` (the sealing certificate's common name) and `X-Signature-Field` when the file is signed,
-`X-Datum-Layout` when a layout was printed, `X-Datum-Pdf-Theme` when the form's binding suggests a PDF theme. Each value
-is percent-encoded UTF-8 (`%20` for a space and `%2B` for a plus, since the kit decodes them as form data), so no CR, LF
-or non-ASCII byte can reach a header. A verify report is 200 JSON with the catalog's `PdfVerifyReport` members and
+The answers: a printed PDF is 200 `application/pdf` with `X-Page-Count` (the catalog's header) and the headers the kit
+reads: `Content-Disposition` (the file's name), `X-Signed-By` (the sealing certificate's common name),
+`X-Signature-Field` and `X-Timestamped` when the file is signed, `X-Datum-Layout` when a layout was printed,
+`X-Datum-Pdf-Theme` when the form's binding suggests a PDF theme, `X-Datum-Seal-Note` when a server that seals its PDFs
+has no key of its own. A file's name keeps letters, digits, `.`, `_` and `-` only; each other value is percent-encoded
+UTF-8 (`%20` for a space and `%2B` for a plus, since the kit decodes them as form data), so no CR, LF or non-ASCII byte
+can reach a header. A verify report is 200 JSON with the catalog's `PdfVerifyReport` members and
 nothing else (`trustReason` stays off the wire). `/server/certificate` is the PEM chain or 404 `certificate.notFound`.
 Every refusal uses a code the catalog lists for its operation, else it is the 500 `internal` answer: a version mismatch
 is 409 `form.outdated`, as on a submission, an engine that cannot run the PDF program is 503 `server.unavailable` (the
@@ -90,6 +92,8 @@ __all__ = [
 
 FILL_OPERATION: Final = "fillPdf"
 """The one operation whose catalog row lists `layout.notTemplate`."""
+SIGN_OPERATION: Final = "signPdf"
+"""The operation that always seals with the server's key."""
 PDF_MEDIA_TYPE: Final = "application/pdf"
 """What a printed PDF is answered as, and the only media type the verify route takes."""
 
@@ -123,6 +127,10 @@ _LOCALE: Final = re.compile(r"[A-Za-z0-9-]{1,32}", re.ASCII)
 _OPTIONS: Final = frozenset({"fonts", "compact", "tagged", "pdfa"})
 _FLAGS: Final = ("compact", "tagged")
 _PDFA_LEVELS: Final = frozenset({"2b", "2u", "2a", "3b", "3u", "3a"})
+_DISPOSITION: Final = "Content-Disposition"
+_NAME_SUFFIXES: Final[Mapping[str, str]] = {FILL_OPERATION: "-filled", SIGN_OPERATION: "-signed"}
+"""What an operation adds to the name of the file it answers."""
+_UNSAFE_IN_NAME: Final = re.compile(r"[^A-Za-z0-9._-]+")
 _NO_STORE: Final = "no-store"
 _NO_CACHE: Final = "no-cache"
 _SIGNING_NOT_SET_UP: Final = "signing.not_set_up"
@@ -296,9 +304,24 @@ def _quoted(value: str) -> str:
     return urllib.parse.quote(value, safe="")
 
 
-def _printed(printed: "Printed") -> HttpAnswer:
+def _attachment(name: str) -> str:
+    """Return the `Content-Disposition` of a download named `name`, its characters held to a safe few."""
+    return f'attachment; filename="{name}"'
+
+
+def _file_name(printed: "Printed", operation: str | None) -> str:
+    """Return `<form>-<layout><suffix>.pdf`, letters, digits, `.`, `_` and `-` only."""
+    name = (
+        f"{printed.form_key or 'submission'}-{printed.layout_id or 'default'}{_NAME_SUFFIXES.get(operation or '', '')}"
+    )
+    safe = _UNSAFE_IN_NAME.sub("-", name).strip("-.")
+    return f"{safe or 'submission'}.pdf"
+
+
+def _printed(printed: "Printed", operation: str | None) -> HttpAnswer:
     headers = {
         "Content-Type": PDF_MEDIA_TYPE,
+        _DISPOSITION: _attachment(_file_name(printed, operation)),
         "Cache-Control": _NO_STORE,
         "X-Page-Count": str(printed.page_count),
     }
@@ -308,8 +331,11 @@ def _printed(printed: "Printed") -> HttpAnswer:
         headers["X-Datum-Pdf-Theme"] = _quoted(printed.pdf_theme)
     if printed.signed_by is not None and printed.signed_by.strip():
         headers["X-Signed-By"] = _quoted(printed.signed_by)
+        headers["X-Timestamped"] = "true" if printed.timestamped else "false"
     if printed.signature_field is not None and printed.signature_field.strip():
         headers["X-Signature-Field"] = _quoted(printed.signature_field)
+    if printed.seal_note is not None:
+        headers["X-Datum-Seal-Note"] = _quoted(printed.seal_note)
     return HttpAnswer(200, headers, printed.data)
 
 
@@ -364,15 +390,16 @@ def pdf_answer(  # noqa: PLR0911 - one arm per outcome variant
 
     `retry_after` is `datum.web.api.busy_retry_after` (a 429 carries the throttle's own seconds); `pre_check_statuses`
     maps a pre-check's `Reject` to its status (`PreCheckStatuses.standard()` when `None`), as on a submission.
-    `operation` is the catalog's operation id the answer is for: the catalog lists `layout.notTemplate` on `fillPdf`
-    only, so on another named operation that refusal is logged and answered 500 `internal`.
+    `operation` is the catalog's operation id the answer is for, which the file's name says: the catalog lists
+    `layout.notTemplate` on `fillPdf` only, so on another named operation that refusal is logged and answered 500
+    `internal`.
     """
     from datum_core.pdf import outcomes as pdf  # noqa: PLC0415 - argusvane-datum-core[pdf] is needed only once a PDF answers
 
     modes: dict[str, Any] = {"problem_details": problem_details, "correlation_id": correlation_id}
     match outcome:
         case pdf.Printed():
-            return _printed(outcome)
+            return _printed(outcome, operation)
         case pdf.LayoutNotFound():
             return error_answer(404, "layout.notFound", **modes)
         case pdf.LayoutNotTemplate():
@@ -491,4 +518,9 @@ def certificate_answer(
     """Return the server's certificate chain (PEM, leaf first), or 404 `certificate.notFound` when it has no key."""
     if chain_pem is None:
         return error_answer(404, "certificate.notFound", problem_details=problem_details, correlation_id=correlation_id)
-    return HttpAnswer(200, {"Content-Type": PEM_MEDIA_TYPE, "Cache-Control": _NO_CACHE}, chain_pem.encode("ascii"))
+    headers = {
+        "Content-Type": PEM_MEDIA_TYPE,
+        _DISPOSITION: _attachment("server-certificate.pem"),
+        "Cache-Control": _NO_CACHE,
+    }
+    return HttpAnswer(200, headers, chain_pem.encode("ascii"))

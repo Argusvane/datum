@@ -34,7 +34,7 @@ public final class PdfOperations {
             operationId = "renderPdf",
             summary = "The form's PDF of posted answers",
             description =
-                    "Body {document, layoutId?, locale?, options?}: the answers are judged first (the receiver's dry run, nothing kept) and the PDF prints the sanitized values. Any other member is 400 bad_document. When the seal preset covers the layout, a throwaway test certificate seals it unless datum.pdf.seal.posted-answers is on. Headers: X-Page-Count, X-Datum-Layout, X-Datum-Pdf-Theme (the PDF theme the route's binding suggests), X-Signed-By, X-Signature-Field, X-Timestamped.",
+                    "Body {document, layoutId?, locale?, options?}: the answers are judged first (the receiver's dry run, nothing kept) and the PDF prints the sanitized values. Any other member is 400 bad_document. When the seal preset covers the layout, a throwaway test certificate seals it unless datum.pdf.seal.posted-answers is on. Headers: Content-Disposition (the file's name), X-Page-Count, X-Datum-Layout, X-Datum-Pdf-Theme (the PDF theme the route's binding suggests), X-Signed-By, X-Signature-Field, X-Timestamped, X-Datum-Seal-Note (why a PDF the preset seals is not sealed).",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -96,7 +96,7 @@ public final class PdfOperations {
             operationId = "fillPdf",
             summary = "Posted answers written into a template layout's PDF",
             description =
-                    "Body {document, layoutId, locale?, options?}: the layout must be a template layout. Any other member is 400 bad_document. Sealed as POST /pdf seals.",
+                    "Body {document, layoutId, locale?, options?}: the layout must be a template layout. Any other member is 400 bad_document. A template layout that cannot be used is 422 template, never a print of another layout. Sealed as POST /pdf seals, with the same headers.",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -158,7 +158,7 @@ public final class PdfOperations {
             operationId = "signPdf",
             summary = "The form's PDF of posted answers, always sealed",
             description =
-                    "As POST /pdf, but always sealed with the server's key. 503 server.unavailable when the server has none.",
+                    "As POST /pdf, but always sealed with the server's key, with the same headers but X-Datum-Seal-Note. 503 server.unavailable when the server has none.",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -265,7 +265,8 @@ public final class PdfOperations {
     @Operation(
             operationId = "serverCertificate",
             summary = "The server's PDF signing certificate chain",
-            description = "PEM, leaf first. 404 certificate.notFound when the server has no signing key.",
+            description =
+                    "PEM, leaf first, as server-certificate.pem (Content-Disposition). 404 certificate.notFound when the server has no signing key.",
             responses = {
                 @ApiResponse(
                         responseCode = "200",
