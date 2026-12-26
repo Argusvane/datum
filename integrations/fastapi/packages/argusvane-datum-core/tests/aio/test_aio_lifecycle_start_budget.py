@@ -18,8 +18,10 @@ from datum_sandbox.wasi import EngineInfo, GuestRuntime
 
 pytestmark = pytest.mark.anyio
 
-BUDGET = 0.2
-SLOW = 0.8
+# The timing rule: no sub-second budget on a loaded runner. The budget also covers the phases that run before the engine
+# is taken over (a cold "forms and assets" alone can pass a second): a start that overruns there never closes it.
+BUDGET = 3.0
+SLOW = BUDGET + 1.0
 
 
 @pytest.fixture
@@ -33,6 +35,7 @@ class FakeEngine:
     def __init__(self, delay: float = 0.0) -> None:
         self.delay = delay
         self.closed = 0
+        self.was_closed = threading.Event()
 
     pools = frozenset({"validation"})  # a validation-only engine: no PDF pool, so the PDF program never runs here
 
@@ -41,6 +44,7 @@ class FakeEngine:
 
     def close(self) -> None:
         self.closed += 1
+        self.was_closed.set()
 
 
 class SlowSandbox:
@@ -61,17 +65,23 @@ def slow_datum(delay: float, budget: float = BUDGET) -> tuple[Datum, FakeEngine]
     return datum, engine
 
 
+async def assert_the_start_is_undone(datum: Datum, engine: FakeEngine) -> None:
+    """Wait for the worker thread to close the engine (generously: it returns as soon as that happens)."""
+    assert await anyio.to_thread.run_sync(engine.was_closed.wait, 30.0), f"never closed: {datum.startup_phases()}"
+    assert not datum.started
+    assert engine.closed == 1
+
+
 # ---- datum.runtime.startup_budget (E004) -----------------------------------------------------------------------------
 async def test_a_start_slower_than_the_budget_is_e004_naming_the_setting_and_the_phases() -> None:
-    # the timing rule: no sub-second budget on a loaded runner, so a 3 s budget and a start that needs 6 s
-    budget, slow = 3.0, 6.0
-    datum, engine = slow_datum(slow, budget=budget)
+    slow = 6.0  # well past the budget, so the wait can be told apart from the start
+    datum, engine = slow_datum(slow)
     lifecycle = AsyncLifecycle(datum)
     began = time.monotonic()
     with pytest.raises(DatumConfigurationError) as raised:
         await lifecycle.enter()
     waited = time.monotonic() - began
-    assert budget <= waited < slow, "the lifecycle stopped waiting at the budget, not when the slow engine finished"
+    assert BUDGET <= waited < slow, "the lifecycle stopped waiting at the budget, not when the slow engine finished"
     error = raised.value
     assert [problem.id for problem in error.problems] == [E004]
     assert error.problems[0].level is CheckLevel.ERROR
@@ -79,9 +89,7 @@ async def test_a_start_slower_than_the_budget_is_e004_naming_the_setting_and_the
     assert "runtime" in str(error), "the phases measured so far are named"
     assert lifecycle.entries == 0
     assert not lifecycle.entered_once
-    with anyio.fail_after(15):  # let the orphaned start finish and undo itself before the next test begins
-        while datum.started or engine.closed == 0:  # noqa: ASYNC110 - polls a worker thread, no event to wait on
-            await anyio.sleep(0.05)
+    await assert_the_start_is_undone(datum, engine)  # also: the orphan is over before the next test begins
 
 
 async def test_the_orphaned_start_undoes_itself_when_it_finishes_over_the_budget() -> None:
@@ -89,11 +97,7 @@ async def test_the_orphaned_start_undoes_itself_when_it_finishes_over_the_budget
     lifecycle = AsyncLifecycle(datum)
     with pytest.raises(DatumConfigurationError):
         await lifecycle.enter()
-    with anyio.fail_after(5):
-        while datum.started or engine.closed == 0:  # noqa: ASYNC110 - polls a worker thread, no event to wait on
-            await anyio.sleep(0.02)
-    assert not datum.started
-    assert engine.closed == 1
+    await assert_the_start_is_undone(datum, engine)
 
 
 async def test_a_start_inside_the_budget_is_unchanged() -> None:
@@ -129,7 +133,7 @@ def test_the_sync_start_timer_thread_is_gone_after_the_start() -> None:
     assert not [thread for thread in threading.enumerate() if thread.name.startswith("datum-start-budget")]
 
 
-def slow_ready_datum(budget: float = BUDGET, ready_sleep: float = 0.6) -> tuple[Datum, FakeEngine]:
+def slow_ready_datum(budget: float = BUDGET, ready_sleep: float = SLOW) -> tuple[Datum, FakeEngine]:
     """A fast start whose ready listener sleeps past the budget: the last measured phase ends inside it."""
     engine = FakeEngine()
     config = DatumConfig.model_validate({"runtime": {"startup_budget": budget, "shutdown_grace": 0.5}})
@@ -147,15 +151,12 @@ async def test_an_abandoned_start_that_succeeds_after_e004_is_stopped() -> None:
     lifecycle = AsyncLifecycle(datum)
     with pytest.raises(DatumConfigurationError):
         await lifecycle.enter()
-    with anyio.fail_after(5):
-        while datum.started or engine.closed != 1:  # noqa: ASYNC110 - polls a worker thread, no event to wait on
-            await anyio.sleep(0.02)
+    await assert_the_start_is_undone(datum, engine)
     assert lifecycle.entries == 0
 
 
 def test_a_sync_start_that_succeeds_logs_no_overrun(caplog: pytest.LogCaptureFixture) -> None:
-    # a 3 s budget (the timing rule: no sub-second budget on a loaded runner); the ready listener outlasts it by 1 s
-    datum, _engine = slow_ready_datum(budget=3.0, ready_sleep=4.0)
+    datum, _engine = slow_ready_datum()  # the ready listener outlasts the budget
     with caplog.at_level(logging.ERROR, logger="datum.runtime"):
         datum.start()
         time.sleep(0.05)
