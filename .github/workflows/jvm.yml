@@ -344,7 +344,7 @@ jobs:
           jar="$(ls $examples/target/*-exec.jar)"
           common=("--spring.ssl.bundle.jks.pdf-signer.keystore.location=file:$PWD/$examples/local/dev-signer.p12" --datum.web.api.endpoints.definition=true
             "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-pdf-layouts-form.json")
-          setsid nohup java -jar "$jar" --server.port=18090 "${common[@]}" --datum.web.api.endpoints.inspect=true --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=300 > jvm-reports/webflux-pdf-flood.log 2>&1 &
+          setsid nohup java -jar "$jar" --server.port=18090 "${common[@]}" --datum.web.api.endpoints.inspect=true --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=300 --datum.web.throttle.window=2m > jvm-reports/webflux-pdf-flood.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18091 "${common[@]}" --datum.runtime.fail-fast=false --datum.runtime.programs.sandbox="file:$kit/stale-program.js" > jvm-reports/webflux-pdf-runtime-down.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18092 "${common[@]}" --datum.pdf.signing.ssl-bundle= --datum.pdf.seal.enabled=true > jvm-reports/webflux-pdf-no-key.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18094 "${common[@]}" --datum.pdf.signing.ssl-bundle= --datum.pdf.seal.enabled=false > jvm-reports/webflux-pdf-no-seal.log 2>&1 &
