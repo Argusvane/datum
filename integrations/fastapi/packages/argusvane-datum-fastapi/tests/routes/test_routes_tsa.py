@@ -411,7 +411,7 @@ def test_with_clients_access_the_key_admits_and_the_event_names_the_client_not_t
     assert key_hash(CLIENT_KEY) not in repr(event)
 
 
-def test_ten_wrong_keys_then_429_for_an_hour_and_the_right_key_still_passes(tsa_pki: TsaPki) -> None:
+def test_ten_wrong_keys_then_429_for_an_hour_whatever_key_the_address_sends(tsa_pki: TsaPki) -> None:
     datum, _ = make_datum(tsa_pki.ec, config(tsa={"access": "clients", "clients": [key_hash(CLIENT_KEY)]}))
     with TestClient(build_app(datum)) as running:
         statuses = [stamp(running, headers={"Authorization": f"Bearer dtsa_w{n}"}).status_code for n in range(11)]
@@ -419,7 +419,8 @@ def test_ten_wrong_keys_then_429_for_an_hour_and_the_right_key_still_passes(tsa_
         assert statuses == [401] * 10 + [429]
         assert locked.headers["retry-after"] == "3600"
         assert plain(locked)
-        assert stamp(running, headers={"Authorization": f"Bearer {CLIENT_KEY}"}).status_code == 200
+        assert stamp(running, headers={"Authorization": f"Bearer {CLIENT_KEY}"}).status_code == 429
+        assert stamp(running).status_code == 429
 
 
 def test_the_flood_limit_is_429_with_retry_after_and_only_admitted_requests_count(tsa_pki: TsaPki) -> None:

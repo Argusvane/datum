@@ -31,6 +31,8 @@ public final class TsaCertificates {
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
 
+    private static final String NO_KEY = "The timestamp server has no certificate it can use.";
+
     private final TsaKeyMaterial keys;
     private final List<List<X509Certificate>> retired;
 
@@ -68,7 +70,7 @@ public final class TsaCertificates {
     public TsaHttpReply certificate(boolean der) {
         Optional<TsaKey> key = current();
         if (key.isEmpty()) {
-            return TsaHttpReply.plain(503, "The timestamp server has no certificate it can use.");
+            return TsaHttpReply.plain(503, NO_KEY);
         }
         if (der) {
             try {
@@ -79,30 +81,30 @@ public final class TsaCertificates {
         }
         return file(
                 key.get().chainPem().getBytes(StandardCharsets.US_ASCII),
-                "application/pem-certificate-chain",
+                "application/x-pem-file",
                 "timestamp-server.pem");
     }
 
     /**
      * {@code GET /tsa/certificates}: the one in use first, then the retired ones, each chain as PEM after comment
      * lines naming it (subject, SHA-256 fingerprint, validity, current or retired); {@code openssl ts -verify
-     * -CAfile} reads the lines outside the PEM blocks as comments.
+     * -CAfile} reads the lines outside the PEM blocks as comments. 503 while the server has no key it can use, as for
+     * {@link #certificate}.
      */
     public TsaHttpReply certificates() {
+        Optional<TsaKey> key = current();
+        if (key.isEmpty()) {
+            return TsaHttpReply.plain(503, NO_KEY);
+        }
         record Listed(List<X509Certificate> chain, String state) {}
         List<Listed> chains = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        current().ifPresent(key -> {
-            seen.add(key.fingerprint());
-            chains.add(new Listed(key.chain(), "Current"));
-        });
+        seen.add(key.get().fingerprint());
+        chains.add(new Listed(key.get().chain(), "Current"));
         for (List<X509Certificate> chain : retired) {
             if (seen.add(TsaKey.fingerprint(chain.get(0)))) {
                 chains.add(new Listed(chain, "Retired"));
             }
-        }
-        if (chains.isEmpty()) {
-            return TsaHttpReply.plain(503, "The timestamp server has no certificate.");
         }
         StringBuilder text = new StringBuilder();
         for (Listed listed : chains) {

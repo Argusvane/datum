@@ -1,3 +1,5 @@
+import { createHash, X509Certificate } from "node:crypto";
+
 import {
   hostCase,
   type CapabilityModule,
@@ -12,6 +14,7 @@ import {
   check,
   expectCode,
   expectContains,
+  expectNotContains,
   expectEqual,
   expectHeader,
   expectMatches,
@@ -20,6 +23,10 @@ import {
 import {
   FORM,
   FORM_B,
+  LAYOUTS_FORM,
+  LAYOUT_BROKEN,
+  LAYOUT_GENERATED,
+  LAYOUT_TEMPLATE,
   PDF_THEME_ID,
   PDF_THEME_TEXT,
   controlValues,
@@ -29,46 +36,152 @@ import {
   wrapped
 } from "../fixtures.js";
 import { TransportError, type Reply } from "../http.js";
-import { asBoolean, asString, isRecord, path } from "../json.js";
-import { setsFillColour } from "../pdf-colours.js";
+import { asString, has, isRecord, path, type JsonValue } from "../json.js";
+import { setsFillColour, showsText } from "../pdf-colours.js";
 import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE } from "../preflight.js";
 
 /**
  * PDF: the server PDF routes over the fixture form with the real PDF program (the Java kit's
- * PdfContract, @Order 1401-1407): posted answers print, refused answers do not, sign seals and the
- * server's chain is public, the refusals come in order (404 layout.notFound, 415, 400 pdf.notAPdf),
- * posted answers are sealed with a test certificate, never the server's key, and verify vouches for no
- * signer of a file that was changed and says what was added to one. The three signing
- * cases are assumptions on --pdf-signing: without it they are SKIPPED, never passed. The Java
- * kit reads a PDF as text (the %PDF- header, the media type, the verify route's report); so does
+ * PdfContract, @Order 1401-1412): posted answers print, refused answers do not, sign seals with the
+ * server's own key and its chain is public, posted answers are sealed with a test certificate, never the
+ * server's key, verify reports every member and vouches for no signer of a file that was changed, the
+ * body is {document, layoutId, locale, options} and nothing else, and every refusal has its status and
+ * code. The signing cases are assumptions on --pdf-signing and the layouts case on --pdf-layouts:
+ * without the switch they are SKIPPED, never passed. The Java kit reads a PDF as text (the %PDF- header, the media type, the verify route's report); so does
  * this one, and a pdf-lib parse is not needed to hold the host to the same bytes.
  */
 const post = (context: CaseContext, route: string, body: string): Promise<Reply> =>
   context.http.send("POST", context.api(route), { contentType: "application/json", body, jsonRoute: false });
 
-/** URLDecoder.decode(value, UTF_8): "+" is a space, "%XX" a byte. */
+/** The body with these members beside or in place of the document's. */
+const bodyOf = (document: Record<string, JsonValue>, more: Record<string, JsonValue> = {}): string =>
+  JSON.stringify({ document, ...more });
+
+/** A header value as the hosts write it: percent-encoded UTF-8, every byte but the unreserved characters. */
 function decoded(reply: Reply, header: string): string | undefined {
   const value = reply.header(header);
   if (value === undefined) return undefined;
+  expectMatches(value, /(?:[A-Za-z0-9\-._~]|%[0-9A-F]{2})*/, `${header}, percent-encoded`);
   try {
-    return decodeURIComponent(value.replace(/\+/g, " "));
+    return decodeURIComponent(value);
   } catch {
-    // URLDecoder throws on a malformed escape and the Java case fails; so does this one.
-    throw new CaseFailure(`${header} ${JSON.stringify(value)} has a malformed percent escape`);
+    throw new CaseFailure(`${header} ${JSON.stringify(value)} is not percent-encoded UTF-8`);
   }
 }
 
-/** The one signature the verify route reports of a PDF. */
-async function onlySignature(context: CaseContext, pdf: Uint8Array): Promise<Readonly<Record<string, unknown>>> {
-  const report = await context.http.send("POST", context.api("/pdf/verify"), {
+/** A printed PDF: 200 application/pdf, no-store, %PDF- bytes. */
+function expectPdf(reply: Reply, what: string): void {
+  expectStatus(reply, 200, what);
+  expectEqual(reply.mediaType(), "application/pdf", `${what}: the media type`);
+  expectContains(expectHeader(reply, "Cache-Control", undefined, what), "no-store", `${what}: Cache-Control`);
+  check(reply.bytesAsText().startsWith("%PDF-"), () => `${what}: no %PDF- header in ${reply.describe()}`);
+}
+
+function expectRefused(reply: Reply, status: number, code: string, what: string): void {
+  expectStatus(reply, status, what);
+  expectCode(reply, code, what);
+}
+
+/** The verify route's report on these bytes, with the members every report has. */
+async function reportOn(context: CaseContext, pdf: Uint8Array): Promise<Readonly<Record<string, unknown>>> {
+  const reply = await context.http.send("POST", context.api("/pdf/verify"), {
     contentType: "application/pdf",
     body: pdf
   });
-  expectStatus(report, 200, "verify");
-  const signatures = path(report.json(), "signatures");
+  expectStatus(reply, 200, "verify");
+  expectContains(expectHeader(reply, "Cache-Control"), "no-store", "verify: Cache-Control");
+  const report = reply.json();
+  if (!isRecord(report)) throw new CaseFailure(`verify: not an object in ${reply.describe()}`);
+  expectEqual(report.sha256, createHash("sha256").update(pdf).digest("hex"), "verify: sha256 of the posted bytes");
+  expectEqual(report.bytes, pdf.length, "verify: bytes, their length");
+  for (const list of ["signatures", "warnings"]) {
+    check(Array.isArray(report[list]), () => `verify: ${list} is not a list in ${reply.describe()}`);
+  }
+  check(
+    report.documentId === null
+      ? report.documentIdSource === null
+      : typeof report.documentId === "string" && ["signed", "current"].includes(asString(report.documentIdSource)),
+    () => `verify: documentId and documentIdSource do not go together in ${reply.describe()}`
+  );
+  for (const member of ["name", "revocationChecking", "validationTime"]) {
+    check(has(report.trustPolicy, member), () => `verify: trustPolicy has no ${member} in ${reply.describe()}`);
+  }
+  return report;
+}
+
+/** The report names the document the host printed. */
+function expectDocumentId(report: Readonly<Record<string, unknown>>, source: "signed" | "current"): void {
+  expectMatches(asString(report.documentId), /[0-9a-f]{32}/, "verify: documentId of a file the host printed");
+  expectEqual(report.documentIdSource, source, "verify: documentIdSource");
+}
+
+/** Every member a signature carries, null when it has nothing to say. */
+const VERDICT_MEMBERS = [
+  "field",
+  "value",
+  "digestMatches",
+  "certificateMatches",
+  "coversDocument",
+  "intact",
+  "trust",
+  "signingTime",
+  "trustedAt",
+  "certification",
+  "timestamp",
+  "laterRevisions",
+  "certificationState"
+];
+
+/** The one signature the verify route reports of a PDF. */
+async function onlySignature(context: CaseContext, pdf: Uint8Array): Promise<Readonly<Record<string, unknown>>> {
+  return signatureOf(await reportOn(context, pdf));
+}
+
+/** The one signature of a report. */
+function signatureOf(report: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  const signatures = report.signatures;
   const only = Array.isArray(signatures) && signatures.length === 1 ? (signatures[0] as unknown) : undefined;
-  if (!isRecord(only)) throw new CaseFailure(`verify: expected one signature in ${report.describe()}`);
+  if (!isRecord(only)) throw new CaseFailure(`verify: expected one signature in ${JSON.stringify(report)}`);
+  for (const member of VERDICT_MEMBERS) {
+    check(has(only, member), () => `verify: the signature has no ${member}: ${JSON.stringify(only)}`);
+  }
   return only;
+}
+
+/** The PDF with an update appended after its last byte: one new object, and a trailer that no longer names `/Info`. */
+function updated(pdf: Uint8Array): Uint8Array {
+  const text = Buffer.from(pdf).toString("latin1");
+  const last = (pattern: RegExp, what: string): string => {
+    const found = [...text.matchAll(pattern)].at(-1)?.[1];
+    if (found === undefined) throw new CaseFailure(`the PDF names no ${what} to append an update after`);
+    return found;
+  };
+  const size = Number(last(/\/Size (\d+)/g, "/Size"));
+  const root = last(/\/Root (\d+ \d+ R)/g, "/Root");
+  const previous = last(/startxref\s+(\d+)/g, "startxref");
+  const object = `${size} 0 obj\nnull\nendobj\n`;
+  const at = pdf.length + 1;
+  const table = `xref\n${size} 1\n${String(at).padStart(10, "0")} 00000 n \n`;
+  const trailer = `trailer\n<< /Size ${size + 1} /Root ${root} /Prev ${previous} >>\nstartxref\n${at + object.length}\n%%EOF\n`;
+  return Buffer.concat([pdf, Buffer.from(`\n${object}${table}${trailer}`, "latin1")]);
+}
+
+/** The members of a signature the case names have these values. */
+function expectVerdict(verdict: Readonly<Record<string, unknown>>, expected: Record<string, unknown>): void {
+  for (const [member, value] of Object.entries(expected)) {
+    expectEqual(verdict[member], value, `verify: ${member} of the signature ${JSON.stringify(verdict)}`);
+  }
+}
+
+/** The common name of the first certificate of a PEM chain, the signer's. */
+function commonNameOf(pem: string): string {
+  try {
+    // The object form: the text of `subject` escapes a comma.
+    const name: string | string[] | undefined = new X509Certificate(pem).toLegacyObject().subject.CN;
+    return (Array.isArray(name) ? name[0] : name) ?? "";
+  } catch (error) {
+    throw new CaseFailure(`the first certificate of the chain does not parse: ${String(error)}`);
+  }
 }
 
 const PDF_ROUTE: Probe = {
@@ -122,12 +235,11 @@ export const PDF: CapabilityModule = {
       order: 1401,
       oracle: "PdfContract#postedAnswersPrintAsAPdf",
       expects:
-        "POST <api>/pdf {document: CTL-01} -> 200 application/pdf starting %PDF-, X-Page-Count >= 1; POST <api>/pdf/verify with those bytes (application/pdf) -> 200 JSON with a signatures array",
+        "POST <api>/pdf {document: CTL-01} -> 200 application/pdf starting %PDF-, Cache-Control no-store, X-Page-Count >= 1, X-Datum-Layout default (the form declares no layout); POST <api>/pdf/verify with those bytes (application/pdf) -> 200 JSON, no-store, with their sha256 and bytes, the lists signatures and warnings, documentId and documentIdSource, and trustPolicy {name, revocationChecking, validationTime}; documentId is 32 hexadecimal digits, documentIdSource current, or signed when the host sealed the file",
       async run(context) {
         const reply = await post(context, "/pdf", wrapped(envelope("CTL-01")));
-        expectStatus(reply, 200);
-        check(reply.bytesAsText().startsWith("%PDF-"), () => `the body does not start with %PDF-: ${reply.describe()}`);
-        expectEqual(reply.mediaType(), "application/pdf", "the media type");
+        expectPdf(reply, "the answers");
+        expectEqual(decoded(reply, "X-Datum-Layout"), "default", "X-Datum-Layout");
         const rawCount = expectHeader(reply, "X-Page-Count");
         // Integer.parseInt is strict, so "2 pages" fails here as it does in the Java kit.
         expectMatches(rawCount, /^[+-]?\d+$/, "X-Page-Count");
@@ -136,14 +248,10 @@ export const PDF: CapabilityModule = {
           Number.isInteger(count) && count >= 1,
           () => `X-Page-Count ${JSON.stringify(reply.header("X-Page-Count"))} is not a page count of 1 or more`
         );
-        const report = await context.http.send("POST", context.api("/pdf/verify"), {
-          contentType: "application/pdf",
-          body: reply.body
-        });
-        expectStatus(report, 200, "verify");
-        check(
-          Array.isArray(path(report.json(), "signatures")),
-          () => `verify: no signatures array in ${report.describe()}`
+        const report = await reportOn(context, reply.body);
+        expectDocumentId(
+          report,
+          Array.isArray(report.signatures) && report.signatures.length > 0 ? "signed" : "current"
         );
       }
     }),
@@ -152,35 +260,36 @@ export const PDF: CapabilityModule = {
       capability: "pdf",
       order: 1402,
       oracle: "PdfContract#answersTheServerRefusesAreNotPrinted",
-      expects: "POST <api>/pdf {document: CTL-02} -> 422 required",
+      expects:
+        "POST {document: CTL-02} to <api>/pdf, to <api>/pdf/fill with an unknown layoutId (the answers are judged first) and, with --pdf-signing, to <api>/pdf/sign -> 422 required",
       async run(context) {
-        const reply = await post(context, "/pdf", wrapped(envelope("CTL-02")));
-        expectStatus(reply, 422);
-        expectCode(reply, "required");
+        const refused = envelope("CTL-02");
+        expectRefused(await post(context, "/pdf", bodyOf(refused)), 422, "required", "render");
+        const fill = await post(context, "/pdf/fill", bodyOf(refused, { layoutId: "datum-tck-no-such-layout" }));
+        expectRefused(fill, 422, "required", "fill");
+        if (context.target.pdfSigning)
+          expectRefused(await post(context, "/pdf/sign", bodyOf(refused)), 422, "required", "sign");
       }
     }),
     hostCase({
       id: "PDF-03",
       capability: "pdf",
       order: 1403,
-      oracle: "PdfContract#signSealsAndTheServersChainIsPublic",
+      oracle: "PdfContract#signSealsWithTheServersOwnKeyAndItsChainIsPublic",
       expects:
-        "(needs --pdf-signing) POST <api>/pdf/sign {document: CTL-01} -> 200, a non-blank X-Signed-By, %PDF- bytes; GET <api>/server/certificate -> 200 with a PEM CERTIFICATE block",
+        "(needs --pdf-signing) GET <api>/server/certificate -> 200 application/x-pem-file, Cache-Control no-cache, PEM certificates, the signer's first; POST <api>/pdf/sign {document: CTL-01} -> 200, X-Signed-By the common name of that first certificate; POST <api>/pdf/verify with those bytes -> one signature, valid and intact, trust site",
       async run(context) {
         assume(context.target.pdfSigning, NEEDS_KEY);
-        const signed = await post(context, "/pdf/sign", wrapped(envelope("CTL-01")));
-        expectStatus(signed, 200, "sign");
-        check(
-          (decoded(signed, "X-Signed-By") ?? "").trim() !== "",
-          () => `X-Signed-By is blank on ${signed.describe()}`
-        );
-        check(
-          signed.bytesAsText().startsWith("%PDF-"),
-          () => `the signed body does not start with %PDF-: ${signed.describe()}`
-        );
         const chain = await context.http.send("GET", context.api("/server/certificate"), { jsonRoute: false });
         expectStatus(chain, 200, "the server's chain");
+        expectEqual(chain.mediaType(), "application/x-pem-file", "the media type of the server's chain");
+        expectContains(expectHeader(chain, "Cache-Control"), "no-cache", "Cache-Control of the server's chain");
         expectContains(chain.text(), "-----BEGIN CERTIFICATE-----", "the server's chain");
+        const signer = commonNameOf(chain.text());
+        const signed = await post(context, "/pdf/sign", wrapped(envelope("CTL-01")));
+        expectPdf(signed, "sign");
+        expectEqual(decoded(signed, "X-Signed-By"), signer, "X-Signed-By, the server's certificate");
+        expectVerdict(await onlySignature(context, signed.body), { value: "valid", intact: true, trust: "site" });
       }
     }),
     hostCase({
@@ -189,25 +298,29 @@ export const PDF: CapabilityModule = {
       order: 1404,
       oracle: "PdfContract#fillNeedsATemplateLayoutAndTheRefusalsComeInOrder",
       expects:
-        "POST <api>/pdf/fill with an unknown layoutId -> 404 layout.notFound; POST <api>/pdf as text/plain -> 415; POST <api>/pdf/verify as application/json -> 415; POST <api>/pdf/verify with 'hello' as application/pdf -> 400 pdf.notAPdf",
+        "POST <api>/pdf/fill and <api>/pdf with an unknown layoutId -> 404 layout.notFound; <api>/pdf for a form the host does not have -> 404 form.notFound, for version 0 of the fixture form -> 409 form.outdated; <api>/pdf as text/plain -> 415 unsupported_media_type; <api>/pdf/verify as application/json and as application/octet-stream -> 415 unsupported_media_type, with 'hello' as application/pdf -> 400 pdf.notAPdf, with a %PDF- header and nothing readable after it -> 400 pdf.unreadable",
       async run(context) {
-        const document = JSON.stringify(envelope("CTL-01"));
-        const noLayout = await post(
-          context,
-          "/pdf/fill",
-          `{"document":${document},"layoutId":"datum-tck-no-such-layout"}`
-        );
-        expectStatus(noLayout, 404, "an unknown layout");
-        expectCode(noLayout, "layout.notFound", "an unknown layout");
-        expectStatus(await context.http.post(context.api("/pdf"), "text/plain", "{}"), 415, "text/plain to /pdf");
-        expectStatus(
-          await context.http.post(context.api("/pdf/verify"), "application/json", "{}"),
-          415,
-          "application/json to /pdf/verify"
-        );
+        const unknown = bodyOf(envelope("CTL-01"), { layoutId: "datum-tck-no-such-layout" });
+        for (const route of ["/pdf/fill", "/pdf"]) {
+          expectRefused(await post(context, route, unknown), 404, "layout.notFound", `an unknown layout to ${route}`);
+        }
+        const values = controlValues("CTL-01");
+        const noForm = await post(context, "/pdf", bodyOf(envelopeFor("datum-tck-no-such-form", VERSION, values)));
+        expectRefused(noForm, 404, "form.notFound", "an unknown form");
+        const stale = await post(context, "/pdf", bodyOf(envelopeFor(FORM, "0", values)));
+        expectRefused(stale, 409, "form.outdated", "another version of the form");
+        for (const [route, type] of [
+          ["/pdf", "text/plain"],
+          ["/pdf/verify", "application/json"],
+          ["/pdf/verify", "application/octet-stream"]
+        ] as const) {
+          const wrongType = await context.http.post(context.api(route), type, "{}");
+          expectRefused(wrongType, 415, "unsupported_media_type", `${type} to ${route}`);
+        }
         const notPdf = await context.http.post(context.api("/pdf/verify"), "application/pdf", "hello");
-        expectStatus(notPdf, 400, "bytes that are not a PDF");
-        expectCode(notPdf, "pdf.notAPdf", "bytes that are not a PDF");
+        expectRefused(notPdf, 400, "pdf.notAPdf", "bytes that are not a PDF");
+        const unreadable = await context.http.post(context.api("/pdf/verify"), "application/pdf", "%PDF-1.7\nhello");
+        expectRefused(unreadable, 400, "pdf.unreadable", "a PDF that cannot be read");
       }
     }),
     hostCase({
@@ -216,31 +329,31 @@ export const PDF: CapabilityModule = {
       order: 1405,
       oracle: "PdfContract#postedAnswersAreSealedWithATestCertificateNeverTheServersKey",
       expects:
-        "(needs --pdf-signing) POST <api>/pdf {document: CTL-01} -> 200, X-Signed-By holds 'Datum test seal', a non-blank X-Signature-Field; POST <api>/pdf/verify -> 200 with exactly one signature, intact",
+        "(needs --pdf-signing) POST <api>/pdf {document: CTL-01} -> 200, X-Signed-By starts 'Datum test seal' (percent-encoded, the common name alone) and X-Signature-Field; POST <api>/pdf/verify -> 200 with exactly one signature of that field, every member present: valid, digestMatches, certificateMatches, coversDocument and intact true, trust self_signed, signingTime ISO 8601, trustedAt and laterRevisions null, certificationState kept; documentId is 32 hexadecimal digits and documentIdSource signed",
       async run(context) {
         assume(context.target.pdfSigning, NEEDS_KEY);
         const reply = await post(context, "/pdf", wrapped(envelope("CTL-01")));
-        expectStatus(reply, 200);
+        expectPdf(reply, "the answers");
         // The answers were posted, not submitted: the server's key does not vouch for them.
-        expectContains(decoded(reply, "X-Signed-By") ?? "", "Datum test seal", "X-Signed-By");
-        check(
-          (decoded(reply, "X-Signature-Field") ?? "").trim() !== "",
-          () => `X-Signature-Field is blank on ${reply.describe()}`
-        );
-        const report = await context.http.send("POST", context.api("/pdf/verify"), {
-          contentType: "application/pdf",
-          body: reply.body
+        expectMatches(decoded(reply, "X-Signed-By") ?? "", /Datum test seal.*/, "X-Signed-By, a common name");
+        const field = decoded(reply, "X-Signature-Field") ?? "";
+        check(field.trim() !== "", () => `X-Signature-Field is blank on ${reply.describe()}`);
+        const report = await reportOn(context, reply.body);
+        expectDocumentId(report, "signed");
+        const verdict = signatureOf(report);
+        expectVerdict(verdict, {
+          field,
+          value: "valid",
+          digestMatches: true,
+          certificateMatches: true,
+          coversDocument: true,
+          intact: true,
+          trust: "self_signed",
+          trustedAt: null,
+          laterRevisions: null,
+          certificationState: "kept"
         });
-        expectStatus(report, 200, "verify");
-        const signatures = path(report.json(), "signatures");
-        check(
-          Array.isArray(signatures) && signatures.length === 1,
-          () => `verify: expected one signature in ${report.describe()}`
-        );
-        check(
-          asBoolean(path(signatures, 0, "intact")),
-          () => `the signature is not intact: ${JSON.stringify(signatures)}`
-        );
+        expectMatches(asString(verdict.signingTime), /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d.*/, "signingTime");
       }
     }),
     hostCase({
@@ -308,7 +421,7 @@ export const PDF: CapabilityModule = {
       order: 1407,
       oracle: "PdfContract#aChangedFileVouchesForNoSignerAndAnAddedUpdateIsTold",
       expects:
-        "(needs --pdf-signing) POST <api>/pdf {document: CTL-01} -> 200, then POST <api>/pdf/verify twice: with one bit of the header changed -> digestMatches false, intact false, trust unknown; with a comment added after the signature -> coversDocument false, laterRevisions an object, certificationState not kept",
+        "(needs --pdf-signing) POST <api>/pdf {document: CTL-01} -> 200, then POST <api>/pdf/verify three times: with one bit of the header changed -> digestMatches false, intact false, trust unknown; with a comment added after the signature -> coversDocument false, laterRevisions {revisions, changes, permitted, reliedOnSignatures}, certificationState allowed, broken or changed; with an update appended that drops /Info from the trailer -> coversDocument false, laterRevisions with revisions 1, at least one change with ref, kind and detail as text, permitted false, certificationState broken",
       async run(context) {
         assume(context.target.pdfSigning, NEEDS_KEY);
         const reply = await post(context, "/pdf", wrapped(envelope("CTL-01")));
@@ -332,14 +445,211 @@ export const PDF: CapabilityModule = {
           followed.coversDocument === false,
           () => `the signature covers bytes added after it: ${JSON.stringify(followed)}`
         );
+        const later = followed.laterRevisions;
         check(
-          isRecord(followed.laterRevisions),
+          Number.isInteger(path(later, "revisions")) &&
+            Array.isArray(path(later, "changes")) &&
+            has(later, "permitted") &&
+            Array.isArray(path(later, "reliedOnSignatures")),
           () => `laterRevisions does not say what followed: ${JSON.stringify(followed)}`
         );
         check(
-          followed.certificationState !== "kept",
-          () => `certificationState is kept though something follows: ${JSON.stringify(followed)}`
+          ["allowed", "broken", "changed"].includes(asString(followed.certificationState)),
+          () => `certificationState is ${String(followed.certificationState)} though something follows the signature`
         );
+
+        const revised = await onlySignature(context, updated(reply.body));
+        expectVerdict(revised, { coversDocument: false, certificationState: "broken" });
+        const update = revised.laterRevisions;
+        expectEqual(path(update, "revisions"), 1, "revisions after one update");
+        expectEqual(path(update, "permitted"), false, "permitted, for an update the seal does not allow");
+        const changes = path(update, "changes");
+        check(
+          Array.isArray(changes) &&
+            changes.length > 0 &&
+            changes.every((change) =>
+              ["ref", "kind", "detail"].every((member) => typeof path(change, member) === "string")
+            ),
+          () => `laterRevisions does not list what the update changed: ${JSON.stringify(revised)}`
+        );
+      }
+    }),
+    hostCase({
+      id: "PDF-08",
+      capability: "pdf",
+      order: 1408,
+      oracle: "PdfContract#theBodyIsTheDocumentTheLayoutTheLocaleAndTheOptionsAndNothingElse",
+      expects:
+        "POST <api>/pdf -> 400 bad_document for a body that is not an object, a missing document or one that is not an object, any other member (a template too), a layoutId, locale or options member of the wrong shape (the font packs are the exact words), and another member in options; a layoutId of 128 characters outside the BMP is read -> 404 layout.notFound; POST <api>/pdf/fill without a layoutId, with a template of the caller's and with any other member, and with --pdf-signing <api>/pdf/sign with any other member -> 400 bad_document",
+      async run(context) {
+        const document = envelope("CTL-01");
+        for (const body of ["[]", "1", "{}", bodyOf([] as never)]) {
+          expectRefused(await post(context, "/pdf", body), 400, "bad_document", body);
+        }
+        for (const more of [
+          { "datum-tck": 1 },
+          { template: "JVBERi0xLjc=" },
+          { layoutId: 5 },
+          { layoutId: "" },
+          { layoutId: "x".repeat(129) },
+          { locale: 5 },
+          { locale: "en CA" },
+          { locale: "x".repeat(33) },
+          { options: 5 },
+          { options: { "datum-tck": 1 } },
+          { options: { fonts: "datum-tck" } },
+          { options: { fonts: "ALL" } },
+          { options: { compact: "yes" } },
+          { options: { tagged: 1 } },
+          { options: { pdfa: "9z" } }
+        ] as Record<string, JsonValue>[]) {
+          expectRefused(await post(context, "/pdf", bodyOf(document, more)), 400, "bad_document", JSON.stringify(more));
+        }
+        // The limit counts characters, not UTF-16 units or bytes.
+        const wide = await post(context, "/pdf", bodyOf(document, { layoutId: "\u{1F600}".repeat(128) }));
+        expectRefused(wide, 404, "layout.notFound", "a layoutId of 128 characters");
+        const layoutId = "datum-tck-no-such-layout";
+        for (const [what, more] of [
+          ["fill without a layoutId", {}],
+          ["fill with a template", { layoutId, template: { data: "JVBERi0xLjc=" } }],
+          ["fill with another member", { layoutId, "datum-tck": 1 }]
+        ] as [string, Record<string, JsonValue>][]) {
+          expectRefused(await post(context, "/pdf/fill", bodyOf(document, more)), 400, "bad_document", what);
+        }
+        if (context.target.pdfSigning) {
+          const sign = await post(context, "/pdf/sign", bodyOf(document, { "datum-tck": 1 }));
+          expectRefused(sign, 400, "bad_document", "sign with another member");
+        }
+      }
+    }),
+    hostCase({
+      id: "PDF-09",
+      capability: "pdf",
+      order: 1409,
+      oracle: "PdfContract#aBodyThatDoesNotReadOrIsTooLargeIsRefusedAndNotRepeated",
+      expects:
+        "POST <api>/pdf with text that is not JSON -> 400 bad_document, none of it in the answer; a document nested 70 levels deep, a lone surrogate and a layoutId given twice -> 400 bad_document; a body of 1 MiB + 16 bytes of padding, with its Content-Length and chunked without one -> 413 bad_document; POST <api>/pdf/verify with a file of 20 MiB + 16 bytes -> 413 bad_document",
+      async run(context) {
+        const text = "datum-tck-not-json";
+        const notJson = await post(context, "/pdf", text);
+        expectRefused(notJson, 400, "bad_document", "text that is not JSON");
+        expectNotContains(notJson.text(), text, "the refusal of text that is not JSON");
+        const deep = `{"document":{"a":${"[".repeat(70)}${"]".repeat(70)}}}`;
+        expectRefused(await post(context, "/pdf", deep), 400, "bad_document", "a document nested too deep");
+        const surrogate = '{"document":{"a":"\\ud800"}}';
+        expectRefused(await post(context, "/pdf", surrogate), 400, "bad_document", "a lone surrogate");
+        const twice = `{"document":${JSON.stringify(envelope("CTL-01"))},"layoutId":"default","layoutId":"default"}`;
+        expectRefused(await post(context, "/pdf", twice), 400, "bad_document", "a member given twice");
+        const huge = `{"document":{"pad":"${"x".repeat(1024 * 1024 + 16)}"}}`;
+        for (const chunked of [false, true]) {
+          const reply = await context.http.send("POST", context.api("/pdf"), {
+            contentType: "application/json",
+            body: huge,
+            chunked,
+            jsonRoute: false
+          });
+          expectRefused(reply, 413, "bad_document", chunked ? "a huge chunked body" : "a huge body");
+        }
+        const pdf = Buffer.alloc(20 * 1024 * 1024 + 16, "%PDF-1.7\n");
+        const file = await context.http.post(context.api("/pdf/verify"), "application/pdf", pdf);
+        expectRefused(file, 413, "bad_document", "a huge file to verify");
+      }
+    }),
+    hostCase({
+      id: "PDF-10",
+      capability: "pdf",
+      order: 1410,
+      oracle: "PdfContract#theDefaultLayoutALocaleAndOptionsAreTaken",
+      expects:
+        "POST <api>/pdf {document: CTL-01, layoutId: default, locale: fr-CA, options: {fonts: standard, compact: true, tagged: true, pdfa: false}} and with every member but document null -> 200 with X-Datum-Layout default. What the file says of itself: locale fr-CA -> /Lang (fr-CA); options {tagged: true, pdfa: false} -> /MarkInfo and no PDF/A level; {tagged: false} -> no /MarkInfo; {pdfa: 2b} -> pdfaid part 2 and conformance B",
+      async run(context) {
+        for (const more of [
+          {
+            layoutId: "default",
+            locale: "fr-CA",
+            options: { fonts: "standard", compact: true, tagged: true, pdfa: false }
+          },
+          { layoutId: null, locale: null, options: null }
+        ] as Record<string, JsonValue>[]) {
+          const reply = await post(context, "/pdf", bodyOf(envelope("CTL-01"), more));
+          expectPdf(reply, JSON.stringify(more));
+          expectEqual(decoded(reply, "X-Datum-Layout"), "default", "X-Datum-Layout");
+        }
+        // Each member's effect, without compact, which would hide the document's own words in object streams.
+        const written = async (more: Record<string, JsonValue>): Promise<(pattern: RegExp, there: boolean) => void> => {
+          const reply = await post(context, "/pdf", bodyOf(envelope("CTL-01"), more));
+          expectPdf(reply, JSON.stringify(more));
+          const text = reply.bytesAsText();
+          return (pattern, there) =>
+            check(
+              pattern.test(text) === there,
+              () => `the PDF of ${JSON.stringify(more)} ${there ? "lacks" : "has"} ${String(pattern)}`
+            );
+        };
+        const french = await written({ locale: "fr-CA", options: { tagged: true, pdfa: false } });
+        french(/\/Lang ?\(fr-CA\)/, true);
+        french(/\/MarkInfo\b/, true);
+        french(/pdfaid:part/, false);
+        const untagged = await written({ options: { tagged: false } });
+        untagged(/\/MarkInfo\b/, false);
+        const archival = await written({ options: { pdfa: "2b" } });
+        archival(/pdfaid:part(?:>|=")2\b/, true);
+        archival(/pdfaid:conformance(?:>|=")B\b/, true);
+      }
+    }),
+    hostCase({
+      id: "PDF-11",
+      capability: "pdf",
+      order: 1411,
+      oracle: "PdfContract#aDeclaredLayoutIsPrintedFilledOrRefusedByName",
+      expects: `(needs --pdf-layouts) for ${LAYOUTS_FORM} (fixture-pdf-layouts-form.json): POST <api>/pdf with layoutId ${LAYOUT_GENERATED} and <api>/pdf/fill with ${LAYOUT_TEMPLATE} -> 200 with X-Datum-Layout naming it, and the filled file shows the answer; fill with ${LAYOUT_GENERATED} -> 400 layout.notTemplate; fill with ${LAYOUT_BROKEN}, whose template cannot be read -> 422 template`,
+      async run(context) {
+        assume(context.target.pdfLayouts, `the host has no fixture form ${LAYOUTS_FORM} (--pdf-layouts)`);
+        const send = (route: string, layoutId: string): Promise<Reply> =>
+          post(context, route, bodyOf(envelopeFor(LAYOUTS_FORM, VERSION, { name: "Ada Lovelace" }), { layoutId }));
+        for (const [route, layoutId] of [
+          ["/pdf", LAYOUT_GENERATED],
+          ["/pdf/fill", LAYOUT_TEMPLATE]
+        ] as const) {
+          const reply = await send(route, layoutId);
+          expectPdf(reply, `${layoutId} to ${route}`);
+          expectEqual(decoded(reply, "X-Datum-Layout"), layoutId, "X-Datum-Layout");
+          if (route === "/pdf/fill") {
+            check(showsText(reply.body, "Ada Lovelace"), "the filled template does not show the answer, Ada Lovelace");
+          }
+        }
+        const generated = await send("/pdf/fill", LAYOUT_GENERATED);
+        expectRefused(generated, 400, "layout.notTemplate", "fill with a layout that is not a template");
+        const broken = await send("/pdf/fill", LAYOUT_BROKEN);
+        expectRefused(broken, 422, "template", "a template that cannot be read");
+      }
+    }),
+    hostCase({
+      id: "PDF-12",
+      capability: "pdf",
+      order: 1412,
+      oracle: "PdfContract#aHostWithNoKeyServesNoCertificateAndDoesNotSign",
+      expects:
+        "(skipped with --pdf-signing, or when the host holds a key or has the certificate or sign route off) GET <api>/server/certificate -> 404 certificate.notFound; POST <api>/pdf/sign: a body with no document -> 400 bad_document, CTL-02 -> 422 required, CTL-01 -> 503 server.unavailable with no Retry-After",
+      async run(context) {
+        assume(!context.target.pdfSigning, "the host holds a signing key (--pdf-signing)");
+        const certificate = await context.http.send("GET", context.api("/server/certificate"), { jsonRoute: false });
+        assume(certificate.status !== 200, "the host holds a signing key, and --pdf-signing was not given");
+        // A framework's own 404 may be JSON too, but carries no Datum code.
+        assume(certificate.isJson() && certificate.code() !== "", "the certificate route is off");
+        expectRefused(certificate, 404, "certificate.notFound", "the certificate of a host with no key");
+        const probe = await context.http.send("POST", context.api("/pdf/sign"), {
+          contentType: "text/plain",
+          body: "{}",
+          jsonRoute: false
+        });
+        assume(probe.status === 415, "the sign route is off");
+        expectRefused(await post(context, "/pdf/sign", "{}"), 400, "bad_document", "sign with no document");
+        const refused = await post(context, "/pdf/sign", wrapped(envelope("CTL-02")));
+        expectRefused(refused, 422, "required", "sign with refused answers");
+        const noKey = await post(context, "/pdf/sign", wrapped(envelope("CTL-01")));
+        expectRefused(noKey, 503, "server.unavailable", "sign with no key");
+        expectEqual(noKey.header("Retry-After"), undefined, "Retry-After when there is no key");
       }
     })
   ]

@@ -3,12 +3,12 @@
 Admission is the receiver's order for a body: 415 from `Content-Type` before a byte is read (`application/json` for
 render, fill and sign; `application/pdf` ONLY for verify), then 413 from `Content-Length` and from a counted read (a
 chunked or lying body cannot pass), then 400 for what is not usable (`bad_document`). The JSON routes read `{document,
-layoutId?}` under `datum.web.api.max_body_size`; verify reads the file under `datum.runtime.verify_max_bytes` and judges
-`%PDF-` in the service. The answers are held to the shared catalog per operation: a 200 render is `application/pdf` with
-`X-Page-Count` and, when signed, `X-Signed-By` and `X-Signature-Field`, plus `X-Datum-Layout`, each percent-encoded
-UTF-8 with no CR or LF possible (the kit decodes them as form data, so a raw `+` would read as a space); the
-failures use the catalog's codes only (any other pair is the 500 `internal` answer, except the carried
-`signing.not_set_up`); `/server/certificate` is PEM or 404 `certificate.notFound`.
+layoutId?, locale?, options?}` under `datum.web.api.max_body_size`; verify reads the file under
+`datum.runtime.verify_max_bytes` and judges `%PDF-` in the service. The answers are held to the shared catalog per
+operation: a 200 render is `application/pdf` with `X-Page-Count` and, when signed, `X-Signed-By` and
+`X-Signature-Field`, plus `X-Datum-Layout`, each percent-encoded UTF-8 with no CR or LF possible (the kit decodes them
+as form data, so a raw `+` would read as a space); the failures use the catalog's codes only (any other pair is the
+500 `internal` answer); `/server/certificate` is PEM or 404 `certificate.notFound`.
 """
 
 import dataclasses
@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 from pdf_support import fake_pdf, later_revisions, signature_report, started_pdf, verify_reply
 
+from datum_core.config.models import PdfFonts
 from datum_core.hooks import HookProblem
 from datum_core.http.admission import Refused
 from datum_core.http.answer import HttpAnswer
@@ -170,7 +171,7 @@ def test_a_lying_length_and_a_chunked_body_are_counted_and_stop_at_the_cap() -> 
 
 
 def test_the_cap_is_inclusive() -> None:
-    exact = b'{"document":"' + b"x" * (MAX - len(b'{"document":""}')) + b'"}'
+    exact = b'{"document":{"a":"' + b"x" * (MAX - len(b'{"document":{"a":""}}')) + b'"}}'
     assert len(exact) == MAX
     assert isinstance(read_pdf_request({"Content-Type": JSON_TYPE}, chunks_of(exact), max_bytes=MAX), PdfRequestBody)
     assert isinstance(read_pdf_request({"Content-Type": JSON_TYPE}, chunks_of(exact + b" "), max_bytes=MAX), Refused)
@@ -202,17 +203,38 @@ def test_step_three_what_is_not_usable_json_is_400_bad_document() -> None:
         b'{"layoutId": "t1"}',
         b'{"document": {}, "layoutId": 5}',
         b'{"document": {}, "layoutId": ""}',
-        b'{"document": {}, "layoutId": null}',
+        json.dumps({"document": {}, "layoutId": "x" * 129}).encode(),
+        b'{"document": "x"}',
+        b'{"document": {}, "template": {"data": "JVBERg=="}}',
+        b'{"document": {}, "trace": true}',
+        b'{"document": {}, "locale": 5}',
+        b'{"document": {}, "locale": ""}',
+        b'{"document": {}, "locale": "en us"}',
+        b'{"document": {}, "options": []}',
+        b'{"document": {}, "options": {"theme": "x"}}',
+        b'{"document": {}, "options": {"fonts": "mine"}}',
+        b'{"document": {}, "options": {"fonts": ["default"]}}',
+        b'{"document": {}, "options": {"compact": "yes"}}',
+        b'{"document": {}, "options": {"tagged": 1}}',
+        b'{"document": {}, "options": {"pdfa": true}}',
+        b'{"document": {}, "options": {"pdfa": "1b"}}',
+        b'{"document": {}, "options": {"pdfa": {"level": "2b"}}}',
     ],
 )
-def test_a_body_that_is_not_a_document_with_an_optional_layout_id_is_400_bad_document(body: bytes) -> None:
-    result = read_pdf_request({"Content-Type": JSON_TYPE}, chunks_of(body), max_bytes=MAX)
-    if body == b'{"document": {}, "layoutId": null}':
-        assert isinstance(result, PdfRequestBody)
-        assert result.layout_id is None
-        return
+def test_a_body_that_is_not_a_print_request_is_400_bad_document(body: bytes) -> None:
+    result = read_pdf_request({"Content-Type": JSON_TYPE}, chunks_of(body), max_bytes=1 << 16)
     assert isinstance(result, Refused)
     assert (result.answer.status, code_of(result.answer)) == (400, "bad_document")
+
+
+def test_the_optional_members_are_read_and_a_null_one_is_absent() -> None:
+    given = {"locale": "fr-CA", "options": {"fonts": "all", "compact": True, "tagged": False, "pdfa": "3u"}}
+    body = json.dumps({"document": {}, "layoutId": None, **given}).encode()
+    result = read_pdf_request({"Content-Type": JSON_TYPE}, chunks_of(body), max_bytes=MAX)
+    assert result == PdfRequestBody({}, None, "fr-CA", PdfFonts.ALL, {"compact": True, "tagged": False, "pdfa": "3u"})
+    nulls = {"locale": None, "options": {"fonts": None, "compact": None, "tagged": None, "pdfa": None}}
+    body = json.dumps({"document": {}, **nulls}).encode()
+    assert read_pdf_request({"Content-Type": JSON_TYPE}, chunks_of(body), max_bytes=MAX) == PdfRequestBody({})
 
 
 def test_the_three_steps_are_held_in_order_when_a_request_breaks_all_of_them() -> None:
@@ -450,6 +472,7 @@ ROWS: list[tuple[Any, int, str | None]] = [
     (LayoutNotFound("nope"), 404, "layout.notFound"),
     (LayoutNotTemplate("g1"), 400, "layout.notTemplate"),
     (Malformed("a reason"), 400, "bad_document"),
+    (Outdated("2", "0" * 64), 409, "form.outdated"),
     (TooLarge(10), 413, "bad_document"),
     (Throttled(7, KEY), 429, "flood"),
     (Unavailable("server.unavailable", "words"), 503, "server.unavailable"),
@@ -573,15 +596,13 @@ def test_a_pre_check_refusal_goes_through_the_pre_check_statuses_like_a_submissi
     assert pdf_answer(refusal, retry_after=5).status == 403
 
 
-def test_a_version_mismatch_is_422_form_outdated_with_no_hash_and_no_etag() -> None:
-    """The pdf operations list no 409 and their 422 row is open, so a stale version is 422."""
+def test_a_version_mismatch_is_409_form_outdated_with_no_hash_and_no_etag() -> None:
     answer = pdf_answer(Outdated("2", "0" * 64), retry_after=5)
-    assert (answer.status, code_of(answer)) == (422, "form.outdated")
+    assert (answer.status, code_of(answer)) == (409, "form.outdated")
     assert len(body_of(answer)["errors"]) == 1
     for operation in ("renderPdf", "fillPdf", "signPdf"):
         listed = {int(item["status"]): item["codes"] for item in OPERATIONS[operation]["statuses"]}
-        assert 422 in listed
-        assert listed[422] == []
+        assert listed[409] == ["form.outdated"]
     assert "0" * 64 not in answer.body.decode()
     assert "ETag" not in answer.headers
     assert "Retry-After" not in answer.headers
@@ -605,8 +626,6 @@ def test_every_answer_of_a_body_route_is_a_status_and_code_the_catalog_lists_or_
         if answer.status == 500:
             assert code_of(answer) == "internal"
             continue
-        if (answer.status, code_of(answer)) == (503, "signing.not_set_up"):
-            continue  # the submission row for signed wrappers, until they are set up
         assert answer.status in listed, (type(outcome).__name__, answer.status)
         assert not listed[answer.status] or code_of(answer) in listed[answer.status], (
             type(outcome).__name__,
@@ -713,13 +732,13 @@ def test_each_signature_carries_the_required_members_in_the_right_types(pki: Doc
     assert (verdicts[1]["value"], verdicts[1]["intact"], verdicts[1]["trust"]) == ("invalid", False, "unknown")
 
 
-def test_trusted_at_is_there_only_for_a_trusted_chain_and_is_iso_8601(pki: DocumentPki) -> None:
+def test_trusted_at_is_set_only_for_a_trusted_chain_and_is_iso_8601(pki: DocumentPki) -> None:
     answer, _ = verified_answer(
         pki, signature_report(pki.signer), signature_report(pki.stranger, field_name="Signature2")
     )
     trusted, unknown = body_of(answer)["signatures"]
     assert trusted["trustedAt"] == "2026-10-20T12:00:00Z"
-    assert "trustedAt" not in unknown or unknown["trustedAt"] is None
+    assert unknown["trustedAt"] is None
 
 
 @pytest.mark.parametrize(
@@ -741,6 +760,25 @@ def test_trusted_at_is_written_in_utc_with_a_z_and_never_a_numeric_offset(
     (item,) = body_of(answer)["signatures"]
     assert item["trustedAt"] == written
     assert "+" not in item["trustedAt"]
+
+
+@pytest.mark.parametrize(
+    ("claim", "accepted", "written"),
+    [
+        (None, False, None),
+        ("2026-10-20T12:00:00Z", True, {"time": "2026-10-20T12:00:00Z", "verified": True}),
+        ("", False, {"time": "", "verified": False}),
+    ],
+)
+def test_a_signatures_token_is_told_with_whether_it_counts(
+    pki: DocumentPki, claim: str | None, accepted: bool, written: dict[str, Any] | None
+) -> None:
+    _, outcome = verified_answer(pki, signature_report(pki.signer))
+    verdict = dataclasses.replace(outcome.report.signatures[0], timestamp_claim=claim, timestamped=accepted)
+    report = dataclasses.replace(outcome.report, signatures=(verdict,))
+    answer = verify_answer(dataclasses.replace(outcome, report=report), retry_after=5)
+    (item,) = body_of(answer)["signatures"]
+    assert item["timestamp"] == written
 
 
 def test_each_signature_says_what_followed_it_in_the_catalogs_names(pki: DocumentPki) -> None:
@@ -767,6 +805,7 @@ def test_each_signature_says_what_followed_it_in_the_catalogs_names(pki: Documen
         "reliedOnSignatures": [{"field": "Signature2", "byteRange": second}],
     }
     assert (approval["certificationState"], approval["laterRevisions"]) == (None, None)
+    assert (certifying["certification"], approval["certification"]) == ("formFilling", None)
     schemas = {item["name"]: {prop["name"] for prop in item["properties"]} for item in CATALOG["schemas"]}
     assert set(certifying["laterRevisions"]) == schemas["PdfLaterRevisions"]
     assert set(certifying["laterRevisions"]["changes"][0]) == schemas["PdfRevisionChange"]
@@ -855,5 +894,5 @@ def test_there_is_one_counted_read_the_admission_modules_and_the_pdf_readers_sha
     assert read_pdf_upload({"Content-Type": "application/pdf"}, iter([b"abc", b"d"]), max_bytes=4) == b"abcd"
     calls.clear()
     read_pdf_upload({"Content-Type": "application/pdf"}, iter([b"abc", b"de"]), max_bytes=4)
-    read_pdf_request({"Content-Type": "application/json"}, iter([b'{"document": 1}']), max_bytes=64)
+    read_pdf_request({"Content-Type": "application/json"}, iter([b'{"document": {}}']), max_bytes=64)
     assert calls == [4, 64]

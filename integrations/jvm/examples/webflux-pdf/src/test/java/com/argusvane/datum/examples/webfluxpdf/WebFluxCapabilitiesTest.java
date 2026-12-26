@@ -245,8 +245,7 @@ class WebFluxCapabilitiesTest {
         // A body that is not an answer set is refused by the handler (400), not unknown (404) and not a crash (500).
         postRefused("/api/pdf", MediaType.APPLICATION_JSON, none, 400, "bad_document");
         postRefused("/api/pdf/fill", MediaType.APPLICATION_JSON, none, 400, "bad_document");
-        // The fake runtime has no PDF program behind sign, so the typed "unavailable" answer is the handler working.
-        postRefused("/api/pdf/sign", MediaType.APPLICATION_JSON, none, 503, "server.unavailable");
+        postRefused("/api/pdf/sign", MediaType.APPLICATION_JSON, none, 400, "bad_document");
         // verify reads a PDF, not JSON: its own 415.
         postRefused("/api/pdf/verify", MediaType.APPLICATION_JSON, none, 415, "unsupported_media_type");
         // No key store here: the route answers its own 404 (a typed error), which the router's "no such route" does

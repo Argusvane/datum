@@ -16,8 +16,9 @@ run (`Unavailable` but busy) or an exception.
 """
 
 import functools
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
+from datum_core.config.models import PdfFonts
 from datum_core.observe import pdf_observed
 from datum_core.pdf.outcomes import (
     LayoutNotFound,
@@ -45,6 +46,7 @@ from datum_core.submissions import (
     TooLarge,
     Unavailable,
 )
+from datum_sandbox.json import JsonValue
 
 __all__ = ["ObservedPdfService"]
 
@@ -80,13 +82,24 @@ class ObservedPdfService(PdfService):
         context: SubmissionContext,
         *,
         layout_id: str | None = None,
+        locale: str | None = None,
+        fonts: PdfFonts | None = None,
+        options: Mapping[str, JsonValue] | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """See `PdfService.render`."""
         return self._observed(
             "render",
             functools.partial(
-                super().render, form, document, context, layout_id=layout_id, choice_options=choice_options
+                super().render,
+                form,
+                document,
+                context,
+                layout_id=layout_id,
+                locale=locale,
+                fonts=fonts,
+                options=options,
+                choice_options=choice_options,
             ),
         )
 
@@ -97,13 +110,24 @@ class ObservedPdfService(PdfService):
         context: SubmissionContext,
         *,
         layout_id: str,
+        locale: str | None = None,
+        fonts: PdfFonts | None = None,
+        options: Mapping[str, JsonValue] | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """See `PdfService.fill`."""
         return self._observed(
             "fill",
             functools.partial(
-                super().fill, form, document, context, layout_id=layout_id, choice_options=choice_options
+                super().fill,
+                form,
+                document,
+                context,
+                layout_id=layout_id,
+                locale=locale,
+                fonts=fonts,
+                options=options,
+                choice_options=choice_options,
             ),
         )
 
@@ -114,13 +138,24 @@ class ObservedPdfService(PdfService):
         context: SubmissionContext,
         *,
         layout_id: str | None = None,
+        locale: str | None = None,
+        fonts: PdfFonts | None = None,
+        options: Mapping[str, JsonValue] | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """See `PdfService.sign`."""
         return self._observed(
             "sign",
             functools.partial(
-                super().sign, form, document, context, layout_id=layout_id, choice_options=choice_options
+                super().sign,
+                form,
+                document,
+                context,
+                layout_id=layout_id,
+                locale=locale,
+                fonts=fonts,
+                options=options,
+                choice_options=choice_options,
             ),
         )
 

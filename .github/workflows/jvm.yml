@@ -325,13 +325,33 @@ jobs:
           jar="$(ls $examples/target/*-exec.jar)"
           setsid nohup java -jar "$jar" --server.port=18086 "--spring.ssl.bundle.jks.pdf-signer.keystore.location=file:$PWD/$examples/local/dev-signer.p12" \
             --datum.web.api.endpoints.definition=true --datum.web.api.endpoints.submissions=true --datum.web.api.endpoints.validate=true --datum.web.assets.enabled=true \
-            "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-form-b.json" \
+            "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-form-b.json,file:$kit/fixture-pdf-layouts-form.json" \
             --datum.bindings.routes.datum-security-suite-b=host-check-binding --datum.bindings.catalog.host-check-binding.label=Host-check \
             --datum.bindings.catalog.host-check-binding.pdf-theme=datum-host-check-pdf "--datum.bindings.pdf-themes.datum-host-check-pdf=file:$kit/fixture-pdf-theme.json" \
             > jvm-reports/webflux-pdf.log 2>&1 &
           for i in $(seq 1 90); do curl -fsS "http://localhost:18086/datum/assets/host.json" > /dev/null && break; sleep 2; done
           curl -fsS "http://localhost:18086/datum/assets/host.json" > /dev/null
-          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18086 --capabilities submissions,conventions,forms,assets,pdf,tsa --builder-enabled --pdf-signing --pdf-bindings --out jvm-reports/host-check-webflux-pdf
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18086 --capabilities submissions,conventions,forms,assets,pdf,tsa --builder-enabled --pdf-signing --pdf-bindings --pdf-layouts --out jvm-reports/host-check-webflux-pdf
+
+      # The PDF routes of a host over its limits, of one whose sandbox program was refused, and of one with no signing key:
+      # a fresh boot each, since the ui and submissions examples above serve no PDF routes.
+      - name: Host check (Node kit), webflux-pdf over its limits, without a runtime and without a key
+        run: |
+          examples=integrations/jvm/examples/webflux-pdf
+          kit="$RUNNER_TEMP/host-check-webflux"
+          jar="$(ls $examples/target/*-exec.jar)"
+          common=("--spring.ssl.bundle.jks.pdf-signer.keystore.location=file:$PWD/$examples/local/dev-signer.p12" --datum.web.api.endpoints.definition=true
+            "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-pdf-layouts-form.json")
+          setsid nohup java -jar "$jar" --server.port=18090 "${common[@]}" --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=200 > jvm-reports/webflux-pdf-flood.log 2>&1 &
+          setsid nohup java -jar "$jar" --server.port=18091 "${common[@]}" --datum.runtime.fail-fast=false --datum.runtime.programs.sandbox="file:$kit/stale-program.js" > jvm-reports/webflux-pdf-runtime-down.log 2>&1 &
+          setsid nohup java -jar "$jar" --server.port=18092 "${common[@]}" --datum.pdf.signing.ssl-bundle= --datum.pdf.seal.enabled=false > jvm-reports/webflux-pdf-no-key.log 2>&1 &
+          for port in 18090 18091 18092; do
+            for i in $(seq 1 90); do curl -sS -o /dev/null "http://localhost:$port/" 2> /dev/null && break; sleep 2; done
+            curl -sS -o /dev/null "http://localhost:$port/"
+          done
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18090 --capabilities flood --out jvm-reports/host-check-webflux-pdf-flood
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18091 --capabilities runtime-down --out jvm-reports/host-check-webflux-pdf-runtime-down
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18092 --capabilities pdf --pdf-layouts --out jvm-reports/host-check-webflux-pdf-no-key
 
       - name: Host check (Node kit), tsa-server
         run: |
@@ -357,10 +377,10 @@ jobs:
       - name: Host check (Node kit), passkeys not set up
         run: |
           jar="$(ls integrations/jvm/examples/passkeys/target/*-exec.jar)"
-          setsid nohup java -jar "$jar" --server.port=18090 --datum.webauthn.rp-id= --datum.webauthn.origins= > jvm-reports/passkeys-not-set-up.log 2>&1 &
-          for i in $(seq 1 90); do curl -fsS "http://localhost:18090/api/forms/petition/definition" > /dev/null && break; sleep 2; done
-          curl -fsS -o /dev/null "http://localhost:18090/api/forms/petition/definition"
-          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18090 --capabilities passkeys --signing-form petition \
+          setsid nohup java -jar "$jar" --server.port=18093 --datum.webauthn.rp-id= --datum.webauthn.origins= > jvm-reports/passkeys-not-set-up.log 2>&1 &
+          for i in $(seq 1 90); do curl -fsS "http://localhost:18093/api/forms/petition/definition" > /dev/null && break; sleep 2; done
+          curl -fsS -o /dev/null "http://localhost:18093/api/forms/petition/definition"
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18093 --capabilities passkeys --signing-form petition \
             --person-header "Authorization=Basic $(printf 'ada:ada' | base64)" --other-person-header "Authorization=Basic $(printf 'grace:grace' | base64)" \
             --csrf cookie:XSRF-TOKEN:X-XSRF-TOKEN --out jvm-reports/host-check-passkeys-not-set-up
 

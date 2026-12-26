@@ -569,13 +569,11 @@ public final class DatumEndpointCatalog {
                             new Property("correlationId", "string", "Names the log entry of a 500.", false, null),
                             new Property("errors", "array:ErrorItem", null, false, null)),
                     List.of()),
-            // The verify report (POST /pdf/verify, 200): the members a client reads; additive (trustPolicy, trustedAt).
-            // The catalog is shared and describes the wire every host answers, so the two members this host adds
-            // are optional: a report without them, as another host answers it, conforms.
+            // The verify report (POST /pdf/verify, 200): the members every host sends; a host may send more beside
+            // them.
             new SchemaDef(
                     "PdfTrustPolicySummary",
-                    "The trust policy a verify report placed its signers and timestamp authorities under "
-                            + "(an addition of this host, which other hosts need not send).",
+                    "The trust policy a verify report placed its signers and timestamp authorities under.",
                     List.of(
                             new Property(
                                     "name",
@@ -584,11 +582,7 @@ public final class DatumEndpointCatalog {
                                     false,
                                     "default"),
                             new Property(
-                                    "revocationChecking",
-                                    "boolean",
-                                    "Whether revocation was checked (the JDK's PKIX revocation checker).",
-                                    false,
-                                    null),
+                                    "revocationChecking", "boolean", "Whether revocation was checked.", false, null),
                             new Property(
                                     "validationTime",
                                     "string",
@@ -642,6 +636,23 @@ public final class DatumEndpointCatalog {
                                     null)),
                     List.of("revisions", "changes")),
             new SchemaDef(
+                    "PdfTimestampVerdict",
+                    "A signature's RFC 3161 token, checked; the members named here, among the others the report carries.",
+                    List.of(
+                            new Property(
+                                    "time",
+                                    "string",
+                                    "The token's time, ISO 8601; empty when it cannot be read.",
+                                    false,
+                                    null),
+                            new Property(
+                                    "verified",
+                                    "boolean",
+                                    "Whether the token counts: it is over this signature and its own signature holds.",
+                                    false,
+                                    null)),
+                    List.of("time", "verified")),
+            new SchemaDef(
                     "PdfSignatureVerdict",
                     "One signature of a verify report, checked and placed; the members named here, among the others the report carries.",
                     List.of(
@@ -693,8 +704,20 @@ public final class DatumEndpointCatalog {
                             new Property(
                                     "trustedAt",
                                     "string",
-                                    "The instant (ISO 8601) the chain to an anchor was judged at; only for a trusted chain, "
-                                            + "and optional (an addition of this host, which other hosts need not send).",
+                                    "The instant (ISO 8601) the chain to an anchor was judged at; null unless trust is trusted.",
+                                    true,
+                                    null),
+                            new Property(
+                                    "certification",
+                                    "string",
+                                    "What the signature certifies the file against: noChanges, formFilling or annotations; "
+                                            + "null for a signature that certifies nothing.",
+                                    true,
+                                    "noChanges"),
+                            new Property(
+                                    "timestamp",
+                                    "ref:PdfTimestampVerdict",
+                                    "Its RFC 3161 token, checked; null when it carries none.",
                                     true,
                                     null),
                             new Property(
@@ -711,11 +734,24 @@ public final class DatumEndpointCatalog {
                                             + "signature that certifies nothing.",
                                     true,
                                     "kept")),
-                    List.of("field", "value", "intact", "trust")),
+                    List.of(
+                            "field",
+                            "value",
+                            "digestMatches",
+                            "certificateMatches",
+                            "coversDocument",
+                            "intact",
+                            "trust",
+                            "signingTime",
+                            "trustedAt",
+                            "certification",
+                            "timestamp",
+                            "laterRevisions",
+                            "certificationState")),
             new SchemaDef(
                     "PdfVerifyReport",
-                    "A verify report (POST /pdf/verify): the file's hash and size, each signature, the document key, the program's warnings, "
-                            + "the embedded files (attachments) and, optionally, the trust policy (an addition of this host, which other hosts need not send).",
+                    "A verify report (POST /pdf/verify): the file's hash and size, each signature, the document key, the program's "
+                            + "warnings and the trust policy; the members named here, among the others the report carries.",
                     List.of(
                             new Property("sha256", "string", "The file's SHA-256, lowercase hex.", false, null),
                             new Property("bytes", "integer", "The file's size.", false, null),
@@ -729,7 +765,14 @@ public final class DatumEndpointCatalog {
                             new Property("documentIdSource", "string", "signed or current.", true, null),
                             new Property("warnings", "array:string", "The program's warning messages.", false, null),
                             new Property("trustPolicy", "ref:PdfTrustPolicySummary", null, false, null)),
-                    List.of("sha256", "bytes", "signatures")));
+                    List.of(
+                            "sha256",
+                            "bytes",
+                            "signatures",
+                            "documentId",
+                            "documentIdSource",
+                            "warnings",
+                            "trustPolicy")));
 
     /** The property types that name no shared schema. */
     private static final Set<String> SCALARS = Set.of("string", "integer", "boolean", "array:string", "array:integer");
@@ -858,11 +901,12 @@ public final class DatumEndpointCatalog {
             s(400, bad, List.of()),
             s(403, "access.denied"),
             s(404, "form.notFound", "layout.notFound"),
+            s(409, "form.outdated"),
             s(413, "bad_document"),
             s(415),
             s(422),
             s(429, List.of("flood"), List.of(RETRY_AFTER)),
-            unavailable("wasm.execution_error", "outcome_too_large", "definition.tooDeep")
+            unavailable("signing.not_set_up", "wasm.execution_error", "outcome_too_large", "definition.tooDeep")
         };
     }
 

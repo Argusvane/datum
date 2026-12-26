@@ -57,6 +57,9 @@ class PdfApiTest {
         return json.getBytes(StandardCharsets.UTF_8);
     }
 
+    /** {@link TestSeal#COMMON_NAME} as a header carries it. */
+    private static final String TEST_SEAL = "Datum%20test%20seal%20-%20not%20valid";
+
     /** Accepts every document, with these sanitized values; records the bodies it was asked about. */
     static final class Accepting implements AnswerCheck {
         final List<JsonNode> asked = new ArrayList<>();
@@ -84,8 +87,9 @@ class PdfApiTest {
         PdfApi api = api(PdfService.builder().runtime(runtime.pdfRuntime()).build(), check)
                 .build();
         PdfReply reply = api.pdf(
-                body("{\"document\":" + ENVELOPE
-                        + ",\"layoutId\":\"copy\",\"options\":{\"fonts\":\"standard\",\"tagged\":true}}"),
+                body(
+                        "{\"document\":" + ENVELOPE
+                                + ",\"layoutId\":\"copy\",\"options\":{\"fonts\":\"standard\",\"tagged\":true,\"pdfa\":\"2b\"}}"),
                 json());
         assertThat(check.asked).hasSize(1);
         assertThat(check.asked
@@ -106,6 +110,7 @@ class PdfApiTest {
         assertThat(sent.path("layoutId").asString()).isEqualTo("copy");
         assertThat(sent.path("fonts")).hasSize(5);
         assertThat(sent.path("options").path("tagged").asBoolean()).isTrue();
+        assertThat(sent.path("options").path("pdfa").asString()).isEqualTo("2b");
         assertThat(reply.status()).isEqualTo(200);
         assertThat(reply.contentType()).isEqualTo("application/pdf");
         assertThat(reply.headers())
@@ -231,14 +236,22 @@ class PdfApiTest {
         assertThatThrownBy(() -> api.pdf(body("{not json"), json()))
                 .isInstanceOf(BadRequestException.class)
                 .satisfies(e -> assertThat(((BadRequestException) e).code()).isEqualTo("bad_document"));
-        assertThatThrownBy(() -> api.pdf(body("[]"), json())).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> api.pdf(body("[]"), json()))
+                .isInstanceOfSatisfying(
+                        BadRequestException.class, e -> assertThat(e.code()).isEqualTo("bad_document"));
         assertThatThrownBy(
                         () -> api.pdf(body("{\"document\":" + ENVELOPE + ",\"ZZSECRETZZ<br />\":\"1.0.0\"}"), json()))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("The request has a member it does not take.");
         assertThatThrownBy(
                         () -> api.pdf(body("{\"document\":" + ENVELOPE + ",\"template\":{\"data\":\"AA==\"}}"), json()))
-                .as("template is fill's only")
+                .as("no route takes a template of the caller's")
+                .isInstanceOfSatisfying(
+                        BadRequestException.class, e -> assertThat(e.code()).isEqualTo("bad_document"));
+        assertThatThrownBy(() -> api.fill(
+                        body("{\"document\":" + ENVELOPE
+                                + ",\"layoutId\":\"form-a\",\"template\":{\"data\":\"AA==\"}}"),
+                        json()))
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> api.pdf(body("{\"document\":\"text\"}"), json()))
                 .isInstanceOf(BadRequestException.class);
@@ -246,11 +259,18 @@ class PdfApiTest {
                 .isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> api.pdf(body("{\"document\":" + ENVELOPE + ",\"locale\":\"fr;x\"}"), json()))
                 .isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() ->
-                        api.pdf(body("{\"document\":" + ENVELOPE + ",\"options\":{\"fonts\":\"comic\"}}"), json()))
-                .isInstanceOf(BadRequestException.class);
-        assertThatThrownBy(() -> api.pdf(body("{\"document\":" + ENVELOPE + ",\"options\":{\"pdfa\":true}}"), json()))
-                .isInstanceOf(BadRequestException.class);
+        for (String fonts : List.of("comic", "ALL", " all ")) {
+            assertThatThrownBy(() -> api.pdf(
+                            body("{\"document\":" + ENVELOPE + ",\"options\":{\"fonts\":\"" + fonts + "\"}}"), json()))
+                    .as(fonts)
+                    .isInstanceOf(BadRequestException.class);
+        }
+        for (String pdfa : List.of("true", "\"1b\"", "{\"level\":\"2b\"}")) {
+            assertThatThrownBy(() -> api.pdf(
+                            body("{\"document\":" + ENVELOPE + ",\"options\":{\"pdfa\":" + pdfa + "}}"), json()))
+                    .as(pdfa)
+                    .isInstanceOf(BadRequestException.class);
+        }
         assertThatThrownBy(() ->
                         api.pdf(body("{\"document\":" + ENVELOPE + ",\"options\":{\"compact\":\"yes\"}}"), json()))
                 .isInstanceOf(BadRequestException.class);
@@ -266,6 +286,26 @@ class PdfApiTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("layoutId");
         assertThat(check.asked).isEmpty();
+    }
+
+    /** The limit counts characters, not UTF-16 units: 128 of them outside the BMP are read, a layout the form lacks. */
+    @Test
+    void aLayoutIdIsAtMost128Characters() {
+        PdfApi api = api(
+                        PdfService.builder()
+                                .runtime(new ScriptedPdfRuntime().pdfRuntime())
+                                .build(),
+                        new Accepting())
+                .build();
+        assertThatThrownBy(() -> api.fill(
+                        body("{\"document\":" + ENVELOPE + ",\"layoutId\":\"" + "\uD83D\uDE00".repeat(128) + "\"}"),
+                        json()))
+                .isInstanceOfSatisfying(
+                        PdfException.class, e -> assertThat(e.code()).isEqualTo("layout.notFound"));
+        assertThatThrownBy(() -> api.fill(
+                        body("{\"document\":" + ENVELOPE + ",\"layoutId\":\"" + "\uD83D\uDE00".repeat(129) + "\"}"),
+                        json()))
+                .isInstanceOf(BadRequestException.class);
     }
 
     @Test
@@ -474,9 +514,7 @@ class PdfApiTest {
                 .seal(SealPreset.on())
                 .build();
         PdfReply test = api(pdf, new Accepting()).build().pdf(body("{\"document\":" + ENVELOPE + "}"), json());
-        assertThat(test.headers())
-                .containsEntry("X-Signed-By", "CN=" + TestSeal.COMMON_NAME)
-                .containsEntry("X-Timestamped", "false");
+        assertThat(test.headers()).containsEntry("X-Signed-By", TEST_SEAL).containsEntry("X-Timestamped", "false");
         assertThat(runtime.requests("document")
                         .get(0)
                         .path("signature")
@@ -492,7 +530,16 @@ class PdfApiTest {
                         .asString())
                 .isEqualTo(TestSeal.REASON);
         PdfReply signed = api(pdf, new Accepting()).build().sign(body("{\"document\":" + ENVELOPE + "}"), json());
-        assertThat(signed.headers()).containsEntry("X-Signed-By", "CN=" + TestSeal.COMMON_NAME);
+        assertThat(signed.headers())
+                .as("an explicit sign request always uses the server's key")
+                .containsEntry("X-Signed-By", "Datum%20forms%20office");
+        assertThat(runtime.requests("document")
+                        .get(1)
+                        .path("signature")
+                        .path("certificates")
+                        .get(0)
+                        .asString())
+                .isEqualTo(TestAssets.signer("chain-leaf").certificatesBase64().get(0));
     }
 
     @Test
@@ -508,7 +555,7 @@ class PdfApiTest {
                 .build()
                 .pdf(body("{\"document\":" + ENVELOPE + "}"), json());
         assertThat(reply.headers())
-                .containsEntry("X-Signed-By", "C=CA, O=Datum, CN=Datum forms office")
+                .containsEntry("X-Signed-By", "Datum%20forms%20office")
                 .containsEntry("X-Signature-Field", "Signature1")
                 .containsEntry("X-Timestamped", "false")
                 .containsEntry("X-Datum-Layout", "copy");
@@ -523,55 +570,53 @@ class PdfApiTest {
     }
 
     @Test
-    void signAlwaysSealsAndNeedsAKeyBeforeAnythingIsJudged() {
+    void signAlwaysSealsAndWithoutAKeyIs503OnceTheRequestIsJudged() {
         Accepting check = new Accepting();
         PdfService keyless = PdfService.builder()
                 .runtime(new ScriptedPdfRuntime().pdfRuntime())
                 .build();
-        assertThatThrownBy(() -> api(keyless, check).build().sign(body("{\"document\":" + ENVELOPE + "}"), json()))
+        PdfApi unsigned = api(keyless, check).build();
+        assertThatThrownBy(() -> unsigned.sign(body("{\"answers\":{}}"), json()))
+                .as("the shape comes first")
+                .isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> unsigned.sign(body("{\"document\":" + ENVELOPE + ",\"layoutId\":\"no\"}"), json()))
+                .as("then the layout")
+                .isInstanceOfSatisfying(
+                        PdfException.class, e -> assertThat(e.code()).isEqualTo("layout.notFound"));
+        assertThatThrownBy(() -> unsigned.sign(body("{\"document\":" + ENVELOPE + "}"), json()))
                 .isInstanceOf(PdfUnavailableException.class);
-        assertThat(check.asked).isEmpty();
         ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
         PdfService pdf = PdfService.builder()
                 .runtime(runtime.pdfRuntime())
                 .signer(TestAssets.signer("p256"))
                 .build();
-        PdfReply reply = api(pdf, check)
-                .serverKeySealsPostedAnswers(true)
-                .build()
-                .sign(body("{\"document\":" + ENVELOPE + ",\"layoutId\":\"copy\"}"), json());
+        PdfReply reply =
+                api(pdf, check).build().sign(body("{\"document\":" + ENVELOPE + ",\"layoutId\":\"copy\"}"), json());
         assertThat(reply.headers())
                 .containsEntry(
                         "X-Signed-By",
-                        com.argusvane.datum.pdf.verify.Certificates.subject(
-                                TestAssets.signer("p256").leaf()))
+                        com.argusvane.datum.pdf.verify.Certificates.commonName(
+                                        TestAssets.signer("p256").leaf())
+                                .replace(" ", "%20"))
                 .containsEntry("Content-Disposition", "attachment; filename=\"intake-copy-signed.pdf\"");
         assertThat(runtime.count("complete")).isEqualTo(1);
     }
 
     @Test
-    void fillTakesTheHostsTemplateFirstAndNeverSealsAPostedOne() {
+    void fillWritesIntoTheHostsTemplateElseTheLayoutsOwn() {
         byte[] own = "%PDF-1.7 the office's form".getBytes(StandardCharsets.US_ASCII);
-        byte[] posted = "%PDF-1.7 the caller's form".getBytes(StandardCharsets.US_ASCII);
-        String request = "{\"document\":" + ENVELOPE + ",\"layoutId\":\"form-a\",\"template\":{\"data\":\""
-                + Base64.getEncoder().encodeToString(posted) + "\"}}";
-
+        String request = "{\"document\":" + ENVELOPE + ",\"layoutId\":\"form-a\"}";
         ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
         PdfService pdf = PdfService.builder()
                 .runtime(runtime.pdfRuntime())
                 .signer(TestAssets.signer("rsa2048"))
                 .seal(SealPreset.on())
                 .build();
-        PdfReply postedReply = api(pdf, new Accepting()).build().fill(body(request), json());
-        assertThat(runtime.requests("document")
-                        .get(0)
-                        .path("template")
-                        .path("data")
-                        .asString())
-                .isEqualTo(Base64.getEncoder().encodeToString(posted));
-        assertThat(postedReply.headers())
-                .doesNotContainKey("X-Signed-By")
-                .containsKey("X-Datum-Seal-Note")
+        PdfReply inline = api(pdf, new Accepting()).build().fill(body(request), json());
+        assertThat(runtime.requests("document").get(0).has("template"))
+                .as("the layout's own source")
+                .isFalse();
+        assertThat(inline.headers())
                 .containsEntry("Content-Disposition", "attachment; filename=\"intake-form-a-filled.pdf\"");
 
         ScriptedPdfRuntime second = new ScriptedPdfRuntime();
@@ -602,41 +647,74 @@ class PdfApiTest {
         assertThatThrownBy(() -> api.fill(body("{\"document\":" + ENVELOPE + "}"), json()))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("layoutId");
-        assertThatThrownBy(() ->
-                        api.fill(body("{\"document\":" + ENVELOPE + ",\"layoutId\":\"ZZSECRETZZ<br />\"}"), json()))
-                .isInstanceOf(PdfException.class)
-                .satisfies(e -> {
-                    assertThat(((PdfException) e).httpStatus()).isEqualTo(404);
-                    assertThat(e.getMessage()).doesNotContain("ZZSECRETZZ");
-                });
-        // A generated layout is not filled: the posted template would have sent the server's own PDF out unsealed.
+        for (String unknown : List.of("ZZSECRETZZ<br />", "default")) {
+            assertThatThrownBy(() ->
+                            api.fill(body("{\"document\":" + ENVELOPE + ",\"layoutId\":\"" + unknown + "\"}"), json()))
+                    .isInstanceOfSatisfying(PdfException.class, e -> {
+                        assertThat(e.httpStatus()).isEqualTo(404);
+                        assertThat(e.getMessage()).doesNotContain("ZZSECRETZZ");
+                    });
+        }
+        // A generated layout is not filled, and the host is not asked for a template of it.
         ScriptedPdfRuntime third = new ScriptedPdfRuntime();
-        PdfService generated = PdfService.builder()
-                .runtime(third.pdfRuntime())
-                .signer(TestAssets.signer("rsa2048"))
-                .seal(SealPreset.on())
-                .build();
-        String onCopy = "{\"document\":" + ENVELOPE + ",\"layoutId\":\"copy\",\"template\":{\"data\":\""
-                + Base64.getEncoder().encodeToString(posted) + "\"}}";
         List<String> askedOfHost = new ArrayList<>();
-        assertThatThrownBy(() -> api(generated, new Accepting())
-                        .templates((key, layout, node) -> {
-                            askedOfHost.add(layout);
-                            return null;
-                        })
-                        .build()
-                        .fill(body(onCopy), json()))
-                .isInstanceOf(PdfException.class)
-                .satisfies(e -> {
-                    assertThat(((PdfException) e).code()).isEqualTo(PdfException.LAYOUT_NOT_TEMPLATE);
-                    assertThat(((PdfException) e).httpStatus()).isEqualTo(400);
+        PdfApi generated = api(PdfService.builder().runtime(third.pdfRuntime()).build(), new Accepting())
+                .templates((key, layout, node) -> {
+                    askedOfHost.add(layout);
+                    return null;
+                })
+                .build();
+        assertThatThrownBy(() -> generated.fill(body("{\"document\":" + ENVELOPE + ",\"layoutId\":\"copy\"}"), json()))
+                .isInstanceOfSatisfying(PdfException.class, e -> {
+                    assertThat(e.code()).isEqualTo(PdfException.LAYOUT_NOT_TEMPLATE);
+                    assertThat(e.httpStatus()).isEqualTo(400);
                 });
         assertThat(askedOfHost).isEmpty();
         assertThat(third.requests()).isEmpty();
-        assertThatThrownBy(() -> api.fill(
-                        body("{\"document\":" + ENVELOPE + ",\"layoutId\":\"form-a\",\"template\":{\"data\":\"%%\"}}"),
-                        json()))
-                .isInstanceOf(BadRequestException.class);
+    }
+
+    /** What the program refuses in the form or the answers is a 422, a layout it cannot find a 404, the rest a 500. */
+    @Test
+    void aProgramRefusalIsAnsweredByItsCode() {
+        Map<String, String> answers = Map.of(
+                "layout", "404 layout.notFound",
+                "template", "422 template",
+                "render_limit", "422 render_limit",
+                "unknown_component", "422 unknown_component",
+                "conformance", "422 conformance",
+                "attachment_budget", "422 attachment_budget",
+                "signature", "500 signature",
+                "font", "500 internal",
+                "invalid_request", "500 internal");
+        answers.forEach((kernel, wire) -> {
+            ScriptedPdfRuntime runtime =
+                    new ScriptedPdfRuntime().on("document", body -> ScriptedPdfRuntime.failure(kernel, "ZZGUESTZZ"));
+            PdfApi api = api(PdfService.builder().runtime(runtime.pdfRuntime()).build(), new Accepting())
+                    .build();
+            assertThatThrownBy(() -> api.pdf(body("{\"document\":" + ENVELOPE + "}"), json()))
+                    .isInstanceOfSatisfying(PdfException.class, e -> {
+                        assertThat(e.httpStatus() + " " + e.code()).isEqualTo(wire);
+                        assertThat(e.kernelCode()).isEqualTo(kernel);
+                        assertThat(e.getMessage()).doesNotContain("ZZGUESTZZ");
+                    });
+        });
+    }
+
+    /** A hook of the dry run that is down is this server's outage, in the one word these routes have for it. */
+    @Test
+    void aCheckWhoseHookIsUnavailableIs503ServerUnavailable() {
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
+        AnswerCheck down = (request, body) -> {
+            throw new com.argusvane.datum.submissions.receiver.ValidatorUnavailableException("The directory is down.");
+        };
+        PdfApi api = api(PdfService.builder().runtime(runtime.pdfRuntime()).build(), down)
+                .build();
+        assertThatThrownBy(() -> api.pdf(body("{\"document\":" + ENVELOPE + "}"), json()))
+                .isInstanceOfSatisfying(DatumException.class, e -> {
+                    assertThat(e.httpStatus()).isEqualTo(503);
+                    assertThat(e.code()).isEqualTo("server.unavailable");
+                });
+        assertThat(runtime.requests()).isEmpty();
     }
 
     @Test
@@ -660,6 +738,10 @@ class PdfApiTest {
                 .build();
         PdfApi api = api(pdf, new Accepting()).throttle(throttle).build();
         SubmissionRequest asPdf = new SubmissionRequest("application/pdf", Map.of(), "192.0.2.7", null);
+        assertThatThrownBy(() -> api.verify(
+                        body("%PDF-1.7"),
+                        new SubmissionRequest("application/octet-stream", Map.of(), "192.0.2.7", null)))
+                .isInstanceOf(UnsupportedMediaTypeException.class);
         assertThatThrownBy(() -> api.verify(body("%PDF-1.7"), json()))
                 .isInstanceOf(UnsupportedMediaTypeException.class);
         assertThatThrownBy(() -> api.verify(new byte[1024 * 1024 + 1], asPdf))
@@ -724,7 +806,7 @@ class PdfApiTest {
     }
 
     @Test
-    void theLayoutHeaderIsPrintableAsciiWhateverTheDefinitionNamedIt() {
+    void theLayoutHeaderIsPercentEncodedWhateverTheDefinitionNamedIt() {
         PdfResult result = new PdfResult(
                 "%PDF-1.7".getBytes(StandardCharsets.US_ASCII),
                 1,
@@ -737,7 +819,7 @@ class PdfApiTest {
                 null,
                 TestAssets.JSON.createObjectNode());
         PdfReply reply = PdfApi.pdfReply(result, "intake", null, "");
-        assertThat(reply.headers().get("X-Datum-Layout")).isEqualTo("r%C3%A9sum%C3%A9%0D%0AX-Evil: 1");
+        assertThat(reply.headers().get("X-Datum-Layout")).isEqualTo("r%C3%A9sum%C3%A9%0D%0AX-Evil%3A%201");
         assertThat(reply.headers().values()).allSatisfy(v -> assertThat(v).matches("^[\\x20-\\x7e]*$"));
     }
 

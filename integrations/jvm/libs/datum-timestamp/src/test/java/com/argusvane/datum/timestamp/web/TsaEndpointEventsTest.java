@@ -89,6 +89,7 @@ class TsaEndpointEventsTest {
                 open,
                 new TsaCertificates(keys, List.of()),
                 TsaSettings.defaults(),
+                java.time.Duration.ofSeconds(5),
                 events,
                 Set.of());
     }

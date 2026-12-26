@@ -12,8 +12,8 @@ answers were judged when they were accepted) with the submission's digest as the
 key as the seal. Every accepted delivery reaches the handler, a repeated one too: a handler that calls
 `render_submission` and must seal one PDF per submission de-duplicates before it does.
 
-`verify` reads a file: the size cap and the `%PDF-` check first (a file that is not a PDF costs no throttle check and no
-run), the throttle, the program's report, then the host's checks (`datum_core.pdf.verify`) and `PdfVerifiedEvent`.
+`verify` reads a file: the size cap, the throttle, the `%PDF-` check (within the first 1024 bytes; a file that is not a
+PDF costs no run), the program's report, then the host's checks (`datum_core.pdf.verify`) and `PdfVerifiedEvent`.
 
 The answers: a refusal of a step is an outcome (`datum_core.pdf.outcomes`); a hook's `HookRefusedError`, the
 program's `PdfKernelError` (its code kept for the HTTP mapping), a `PdfError` and anything a hook raises are
@@ -28,7 +28,8 @@ providers itself once the layout is known to print, under one deadline, and a so
 printed as stored; no customizer sees it; of a long list only the options the answers name are sent);
 `env.documentId` is a fresh `secrets.token_hex(16)` for posted answers and the submission's digest for an accepted one,
 `env.createdAt` the clock's instant in UTC; the fonts are `datum.pdf.fonts`' faces; a layout named by id must be in
-the definition, a fill's must be a template layout, and a template must be
+the definition (`default`, when it declares none by that id, is the program's own choice, as naming none is; not on a
+fill), a fill's must be a template layout, and a template must be
 inline base64 (any other source is `LayoutNotFound`, the reason logged). A customizer changes the draft's `env`,
 `options`, `host_context`, `attachments` and `fonts`, never the ABI, the operation or the program: the kernel service
 stamps those. The draft's `host_context` starts as a copy of the context the answers were judged with
@@ -44,7 +45,7 @@ import base64
 import copy
 import logging
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Final, cast
 
@@ -129,6 +130,8 @@ logger = logging.getLogger(PDF)
 
 _PDF_HEADER: Final = b"%PDF-"
 _HEADER_WINDOW: Final = 1024
+_DEFAULT_LAYOUT: Final = "default"
+"""The id of the layout the program derives for a form that declares none; asking for it asks the program to choose."""
 _BUSY: Final = "server.busy"
 _UNAVAILABLE: Final = "server.unavailable"
 _RUN_ANSWERS: Final = frozenset({_BUSY, "wasm.execution_error", "outcome_too_large"})
@@ -169,6 +172,20 @@ class _Job:
     """The host context the answers were judged with (`Datum(host_context=...)`), `None` when none was supplied."""
     source_items: Mapping[str, Sequence[Mapping[str, JsonValue]]] | None = None
     """The items of the form's data sources, by source id: the labels a sourced choice prints."""
+    fonts: PdfFonts | None = None
+    """The font pack asked for, `None` for the host's (`datum.pdf.fonts`)."""
+    options: Mapping[str, JsonValue] = field(default_factory=dict[str, JsonValue])
+    """The render options asked for (`compact`, `tagged`, `pdfa`)."""
+
+
+@dataclass(frozen=True, slots=True)
+class _Asked:
+    """How a caller asked for posted answers to be printed."""
+
+    layout_id: str | None
+    locale: str | None
+    fonts: PdfFonts | None
+    options: Mapping[str, JsonValue]
 
 
 def _unavailable(code: str, cause: BaseException | None = None) -> Unavailable:
@@ -321,7 +338,9 @@ class PdfService:
 
     # -- the operations ----------------------------------------------------------------------------------------------
     # `choice_options` (render, fill, sign) is the dry run's `choiceOptions`, as `SubmissionService.pdf_check` takes
-    # it: the caller's own wins, and None asks the `choice_options_provider` (the routes give none).
+    # it: the caller's own wins, and None asks the `choice_options_provider` (the routes give none). `locale` is the
+    # language to print in (None: the document's), `fonts` the font pack (None: `datum.pdf.fonts`) and `options` the
+    # program's render options (`compact`, `tagged`, `pdfa`), which a customizer sees and may change.
     def render(
         self,
         form: FormRef,
@@ -329,10 +348,14 @@ class PdfService:
         context: SubmissionContext,
         *,
         layout_id: str | None = None,
+        locale: str | None = None,
+        fonts: PdfFonts | None = None,
+        options: Mapping[str, JsonValue] | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """Print posted answers (`layout_id`, or the layout the program chooses); sealed as the preset says."""
-        return self._posted("render", form, document, context, layout_id, choice_options=choice_options)
+        asked = _Asked(layout_id, locale, fonts, options or {})
+        return self._posted("render", form, document, context, asked, choice_options=choice_options)
 
     def fill(
         self,
@@ -341,10 +364,14 @@ class PdfService:
         context: SubmissionContext,
         *,
         layout_id: str,
+        locale: str | None = None,
+        fonts: PdfFonts | None = None,
+        options: Mapping[str, JsonValue] | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """Fill the template layout `layout_id` with posted answers; sealed as the preset says."""
-        return self._posted("fill", form, document, context, layout_id, choice_options=choice_options)
+        asked = _Asked(layout_id, locale, fonts, options or {})
+        return self._posted("fill", form, document, context, asked, choice_options=choice_options)
 
     def sign(
         self,
@@ -353,10 +380,14 @@ class PdfService:
         context: SubmissionContext,
         *,
         layout_id: str | None = None,
+        locale: str | None = None,
+        fonts: PdfFonts | None = None,
+        options: Mapping[str, JsonValue] | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> PdfOutcome:
         """Print posted answers and sign them with the server's key, whatever the preset's switches say."""
-        return self._posted("sign", form, document, context, layout_id, choice_options=choice_options)
+        asked = _Asked(layout_id, locale, fonts, options or {})
+        return self._posted("sign", form, document, context, asked, choice_options=choice_options)
 
     def render_submission(self, accepted: AcceptedSubmission, *, layout_id: str | None = None) -> PdfOutcome:
         """Print an accepted submission (the handler's input) with the server's seal; its digest is the document id.
@@ -401,11 +432,11 @@ class PdfService:
             data = bytes(data)
             if len(data) > self._max_verify:
                 return TooLarge(self._max_verify)
-            if _PDF_HEADER not in data[: _HEADER_WINDOW + len(_PDF_HEADER) - 1]:
-                return NotAPdf()
             throttled = self._throttled(context, None)
             if throttled is not None:
                 return throttled
+            if _PDF_HEADER not in data[: _HEADER_WINDOW + len(_PDF_HEADER) - 1]:
+                return NotAPdf()
             kernel = self._available()
             known = self._known_certificates()
             request: dict[str, JsonValue] = {"pdf": {"data": b64(data)}}
@@ -439,7 +470,7 @@ class PdfService:
         form: FormRef,
         document: object,
         context: SubmissionContext,
-        layout_id: str | None,
+        asked: "_Asked",
         *,
         choice_options: ChoiceOptions | None,
     ) -> PdfOutcome:
@@ -465,14 +496,16 @@ class PdfService:
                 form_key=checked.form_key,
                 definition=checked.definition,
                 values=checked.values,
-                locale=checked.locale,
+                locale=asked.locale or checked.locale,
                 principal=context.principal,
-                layout_id=layout_id,
+                layout_id=asked.layout_id,
                 document_id=new_document_id(),
                 notes=checked.warnings,
                 catalog=self._catalog_of(checked.form_key),
                 host_context=checked.host_context,
                 source_items=checked.source_items,
+                fonts=asked.fonts,
+                options=asked.options,
             )
             return self._print(kernel, job)
         except _Stop as stop:
@@ -480,6 +513,12 @@ class PdfService:
 
     def _print(self, kernel: PdfKernel, job: _Job, *, ask_sources: bool = False) -> PdfOutcome:
         """Print `job`; `ask_sources` for one whose answers no dry run judged, so nothing asked its sources yet."""
+        if (
+            job.op != "fill"
+            and job.layout_id == _DEFAULT_LAYOUT
+            and find_layout(job.definition, _DEFAULT_LAYOUT) is None
+        ):
+            job = replace(job, layout_id=None)  # it names no layout unless the form has one by it: the program chooses
         refused = self._layout_refusal(job)
         if refused is not None:
             return refused
@@ -495,10 +534,10 @@ class PdfService:
             layout_id=job.layout_id,
             principal=job.principal,
             env={"documentId": job.document_id, "createdAt": iso_instant(self._now())},
-            options={},
+            options=copy.deepcopy(dict(job.options)),
             host_context=copy.deepcopy(dict(job.host_context)) if job.host_context is not None else {},
             attachments=[],
-            fonts=[dict(face) for face in self._fonts],
+            fonts=[dict(face) for face in (self._fonts if job.fonts is None else font_resources(job.fonts))],
         )
         for customizer in self._customizers:
             call_hook(customizer, self._awaiter, draft)
@@ -512,7 +551,7 @@ class PdfService:
         if plan is not None and not two_calls:
             request["signature"] = plan.signature()
         produced: PdfProduced = self._run(lambda: kernel.document(request))
-        printed_layout = job.layout_id if job.layout_id is not None else produced.layout_id
+        printed_layout = produced.layout_id or job.layout_id
         if covered is None:
             plan = self._seal.plan(job.op) if self._seal.covers(job.op, printed_layout) else None
         pdf, handoff, warnings = produced.pdf, produced.signing, list(produced.warnings)
@@ -675,7 +714,12 @@ def _form_key_of(form: FormRef, document: object) -> str | None:
         return form.key
     if not isinstance(document, Mapping):
         return None
-    context = cast("Mapping[str, object]", document).get("versionContext")
+    given = cast("Mapping[str, object]", document)
+    # a signed wrapper carries the envelope as its payload: the form counted is the form the dry run judges
+    envelope = given.get("payload") if "payload" in given else given
+    if not isinstance(envelope, Mapping):
+        return None
+    context = cast("Mapping[str, object]", envelope).get("versionContext")
     named = cast("Mapping[str, object]", context).get("form") if isinstance(context, Mapping) else None
     form_id = cast("Mapping[str, object]", named).get("id") if isinstance(named, Mapping) else None
     return form_id if isinstance(form_id, str) else None

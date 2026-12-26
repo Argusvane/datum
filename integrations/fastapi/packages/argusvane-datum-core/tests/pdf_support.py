@@ -219,7 +219,7 @@ class ScriptedPdfRuntime:
                 "pageCount": 1,
                 "pages": [],
                 "warnings": [],
-                "layoutId": "default",
+                "layoutId": request.get("layoutId") or "default",
                 "layoutKind": "derived",
             }
             if isinstance(request.get("signature"), dict):

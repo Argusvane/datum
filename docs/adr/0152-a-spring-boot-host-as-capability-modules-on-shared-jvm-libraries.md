@@ -160,7 +160,9 @@ prose. The statuses and codes are in docs/spring.md ("Lifecycle and hooks", "Web
   record), so handlers key their store by the submission key.
 - Posted, unstored answers are never sealed with the server's key unless
   `datum.pdf.seal.posted-answers=true`; a throwaway certificate seals them. The server's key
-  vouches for what the server stored or judged, not for whatever a caller posts.
+  vouches for what the server stored or judged, not for whatever a caller posts. `POST /pdf/sign` is
+  the exception, on every host: it is the explicit request for the server's own seal, it always uses
+  the server's key, and an application that does not want that leaves the route off or guards it.
 - A capability that cannot work because of a permanent platform fact (a bytecode runner, no
   program) reports UP with `available: false` and the reason, never DOWN: DOWN is for outages, and a
   readiness probe would restart an instance for ever where nothing can fix it

@@ -82,12 +82,12 @@ export interface SendOptions {
   /** The body's type, or none. */
   contentType?: string;
   body?: string | Uint8Array;
-  /** Sends the body with Transfer-Encoding: chunked, so the host has no Content-Length to judge it by. */
-  chunked?: boolean;
   /** Who sends it (default the visitor). */
   who?: Who;
   /** More headers for this request. */
   headers?: Record<string, string>;
+  /** The body goes out chunked, with no Content-Length for the host to judge it by. */
+  chunked?: boolean;
   /**
    * Whether the route promises JSON (so a body that is not JSON fails the case). Default: the URL's
    * path is under the API or WebAuthn path. A case that expects a PDF or DER on an API route says false.

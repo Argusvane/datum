@@ -49,6 +49,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: a mode of your own (`addMode()`) is lent the builder's words: `textWords()` answers its language and
   catalog, and `wordsChanged()`, when the mode has one, is called when they change. The Journeys and PDF modes take
   `textWords` as an option too.
+- `datum-host-check` and the Java host kit hold a host to more of the PDF, verify, certificate and timestamp rules:
+  nine new cases (PDF-08 to PDF-12, TSA-05, TSA-06, and FLD-03 and RDN-03 for the PDF routes) and stricter old ones.
+  `--pdf-layouts` and the new `fixture-pdf-layouts-form.json` run the layouts case; `--tsa-client-key` runs the timestamp
+  cases against a server for clients only. A host that passed before may fail.
+- FastAPI: the PDF routes take `locale` and `options` (`fonts`, `compact`, `tagged`, `pdfa`) beside the document, as
+  Spring Boot does, and `layoutId: "default"`, the layout made for a form that declares none.
+- FastAPI: the verify report gives each signature `certification` and `timestamp`.
 
 ### Changed
 
@@ -193,6 +200,34 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   answer of its own there, and PKY-05 to PKY-08 cover a passkey request's shape, contexts, tokens and the answer of a
   site where passkeys are not set up. **A host of your own may fail them on its first run.** BLD-07 leaves a form
   named `datum-tck-<number>` on the host.
+- **Spring Boot: `POST /api/pdf/sign` always seals with the server's own key**, as FastAPI does. It used a throwaway
+  test certificate unless `datum.pdf.seal.posted-answers` was on. That setting now covers `/api/pdf` and
+  `/api/pdf/fill` only, on both hosts. A host with no signing key answers 503 `server.unavailable`.
+- **The body of `/api/pdf`, `/api/pdf/fill` and `/api/pdf/sign` is `{document, layoutId, locale, options}` and nothing
+  else**, on both hosts. Any other member, and a member of the wrong shape, is 400 `bad_document`. FastAPI ignored other
+  members; Spring Boot answered `bad_request`.
+- **The PDF routes answer 409 `form.outdated`** for a document made for another version of the form, as a submission
+  does. FastAPI answered 422.
+- **Timestamp server: past `datum.tsa.flood.failed-keys` wrong keys, every request from that address is 429** until
+  `datum.tsa.flood.window` ends, whatever key it carries and with none. FastAPI still let the right key through, and
+  Spring Boot always counted wrong keys over an hour.
+- Timestamp server: both hosts count tokens and wrong keys over a fixed window. It opens at the first one, and everything
+  counted in it is forgotten together when it ends; on Spring Boot each count used to expire by itself. `Retry-After` is
+  what is left of the window: Spring Boot answered the whole window, and FastAPI never more than an hour. A `TsaFlood`
+  of your own can answer it with the new `retryAfter`.
+- Spring Boot: a timestamp server with `access=open` reads no key, so a wrong one no longer gets a 401.
+- Spring Boot: a 503 of `POST /tsa` carries `Retry-After`, the timestamp certificates are `application/x-pem-file`, and
+  `/tsa/certificates` is 503 while the signing key is not set up, as `/tsa/certificate` is.
+- Spring Boot: `X-Signed-By` and `X-Datum-Layout` are percent-encoded with `%20` for a space, and `X-Signed-By` is the
+  certificate's common name alone, not its whole subject.
+- Spring Boot: when the PDF program refuses a form (`template`, `render_limit`, `unknown_component`, `conformance`,
+  `attachment_budget`) the answer is 422 with that code, and an unknown layout is 404 `layout.notFound`, never a 500.
+- Spring Boot: `/api/pdf/verify` takes `application/pdf` only; `application/octet-stream` is 415.
+- The verify report carries every member of a signature on both hosts, null when there is nothing to say.
+- Java: `TsaSettings.failedKeysPerHour` is `failedKeys`, and the constructors of `TsaEndpoint` and `PdfSeal` changed.
+- Java: a `PdfException` for a refusal of the PDF program answers from `code()` and `httpStatus()` what the wire says:
+  `layout` is now `layout.notFound` (404), a refused form is 422, and a word such as `font` is `internal`.
+  `kernelCode()` still gives the program's own word.
 
 ### Removed
 
@@ -256,6 +291,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `errors[0].code` and the `ETag` header.
 - Java hosts: `EntityTags.parse` is gone. `EntityTags.preconditionHolds` judges an `If-Match` header, and
   `EntityTags.isConditional` says whether it asks for a check at all.
+- Spring Boot: `POST /api/pdf/fill` no longer takes a `template` in the request. The template comes from the form's layout or
+  the host.
+- Java: `PdfService.SealMode.TEST_FORCE`, which only the sign route used.
 
 ### Fixed
 
@@ -604,6 +642,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - FastAPI: a language code longer than 190 characters is refused in a catalogue and in `X-Datum-Locale-Changes`. A second
   `X-Datum-Locale-Changes` header, or a member named twice in it, is refused too. A catalogue may nest 12 levels below the
   form or an owner, as on Spring Boot, where the last level was refused.
+- Spring Boot: `options.pdfa` of a PDF route takes a level such as `2b`, as the documentation says. It was refused.
+- A PDF template that starts as a PDF and holds none is refused with `template` (422). It was an `internal` error (500).
 
 ### Security
 

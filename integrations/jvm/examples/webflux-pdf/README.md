@@ -41,8 +41,8 @@ Every route is off until switched on; this application's `application.yml` sets 
 | Endpoint | Does | Switch (`datum.web.api.endpoints.*`) |
 | --- | --- | --- |
 | `POST /api/pdf` | `{document, layoutId?, locale?, options?}`: the answers are judged first (the receiver's dry run, nothing kept), then printed | `pdf` |
-| `POST /api/pdf/fill` | the same into a **template** layout; `template: {data: base64}` may carry the caller's pages | `fill` |
-| `POST /api/pdf/sign` | the same, always sealed | `sign` |
+| `POST /api/pdf/fill` | the same into a **template** layout; `layoutId` is required | `fill` |
+| `POST /api/pdf/sign` | as `/api/pdf`, always sealed with the server's key | `sign` |
 | `POST /api/pdf/verify` | a posted `application/pdf` in, the signature report out | `verify` |
 | `GET /api/server/certificate` | the server's signing chain, PEM, leaf first | `certificate` |
 
@@ -54,12 +54,14 @@ Every endpoint is documented in the `datum-pdf` springdoc group when springdoc i
 * `GET /receipts/{id}.pdf` (this application's `ReceiptPdfController`) prints a **stored** submission through
   `PdfService.renderSubmission(...)`: a document the application issues, sealed with the server's key
   (`datum.pdf.seal.enabled=true`).
-* `POST /api/pdf` and `/api/pdf/sign` print answers that were only *posted*: nothing stored them, so the server's key does
+* `POST /api/pdf` and `/api/pdf/fill` print answers that were only *posted*: nothing stored them, so the server's key does
   not vouch for them. They are sealed with a throwaway test certificate (CN "Datum test seal - not valid") unless you set
   `datum.pdf.seal.posted-answers=true`, which you should do only where anyone allowed to post answers may have them
   certified by this server.
-* A template the caller posts to `/api/pdf/fill` is never sealed with the server's key. Supply the application's own
-  templates with a `PdfTemplateSource` bean.
+* `POST /api/pdf/sign` always seals with the server's key. Whoever may call it can have any answers the form accepts
+  certified by this server, so guard it, or switch it off. This demo leaves it open.
+* A template layout is filled into its own inline PDF, or into the one a `PdfTemplateSource` bean supplies. A caller cannot
+  send one.
 
 ## The timestamp authority
 

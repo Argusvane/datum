@@ -1,29 +1,27 @@
 """The wire layer: the admission of the five PDF operations and their answers, held to the shared catalog.
 
-Admission comes before any service, in a fixed order. 415 from `Content-Type` before a byte is read
-(`application/json` for `renderPdf`, `fillPdf` and `signPdf`; `application/pdf` ONLY for `verifyPdf`), then 429 from the
-address limit (the route's, before a byte is read), then the framing
-of `Content-Length` (one that is not a whole number is the malformed-framing 400 `bad_request`), then 413 `bad_document`
-from a declared length over the cap and from a counted read that stops at the first chunk over it (a chunked or lying
-body cannot pass), then 400 `bad_document` for a JSON body that is not `{document, layoutId?}`. The JSON routes read
-under `datum.web.api.max_body_size`, verify under `datum.runtime.verify_max_bytes`; whether the uploaded bytes are a PDF
-is the service's call (`NotAPdf`), so admission hands back whatever was sent. The per-form throttle's 429 and the
-availability 503 come after, from the service.
+Admission comes before any service, in a fixed order. 415 from `Content-Type` before a byte is read (`application/json`
+for `renderPdf`, `fillPdf` and `signPdf`; `application/pdf` ONLY for `verifyPdf`), then 429 from the address limit (the
+route's, before a byte is read), then the framing of `Content-Length` (one that is not a whole number is the
+malformed-framing 400 `bad_request`), then 413 `bad_document` from a declared length over the cap and from a counted
+read that stops at the first chunk over it (a chunked or lying body cannot pass), then 400 `bad_document` for a JSON
+body that is not `{document, layoutId?, locale?, options?}`. The JSON routes read under `datum.web.api.max_body_size`,
+verify under `datum.runtime.verify_max_bytes`; whether the uploaded bytes are a PDF is the service's call (`NotAPdf`),
+so admission hands back whatever was sent. The per-form throttle's 429 and the availability 503 come after, from the
+service.
 
 The answers: a printed PDF is 200 `application/pdf` with `X-Page-Count` (the catalog's header) and the three headers the
-kit reads: `X-Signed-By` (the sealing certificate's name) and `X-Signature-Field` when the file is signed,
-`X-Datum-Layout` when a layout was printed, `X-Datum-Pdf-Theme` when the form's binding suggests a PDF theme. Each
-value is percent-encoded UTF-8 (`%20` for a space and `%2B` for a plus,
-since the kit decodes them as form data), so no CR, LF or non-ASCII byte can reach a header. A verify report is 200 JSON
-with the catalog's `PdfVerifyReport` members and nothing else (`trustReason` stays off the wire, as do the timestamp
-facts the catalog does not list). `/server/certificate` is the PEM chain or 404 `certificate.notFound`. Every refusal
-uses a code the catalog lists for its operation, else it is the 500 `internal` answer: a version mismatch is 422
-`form.outdated` (the pdf operations list no 409), an engine that cannot run the PDF program is 503 `server.unavailable`
-(the catalog's 503 codes are `server.unavailable` and `server.busy` only), the program's own refusals are mapped by
-`PDF_PROGRAM_ROWS` (`signature` is the 500 `signature`, as the seal's own refusals are; every word not listed there
-is the 500 `internal`, the cause on `datum.pdf`). A
-signed wrapper is 503 `signing.not_set_up` while signing is not set up. No answer carries a key, a
-certificate, a digest of the request, a form key or the program's own words.
+kit reads: `X-Signed-By` (the sealing certificate's common name) and `X-Signature-Field` when the file is signed,
+`X-Datum-Layout` when a layout was printed, `X-Datum-Pdf-Theme` when the form's binding suggests a PDF theme. Each value
+is percent-encoded UTF-8 (`%20` for a space and `%2B` for a plus, since the kit decodes them as form data), so no CR, LF
+or non-ASCII byte can reach a header. A verify report is 200 JSON with the catalog's `PdfVerifyReport` members and
+nothing else (`trustReason` stays off the wire). `/server/certificate` is the PEM chain or 404 `certificate.notFound`.
+Every refusal uses a code the catalog lists for its operation, else it is the 500 `internal` answer: a version mismatch
+is 409 `form.outdated`, as on a submission, an engine that cannot run the PDF program is 503 `server.unavailable` (the
+catalog's 503 codes are `server.unavailable` and `server.busy` only), the program's own refusals are mapped by
+`PDF_PROGRAM_ROWS` (`signature` is the 500 `signature`, as the seal's own refusals are; every word not listed there is
+the 500 `internal`, the cause on `datum.pdf`). A signed wrapper is 503 `signing.not_set_up` while signing is not set up.
+No answer carries a key, a certificate, a digest of the request, a form key or the program's own words.
 
 The PDF records are imported when an answer is built, not with this module: `datum_core.pdf.outcomes` needs
 `argusvane-datum-core[pdf]`, and `import datum_core.http` must work without it.
@@ -32,17 +30,19 @@ Libraries: the answer table (`datum_core.http.errors`), the admission pieces (`c
 `check_request_headers`) and `submission_answer` build every refusal; `urllib.parse.quote` percent-encodes the header
 values; `json` writes the report as the other answers are written. The one record here, `PdfRequestBody`, is a frozen
 dataclass over what the bounded JSON reader parsed: pydantic's parser is not used for submission documents, and nothing
-standard names "a document and an optional layout id".
+standard names "a document, a layout, a locale and the render options".
 """
 
 import json
 import logging
+import re
 import urllib.parse
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, assert_never
 
+from datum_core.config.models import PdfFonts
 from datum_core.http._headers import header
 from datum_core.http.admission import (
     MAX_LENGTH_DIGITS,
@@ -117,6 +117,12 @@ _CONTENT_TYPE: Final = "Content-Type"
 _CONTENT_LENGTH: Final = "Content-Length"
 _DOCUMENT: Final = "document"
 _LAYOUT_ID: Final = "layoutId"
+_MEMBERS: Final = frozenset({_DOCUMENT, _LAYOUT_ID, "locale", "options"})
+_MAX_LAYOUT_ID: Final = 128
+_LOCALE: Final = re.compile(r"[A-Za-z0-9-]{1,32}", re.ASCII)
+_OPTIONS: Final = frozenset({"fonts", "compact", "tagged", "pdfa"})
+_FLAGS: Final = ("compact", "tagged")
+_PDFA_LEVELS: Final = frozenset({"2b", "2u", "2a", "3b", "3u", "3a"})
 _NO_STORE: Final = "no-store"
 _NO_CACHE: Final = "no-cache"
 _SIGNING_NOT_SET_UP: Final = "signing.not_set_up"
@@ -137,10 +143,17 @@ logger = logging.getLogger(PDF)
 
 @dataclass(frozen=True, slots=True)
 class PdfRequestBody:
-    """The body of `renderPdf`, `fillPdf` and `signPdf`: the submission document and the layout asked, if any."""
+    """The body of `renderPdf`, `fillPdf` and `signPdf`: the submission document and how to print it.
 
-    document: JsonValue
+    `locale` is the language to print in, None for the document's own; `fonts` the font pack, None for the server's;
+    `options` the program's render options (`compact`, `tagged`, `pdfa`), only those that were given.
+    """
+
+    document: dict[str, JsonValue]
     layout_id: str | None = None
+    locale: str | None = None
+    fonts: PdfFonts | None = None
+    options: Mapping[str, JsonValue] = field(default_factory=dict[str, JsonValue])
 
 
 # -- admission ---------------------------------------------------------------------------------------------------------
@@ -191,26 +204,62 @@ def check_pdf_upload_headers(
 def parse_pdf_request(
     body: bytes, *, layout_required: bool = False, problem_details: bool = False
 ) -> PdfRequestBody | Refused:
-    """Read `{document, layoutId?}` with the bounded JSON reader.
+    """Read `{document, layoutId?, locale?, options?}` with the bounded JSON reader.
 
-    Anything else is 400 `bad_document` and echoes nothing.
+    Anything else, another member included, is 400 `bad_document` and echoes nothing.
 
-    `document` is any JSON value (the service judges it); `layoutId` is absent, null or a non-empty string, and must
-    be there when `layout_required` (a fill names the template layout it fills). Other members are ignored.
+    `document` is an object (the service judges what it holds); `layoutId` is a non-empty string of at most 128
+    characters, and must be there when `layout_required` (a fill names the template layout it fills); `locale` is a
+    language tag; `options` holds `fonts` (a pack's name), `compact` and `tagged` (booleans) and `pdfa` (a PDF/A level,
+    or false). A null optional member is an absent one.
     """
     parsed = parse_json_body(body, problem_details=problem_details)
     if isinstance(parsed, Refused):
         return parsed
-    if not isinstance(parsed, dict) or _DOCUMENT not in parsed:
-        return _refuse(
-            400, "bad_document", 'The body is not {"document": ..., "layoutId"?}.', problem_details=problem_details
-        )
+    try:
+        return _request_of(parsed, layout_required=layout_required)
+    except _BadShapeError as error:
+        return _refuse(400, "bad_document", str(error), problem_details=problem_details)
+
+
+class _BadShapeError(Exception):
+    """A body that is not a print request, in words of the host's own (nothing the caller sent)."""
+
+
+def _request_of(parsed: JsonValue, *, layout_required: bool) -> PdfRequestBody:
+    if not isinstance(parsed, dict) or not _MEMBERS.issuperset(parsed):
+        raise _BadShapeError('The body is not {"document", "layoutId"?, "locale"?, "options"?}.')
+    document = parsed.get(_DOCUMENT)
+    if not isinstance(document, dict):
+        raise _BadShapeError("The document is not an object.")
     layout_id = parsed.get(_LAYOUT_ID)
-    if layout_id is not None and (not isinstance(layout_id, str) or not layout_id):
-        return _refuse(400, "bad_document", "The layoutId is not a non-empty string.", problem_details=problem_details)
+    if layout_id is not None and not (isinstance(layout_id, str) and 0 < len(layout_id) <= _MAX_LAYOUT_ID):
+        raise _BadShapeError(f"The layoutId is not a non-empty string of at most {_MAX_LAYOUT_ID} characters.")
     if layout_id is None and layout_required:
-        return _refuse(400, "bad_document", "A fill names its layoutId.", problem_details=problem_details)
-    return PdfRequestBody(parsed[_DOCUMENT], layout_id)
+        raise _BadShapeError("A fill names its layoutId.")
+    locale = parsed.get("locale")
+    if locale is not None and not (isinstance(locale, str) and _LOCALE.fullmatch(locale)):
+        raise _BadShapeError("The locale is not a language tag.")
+    fonts, options = _options_of(parsed.get("options"))
+    return PdfRequestBody(document, layout_id, locale, fonts, options)
+
+
+def _options_of(given: JsonValue) -> tuple[PdfFonts | None, dict[str, JsonValue]]:
+    """Return the font pack asked for and the program's own render options."""
+    if given is None:
+        return None, {}
+    if not isinstance(given, dict) or not _OPTIONS.issuperset(given):
+        raise _BadShapeError('The options are not {"fonts"?, "compact"?, "tagged"?, "pdfa"?}.')
+    fonts = given.get("fonts")
+    if fonts is not None and not (isinstance(fonts, str) and fonts in {pack.value for pack in PdfFonts}):
+        raise _BadShapeError("The fonts are not default, standard or all.")
+    if any(not isinstance(given.get(name), bool | None) for name in _FLAGS):
+        raise _BadShapeError("The compact and tagged options are true or false.")
+    pdfa = given.get("pdfa")
+    if pdfa is not None and pdfa is not False and not (isinstance(pdfa, str) and pdfa in _PDFA_LEVELS):
+        raise _BadShapeError("The pdfa option is a PDF/A level (2b, 2u, 2a, 3b, 3u or 3a) or false.")
+    options = {name: given[name] for name in (*_FLAGS, "pdfa") if given.get(name) is not None}
+    return None if fonts is None else PdfFonts(fonts), options
 
 
 def read_pdf_request(
@@ -341,7 +390,7 @@ def pdf_answer(  # noqa: PLR0911 - one arm per outcome variant
         case PdfKernelError():
             return _program_refusal(outcome, modes)
         case Outdated():
-            return error_answer(422, "form.outdated", **modes)
+            return error_answer(409, "form.outdated", **modes)
         case Unavailable(code):
             return _unavailable(code, retry_after, modes)
         case _:
@@ -367,7 +416,7 @@ def _later_revisions(later: "LaterRevisions") -> dict[str, JsonValue]:
 
 
 def _verdict(verdict: "SignatureVerdict") -> dict[str, JsonValue]:
-    item: dict[str, JsonValue] = {
+    return {
         "field": verdict.field,
         "value": verdict.value,
         "digestMatches": verdict.digest_matches,
@@ -376,12 +425,14 @@ def _verdict(verdict: "SignatureVerdict") -> dict[str, JsonValue]:
         "intact": verdict.intact,
         "trust": verdict.trust,
         "signingTime": verdict.signing_time,
+        "trustedAt": None if verdict.trusted_at is None else _instant(verdict.trusted_at),
+        "certification": verdict.certification,
+        "timestamp": None
+        if verdict.timestamp_claim is None
+        else {"time": verdict.timestamp_claim, "verified": verdict.timestamped},
         "laterRevisions": None if verdict.later_revisions is None else _later_revisions(verdict.later_revisions),
         "certificationState": verdict.certification_state,
     }
-    if verdict.trusted_at is not None:
-        item["trustedAt"] = _instant(verdict.trusted_at)
-    return item
 
 
 def _report(report: "PdfVerifyReport") -> HttpAnswer:

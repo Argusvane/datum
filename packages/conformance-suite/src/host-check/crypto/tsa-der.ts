@@ -9,10 +9,12 @@ import {
   NULL,
   boolean,
   children,
+  content as contentOf,
   integer,
   oid,
   octetString,
   read,
+  readOid,
   readSmallInteger,
   sequence
 } from "../../../node_modules/@argusvane/datum-pdf-kernel/src/kernel/signature/der.js";
@@ -25,6 +27,10 @@ import {
  */
 const SHA256_OID = "2.16.840.1.101.3.4.2.1";
 
+/** The MessageImprint of a SHA-256 digest, as the request sends it and the token's TSTInfo repeats it. */
+const messageImprint = (sha256: Uint8Array): Uint8Array =>
+  sequence(sequence(oid(SHA256_OID), NULL), octetString(sha256));
+
 /** A positive 63-bit nonce as the minimal big-endian bytes of BigInteger(63, random).toByteArray() (no leading zero byte unless the high bit needs one). */
 export function randomNonce(): Uint8Array {
   const bytes = randomBytes(8);
@@ -35,10 +41,44 @@ export function randomNonce(): Uint8Array {
   return (minimal[0] as number) & 0x80 ? Uint8Array.from([0, ...minimal]) : Uint8Array.from(minimal);
 }
 
-/** A version 1 TimeStampReq over a SHA-256 digest, with a nonce and certReq TRUE (what `openssl ts -query -sha256 -cert` sends). */
-export function timeStampRequest(sha256: Uint8Array, nonce: Uint8Array): Uint8Array {
-  const imprint = sequence(sequence(oid(SHA256_OID), NULL), octetString(sha256));
-  return sequence(integer(1), imprint, integer(nonce), boolean(true));
+/**
+ * A version 1 TimeStampReq over a SHA-256 digest, with a nonce and certReq TRUE (what `openssl ts -query -sha256 -cert`
+ * sends), and the policy the token is to be issued under when one is given.
+ */
+export function timeStampRequest(sha256: Uint8Array, nonce: Uint8Array, reqPolicy?: string): Uint8Array {
+  const policy = reqPolicy === undefined ? [] : [oid(reqPolicy)];
+  return sequence(integer(1), messageImprint(sha256), ...policy, integer(nonce), boolean(true));
+}
+
+/** PKIFailureInfo's bits (RFC 3161, 2.4.2) the cases look for. */
+export const BAD_DATA_FORMAT = 5;
+export const UNACCEPTED_POLICY = 15;
+
+/** Whether a rejection's PKIStatusInfo names this PKIFailureInfo bit (bit 0 is the BIT STRING's first). */
+export function failureNames(timeStampResp: Uint8Array, bit: number): boolean {
+  const statusInfo = children(timeStampResp, read(timeStampResp, 0))[0];
+  const failure =
+    statusInfo === undefined ? undefined : children(timeStampResp, statusInfo).find((part) => part.tag === 0x03);
+  if (failure === undefined) return false;
+  // The content's first byte counts the unused bits of the last one.
+  const bits = contentOf(timeStampResp, failure).subarray(1);
+  return (((bits[bit >> 3] ?? 0) >> (7 - (bit & 7))) & 1) === 1;
+}
+
+/** `Accuracy ::= SEQUENCE { seconds INTEGER }` of one second, as a TSTInfo carries it. */
+export const ONE_SECOND_ACCURACY = sequence(integer(1));
+
+/**
+ * The policy a token over this digest was issued under, as dotted text: TSTInfo is version, policy, messageImprint, so it
+ * is the object identifier that ends where the imprint begins. Undefined when the reply holds no such token.
+ */
+export function tokenPolicy(timeStampResp: Uint8Array, sha256: Uint8Array): string | undefined {
+  const end = Buffer.from(timeStampResp).indexOf(messageImprint(sha256));
+  for (let at = end - 3; at >= 0 && end - at <= 128; at -= 1) {
+    if (timeStampResp[at] !== 0x06 || (timeStampResp[at + 1] as number) !== end - at - 2) continue;
+    return readOid(timeStampResp, read(timeStampResp, at));
+  }
+  return undefined;
 }
 
 /** The PKIStatus of a TimeStampResp (0 granted, 1 granted with modifications, 2 rejection, ...). Throws when the bytes are not one. */

@@ -5,12 +5,12 @@ import com.argusvane.datum.core.DatumException;
 /**
  * A PDF operation that produced no document.
  *
- * <p>{@link #code()} is the wire code. For a refusal of the PDF program it is the kernel's own code
- * ({@code PdfKernelErrorCode} of {@code engine/form-engine/render/pdf/pdf-abi.ts}: {@code invalid_request},
- * {@code font}, {@code template}, {@code layout}, {@code unknown_component}, {@code conformance},
- * {@code attachment_budget}, {@code signature}, {@code formula_invalid}, {@code render_limit}, {@code internal},
- * {@code abi_mismatch}), answered 500 as the endpoint catalog's PDF routes and {@code http-mapping.ts}'s
- * {@code statusOf} answer every kernel failure. The host's own refusals carry their own codes:
+ * <p>{@link #code()} is the wire code. A refusal of the PDF program ({@code PdfKernelErrorCode} of
+ * {@code engine/form-engine/render/pdf/pdf-abi.ts}) is what the wire says of the kernel's code: what it refuses in the
+ * definition or the answers ({@code template}, {@code render_limit}, {@code unknown_component}, {@code conformance},
+ * {@code attachment_budget}) is a 422 with that code, a {@code layout} it cannot find the 404
+ * {@link #LAYOUT_NOT_FOUND}, {@code signature} a 500 {@code signature}, and any other a 500 {@code internal}; the
+ * kernel's own code stays on {@link #kernelCode()}. The host's own refusals carry their own codes:
  * {@link #LAYOUT_NOT_FOUND} (404), {@link #LAYOUT_NOT_TEMPLATE} (400), {@link #NOT_A_PDF} (400), {@link #UNREADABLE}
  * (400: the program refused a file posted to verify), {@link #NO_PDF} (500 {@code internal}: the program answered
  * without a PDF or handed out nothing to sign).
@@ -55,13 +55,21 @@ public class PdfException extends DatumException {
     /**
      * The program refused the request with its own code.
      *
-     * @param kernelCode the kernel's code; also the wire code
+     * @param kernelCode the kernel's code, which the wire code and the status are read from
      * @param kernelMessage the kernel's message, for the log
      */
     public static PdfException kernel(String kernelCode, String kernelMessage) {
-        String code = kernelCode == null || kernelCode.isBlank() ? "internal" : kernelCode;
-        return new PdfException(
-                code, 500, "The PDF program refused the request (" + code + ").", code, kernelMessage, null);
+        String refused = kernelCode == null || kernelCode.isBlank() ? "internal" : kernelCode;
+        String message = "The PDF program refused the request.";
+        return switch (refused) {
+            case "layout" ->
+                new PdfException(
+                        LAYOUT_NOT_FOUND, 404, "The form has no such PDF layout.", refused, kernelMessage, null);
+            case "template", "render_limit", "unknown_component", "conformance", "attachment_budget" ->
+                new PdfException(refused, 422, message, refused, kernelMessage, null);
+            case "signature" -> new PdfException(refused, 500, message, refused, kernelMessage, null);
+            default -> new PdfException("internal", 500, message, refused, kernelMessage, null);
+        };
     }
 
     /**
@@ -97,8 +105,8 @@ public class PdfException extends DatumException {
     }
 
     /**
-     * The program refused a file posted to verify: the file is the caller's, so the answer is a 400 and not the 500
-     * of other kernel refusals (the Java sample's verify endpoint answers 400 too). The kernel's code and message
+     * The program refused a file posted to verify: the file is the caller's, so the answer is a 400
+     * whatever the kernel's code. The kernel's code and message
      * stay on {@link #kernelCode()} and {@link #kernelMessage()} for the log.
      */
     public static PdfException unreadable(PdfException refused) {

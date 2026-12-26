@@ -109,10 +109,12 @@ Client keys are kept as their SHA-256, never as the key.
 - **Spring Boot.** They are the `datum.tsa.clients` list, or the `datum_tsa_client` table with `datum.tsa.client-store=jdbc`.
 - **FastAPI.** They are the `datum.tsa.clients` list, or your own `tsa_client_store` with `datum.tsa.client_store = sql`.
 
-Two limits apply whatever the access:
+Two limits apply. The second is for `clients` only, since an open server reads no key:
 
-- `datum.tsa.flood.limit` is the number of tokens one client may have per `flood.window` (1,000 an hour by default).
-- `datum.tsa.flood.failed-keys` is the number of wrong keys one address may present before it is answered 429 (10 by default).
+- `datum.tsa.flood.limit` is the number of tokens one client, or one address on an open server, may have per `flood.window` (1,000 an hour by default).
+- `datum.tsa.flood.failed-keys` is the number of wrong keys one address may present per `flood.window` (10 by default). Past it, every request from that address is 429 until the window ends, whatever key it carries and with none.
+
+The window is fixed: it opens at the first token or the first wrong key and ends `flood.window` later, when everything counted in it is forgotten together. `Retry-After` is what is left of it, in whole seconds. Both hosts count this way.
 
 ### Policies and accuracy
 
@@ -153,7 +155,7 @@ The body is a DER timestamp query, `Content-Type: application/timestamp-query` (
 
 1. A request that carries a session cookie is 403, so a browser's ambient credentials can never ask. The cookies that count are `datum.tsa.session-cookies` or `datum.tsa.session_cookies` (FastAPI). Both default to `*`, which refuses any cookie. Name cookies instead to refuse only those.
 2. A `Content-Type` other than the two above is 415.
-3. With `access=clients`, the client key must come as a bearer token or as the password of HTTP Basic with any user name. A missing, unknown or revoked key is 401 with `WWW-Authenticate`. Past `flood.failed-keys` wrong keys from one address, the next attempt is 429.
+3. With `access=clients`, the client key must come as a bearer token or as the password of HTTP Basic with any user name. A missing, unknown or revoked key is 401 with `WWW-Authenticate`. Past `flood.failed-keys` wrong keys from one address, every request from it is 429 with `Retry-After` until `flood.window` ends, whatever key it carries and with none. With `access=open` no key is read, so a wrong one changes nothing.
 4. More requests than `flood.limit` in the window is 429 with `Retry-After`.
 5. A body over `max-request-size` (16 KiB by default) is 413.
 
@@ -168,7 +170,7 @@ The body is a DER timestamp query, `Content-Type: application/timestamp-query` (
 
 - `/certificate` is the signing chain, signer first, as PEM (`application/x-pem-file`). With `?format=der` it is the signer's certificate alone as `application/pkix-cert`.
 - `/certificates` is the current chain followed by the retired certificates, all PEM.
-- Both are public and `Cache-Control: no-cache`. 503 while the signing key is not set up.
+- Both are public and `Cache-Control: no-cache`. 503 while the signing key is not set up, even when retired certificates are configured.
 
 ## Timestamping a receipt
 

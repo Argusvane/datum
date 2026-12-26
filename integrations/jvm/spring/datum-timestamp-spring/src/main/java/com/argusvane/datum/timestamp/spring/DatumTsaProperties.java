@@ -103,10 +103,11 @@ public record DatumTsaProperties(
      * Requests allowed per window, per client (or per address for open requests).
      *
      * @param limit Tokens per window; 0 turns the limit off.
-     * @param window The span the flood limit counts tokens over; a fixed window per client (or per address for
-     *     open requests).
-     * @param failedKeys Wrong client keys one address may present per hour before it is answered 429 with
-     *     Retry-After 3600. From 1 to 10000; outside that the start stops naming this property.
+     * @param window The span both limits count over: tokens per client (or per address for open requests), and wrong
+     *     keys per address.
+     * @param failedKeys Wrong client keys one address may present per window; past them every request from it is 429
+     *     until the window ends, whatever key it carries. From 1 to 10000; outside that the start stops naming this
+     *     property.
      */
     public record Flood(
             @DefaultValue("1000") int limit,

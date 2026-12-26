@@ -4,7 +4,7 @@ import { runHostCheckCli } from "../../src/host-check/cli.js";
 import { startMockHost, type MockHost, type MockHostOptions, type SeenRequest } from "./helpers/mock-host.js";
 
 /**
- * HRD-01..05 and RDN-01..02 against the mock host, which stands in for a deployment that registered the
+ * HRD-01..05 and RDN-01..03 against the mock host, which stands in for a deployment that registered the
  * hostile rule module (`fault` answers the four attack names) or one whose runtime is down. One fault at a
  * time proves each case fails for the right reason. A run that failed (wasm.execution_error, outcome_too_large)
  * is a 503 without Retry-After; a verdict the kernel reached (validator.failed) is a 422.
@@ -245,7 +245,7 @@ describe("hardening (HRD-01..05)", () => {
   });
 });
 
-describe("runtime-down (RDN-01..02)", () => {
+describe("runtime-down (RDN-01..03)", () => {
   const down =
     (
       code: string,
@@ -268,7 +268,8 @@ describe("runtime-down (RDN-01..02)", () => {
     const downHost = await host({ fault: down("server.unavailable") });
     const result = await check(["--endpoint", downHost.url, "--capabilities", "runtime-down"]);
     expect(result.code, result.out + result.err).toBe(0);
-    expect(result.out).toContain("2 passed, 0 failed");
+    expect(result.out).toContain("2 passed, 0 failed, 1 skipped");
+    expect(result.out).toMatch(/SKIP RDN-03[\s\S]*the PDF routes are off/);
   });
 
   it("fails a 503 with another code, or with a Retry-After", async () => {
@@ -278,6 +279,17 @@ describe("runtime-down (RDN-01..02)", () => {
     expect(code.out).toMatch(/expected code server\.unavailable, got "validator_unavailable"/);
     const busy = await host({ fault: down("server.busy") });
     expect((await check(["--endpoint", busy.url, "--capabilities", "runtime-down"])).code).toBe(1);
+  });
+
+  it("holds a host with the PDF routes on to a 503 on them too", async () => {
+    const downHost = await host({ fault: down("server.unavailable"), pdf: "down" });
+    const passed = await check(["--endpoint", downHost.url, "--capabilities", "runtime-down"]);
+    expect(passed.code, passed.out + passed.err).toBe(0);
+    expect(passed.out).toContain("3 passed, 0 failed");
+    const answering = await host({ fault: down("server.unavailable"), pdf: "up" });
+    const failed = await check(["--endpoint", answering.url, "--capabilities", "runtime-down"]);
+    expect(failed.code).toBe(1);
+    expect(failed.out).toMatch(/FAIL RDN-03[\s\S]*a print: expected HTTP 503/);
   });
 
   it("fails RDN-02 when the check answers a verdict, or a 503 with an accepted member", async () => {
@@ -305,7 +317,7 @@ describe("runtime-down (RDN-01..02)", () => {
 
   it("is listed and explained", async () => {
     const list = await check(["list"]);
-    expect(list.out).toMatch(/HRD-01[\s\S]*HRD-05[\s\S]*RDN-01[\s\S]*RDN-02/);
+    expect(list.out).toMatch(/HRD-01[\s\S]*HRD-05[\s\S]*RDN-01[\s\S]*RDN-02[\s\S]*RDN-03/);
     const explain = await check(["explain", "RDN-01"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("RuntimeDownContract#aRuntimeThatCannotProveItsProgramAnswers503ToEverySubmission");

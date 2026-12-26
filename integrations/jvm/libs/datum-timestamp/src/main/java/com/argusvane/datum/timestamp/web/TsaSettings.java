@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
  * @param accuracy            the accuracy tokens state (whole milliseconds, 0 to 60 s; zero states none)
  * @param maxRequestBytes     the largest request body read: 1 byte to 1 MiB (a TimeStampReq is a few hundred bytes)
  * @param floodLimit          tokens per window per client (or per address for open requests); 0 turns the limit off
- * @param floodWindow         the flood window
+ * @param floodWindow         the window both flood limits count over ({@code floodLimit} and {@code failedKeys})
  * @param signer              the signing key options: a self-signed development certificate or none
  * @param clientStore         where the client keys live
  * @param clients             client keys' SHA-256 for the properties store, each optionally as {@code label=hash}
@@ -28,7 +28,8 @@ import org.slf4j.LoggerFactory;
  * @param allowMemoryStores   acknowledge single-instance use of the in-memory serial allocator and log
  * @param acceptedPolicies    further policy object identifiers a request may ask for ({@code datum.tsa.accepted-policies});
  *                            the issuing policy is always accepted, so empty is the default
- * @param failedKeysPerHour   wrong client keys one address may present per hour before it is answered 429 ({@code datum.tsa.flood.failed-keys}; 1 to 10,000)
+ * @param failedKeys          wrong client keys one address may present within the flood window; past them every request
+ *                            from it is 429 until the window ends ({@code datum.tsa.flood.failed-keys}; 1 to 10,000)
  */
 public record TsaSettings(
         boolean enabled,
@@ -46,13 +47,13 @@ public record TsaSettings(
         List<String> sessionCookies,
         boolean allowMemoryStores,
         List<String> acceptedPolicies,
-        int failedKeysPerHour) {
+        int failedKeys) {
 
-    /** Wrong keys per address per hour unless the host sets its own. */
-    public static final int DEFAULT_FAILED_KEYS_PER_HOUR = 10;
+    /** Wrong keys per address per window unless the host sets its own. */
+    public static final int DEFAULT_FAILED_KEYS = 10;
 
     /** The most {@code datum.tsa.flood.failed-keys} may be. */
-    public static final int MAX_FAILED_KEYS_PER_HOUR = 10_000;
+    public static final int MAX_FAILED_KEYS = 10_000;
 
     private static final Logger LOG = LoggerFactory.getLogger("datum.tsa");
 
@@ -113,11 +114,10 @@ public record TsaSettings(
         retiredCertificates = retiredCertificates == null ? List.of() : List.copyOf(retiredCertificates);
         sessionCookies = sessionCookies == null ? List.of() : List.copyOf(sessionCookies);
         acceptedPolicies = acceptedPolicies == null ? List.of() : List.copyOf(acceptedPolicies);
-        if (failedKeysPerHour < 1 || failedKeysPerHour > MAX_FAILED_KEYS_PER_HOUR) {
+        if (failedKeys < 1 || failedKeys > MAX_FAILED_KEYS) {
             throw new DatumConfigurationException(
                     "datum.tsa.flood.failed-keys",
-                    "datum.tsa.flood.failed-keys must be from 1 to " + MAX_FAILED_KEYS_PER_HOUR + ", not "
-                            + failedKeysPerHour + ".");
+                    "datum.tsa.flood.failed-keys must be from 1 to " + MAX_FAILED_KEYS + ", not " + failedKeys + ".");
         }
     }
 
@@ -139,7 +139,7 @@ public record TsaSettings(
                 List.of("*"),
                 false,
                 List.of(),
-                DEFAULT_FAILED_KEYS_PER_HOUR);
+                DEFAULT_FAILED_KEYS);
     }
 
     /** One leading slash, no trailing slash; blank (or just {@code /}) is {@code /tsa}. */
@@ -207,7 +207,7 @@ public record TsaSettings(
         private List<String> sessionCookies = TsaSettings.this.sessionCookies;
         private boolean allowMemoryStores = TsaSettings.this.allowMemoryStores;
         private List<String> acceptedPolicies = TsaSettings.this.acceptedPolicies;
-        private int failedKeysPerHour = TsaSettings.this.failedKeysPerHour;
+        private int failedKeys = TsaSettings.this.failedKeys;
 
         private Builder() {}
 
@@ -286,8 +286,8 @@ public record TsaSettings(
             return this;
         }
 
-        public Builder failedKeysPerHour(int value) {
-            this.failedKeysPerHour = value;
+        public Builder failedKeys(int value) {
+            this.failedKeys = value;
             return this;
         }
 
@@ -308,7 +308,7 @@ public record TsaSettings(
                     sessionCookies,
                     allowMemoryStores,
                     acceptedPolicies,
-                    failedKeysPerHour);
+                    failedKeys);
         }
     }
 }

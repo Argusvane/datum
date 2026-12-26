@@ -19,14 +19,14 @@ catalog's body defaults (400, 413, 415, 422) and a POST its `429`; the builder's
 `saveFormTranslations`) are PUTs, so they document no `429`, and they carry the catalog's `If-Match` header parameter
 (`IfMatch`), which `createForm` does not.
 
-The PDF routes (`routers.pdf`) document raw bodies: `{document, layoutId?}` JSON for the three that print and a
-binary `application/pdf` for verify, which still takes the catalog's body defaults. The three that print document their
-500 as `internal` and `signature` (a seal not made), the one 500 code beyond the catalog's. The printing routes answer a
-binary PDF with the catalog's `X-Page-Count` and the headers the kit reads beyond it (`X-Signed-By`,
-`X-Signature-Field`, `X-Datum-Layout`, `X-Datum-Pdf-Theme`; the drift test names them as an allowance); verify
-answers the catalog's `PdfVerifyReport` with its `PdfSignatureVerdict` and `PdfTrustPolicySummary` (models here,
-registered under `components.schemas` by name); the server's certificate answers PEM text. The routes that write
-their own bytes (the PDF, PEM and timestamp answers) have no JSON response class, so their JSON refusals are
+The PDF routes (`routers.pdf`) document raw bodies: `{document, layoutId?, locale?, options?}` JSON for the three that
+print and a binary `application/pdf` for verify, which still takes the catalog's body defaults. The three that print
+document their 500 as `internal` and `signature` (a seal not made), the one 500 code beyond the catalog's. The printing
+routes answer a binary PDF with the catalog's `X-Page-Count` and the headers the kit reads beyond it (`X-Signed-By`,
+`X-Signature-Field`, `X-Datum-Layout`, `X-Datum-Pdf-Theme`; the drift test names them as an allowance); verify answers
+the catalog's `PdfVerifyReport` with its `PdfSignatureVerdict`, `PdfTimestampVerdict` and `PdfTrustPolicySummary`
+(models here, registered under `components.schemas` by name); the server's certificate answers PEM text. The routes that
+write their own bytes (the PDF, PEM and timestamp answers) have no JSON response class, so their JSON refusals are
 documented under `application/json`, with a note in problem mode.
 """
 
@@ -41,7 +41,6 @@ from fastapi import APIRouter, Request, params
 from fastapi.exceptions import HTTPException
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
-from pydantic.json_schema import SkipJsonSchema
 from starlette.responses import Response
 
 from datum_core.datum import Datum, core_version
@@ -73,6 +72,7 @@ __all__ = [
     "PdfReliedOnSignature",
     "PdfRevisionChange",
     "PdfSignatureVerdict",
+    "PdfTimestampVerdict",
     "PdfTrustPolicySummary",
     "PdfVerifyReport",
     "ProblemDetail",
@@ -182,6 +182,15 @@ class PdfLaterRevisions(_Documented):
     """The later signatures that `permitted` relies on, or null when the program names none."""
 
 
+class PdfTimestampVerdict(_Documented):
+    """The RFC 3161 token of a signature, checked."""
+
+    time: str
+    """The token's time, ISO 8601; empty when it cannot be read."""
+    verified: bool
+    """Whether the token counts: it is over this signature and its own signature holds."""
+
+
 class PdfSignatureVerdict(_Documented):
     """One signature of a verify report, checked and placed."""
 
@@ -189,11 +198,11 @@ class PdfSignatureVerdict(_Documented):
     """The signature field, or empty when no field links it any more."""
     value: Literal["valid", "invalid", "unchecked"]
     """The signature value under the signer's key."""
-    digest_matches: bool = False
+    digest_matches: bool
     """The file still hashes to what was signed."""
-    certificate_matches: bool = False
+    certificate_matches: bool
     """The signed attributes name the signer's certificate."""
-    covers_document: bool = False
+    covers_document: bool
     """Nothing was appended after it."""
     intact: bool
     """The digest, the binding and the value all hold, and either nothing follows the signature or its certification
@@ -201,13 +210,18 @@ class PdfSignatureVerdict(_Documented):
     false: `laterRevisions` says what followed."""
     trust: Literal["site", "site_retired", "trusted", "self_signed", "unknown"]
     """Where the signer's chain stands; `unknown` for a signature that is not intact."""
-    signing_time: str | None = None
+    signing_time: str | None
     """The signed revision's /M: the signer's own claim, never used for trust."""
-    trusted_at: datetime | None = None
-    """The instant the chain to an anchor was judged at; only for a trusted chain."""
-    later_revisions: PdfLaterRevisions | None = None
+    trusted_at: datetime | None
+    """The instant the chain to an anchor was judged at; null unless `trust` is `trusted`."""
+    certification: str | None
+    """What the signature certifies the file against: `noChanges`, `formFilling` or `annotations`; null for a signature
+    that certifies nothing."""
+    timestamp: PdfTimestampVerdict | None
+    """Its RFC 3161 token, checked; null when it carries none."""
+    later_revisions: PdfLaterRevisions | None
     """What the updates after the signature changed; null when it covers the whole file or they could not be judged."""
-    certification_state: Literal["kept", "allowed", "broken", "changed"] | None = None
+    certification_state: Literal["kept", "allowed", "broken", "changed"] | None
     """Whether a certification still holds: `kept` (nothing follows it), `allowed` (it permits what follows), `broken`,
     or `changed` (what follows could not be judged, never a pass); null for a signature that certifies nothing."""
 
@@ -221,14 +235,14 @@ class PdfVerifyReport(_Documented):
     """The file's size in bytes."""
     signatures: tuple[PdfSignatureVerdict, ...]
     """Each signature, in the file's order."""
-    document_id: str | None = None
+    document_id: str | None
     """The document key an intact signature signed, else the file's current one."""
-    document_id_source: Literal["signed", "current"] | None = None
-    """Where `documentId` came from: `signed` or `current`."""
-    warnings: tuple[str, ...] = ()
+    document_id_source: Literal["signed", "current"] | None
+    """Where `documentId` came from: `signed` or `current`; null without one."""
+    warnings: tuple[str, ...]
     """The program's warnings, then the host's."""
-    trust_policy: SkipJsonSchema[None] | PdfTrustPolicySummary = None
-    """The policy the signers were placed under; absent or a policy, never null (the catalog's `nullable: false`)."""
+    trust_policy: PdfTrustPolicySummary
+    """The policy the signers were placed under."""
 
 
 class ProblemJSONResponse(JSONResponse):
@@ -617,27 +631,63 @@ _PRINTED_DOCUMENT: Final[dict[str, Any]] = {
     "description": "The submission document (the envelope a delivery takes), judged as a delivery is.",
     "additionalProperties": True,
 }
+_PRINT_LOCALE: Final[dict[str, Any]] = {
+    "type": ["string", "null"],
+    "pattern": "^[A-Za-z0-9-]{1,32}$",
+    "description": "The language to print in; absent or null prints in the document's own.",
+}
+_PRINT_OPTIONS: Final[dict[str, Any]] = {
+    "type": ["object", "null"],
+    "description": "How to print.",
+    "properties": {
+        "fonts": {
+            "type": ["string", "null"],
+            "enum": ["default", "standard", "all", None],
+            "description": "The font pack; absent or null takes datum.pdf.fonts.",
+        },
+        "compact": {"type": ["boolean", "null"], "description": "Print with less space."},
+        "tagged": {"type": ["boolean", "null"], "description": "Write the tags that assistive technology reads."},
+        "pdfa": {
+            "enum": ["2b", "2u", "2a", "3b", "3u", "3a", False, None],
+            "description": "The PDF/A level to declare, or false for an ordinary PDF whatever the layout says.",
+        },
+    },
+    "additionalProperties": False,
+}
 _PDF_REQUEST: Final[dict[str, Any]] = {
     "type": "object",
-    "description": "The submission document to print and, optionally, the layout to print it with.",
+    "description": "The submission document to print and, optionally, how to print it.",
     "properties": {
         "document": _PRINTED_DOCUMENT,
         "layoutId": {
             "type": ["string", "null"],
             "minLength": 1,
-            "description": "The definition's layout to print; absent or null lets the definition choose.",
+            "maxLength": 128,
+            "description": "The definition's layout to print; absent or null lets the definition choose, and `default` "
+            "is the layout made for a form that declares none.",
         },
+        "locale": _PRINT_LOCALE,
+        "options": _PRINT_OPTIONS,
     },
     "required": ["document"],
+    "additionalProperties": False,
 }
 _FILL_REQUEST: Final[dict[str, Any]] = {
     "type": "object",
     "description": "The submission document and the template layout to fill with its answers.",
     "properties": {
         "document": _PRINTED_DOCUMENT,
-        "layoutId": {"type": "string", "minLength": 1, "description": "The template layout to fill."},
+        "layoutId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The template layout to fill.",
+        },
+        "locale": _PRINT_LOCALE,
+        "options": _PRINT_OPTIONS,
     },
     "required": ["document", "layoutId"],
+    "additionalProperties": False,
 }
 _PRINTED_HEADERS: Final = ("X-Signed-By", "X-Signature-Field", "X-Datum-Layout", "X-Datum-Pdf-Theme")
 """The headers the kit reads on a printed PDF beyond the catalog's `X-Page-Count` (the drift test's named allowance)."""
@@ -653,14 +703,23 @@ made: no server key for a seal that needs one, a handoff the seal refuses, a sig
 signing refusal); like `internal`, no message."""
 _PDF_422_WORDS: Final = (
     "The answers were refused (the form's error codes, or a pre-check's, a customizer's or a result validator's own), "
-    "the document names a version that is not the current one (form.outdated), or the PDF program refused the "
-    "definition or the answers (template, render_limit, unknown_component, conformance, attachment_budget)."
+    "or the PDF program refused the definition or the answers (template, render_limit, unknown_component, conformance, "
+    "attachment_budget)."
 )
 _PRINT_WORDS: Final = (
-    "Takes `{document, layoutId?}` as JSON. The document is judged as a delivery would be (the form's rules, the "
-    "application's pre-checks and validators), with no handler, no stored record and no submission event; refused "
-    "answers are not printed. The application guards this route."
+    "Takes `{document, layoutId?, locale?, options?}` as JSON; any other member is 400 bad_document. The document is "
+    "judged as a delivery would be (the form's rules, the application's pre-checks and validators), with "
+    "no handler, no stored record and no submission event; refused answers are not printed. The "
+    "application guards this route."
 )
+_PRINTING_503: Final[Mapping[int, Mapping[str, Any]]] = {
+    503: {
+        "description": (
+            f"{_JUDGING_503[503]['description']} A document signed with a passkey, which this server cannot check, is "
+            "signing.not_set_up."
+        )
+    }
+}
 _PRINTED_CACHE: Final = {
     "Cache-Control": {"description": "Always no-store: the file carries the answers.", "schema": {"type": "string"}}
 }
@@ -844,9 +903,9 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
     "renderPdf": OperationDoc(
         summary="Print posted answers as a PDF",
         description=(
-            f"{_PRINT_WORDS} Prints the layout named by `layoutId`, else the one the definition chooses. With "
-            "datum.pdf.seal on, the file is sealed with a throwaway test certificate: posted answers are never sealed "
-            "with the server's key."
+            f"{_PRINT_WORDS} Prints the layout named by `layoutId`, else the one the definition chooses. When "
+            "datum.pdf.seal.enabled is on, the seal preset seals the file with a throwaway test certificate, or with "
+            "the server's own key when datum.pdf.seal.posted_answers is on."
         ),
         success=_PDF_BODY,
         request=_PDF_REQUEST,
@@ -854,7 +913,7 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
         codes=_PRINTED_CODES,
         headers={200: _PRINTED_HEADERS},
         cache_control=_SUCCESS_CACHE,
-        replies={200: {"headers": _PRINTED_CACHE}, 422: {"description": _PDF_422_WORDS}, **_JUDGING_503},
+        replies={200: {"headers": _PRINTED_CACHE}, 422: {"description": _PDF_422_WORDS}, **_PRINTING_503},
     ),
     "fillPdf": OperationDoc(
         summary="Fill a template layout with posted answers",
@@ -868,7 +927,7 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
         codes=_PRINTED_CODES,
         headers={200: _PRINTED_HEADERS},
         cache_control=_SUCCESS_CACHE,
-        replies={200: {"headers": _PRINTED_CACHE}, 422: {"description": _PDF_422_WORDS}, **_JUDGING_503},
+        replies={200: {"headers": _PRINTED_CACHE}, 422: {"description": _PDF_422_WORDS}, **_PRINTING_503},
     ),
     "signPdf": OperationDoc(
         summary="Print posted answers and sign them with the server's key",
@@ -882,7 +941,7 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
         codes=_PRINTED_CODES,
         headers={200: _PRINTED_HEADERS},
         cache_control=_SUCCESS_CACHE,
-        replies={200: {"headers": _PRINTED_CACHE}, 422: {"description": _PDF_422_WORDS}, **_JUDGING_503},
+        replies={200: {"headers": _PRINTED_CACHE}, 422: {"description": _PDF_422_WORDS}, **_PRINTING_503},
     ),
     "verifyPdf": OperationDoc(
         summary="Verify the signatures of a PDF",

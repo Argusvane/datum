@@ -6,8 +6,9 @@ the JSON `bad_document` of `admission`:
 1. a session cookie: 403 (`datum.tsa.session_cookies`: `"*"` refuses any `Cookie` header, a list the cookies it names);
 2. the media type: 415 unless `application/timestamp-query` or `application/timestamp-request`;
 3. the client key (`access="clients"`): no key, an unknown key or a revoked one is the same 401 with `WWW-Authenticate`;
-   a wrong key PRESENTED counts toward `datum.tsa.flood.failed_keys` per address, and the attempt past it is 429 for
-   what remains of the window (a request that presents no key counts for nothing; a right key is never locked out);
+   a wrong key PRESENTED counts toward `datum.tsa.flood.failed_keys` per address, and past it every request from that
+   address is 429 for what remains of the window, a right key and no key included (a request that presents no key counts
+   for nothing);
 4. the flood rule: 429 with `Retry-After`, counted per client (per address under open access), admitted requests only;
    an address is counted as `datum_core.throttle.counted_address` gives it (an IPv6 client by its /64);
 5. the size: 413 from `Content-Length` here, and from `refuse_too_large` for a body the binding counts chunk by chunk.
@@ -53,7 +54,6 @@ __all__ = [
     "BASIC_CHALLENGE",
     "CERTIFICATE_DER_MEDIA_TYPE",
     "DEFAULT_RETRY_AFTER",
-    "MAX_RETRY_AFTER",
     "PEM_MEDIA_TYPE",
     "QUERY_MEDIA_TYPES",
     "REPLY_MEDIA_TYPE",
@@ -75,7 +75,6 @@ PEM_MEDIA_TYPE: Final = "application/x-pem-file"
 CERTIFICATE_DER_MEDIA_TYPE: Final = "application/pkix-cert"
 BASIC_CHALLENGE: Final = 'Bearer realm="timestamp server", Basic realm="timestamp server"'
 """The `WWW-Authenticate` value of the 401 (RFC 9110 allows several challenges in one field)."""
-MAX_RETRY_AFTER: Final = 3600
 DEFAULT_RETRY_AFTER: Final = 5
 """The `Retry-After` of a 503 the gate itself answers when the client store fails (the binding passes its own)."""
 
@@ -107,8 +106,8 @@ def _text_answer(status: int, text: str, headers: Mapping[str, str] | None = Non
 
 
 def _retry_after(seconds: int) -> str:
-    """Return the `Retry-After` value: the window's remaining whole seconds, at least 1 and at most an hour."""
-    return str(min(max(1, seconds), MAX_RETRY_AFTER))
+    """Return the `Retry-After` value: the window's remaining whole seconds, at least 1."""
+    return str(max(1, seconds))
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,9 +189,13 @@ class TimestampGate:
         """Return the client's store id, or the 401 (or the lockout's 429).
 
         The store is asked for the SHA-256 hash of the key and nothing else, never the key text, so the lookup's
-        timing says nothing of how close a wrong key is to a right one. A request with no address shares the one
+        timing says nothing of how close a wrong key is to a right one, and it is not asked at all while the address is
+        locked out, so a guess that is right then looks like one that is wrong. A request with no address shares the one
         `-` bucket with every other addressless request, for `failed_keys` and for the flood rule alike.
         """
+        locked = self._locked_out(address)
+        if locked is not None:
+            return Refused(locked)
         key = _presented_key(header(headers, "Authorization"))
         if key is None:
             return Refused(_challenge())
@@ -207,8 +210,18 @@ class TimestampGate:
             logger.exception("The timestamp server could not note the use of a client; the request goes on.")
         return record.id
 
+    def _locked_out(self, address: str) -> HttpAnswer | None:
+        """Return the 429 of an address that presented `failed_keys` wrong keys within the window, else `None`."""
+        tolerated = self._tsa.flood.failed_keys
+        if tolerated == 0:
+            return None
+        held = self._flood.peek(_FAILED_PREFIX + address, window=self._window, now=self._clock())
+        if held.count < tolerated:
+            return None
+        return _text_answer(429, _LOCKED_TEXT, {"Retry-After": _retry_after(held.retry_after)})
+
     def _failed_key(self, address: str) -> HttpAnswer:
-        """Count one wrong key against `address`: the 401, or the 429 once it is past `failed_keys`."""
+        """Count one wrong key against `address`: the 401, or the 429 when others counted at once passed the limit."""
         tolerated = self._tsa.flood.failed_keys
         if tolerated == 0:
             return _challenge()

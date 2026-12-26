@@ -94,7 +94,7 @@ final class SealPlanner {
      * the key, or none; whether to timestamp; the commitment complete must repeat; why the render must fail, or why
      * it goes out unsealed.
      *
-     * <p>A test mode ({@link SealMode#TEST}, {@link SealMode#TEST_FORCE}) is planned as a real issue, so a layout that
+     * <p>The test mode ({@link SealMode#TEST}) is planned as a real issue, so a layout that
      * requires a seal fails there too while the server has no key, but the key is the issue's throwaway
      * {@link TestSeal} certificate, never the server's: the reason is {@value TestSeal#REASON} and no timestamp is
      * asked for. Whether a test seal is made at all is whether the server has a signing key (a server that signs

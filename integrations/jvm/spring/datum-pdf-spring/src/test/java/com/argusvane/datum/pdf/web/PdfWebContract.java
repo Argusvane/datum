@@ -3,7 +3,6 @@ package com.argusvane.datum.pdf.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +60,7 @@ abstract class PdfWebContract {
         assertThat(reply.headers().getFirst("X-Page-Count")).isEqualTo("1");
         assertThat(reply.headers().getFirst("X-Datum-Layout")).isEqualTo("copy");
         // The preset is on and the answers were never submitted: the throwaway test certificate seals them.
-        assertThat(reply.headers().getFirst("X-Signed-By")).contains("Datum test seal");
+        assertThat(reply.headers().getFirst("X-Signed-By")).contains("Datum%20test%20seal");
         assertThat(reply.headers().getFirst("X-Signature-Field")).isNotBlank();
         assertThat(reply.headers().getFirst("X-Timestamped")).isEqualTo("false");
         assertThat(reply.text()).startsWith("%PDF-");
@@ -84,6 +83,7 @@ abstract class PdfWebContract {
         assertThat(notJson.status()).isEqualTo(400);
         assertThat(notJson.code()).isEqualTo("bad_document");
         assertThat(post("/pdf", "{\"ZZSECRETZZ\":1}").status()).isEqualTo(400);
+        assertThat(post("/pdf", "{\"ZZSECRETZZ\":1}").code()).isEqualTo("bad_document");
         assertThat(post("/pdf", "{\"ZZSECRETZZ\":1}").text()).doesNotContain("ZZSECRETZZ");
         // The application's security (the chain, written with DatumRequestMatchers.pdf()) refuses too.
         Reply denied = post("/pdf", print(""), "X-Deny", "submit");
@@ -246,21 +246,17 @@ abstract class PdfWebContract {
 
     @Test
     void fillWritesTheAnswersIntoATemplateLayout() {
-        String template = Base64.getEncoder().encodeToString("%PDF-1.7 a form".getBytes(StandardCharsets.US_ASCII));
-        Reply reply = post("/pdf/fill", print(",\"layoutId\":\"form-a\",\"template\":{\"data\":\"" + template + "\"}"));
+        Reply reply = post("/pdf/fill", print(",\"layoutId\":\"form-a\""));
         assertThat(reply.status()).as(reply.text()).isEqualTo(200);
         assertThat(reply.headers().getContentType().toString()).isEqualTo("application/pdf");
         assertThat(reply.headers().getFirst("Content-Disposition"))
                 .isEqualTo("attachment; filename=\"intake-form-a-filled.pdf\"");
-        assertThat(reply.headers().getFirst("X-Signed-By"))
-                .as("a posted template is never sealed with the server's key")
-                .isNull();
-        assertThat(probe().requests("document")
-                        .get(0)
-                        .path("template")
-                        .path("data")
-                        .asString())
-                .isEqualTo(template);
+        assertThat(probe().requests("document").get(0).path("layoutId").asString())
+                .isEqualTo("form-a");
+        // The template is the host's to choose, never the caller's.
+        Reply posted = post("/pdf/fill", print(",\"layoutId\":\"form-a\",\"template\":{\"data\":\"JVBERi0=\"}"));
+        assertThat(posted.status()).as(posted.text()).isEqualTo(400);
+        assertThat(posted.code()).isEqualTo("bad_document");
     }
 
     @Test
@@ -287,7 +283,7 @@ abstract class PdfWebContract {
         assertThat(reply.headers().getContentType().toString()).isEqualTo("application/pdf");
         assertThat(reply.headers().getFirst("Content-Disposition"))
                 .isEqualTo("attachment; filename=\"intake-copy-signed.pdf\"");
-        assertThat(reply.headers().getFirst("X-Signed-By")).contains("Datum test seal");
+        assertThat(reply.headers().getFirst("X-Signed-By")).isEqualTo("Datum%20forms%20office");
         assertThat(reply.headers().getFirst("X-Timestamped")).isEqualTo("false");
         assertThat(probe().requests("complete").size()).isEqualTo(1);
         assertThat(post("/pdf/sign", print(""), "X-Deny", "submit").status()).isEqualTo(403);
@@ -393,7 +389,7 @@ abstract class PdfWebContract {
         assertThat(pdf.get("tags").get(0).asString()).isEqualTo("datum-pdf");
         assertThat(pdf.get("requestBody").isMissingNode()).isFalse();
         assertThat(pdf.get("responses").propertyNames())
-                .contains("200", "400", "403", "404", "413", "415", "422", "429", "503");
+                .contains("200", "400", "403", "404", "409", "413", "415", "422", "429", "503");
         assertThat(pdf.at("/responses/200/content").propertyNames()).contains("application/pdf");
         assertThat(pdf.get("description").asString())
                 .as("the PDF reply's headers, on both stacks")
@@ -408,8 +404,8 @@ abstract class PdfWebContract {
     }
 
     /**
-     * The verify report's schema (from the shared catalog): the 200 names it, and it carries the members this host
-     * adds, the trust policy at the top and each trusted signature's {@code trustedAt}.
+     * The verify report's schema (from the shared catalog): the 200 names it, and it carries the trust policy
+     * at the top and, on each signature, {@code trustedAt}, {@code certification} and {@code timestamp}.
      */
     @Test
     void theVerifyReportIsDocumentedWithItsTrustPolicyAndTrustedAt() {
@@ -419,13 +415,11 @@ abstract class PdfWebContract {
         assertThat(verify.path("$ref").asString()).isEqualTo("#/components/schemas/PdfVerifyReport");
         JsonNode report = doc.at("/components/schemas/PdfVerifyReport/properties");
         assertThat(report.at("/trustPolicy/$ref").asString()).isEqualTo("#/components/schemas/PdfTrustPolicySummary");
-        // Optional in the shared catalog: another host's report without it conforms.
         assertThat(doc.at("/components/schemas/PdfVerifyReport/required")
                         .valueStream()
                         .map(JsonNode::asString)
                         .toList())
-                .contains("sha256", "bytes", "signatures")
-                .doesNotContain("trustPolicy");
+                .contains("sha256", "bytes", "signatures", "trustPolicy");
         assertThat(report.at("/signatures/items/$ref").asString())
                 .isEqualTo("#/components/schemas/PdfSignatureVerdict");
         assertThat(report.at("/warnings/items/type").asString()).isEqualTo("string");
@@ -437,6 +431,8 @@ abstract class PdfWebContract {
                 .isEqualTo("string");
         JsonNode verdict = doc.at("/components/schemas/PdfSignatureVerdict/properties");
         assertThat(verdict.at("/certificationState/type").asString()).isEqualTo("string");
+        assertThat(verdict.at("/certification/type").asString()).isEqualTo("string");
+        assertThat(verdict.at("/timestamp/$ref").asString()).isEqualTo("#/components/schemas/PdfTimestampVerdict");
         assertThat(verdict.at("/laterRevisions/$ref").asString()).isEqualTo("#/components/schemas/PdfLaterRevisions");
         assertThat(doc.at("/components/schemas/PdfReliedOnSignature/properties/byteRange/items/type")
                         .asString())

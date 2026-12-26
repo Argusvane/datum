@@ -15,6 +15,7 @@ import com.argusvane.datum.pdf.PdfSigner;
 import com.argusvane.datum.pdf.verify.PdfVerification;
 import com.argusvane.datum.submissions.receiver.SubmissionRejectedException;
 import com.argusvane.datum.submissions.receiver.ThrottledException;
+import com.argusvane.datum.submissions.receiver.ValidatorUnavailableException;
 import com.argusvane.datum.submissions.service.HostContexts;
 import com.argusvane.datum.submissions.spi.HostContextProvider;
 import com.argusvane.datum.submissions.spi.HostContextRequest;
@@ -30,7 +31,6 @@ import com.argusvane.datum.web.json.DatumJsonMapper;
 import com.argusvane.datum.web.json.JsonBodies;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -51,15 +51,14 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>{@link #pdf} ({@code POST /pdf}): posted answers judged by the receiver's dry run, then the form's PDF of
  *       the sanitized values ({@link PdfService#renderSubmission}), sealed as the preset says.</li>
  *   <li>{@link #fill} ({@code POST /pdf/fill}): the same into a template layout's PDF.</li>
- *   <li>{@link #sign} ({@code POST /pdf/sign}): the same, always sealed with the server's key.</li>
+ *   <li>{@link #sign} ({@code POST /pdf/sign}): the form's PDF, always sealed with the server's key.</li>
  *   <li>{@link #verify} ({@code POST /pdf/verify}): a posted PDF's signatures checked (the report).</li>
  *   <li>{@link #certificate} ({@code GET /server/certificate}): the server's signing chain, PEM.</li>
  * </ul>
  *
- * <p>The three that print answers take {@code {document, layoutId?, locale?, options?, template?}}: {@code document}
- * is the submission envelope (or a signed wrapper) as the receiver takes it; {@code options} is
- * {@code {fonts: default|standard|all, compact, tagged, pdfa}}; {@code template} ({@code {data: base64}}) is for
- * {@link #fill} only. Their order: 415, the address limit (429 {@code flood}: {@link #admitJson}, which an adapter calls
+ * <p>The three that print answers take {@code {document, layoutId?, locale?, options?}} and nothing else (400
+ * {@code bad_document}): {@code document} is the submission envelope (or a signed wrapper) as the receiver takes it;
+ * {@code options} is {@code {fonts: default|standard|all, compact, tagged, pdfa}}. Their order: 415, the address limit (429 {@code flood}: {@link #admitJson}, which an adapter calls
  * before it reads the body, so a body that never parses is counted too), 413, 400 (not JSON, then the shape, a fill's
  * missing {@code layoutId} included), 429 (the per-form throttle, kind {@code pdf}), 503 when the server cannot make PDFs now (bytecode runner, no PDF
  * program), then the receiver's dry run in PDF mode with its own order (it adds no count), 422 when it does not
@@ -68,31 +67,43 @@ import tools.jackson.databind.node.ObjectNode;
  * server's state; a rule that depends on the form the document names is the receiver's
  * {@code SubmissionPreCheck}, which the PDF mode's dry run asks too. No sandbox run is spent on a request the server would refuse anyway. The PDF
  * answers carry {@code X-Page-Count}, {@code X-Datum-Layout}, {@code X-Datum-Pdf-Theme} (the PDF theme the form's binding suggests) and, when sealed, {@code X-Signed-By},
- * {@code X-Signature-Field}, {@code X-Timestamped} (the Java sign sample's headers), every value printable ASCII.
+ * {@code X-Signature-Field} and {@code X-Timestamped}, every value percent-encoded UTF-8.
  *
  * <p>Whose key seals: the answers these endpoints print were never submitted (they passed the receiver's dry run,
- * nothing stored them), so by default they are sealed as the dry run's PDFs are, with a throwaway
- * {@link com.argusvane.datum.pdf.TestSeal} certificate and never the server's key
- * ({@link PdfService.SealMode#TEST}; {@link #sign} {@link PdfService.SealMode#TEST_FORCE}): a seal of the server's
- * says "this server issued this", and anyone allowed to post answers could otherwise collect PDFs certified by the
- * server's key. {@link Builder#serverKeySealsPostedAnswers(boolean)} turns the server's key on for an application
- * that accepts that, and records what it issues itself: {@code PdfRenderedEvent} is published after the PDF is made and
- * a listener's failure never holds the PDF back, so a record that must exist before the PDF leaves is the
- * application's own write in a {@code PdfResultValidator}, not a listener.
+ * nothing stored them), so when the preset seals them {@link #pdf} and {@link #fill} use a throwaway
+ * {@link com.argusvane.datum.pdf.TestSeal} certificate and never the server's key ({@link PdfService.SealMode#TEST}):
+ * a seal of the server's says "this server issued this". {@link Builder#serverKeySealsPostedAnswers(boolean)} turns
+ * the server's key on for those two. {@link #sign} is the explicit request for the server's seal and always uses its
+ * key ({@link PdfService.SealMode#FORCE}), so who may call it is who may have answers certified by this server. An
+ * application that records what it issues writes it in a {@code PdfResultValidator}, not a listener:
+ * {@code PdfRenderedEvent} is published after the PDF is made and a listener's failure never holds the PDF back.
  * Application code that prints a stored submission calls {@link PdfService#renderSubmission} itself.
  */
 public final class PdfApi {
 
     /** The members a print request may carry. */
-    private static final Set<String> MEMBERS = Set.of("document", "layoutId", "locale", "options", "template");
+    private static final Set<String> MEMBERS = Set.of("document", "layoutId", "locale", "options");
 
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PdfApi.class);
 
     /** The members of {@code options}. */
     private static final Set<String> OPTIONS = Set.of("fonts", "compact", "tagged", "pdfa");
 
-    /** The content types {@link #verify} reads. */
-    private static final Set<String> PDF_TYPES = Set.of("application/pdf", "application/octet-stream");
+    /** The font packs {@code options.fonts} names, these exact words. */
+    private static final Map<String, PdfFonts.Pack> FONT_PACKS =
+            Map.of("default", PdfFonts.Pack.DEFAULT, "standard", PdfFonts.Pack.STANDARD, "all", PdfFonts.Pack.ALL);
+
+    /** The most characters (code points) of a {@code layoutId}. */
+    private static final int MAX_LAYOUT_ID = 128;
+
+    /** The PDF/A levels {@code options.pdfa} names. */
+    private static final Set<String> PDFA_LEVELS = Set.of("2b", "2u", "2a", "3b", "3u", "3a");
+
+    /** The one content type {@link #verify} reads. */
+    private static final String PDF_TYPE = "application/pdf";
+
+    /** What a value in a header keeps as it is (RFC 3986's unreserved characters); the rest is percent-encoded. */
+    private static final String UNRESERVED = "-._~";
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -152,10 +163,8 @@ public final class PdfApi {
 
     /**
      * {@code POST /pdf/fill}: the answers written into a template layout's PDF. The template is the host's
-     * ({@link PdfTemplateSource}) when it has one for the layout, else the posted {@code template.data}, else the
-     * layout's inline source; a posted template is never sealed with the server's key. The layout must be a template
-     * layout: for a generated one the program would print that layout and ignore the posted bytes, and a posted
-     * template would then have decided that a server-made PDF goes out unsealed (400 {@code layout.notTemplate}).
+     * ({@link PdfTemplateSource}) when it has one for the layout, else the layout's inline source. The layout must be a
+     * template layout (400 {@code layout.notTemplate}).
      */
     public PdfReply fill(byte[] body, SubmissionRequest request) {
         Printed printed = judge(body, request, true);
@@ -166,31 +175,24 @@ public final class PdfApi {
         if (!PdfService.isTemplateLayout(printed.definition(), printed.layoutId())) {
             throw PdfException.layoutNotTemplate();
         }
-        byte[] own = templates.template(printed.formKey(), printed.layoutId(), layout);
-        byte[] template = own != null ? own : printed.template();
+        byte[] template = templates.template(printed.formKey(), printed.layoutId(), layout);
         PdfResult result = pdf.fillSubmission(
                 printed.definition(),
                 printed.values(),
                 printed.locale(),
                 printed.layoutId(),
                 template,
-                own == null && printed.template() != null,
+                false,
                 printed.options(),
                 serverKey ? PdfService.SealMode.PRESET : PdfService.SealMode.TEST);
         return pdfReply(result, printed.formKey(), printed.layoutId(), "-filled", pdf.pdfThemeId(printed.formKey()));
     }
 
     /**
-     * {@code POST /pdf/sign}: the form's PDF of the posted answers, always sealed: with a throwaway test certificate
-     * by default, with the server's key when {@link Builder#serverKeySealsPostedAnswers(boolean)} says so. Offered
-     * only on a server that signs PDFs (503 otherwise: a server that signs nothing makes no test seal either).
+     * {@code POST /pdf/sign}: the form's PDF of the posted answers, always sealed with the server's key. On a server
+     * without one, a request this route would otherwise serve is 503 {@code server.unavailable}.
      */
     public PdfReply sign(byte[] body, SubmissionRequest request) {
-        if (pdf.signer() == null) {
-            // Before the body is judged: no sandbox run for a request this server cannot answer.
-            throw new com.argusvane.datum.pdf.PdfUnavailableException(
-                    "This server has no PDF signing key (datum.pdf.signing.*).");
-        }
         Printed printed = judge(body, request, false);
         PdfResult result = pdf.renderSubmission(
                 printed.definition(),
@@ -198,7 +200,7 @@ public final class PdfApi {
                 printed.locale(),
                 printed.layoutId(),
                 printed.options(),
-                serverKey ? PdfService.SealMode.FORCE : PdfService.SealMode.TEST_FORCE);
+                PdfService.SealMode.FORCE);
         return pdfReply(result, printed.formKey(), printed.layoutId(), "-signed", pdf.pdfThemeId(printed.formKey()));
     }
 
@@ -249,12 +251,11 @@ public final class PdfApi {
     }
 
     /**
-     * The 415 for a verify body that is not {@code application/pdf} (or {@code application/octet-stream}). The web
+     * The 415 for a verify body that is not {@code application/pdf}. The web
      * adapters call it before they read a byte ({@link #admitPdf}), so the order stays 415, then 413.
      */
     public void requirePdfContent(String contentType) {
-        String type = mediaType(contentType);
-        if (type == null || !PDF_TYPES.contains(type)) {
+        if (!PDF_TYPE.equals(mediaType(contentType))) {
             throw new UnsupportedMediaTypeException();
         }
     }
@@ -295,11 +296,10 @@ public final class PdfApi {
             ObjectNode values,
             String locale,
             String layoutId,
-            PdfOptions options,
-            byte[] template) {}
+            PdfOptions options) {}
 
     /** The checks every print endpoint makes, in order, then the receiver's dry run. */
-    private Printed judge(byte[] body, SubmissionRequest request, boolean allowTemplate) {
+    private Printed judge(byte[] body, SubmissionRequest request, boolean layoutRequired) {
         Objects.requireNonNull(body, "body");
         Objects.requireNonNull(request, "request");
         // 415, then the cap, then JSON (the adapters read under the same rules; this is the backstop).
@@ -312,7 +312,7 @@ public final class PdfApi {
             throw new BadRequestException("The request is an object with a document.");
         }
         for (String name : parsed.propertyNames()) {
-            if (!MEMBERS.contains(name) || (name.equals("template") && !allowTemplate)) {
+            if (!MEMBERS.contains(name)) {
                 // Fixed words: a 4xx body never repeats what the caller sent; the name is for the log.
                 LOG.debug("Datum PDF: a print request had the member {}.", name);
                 throw new BadRequestException("The request has a member it does not take.");
@@ -323,13 +323,12 @@ public final class PdfApi {
             throw new BadRequestException("The request carries the submission as document.");
         }
         String layoutId = optionalText(parsed, "layoutId");
-        if (allowTemplate && layoutId == null) {
+        if (layoutRequired && layoutId == null) {
             // The shape, before the throttle or any sandbox run.
-            throw new BadRequestException("bad_request", "Name the template layout to fill (layoutId).");
+            throw new BadRequestException("bad_document", "Name the template layout to fill (layoutId).");
         }
         String locale = optionalText(parsed, "locale");
         PdfOptions options = options(parsed.get("options"));
-        byte[] template = allowTemplate ? template(parsed.get("template")) : null;
         // A signed wrapper carries the envelope as its payload: read as the receiver reads it (any payload
         // member makes a wrapper), so the form checked here is the form the dry run judges.
         JsonNode envelope = document.has("payload") ? document.get("payload") : document;
@@ -341,7 +340,13 @@ public final class PdfApi {
         pdf.requireAvailable();
         ObjectNode dryRun = NODES.objectNode();
         dryRun.set("document", document);
-        CheckedAnswers checked = check.check(request, json.mapper().writeValueAsBytes(dryRun));
+        CheckedAnswers checked;
+        try {
+            checked = check.check(request, json.mapper().writeValueAsBytes(dryRun));
+        } catch (ValidatorUnavailableException e) {
+            // A hook's outage is this server's on these routes, which have one word for it.
+            throw new ProgramUnavailableException("A hook of the answers' check is unavailable.", e);
+        }
         if (!checked.accepted() || checked.values() == null) {
             // Only answers the server accepts are rendered; the browser maps the 422's errors as a delivery's.
             // Every finding listed, warnings included, as the receiver's own 422 lists them.
@@ -349,7 +354,7 @@ public final class PdfApi {
                     checked.stage() == null ? "sandbox" : checked.stage(), checked.errors());
         }
         if (formKey == null) {
-            throw new BadRequestException("bad_request", "The document names no form.");
+            throw new BadRequestException("bad_document", "The document names no form.");
         }
         ObjectNode definition = definitions.apply(formKey);
         String chosenLocale = locale != null ? locale : envelopeLocale(envelope);
@@ -360,7 +365,7 @@ public final class PdfApi {
                 .withTranslations(translations)
                 .withOptionSnapshot(snapshot)
                 .withHostContext(hostContextOf(formKey, definition, request));
-        return new Printed(formKey, definition, checked.values(), chosenLocale, layoutId, full, template);
+        return new Printed(formKey, definition, checked.values(), chosenLocale, layoutId, full);
     }
 
     /**
@@ -415,11 +420,11 @@ public final class PdfApi {
         }
         if (!value.isString()
                 || value.stringValue().isEmpty()
-                || value.stringValue().length() > 128) {
-            throw new BadRequestException("bad_request", name + " is a non-empty string.");
+                || value.stringValue().codePointCount(0, value.stringValue().length()) > MAX_LAYOUT_ID) {
+            throw new BadRequestException("bad_document", name + " is a non-empty string.");
         }
         if (name.equals("locale") && !value.stringValue().matches("^[A-Za-z0-9-]{1,32}$")) {
-            throw new BadRequestException("bad_request", "locale is a language tag.");
+            throw new BadRequestException("bad_document", "locale is a language tag.");
         }
         return value.stringValue();
     }
@@ -430,27 +435,31 @@ public final class PdfApi {
             return options;
         }
         if (!node.isObject()) {
-            throw new BadRequestException("bad_request", "options is an object.");
+            throw new BadRequestException("bad_document", "options is an object.");
         }
         for (String name : node.propertyNames()) {
             if (!OPTIONS.contains(name)) {
                 LOG.debug("Datum PDF: a print request's options had the member {}.", name);
-                throw new BadRequestException("bad_request", "options has a member it does not take.");
+                throw new BadRequestException("bad_document", "options has a member it does not take.");
             }
         }
         JsonNode fonts = node.get("fonts");
         if (fonts != null && !fonts.isNull()) {
-            PdfFonts.Pack pack = fonts.isString() ? PdfFonts.Pack.parse(fonts.stringValue()) : null;
+            PdfFonts.Pack pack = fonts.isString() ? FONT_PACKS.get(fonts.stringValue()) : null;
             if (pack == null) {
-                throw new BadRequestException("bad_request", "options.fonts is default, standard or all.");
+                throw new BadRequestException("bad_document", "options.fonts is default, standard or all.");
             }
             options = options.withFonts(pack);
         }
         Boolean compact = flag(node, "compact");
         Boolean tagged = flag(node, "tagged");
         JsonNode pdfa = node.get("pdfa");
-        if (pdfa != null && !pdfa.isNull() && !pdfa.isObject() && !(pdfa.isBoolean() && !pdfa.booleanValue())) {
-            throw new BadRequestException("bad_request", "options.pdfa is a PDF/A claim or false.");
+        if (pdfa != null
+                && !pdfa.isNull()
+                && !(pdfa.isString() && PDFA_LEVELS.contains(pdfa.stringValue()))
+                && !(pdfa.isBoolean() && !pdfa.booleanValue())) {
+            throw new BadRequestException(
+                    "bad_document", "options.pdfa is a PDF/A level (2b, 2u, 2a, 3b, 3u or 3a) or false.");
         }
         return options.withRenderOptions(compact, tagged, pdfa == null || pdfa.isNull() ? null : pdfa.deepCopy());
     }
@@ -461,27 +470,9 @@ public final class PdfApi {
             return null;
         }
         if (!value.isBoolean()) {
-            throw new BadRequestException("bad_request", "options." + name + " is true or false.");
+            throw new BadRequestException("bad_document", "options." + name + " is true or false.");
         }
         return value.booleanValue();
-    }
-
-    private static byte[] template(JsonNode node) {
-        if (node == null || node.isNull()) {
-            return null;
-        }
-        if (!node.isObject() || !node.path("data").isString()) {
-            throw new BadRequestException("bad_request", "template is {data: base64}.");
-        }
-        try {
-            byte[] bytes = Base64.getDecoder().decode(node.path("data").stringValue());
-            if (bytes.length == 0) {
-                throw new BadRequestException("bad_request", "template.data is empty.");
-            }
-            return bytes;
-        } catch (IllegalArgumentException e) {
-            throw new BadRequestException("bad_request", "template.data is not base64.");
-        }
     }
 
     private static ObjectNode layoutOf(ObjectNode definition, String layoutId) {
@@ -525,21 +516,21 @@ public final class PdfApi {
                 "Content-Disposition", "attachment; filename=\"" + filename(formKey + "-" + layout + suffix) + "\"");
         headers.put("Cache-Control", "no-store");
         headers.put("X-Page-Count", String.valueOf(result.pageCount()));
-        // The layout id comes from the definition: printable ASCII only, so both web stacks can write it as given.
-        headers.put("X-Datum-Layout", headerSafe(result.layoutId()));
+        if (!result.layoutId().isEmpty()) {
+            headers.put("X-Datum-Layout", headerSafe(result.layoutId()));
+        }
         if (pdfThemeId != null) {
             headers.put("X-Datum-Pdf-Theme", headerSafe(pdfThemeId));
         }
         if (result.seal() != null) {
-            headers.put("X-Signed-By", headerSafe(result.seal().subject()));
+            headers.put("X-Signed-By", headerSafe(result.seal().commonName()));
             headers.put("X-Signature-Field", headerSafe(result.seal().field()));
             headers.put("X-Timestamped", String.valueOf(result.seal().timestamped()));
         }
         for (JsonNode warning : result.warnings()) {
             if ("sealing.unavailable".equals(warning.path("code").asString(""))) {
                 headers.put(
-                        "X-Datum-Seal-Note",
-                        java.net.URLEncoder.encode(warning.path("message").asString(""), StandardCharsets.UTF_8));
+                        "X-Datum-Seal-Note", headerSafe(warning.path("message").asString("")));
             }
         }
         return new PdfReply(200, "application/pdf", headers, result.bytes());
@@ -551,12 +542,12 @@ public final class PdfApi {
         return (safe.isEmpty() ? "submission" : safe) + ".pdf";
     }
 
-    /** A header value of printable ASCII: anything else percent-encoded, so a certificate's name cannot split headers. */
+    /** A header value as percent-encoded UTF-8: a certificate's name or a layout's id cannot split headers. */
     private static String headerSafe(String text) {
         StringBuilder out = new StringBuilder();
         for (byte b : (text == null ? "" : text).getBytes(StandardCharsets.UTF_8)) {
             int c = b & 0xff;
-            if (c >= 0x20 && c < 0x7f && c != '%') {
+            if (c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || UNRESERVED.indexOf(c) >= 0) {
                 out.append((char) c);
             } else {
                 out.append('%').append(String.format("%02X", c));
@@ -634,10 +625,9 @@ public final class PdfApi {
         }
 
         /**
-         * Whether the server's key seals the PDFs of posted answers (POST /pdf and /pdf/fill under the preset, and
-         * /pdf/sign always). Off by default: those answers were never submitted, so they get a throwaway test
-         * certificate ({@link PdfService.SealMode#TEST}). Turn it on only where anyone allowed
-         * to post answers may have them certified by this server.
+         * Whether the server's key makes the preset's seal on the PDFs of posted answers (POST /pdf and /pdf/fill).
+         * Off by default: those answers were never submitted, so they get a throwaway test certificate
+         * ({@link PdfService.SealMode#TEST}). POST /pdf/sign uses the server's key whatever this says.
          */
         public Builder serverKeySealsPostedAnswers(boolean serverKey) {
             this.serverKey = serverKey;

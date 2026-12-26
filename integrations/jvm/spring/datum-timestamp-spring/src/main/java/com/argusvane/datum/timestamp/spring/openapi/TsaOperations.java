@@ -113,9 +113,7 @@ public final class TsaOperations {
                         responseCode = "200",
                         description = "The certificate.",
                         content = {
-                            @Content(
-                                    mediaType = "application/pem-certificate-chain",
-                                    schema = @Schema(type = "string")),
+                            @Content(mediaType = "application/x-pem-file", schema = @Schema(type = "string")),
                             @Content(
                                     mediaType = "application/pkix-cert",
                                     schema = @Schema(type = "string", format = "binary"))

@@ -738,6 +738,8 @@ async function loadTemplate(template: Uint8Array): Promise<LoadedTemplate> {
   let asSupplied: PDFDocument;
   try {
     asSupplied = await loadPdfDocument(template, { updateMetadata: false, ignoreEncryption: true });
+    // The reader takes any bytes after "%PDF-": a file with no page tree fails only when its pages are read.
+    if (!asSupplied.isEncrypted) asSupplied.getPages();
   } catch (error) {
     throw new PdfKernelError(
       "template",

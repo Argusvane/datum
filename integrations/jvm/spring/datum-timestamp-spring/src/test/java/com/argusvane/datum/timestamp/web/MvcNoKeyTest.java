@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
         classes = TsaMvcTestApp.class,
         properties = {
             "datum.tsa.enabled=true",
+            "datum.tsa.retired-certificates=classpath:fixtures/tsa.cert.pem",
             "datum.tsa.allow-memory-stores=true",
             "datum.tsa.access=open",
             "spring.main.web-application-type=servlet"

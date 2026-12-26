@@ -10,6 +10,7 @@ import java.io.StringWriter;
 import java.math.BigInteger;
 import java.net.http.HttpRequest;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -121,6 +122,32 @@ class KitTest {
     }
 
     @Test
+    void aRejectionNamesItsFailureAndATokenItsPolicy() {
+        // TimeStampResp { PKIStatusInfo { 2, failInfo badDataFormat } }: bit 5 of a BIT STRING with two unused bits.
+        byte[] rejection = {0x30, 0x09, 0x30, 0x07, 0x02, 0x01, 0x02, 0x03, 0x02, 0x02, 0x04};
+        assertThat(Der.failureNames(rejection, Der.BAD_DATA_FORMAT)).isTrue();
+        assertThat(Der.failureNames(rejection, Der.UNACCEPTED_POLICY)).isFalse();
+        assertThat(Der.failureNames(new byte[] {0x30, 0x05, 0x30, 0x03, 0x02, 0x01, 0x02}, Der.BAD_DATA_FORMAT))
+                .isFalse();
+
+        byte[] digest = new byte[32];
+        byte[] query = Der.timeStampRequest(digest, BigInteger.TEN, Der.NO_SUCH_POLICY);
+        assertThat(Der.parse(query).children().get(2).tag()).as("reqPolicy").isEqualTo(0x06);
+        assertThat(Der.tokenPolicy(query, digest))
+                .as("a request's policy follows its imprint")
+                .isNull();
+        // TSTInfo's order: version, policy, messageImprint.
+        byte[] imprint = Arrays.copyOfRange(query, 5, 5 + 2 + query[6]);
+        byte[] info = new byte[3 + Der.NO_SUCH_POLICY.length + imprint.length];
+        info[0] = 0x02;
+        info[1] = 0x01;
+        info[2] = 0x01;
+        System.arraycopy(Der.NO_SUCH_POLICY, 0, info, 3, Der.NO_SUCH_POLICY.length);
+        System.arraycopy(imprint, 0, info, 3 + Der.NO_SUCH_POLICY.length, imprint.length);
+        assertThat(Der.tokenPolicy(info, digest)).isEqualTo(Der.NO_SUCH_POLICY);
+    }
+
+    @Test
     void aTargetIsReadFromProperties() {
         Properties properties = new Properties();
         properties.setProperty("datum.tck.base-url", "https://forms.example/app/");
@@ -128,6 +155,8 @@ class KitTest {
         properties.setProperty("datum.tck.api-path", "/v1");
         properties.setProperty("datum.tck.builder-enabled", "true");
         properties.setProperty("datum.tck.build-form", "intake");
+        properties.setProperty("datum.tck.pdf-layouts", "true");
+        properties.setProperty("datum.tck.tsa-client-key", "dtsa_x");
         properties.setProperty("datum.tck.header.X-Tenant", "a");
         properties.setProperty("datum.tck.person.header.Authorization", "Bearer p");
         HostTarget target = HostTck.target(properties);
@@ -138,6 +167,10 @@ class KitTest {
                 .containsExactlyInAnyOrder(Capability.SUBMISSIONS, Capability.SUBMISSIONS_TEST, Capability.FLOOD);
         assertThat(target.builderEnabled()).isTrue();
         assertThat(target.buildForm()).isEqualTo("intake");
+        assertThat(target.pdfLayouts()).isTrue();
+        assertThat(target.tsaClientKey()).isEqualTo("dtsa_x");
+        assertThat(target.toBuilder().build().tsaClientKey()).isEqualTo("dtsa_x");
+        assertThat(HostTarget.of("http://localhost").tsaClientKey()).isNull();
         assertThat(target.headers()).containsEntry("X-Tenant", "a");
         HttpRequest.Builder request = HttpRequest.newBuilder(java.net.URI.create("https://forms.example/"));
         target.decorator().decorate(request, "GET", HostTarget.Who.PERSON);
@@ -249,7 +282,7 @@ class KitTest {
         assertThat(SEEN).containsExactly("zulu", "alpha", "own", "bravoLast");
     }
 
-    /** FLD-02 runs right after FLD-01, the numbers the Node kit's catalog gives them. */
+    /** FLD-02 runs right after FLD-01 and FLD-03 after both, the numbers the Node kit's catalog gives them. */
     @Test
     void theAddressLimitCaseRunsRightAfterThePerFormFloodCase() throws Exception {
         Order perForm = FloodContract.class
@@ -258,7 +291,11 @@ class KitTest {
         Order address = FloodContract.class
                 .getMethod("aBodyThatDoesNotParseIsCountedBeforeTheParse")
                 .getAnnotation(Order.class);
+        Order pdf = FloodContract.class
+                .getMethod("thePdfRoutesCountAnAddressBeforeTheyReadABody")
+                .getAnnotation(Order.class);
         assertThat(perForm.value()).isEqualTo(1073741823 + 9000);
+        assertThat(pdf.value()).isEqualTo(1073741823 + 9002);
         assertThat(address.value()).isEqualTo(1073741823 + 9001).isEqualTo(Order.DEFAULT + 9001);
     }
 
@@ -333,6 +370,23 @@ class KitTest {
     }
 
     @Test
+    void thePdfLayoutsFixtureIsInTheJarWithTheLayoutsTheContractNames() throws Exception {
+        try (java.io.InputStream in =
+                getClass().getClassLoader().getResourceAsStream(TckFixtures.PDF_LAYOUTS_FORM_RESOURCE)) {
+            assertThat(in).as(TckFixtures.PDF_LAYOUTS_FORM_RESOURCE).isNotNull();
+            tools.jackson.databind.JsonNode form = TckFixtures.JSON.readTree(in.readAllBytes());
+            assertThat(form.path("id").asString()).isEqualTo(TckFixtures.PDF_LAYOUTS_FORM);
+            assertThat(form.path("version").asString()).isEqualTo(TckFixtures.VERSION);
+            List<String> layouts = new ArrayList<>();
+            form.at("/pdf/layouts")
+                    .forEach(layout -> layouts.add(layout.path("id").asString()));
+            assertThat(layouts)
+                    .containsExactly(
+                            TckFixtures.LAYOUT_GENERATED, TckFixtures.LAYOUT_TEMPLATE, TckFixtures.LAYOUT_BROKEN);
+        }
+    }
+
+    @Test
     void theKitsPdfThemeIsInTheJarWithTheColourThePerRouteTestLooksFor() throws Exception {
         try (java.io.InputStream in = getClass().getClassLoader().getResourceAsStream(TckFixtures.PDF_THEME)) {
             assertThat(in).as(TckFixtures.PDF_THEME).isNotNull();
@@ -372,5 +426,7 @@ class KitTest {
         assertThat(PdfColours.fillColours(pdfFilling(".5 0 1")))
                 .singleElement()
                 .satisfies(colour -> assertThat(colour).containsExactly(0.5, 0.0, 1.0));
+        assertThat(PdfColours.showsText(pdfFilling("0 0 0"), "x")).isTrue();
+        assertThat(PdfColours.showsText(pdfFilling("0 0 0"), "72 720 Td")).isFalse();
     }
 }

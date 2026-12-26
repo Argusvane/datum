@@ -607,6 +607,7 @@ def test_pdf_verify_answers_the_report_schema_of_the_catalog(pdf_doc: dict[str, 
         "PdfRevisionChange",
         "PdfReliedOnSignature",
         "PdfLaterRevisions",
+        "PdfTimestampVerdict",
         "PdfSignatureVerdict",
         "PdfVerifyReport",
     }
@@ -663,11 +664,10 @@ def test_pdf_the_400_rows_name_the_catalogs_codes_and_verifys_named_admission_al
 
 
 def test_pdf_the_verify_report_trust_policy_is_a_member_that_is_never_null(pdf_doc: dict[str, Any]) -> None:
-    """The catalog marks `trustPolicy` non-nullable (and optional): the schema says a policy or nothing, not null."""
     member = pdf_doc["components"]["schemas"]["PdfVerifyReport"]["properties"]["trustPolicy"]
     assert "anyOf" not in member
     assert member["$ref"].endswith("/PdfTrustPolicySummary")
-    assert "trustPolicy" not in pdf_doc["components"]["schemas"]["PdfVerifyReport"]["required"]
+    assert "trustPolicy" in pdf_doc["components"]["schemas"]["PdfVerifyReport"]["required"]
 
 
 def test_the_pdf_group_document_holds_only_the_five_pdf_routes() -> None:

@@ -123,8 +123,14 @@ describe("the case catalogue", () => {
       "PDF-05",
       "PDF-06",
       "PDF-07",
+      "PDF-08",
+      "PDF-09",
+      "PDF-10",
+      "PDF-11",
+      "PDF-12",
       "FLD-01",
-      "FLD-02"
+      "FLD-02",
+      "FLD-03"
     ]);
   });
 

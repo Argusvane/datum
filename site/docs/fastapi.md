@@ -367,7 +367,7 @@ export DATUM_PDF__SIGNING__PKCS12_PASSWORD=...
 | `datum.pdf.signing.type`, `.pkcs12_file`, `.pkcs12_password`, `.key_file`, `.cert_file`, `.key_password` | The key: a PKCS#12 file, or a PEM key and a certificate chain. Or pass your own `pdf_signer`. |
 | `datum.pdf.seal.timestamp` | Ask for a token over each seal. With no [timestamp source](/timestamps#on-a-built-host) the start warns (`datum.W011`). |
 | `datum.pdf.signing.trust_anchors`, `.retired_certificates` | Anchors the verify route builds a chain to, and the certificates the seal key replaced. |
-| `datum.pdf.seal.posted_answers` | Seal the PDFs of posted, unstored answers with the real key. Off, they keep a test seal. |
+| `datum.pdf.seal.posted_answers` | Seal the PDFs of posted, unstored answers (`/api/pdf` and `/api/pdf/fill`) with the real key. Off, they keep a test seal. `/api/pdf/sign` always uses the real key. |
 
 Where the seal gets its timestamps, a server you name or the host's own, is on [Timestamp server](/timestamps). Every setting is on [FastAPI settings](/fastapi-settings#datum-pdf).
 

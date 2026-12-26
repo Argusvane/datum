@@ -4,13 +4,15 @@ Boot G (`pdf_app.py`: `routers.forms` and `routers.pdf(dependencies=[])`; the ki
 `datum.forms.locations`; the five PDF switches and the definition switch; a PKCS#12 key the test builds in
 `DATUM_PDF__SIGNING__PKCS12_FILE`; `DATUM_PDF__SEAL__ENABLED=true` and `..__TIMESTAMP=true` with the in-process
 authority `DATUM_TSA__ENABLED=true`, `..__SIGNER__SELF_SIGNED=true`, `..__ALLOW_MEMORY_STORES=true` and a
-labelled-placeholder `DATUM_TSA__POLICY`): `datum-host-check --capabilities pdf,conventions --pdf-signing` exits 0 with
-PDF-01..05, PDF-07 and CNV-01..04.
+labelled-placeholder `DATUM_TSA__POLICY`): `datum-host-check --capabilities pdf,conventions --pdf-signing --pdf-layouts`
+exits 0 with CNV-01..04 and every PDF case but PDF-06 (test_wire_bindings.py) and PDF-12 (a host with no key).
 The same boot answers the checks the kit has no case for: posted answers verify as exactly one intact signature read
 `self_signed`, a sealed `/api/pdf/sign` names the key's subject and reads `site` with a timestamp,
 `/api/server/certificate` is the key's chain, `openssl cms -verify` accepts the signature over its ByteRange bytes and
 pyHanko finds it intact, valid and trusted against the key's root. Boot H (no key, seal off): the same run without
-`--pdf-signing` exits 0 with PDF-03, PDF-05 and PDF-07 SKIPPED and `/api/server/certificate` is 404. Program mode:
+`--pdf-signing` exits 0 with PDF-03, PDF-05 and PDF-07 SKIPPED, PDF-12 passed and `/api/server/certificate` 404. Boots I
+and J (`pdf_submissions_app.py`): `--capabilities flood` with FLD-03 passed, and `--capabilities runtime-down` with
+RDN-03 passed against the kit's stale sandbox program. Program mode:
 `datum-security-check --pdf-program` passes OUT-01..15 against the packaged program (OUT-11 skips exactly when veraPDF
 is absent, OUT-12 without openssl, each with the reason).
 
@@ -127,6 +129,11 @@ def fixture_form(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return out / "fixture-form.json"
 
 
+def report_statuses(out: Path) -> dict[str, str]:
+    """The status of every case of a host check run (`report.json`)."""
+    return {result["id"]: result["status"] for result in json.loads((out / "report.json").read_text())["results"]}
+
+
 @pytest.fixture(scope="module")
 def pki() -> DocumentPki:
     return build_document_pki()
@@ -136,7 +143,7 @@ def environment_for(form: Path, **more: str) -> dict[str, str]:
     return {
         **os.environ,
         "PYTHONPATH": os.pathsep.join(filter(None, [str(WIRE), os.environ.get("PYTHONPATH", "")])),
-        "DATUM_FORMS__LOCATIONS": json.dumps([str(form)]),
+        "DATUM_FORMS__LOCATIONS": json.dumps([str(form), str(form.with_name("fixture-pdf-layouts-form.json"))]),
         "DATUM_WEB__API__ENDPOINTS__PDF": "true",
         "DATUM_WEB__API__ENDPOINTS__FILL": "true",
         "DATUM_WEB__API__ENDPOINTS__SIGN": "true",
@@ -165,9 +172,9 @@ def key_environment(directory: Path, pki: DocumentPki) -> dict[str, str]:
 
 
 @contextlib.contextmanager
-def boot(log: Path, env: dict[str, str]) -> Generator[int]:
+def boot(log: Path, env: dict[str, str], module: str = "pdf_app") -> Generator[int]:
     port = free_port()
-    command = [sys.executable, "-m", "uvicorn", "pdf_app:app", "--port", str(port), "--log-level", "debug"]
+    command = [sys.executable, "-m", "uvicorn", f"{module}:app", "--port", str(port), "--log-level", "debug"]
     with log.open("w", encoding="utf-8") as sink:
         process = subprocess.Popen(command, cwd=WIRE, env=env, stdout=sink, stderr=subprocess.STDOUT)  # noqa: S603
         try:
@@ -290,7 +297,7 @@ def test_the_wire_application_exists_and_is_the_forms_and_pdf_routers_with_setti
 
 # -- boot G: the kit, openssl and pyHanko ------------------------------------------------------------------------------
 @needs_tools
-def test_boot_g_the_kit_passes_pdf_01_to_05_with_the_signing_key(
+def test_boot_g_the_kit_passes_every_pdf_case_a_host_with_a_signing_key_can_run(
     tmp_path: Path, fixture_form: Path, pki: DocumentPki
 ) -> None:
     out = tmp_path / "report"
@@ -303,13 +310,13 @@ def test_boot_g_the_kit_passes_pdf_01_to_05_with_the_signing_key(
             "--capabilities",
             "pdf,conventions",
             "--pdf-signing",
+            "--pdf-layouts",
             "--out",
             str(out),
         )
         assert done.returncode == 0, done.stdout + done.stderr
-        text = report_text(done, out)
-    for case in ("PDF-01", "PDF-02", "PDF-03", "PDF-04", "PDF-05", "PDF-07", "CNV-01", "CNV-02", "CNV-03", "CNV-04"):
-        assert status_of_case(text, case) == "PASS", case
+        statuses = report_statuses(out)
+    assert {case for case, status in statuses.items() if status != "PASS"} == {"CNV-05", "PDF-06", "PDF-12"}, statuses
 
 
 @needs_tools
@@ -445,25 +452,50 @@ def test_boot_g_the_password_and_the_key_stay_out_of_the_log_and_the_answers(
 
 # -- boot H: no key, no seal -------------------------------------------------------------------------------------------
 @needs_tools
-def test_boot_h_without_a_key_pdf_03_and_pdf_05_are_skipped_and_the_certificate_is_404(
+def test_boot_h_without_a_key_the_seal_cases_are_skipped_and_the_certificate_is_404(
     tmp_path: Path, fixture_form: Path
 ) -> None:
     out = tmp_path / "report"
     env = environment_for(fixture_form, DATUM_PDF__SEAL__ENABLED="false")
     with boot(tmp_path / "uvicorn.log", env) as port:
-        done = run_kit(HOST_CHECK, "--endpoint", f"http://127.0.0.1:{port}", "--capabilities", "pdf", "--out", str(out))
+        endpoint = f"http://127.0.0.1:{port}"
+        done = run_kit(HOST_CHECK, "--endpoint", endpoint, "--capabilities", "pdf", "--pdf-layouts", "--out", str(out))
         assert done.returncode == 0, done.stdout + done.stderr
-        text = report_text(done, out)
+        statuses = report_statuses(out)
         status, _, body = exchange(port, "/api/server/certificate")
         assert (status, json.loads(body)["errors"][0]["code"]) == (404, "certificate.notFound")
         status, headers, pdf = post_json(port, "/api/pdf", control_one())
         assert status == 200
         assert "x-signed-by" not in headers
-    for case in ("PDF-01", "PDF-02", "PDF-04"):
-        assert status_of_case(text, case) == "PASS", case
-    for case in ("PDF-03", "PDF-05", "PDF-07"):
-        assert status_of_case(text, case) == "SKIP", case
+    skipped = {case for case, status in statuses.items() if status != "PASS"}
+    assert skipped == {"PDF-03", "PDF-05", "PDF-06", "PDF-07"}, statuses
     assert pdf.startswith(b"%PDF-")
+
+
+# -- boots I and J: the PDF routes of a host over its limits, and of one without a program -----------------------------
+@needs_tools
+@pytest.mark.parametrize(
+    ("capability", "more"),
+    [
+        ("flood", {"DATUM_WEB__THROTTLE__LIMIT": "30", "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "200"}),
+        ("runtime-down", {"DATUM_RUNTIME__FAIL_FAST": "false"}),
+    ],
+)
+def test_boots_i_and_j_the_flood_and_runtime_down_cases_hold_for_the_pdf_routes(
+    tmp_path: Path, fixture_form: Path, capability: str, more: dict[str, str]
+) -> None:
+    out = tmp_path / "report"
+    if capability == "runtime-down":
+        more = {**more, "DATUM_RUNTIME__PROGRAMS__SANDBOX": str(fixture_form.with_name("stale-program.js"))}
+    switches = {"DATUM_WEB__API__ENDPOINTS__SUBMISSIONS": "true", "DATUM_WEB__API__ENDPOINTS__VALIDATE": "true"}
+    env = environment_for(fixture_form, DATUM_PDF__SEAL__ENABLED="false", **switches, **more)
+    with boot(tmp_path / "uvicorn.log", env, "pdf_submissions_app") as port:
+        endpoint = f"http://127.0.0.1:{port}"
+        done = run_kit(HOST_CHECK, "--endpoint", endpoint, "--capabilities", capability, "--out", str(out))
+        assert done.returncode == 0, done.stdout + done.stderr
+        statuses = report_statuses(out)
+    assert set(statuses.values()) == {"PASS"}, done.stdout
+    assert len(statuses) == 3
 
 
 @needs_tools

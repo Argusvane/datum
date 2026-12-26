@@ -125,7 +125,10 @@ class SignatureVerdict:
     `value`, `intact`, `trust` and `trusted_at` are the host's; `digest_matches`, `certificate_matches` and
     `covers_document` the program's facts as reported (a missing or non-boolean fact reads false). `signing_time` is
     the signed revision's `/M`, the signer's own claim, never used. `timestamped` and `timestamp_time` (the token's
-    genTime) are set only for a token both the program and the host accept, and only on an intact signature.
+    genTime) are set only for a token both the program and the host accept, and only on an intact signature;
+    `timestamp_claim` is the time a token carries whether or not it is accepted ("" when it cannot be read), None for a
+    signature without one. `certification` is what the signature certifies the file against, None for an approval
+    signature.
     `trust_reason` is the policy's note when the chain was not judged as asked (a proven time later than now was not
     used); None otherwise. It is the report's own member: no event carries it. `later_revisions` is what the updates
     after the signature changed, None when it covers the file or they could not be read; `certification_state` whether a
@@ -143,6 +146,8 @@ class SignatureVerdict:
     signing_time: str | None = None
     timestamped: bool = False
     timestamp_time: datetime | None = None
+    timestamp_claim: str | None = None
+    certification: str | None = None
     trust_reason: str | None = None
     later_revisions: LaterRevisions | None = None
     certification_state: CertificationState | None = None
@@ -227,6 +232,8 @@ def assemble_report(
                 signing_time=signing_time if isinstance(signing_time, str) else None,
                 timestamped=stamp is not None,
                 timestamp_time=stamp.gen_time if stamp is not None else None,
+                timestamp_claim=_timestamp_claim(report),
+                certification=_certification(report, covers_document=fact.covers_document)[0],
                 trust_reason=trust.reason,
                 later_revisions=None if fact.covers_document else fact.later,
                 certification_state=_certification_state(report, fact, facts),
@@ -512,6 +519,12 @@ def _stamp_of(  # noqa: PLR0911 - one answer per refusal
     carried = [item for item in map(_decoded, _list(timestamp.get("certificates"))) if item is not None]
     chain = _chain(leaf, [*carried, *token.certificates, *known])
     return _Stamp(token.gen_time, chain), None
+
+
+def _timestamp_claim(report: Mapping[str, JsonValue]) -> str | None:
+    """Return the time the signature's token carries as the program read it, or None when there is no token."""
+    timestamp = report.get("timestamp")
+    return (_text(timestamp.get("time")) or "") if isinstance(timestamp, dict) else None
 
 
 def _list(value: object) -> list[object]:

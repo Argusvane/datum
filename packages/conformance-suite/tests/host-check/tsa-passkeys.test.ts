@@ -8,11 +8,16 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
 import {
+  BAD_DATA_FORMAT,
+  ONE_SECOND_ACCURACY,
+  UNACCEPTED_POLICY,
   contains,
+  failureNames,
   outermostTag,
   pkiStatus,
   randomNonce,
-  timeStampRequest
+  timeStampRequest,
+  tokenPolicy
 } from "../../src/host-check/crypto/tsa-der.js";
 import type { HostCheckReport } from "../../src/host-check/report.js";
 
@@ -22,6 +27,8 @@ interface Options {
   signIn?: boolean;
   /** Passkeys are not set up: the block says ready: false and nothing is made. */
   notSetUp?: boolean;
+  /** The timestamp server takes this client key only (access=clients), and three wrong ones from an address. */
+  clientKey?: string;
   broken?:
     | "cookie-not-refused"
     | "no-store-missing"
@@ -33,6 +40,11 @@ interface Options {
     | "nonce-altered"
     | "octet-accepted"
     | "der-not-a-sequence"
+    | "json-refusal"
+    | "no-policy"
+    | "failure-unnamed"
+    | "keys-read-when-open"
+    | "right-key-after-lockout"
     | "challenge-before-bad-request"
     | "visitor-gets-challenge"
     | "form-off-is-not-found"
@@ -42,15 +54,25 @@ interface Options {
     | "sign-in-before-set-up";
 }
 
-const DER_SEQ = (...parts: Buffer[]): Buffer => {
+const TLV = (tag: number, ...parts: Buffer[]): Buffer => {
   const body = Buffer.concat(parts);
   return Buffer.concat([
-    Buffer.from([0x30, body.length < 0x80 ? body.length : 0x82]),
+    Buffer.from([tag, body.length < 0x80 ? body.length : 0x82]),
     ...(body.length < 0x80 ? [] : [Buffer.from([body.length >> 8, body.length & 0xff])]),
     body
   ]);
 };
-const status = (value: number): Buffer => DER_SEQ(Buffer.from([0x02, 0x01, value]));
+const DER_SEQ = (...parts: Buffer[]): Buffer => TLV(0x30, ...parts);
+/** PKIStatusInfo, with one PKIFailureInfo bit when it is a rejection. */
+const status = (value: number, failure?: number): Buffer => {
+  const bits = Buffer.alloc(4);
+  if (failure !== undefined) bits[failure >> 3] = 0x80 >> (failure & 7);
+  const named = failure === undefined ? [] : [Buffer.from([0x03, 0x05, 0x00]), bits];
+  return DER_SEQ(Buffer.from([0x02, 0x01, value]), ...named);
+};
+/** The DER of the policy the server issues under, 1.2.3.4. */
+const POLICY = Buffer.from([0x06, 0x03, 0x2a, 0x03, 0x04]);
+const PEM = "-----BEGIN CERTIFICATE-----\nMAMCAQE=\n-----END CERTIFICATE-----\n";
 
 function read(request: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve) => {
@@ -76,6 +98,7 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
     if (form === "sign-me") return [0, ""];
     return [404, options.broken === "form-off-is-not-found" ? "form.notFound" : "signing.off"];
   };
+  let wrongKeys = 0;
   const server = createServer((request, response) => {
     void (async () => {
       const url = new URL(request.url ?? "/", "http://x");
@@ -84,25 +107,46 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
       if (url.pathname === "/") return void response.end("ok");
       if (url.pathname === "/tsa" && request.method === "POST") {
         if (options.broken === "tsa-off") return void response.writeHead(404).end();
-        if (options.broken !== "cookie-not-refused" && /JSESSIONID/.test(request.headers["cookie"] ?? ""))
-          return void response.writeHead(403).end();
+        const refuseText = (code: number, more: Record<string, string> = {}): void => {
+          if (options.broken === "json-refusal") return refuse(response, code, "refused");
+          response.writeHead(code, { "Content-Type": "text/plain", ...more }).end("refused");
+        };
+        const cookies = options.broken === "cookie-not-refused" ? /JSESSIONID/ : /./;
+        if (cookies.test(request.headers["cookie"] ?? "")) return refuseText(403);
         const type = request.headers["content-type"];
         if (
           type !== "application/timestamp-query" &&
+          type !== "application/timestamp-request" &&
           !(options.broken === "octet-accepted" && type === "application/octet-stream")
         )
-          return void response.writeHead(415).end();
+          return refuseText(415);
+        const authorization = request.headers["authorization"];
+        if (options.broken === "keys-read-when-open" && authorization !== undefined) return refuseText(401);
+        if (options.clientKey !== undefined) {
+          const basic = Buffer.from(authorization?.replace("Basic ", "") ?? "", "base64").toString();
+          const right = authorization === `Bearer ${options.clientKey}` || basic.split(":")[1] === options.clientKey;
+          const locked = wrongKeys > 3 && !(right && options.broken === "right-key-after-lockout");
+          if (!right && authorization !== undefined) wrongKeys += 1;
+          if (locked) return refuseText(429, { "Retry-After": "60" });
+          if (!right) return refuseText(401, { "WWW-Authenticate": 'Bearer realm="t"' });
+        }
+        if (body.length > 16384) return refuseText(413);
         let granted = true;
+        let failure = BAD_DATA_FORMAT;
         try {
           if (outermostTag(body) !== 0x30) granted = false;
         } catch {
           granted = false;
         }
+        if (granted && contains(body, Uint8Array.of(0x06, 0x04, 0x88, 0x37, 0x83, 0x14))) {
+          granted = false;
+          failure = UNACCEPTED_POLICY;
+        }
         const headers: Record<string, string> = { "Content-Type": "application/timestamp-reply" };
         if (options.broken !== "no-store-missing") headers["Cache-Control"] = "no-store, no-cache";
         if (!granted) {
           response.writeHead(options.broken === "status-ok-for-garbage" ? 200 : 400, headers);
-          return void response.end(DER_SEQ(status(options.broken === "status-ok-for-garbage" ? 0 : 2)));
+          return void response.end(DER_SEQ(status(2, options.broken === "failure-unnamed" ? undefined : failure)));
         }
         response.writeHead(200, headers);
         let echoed = options.broken === "nonce-dropped" ? body.subarray(0, body.length - 20) : body;
@@ -111,19 +155,21 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
           echoed = Buffer.from(body);
           echoed[echoed.length - 4] = (echoed[echoed.length - 4] as number) ^ 0xff;
         }
-        return void response.end(DER_SEQ(status(0), echoed));
+        // The request begins with SEQUENCE and version (5 bytes); the policy goes before its imprint, as in a TSTInfo.
+        const policy = options.broken === "no-policy" ? [] : [POLICY];
+        const token = [echoed.subarray(0, 5), ...policy, echoed.subarray(5)];
+        const accuracy = Buffer.from(ONE_SECOND_ACCURACY);
+        return void response.end(DER_SEQ(status(0), TLV(0x04, ...token, accuracy)));
       }
       if (url.pathname.startsWith("/tsa/certificate")) {
         if (url.pathname === "/tsa/certificate" && url.searchParams.get("format") === "der") {
           response.writeHead(200, { "Content-Type": "application/pkix-cert" });
           return void response.end(
-            options.broken === "der-not-a-sequence"
-              ? Buffer.from([0x02, 0x01, 1])
-              : DER_SEQ(Buffer.from([0x02, 0x01, 1]))
+            options.broken === "der-not-a-sequence" ? Buffer.from([0x02, 0x01, 1]) : Buffer.from("MAMCAQE=", "base64")
           );
         }
-        response.writeHead(200, { "Content-Type": "application/x-pem-file" });
-        return void response.end("-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n");
+        response.writeHead(200, { "Content-Type": "application/x-pem-file", "Cache-Control": "no-cache" });
+        return void response.end(url.pathname === "/tsa/certificates" ? `${PEM}# retired\n${PEM}` : PEM);
       }
       if (url.pathname === "/api/webauthn/passkeys" && request.method === "GET") {
         const form = url.searchParams.get("form");
@@ -255,19 +301,38 @@ describe("the DER helpers", () => {
     expect(contains(request, new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9]))).toBe(false);
     expect(pkiStatus(new Uint8Array(DER_SEQ(status(2))))).toBe(2);
     expect(() => pkiStatus(new Uint8Array([1, 2, 3]))).toThrow();
+    const rejected = new Uint8Array(DER_SEQ(status(2, UNACCEPTED_POLICY)));
+    expect(failureNames(rejected, UNACCEPTED_POLICY)).toBe(true);
+    expect(failureNames(rejected, BAD_DATA_FORMAT)).toBe(false);
+    expect(failureNames(new Uint8Array(DER_SEQ(status(2))), BAD_DATA_FORMAT)).toBe(false);
+    // In a request the policy follows the imprint, so there is none before it.
+    expect(tokenPolicy(timeStampRequest(digest, nonce, "2.999.404"), digest)).toBeUndefined();
+    const info = DER_SEQ(Buffer.from([0x02, 0x01, 1]), POLICY, Buffer.from(request.subarray(5)));
+    expect(tokenPolicy(new Uint8Array(info), digest)).toBe("1.2.3.4");
   });
 });
 
 describe("tsa", () => {
-  it("passes the four cases against a good server", async () => {
+  it("passes the five cases of an open server and skips the client key case", async () => {
     const result = await run({}, "tsa");
     expect(result.code, result.out + result.err).toBe(0);
     expect(result.report?.results.map((entry) => `${entry.id}:${entry.status}`)).toEqual([
       "TSA-01:PASS",
       "TSA-02:PASS",
       "TSA-03:PASS",
-      "TSA-04:PASS"
+      "TSA-04:PASS",
+      "TSA-05:PASS",
+      "TSA-06:SKIP"
     ]);
+  });
+
+  it("passes a server for clients with its key, and fails one that takes the right key after the lock-out", async () => {
+    const good = await run({ clientKey: "k1" }, "tsa", ["--tsa-client-key", "k1"]);
+    expect(good.code, good.out + good.err).toBe(0);
+    expect(good.out).toMatch(/SKIP TSA-05[\s\S]*PASS TSA-06/);
+    const lax = await run({ clientKey: "k1", broken: "right-key-after-lockout" }, "tsa", ["--tsa-client-key", "k1"]);
+    expect(lax.code).toBe(1);
+    expect(lax.out).toMatch(/FAIL TSA-06[\s\S]*the right key after them: expected HTTP 429/);
   });
 
   it.each([
@@ -275,6 +340,10 @@ describe("tsa", () => {
     ["nonce-dropped", "TSA-01"],
     ["nonce-altered", "TSA-01"],
     ["octet-accepted", "TSA-03"],
+    ["json-refusal", "TSA-03"],
+    ["no-policy", "TSA-01"],
+    ["failure-unnamed", "TSA-02"],
+    ["keys-read-when-open", "TSA-05"],
     ["der-not-a-sequence", "TSA-04"],
     ["status-ok-for-garbage", "TSA-02"],
     ["cookie-not-refused", "TSA-03"]

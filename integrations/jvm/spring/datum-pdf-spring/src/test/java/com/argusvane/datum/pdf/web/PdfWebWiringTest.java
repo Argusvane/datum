@@ -153,12 +153,12 @@ class PdfWebWiringTest {
         printing()
                 .run(context -> assertThat(signedBy(context))
                         .as("default: a throwaway test certificate")
-                        .contains("Datum test seal"));
+                        .isEqualTo("Datum%20test%20seal%20-%20not%20valid"));
         printing()
                 .withPropertyValues("datum.pdf.seal.posted-answers=true")
                 .run(context -> assertThat(signedBy(context))
                         .as("opted in: the server's own certificate")
-                        .contains("Datum forms office"));
+                        .isEqualTo("Datum%20forms%20office"));
     }
 
     @Test

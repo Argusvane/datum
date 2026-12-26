@@ -71,14 +71,15 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   },
   pdf: {
     holds:
-      "posted answers print, refused answers do not, sign, the server's chain, verify, 404 layout.notFound, 415, 400 pdf.notAPdf; two routes on one host get each route's catalog PDF theme (X-Datum-Pdf-Theme, and drawn into the PDF)",
+      "posted answers print, refused answers do not, sign seals with the server's own key and render with a test certificate, the server's chain, every member of the verify report, the body {document, layoutId, locale, options} and nothing else, the refusals (400, 404, 409, 413, 415, 422, and 503 with no key), a form's own layouts; two routes on one host get each route's catalog PDF theme (X-Datum-Pdf-Theme, and drawn into the PDF)",
     needs:
-      "the fixture form installed; --pdf-signing when the host holds a signing key (else the seal cases are skipped); --pdf-bindings when the host routes the fixture form's copy (datum-security-suite-b) to a binding whose PDF theme is the kit's datum-host-check-pdf (fixture-pdf-theme.json) and the fixture form to another (else PDF-06 is skipped)"
+      "the fixture form installed; --pdf-signing when the host holds a signing key (else the seal cases are skipped); --pdf-bindings when the host routes the fixture form's copy (datum-security-suite-b) to a binding whose PDF theme is the kit's datum-host-check-pdf (fixture-pdf-theme.json) and the fixture form to another (else PDF-06 is skipped); --pdf-layouts when fixture-pdf-layouts-form.json is installed too (else PDF-11 is skipped)"
   },
   tsa: {
     holds:
-      "a granted RFC 3161 token over the digest and nonce, a rejection for unreadable bytes, 403 for a session cookie then 415, the certificates in PEM and DER",
-    needs: "the timestamp server switched on (--tsa-path when it is not /tsa)"
+      "a granted RFC 3161 token over the digest and nonce under the server's policy, a rejection that names what was wrong, 403 for any cookie then 415 then 413 in plain text, the certificates in PEM and DER; an open server reads no key; a server for clients answers 401 without one, and 429 to everything after too many wrong ones",
+    needs:
+      "the timestamp server switched on (--tsa-path when it is not /tsa); --tsa-client-key when it is for clients only (datum.tsa.access=clients). That run ends with the kit's address locked out until datum.tsa.flood.window ends"
   },
   passkeys: {
     holds:
@@ -93,7 +94,7 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   },
   "runtime-down": {
     holds:
-      "a runtime that could not prove its program answers 503 to every submission and to a journey check (no accepted member)",
+      "a runtime that could not prove its program answers 503 to every submission, to a journey check (no accepted member) and, when they are on, to the PDF routes",
     needs:
       "a TEST deployment started with the stale program (stale-program.js) as its sandbox program and fail-fast off"
   },
@@ -110,7 +111,7 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   },
   flood: {
     holds:
-      "429 flood with Retry-After in whole seconds, from the per-form limit and from the address limit (which counts a body before it is read, and never one of the wrong Content-Type or a GET); always last because it spends the request budget",
+      "429 flood with Retry-After in whole seconds, from the per-form limit and from the address limit (which counts a body before it is read, on the PDF routes too, and never one of the wrong Content-Type or a GET); always last because it spends the request budget",
     needs:
       "a low per-form limit (the kit posts at most 120 times) and an address limit above a whole kit run's other traffic and below 400 (Spring Boot: datum.web.throttle.limit=30, datum.web.throttle.address-limit=200; FastAPI: DATUM_WEB__THROTTLE__LIMIT=30, DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200)"
   }

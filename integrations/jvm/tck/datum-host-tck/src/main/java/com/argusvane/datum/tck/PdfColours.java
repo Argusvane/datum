@@ -3,6 +3,7 @@ package com.argusvane.datum.tck;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -10,10 +11,10 @@ import java.util.zip.DataFormatException;
 import java.util.zip.Inflater;
 
 /**
- * The fill colours a PDF sets ({@code r g b rg}, each component 0 to 1), read from its bytes: the text outside streams
- * and every stream, inflated when it is Flate-compressed (a page's content stream is, as the PDF program writes it).
- * The per-route binding test ({@link PdfContract}) looks for the kit's PDF theme's text colour here: what the PDF was
- * drawn under, not what a header says. The Node kit reads a PDF the same way ({@code pdf-colours.ts}).
+ * What a PDF draws, read from its bytes: the text outside streams and every stream, inflated when it is
+ * Flate-compressed (a page's content stream is, as the PDF program writes it). The per-route binding test of
+ * {@link PdfContract} looks for the kit's PDF theme's text colour here, its fill test for the answer: what the PDF holds,
+ * not what a header says. The Node kit reads a PDF the same way ({@code pdf-colours.ts}).
  */
 public final class PdfColours {
 
@@ -22,10 +23,29 @@ public final class PdfColours {
     private static final Pattern FILL =
             Pattern.compile("(?<![\\w.])" + NUMBER + "\\s+" + NUMBER + "\\s+" + NUMBER + "\\s+rg(?!\\w)");
 
+    private static final Pattern SHOWN = Pattern.compile("(?:\\(([^()\\\\]*)\\)|<([0-9A-Fa-f]*)>)\\s*Tj");
+
     private PdfColours() {}
 
-    /** Every fill colour the PDF sets. */
-    public static List<double[]> fillColours(byte[] pdf) {
+    /**
+     * Whether the PDF shows {@code text} (Latin-1) in one piece: a string, literal or hexadecimal, before the operator
+     * {@code Tj}.
+     */
+    public static boolean showsText(byte[] pdf, String text) {
+        String hex = HexFormat.of().formatHex(text.getBytes(StandardCharsets.ISO_8859_1));
+        for (String content : contentsOf(pdf)) {
+            Matcher shown = SHOWN.matcher(content);
+            while (shown.find()) {
+                if (text.equals(shown.group(1)) || hex.equalsIgnoreCase(shown.group(2))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** The PDF's bytes and its inflated streams, as Latin-1 text. */
+    private static List<String> contentsOf(byte[] pdf) {
         String whole = new String(pdf, StandardCharsets.ISO_8859_1);
         List<String> texts = new ArrayList<>();
         texts.add(whole);
@@ -43,8 +63,13 @@ public final class PdfColours {
             }
             from = end;
         }
+        return texts;
+    }
+
+    /** Every fill colour the PDF sets ({@code r g b rg}, each component 0 to 1). */
+    public static List<double[]> fillColours(byte[] pdf) {
         List<double[]> found = new ArrayList<>();
-        for (String text : texts) {
+        for (String text : contentsOf(pdf)) {
             Matcher fill = FILL.matcher(text);
             while (fill.find()) {
                 found.add(new double[] {

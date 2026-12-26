@@ -110,6 +110,7 @@ class TsaEndpointCookiesTest {
                 open,
                 new TsaCertificates(keys, List.of()),
                 settings.toBuilder().access(TsaSettings.Access.OPEN).build(),
+                java.time.Duration.ofSeconds(5),
                 event -> {},
                 extra);
     }

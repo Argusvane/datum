@@ -42,8 +42,8 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
 const ALL_N1 = "submissions,submissions-test,inspect,conventions,forms,data-sources,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 39 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
-    const good = await host();
+  it("passes the 40 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
+    const good = await host({ pdf: "up" });
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
       const result = await check([
@@ -57,10 +57,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 39 passed, 0 failed, 1 skipped");
+      expect(result.out).toContain("== PASS: 40 passed, 0 failed, 1 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 39, fail: 0, skip: 1 });
+      expect(report.summary).toMatchObject({ pass: 40, fail: 0, skip: 1 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -102,7 +102,8 @@ describe("datum-host-check against a good host", () => {
         "AST-05",
         "AST-06",
         "FLD-01",
-        "FLD-02"
+        "FLD-02",
+        "FLD-03"
       ]);
       expect(report.capabilities.map((summary) => summary.capability)).toEqual([
         "submissions",
@@ -122,7 +123,8 @@ describe("datum-host-check against a good host", () => {
       expect(markdown).toContain("# Datum host check: PASS");
       expect(markdown).toContain("| FLD-01 |");
       // The flood case stopped at the first 429.
-      const flood = report.results.find((result) => result.id === "FLD-01")?.exchanges ?? [];
+      const exchanges = report.results.find((result) => result.id === "FLD-01")?.exchanges ?? [];
+      const flood = exchanges.filter((exchange) => exchange.path === "/api/submissions");
       expect(flood.at(-1)?.status).toBe(429);
       expect(flood.filter((exchange) => exchange.status === 429)).toHaveLength(1);
     } finally {
@@ -194,6 +196,42 @@ describe("datum-host-check against a good host", () => {
         entry.headers["content-type"] === "application/json"
     );
     expect(bodies).toHaveLength(400);
+  });
+
+  it("fails FLD-01 on a host whose verify route does not count a file that is no PDF", async () => {
+    const uncounted = await host({
+      pdf: "up",
+      fault: (request, response) => {
+        if (request.target !== "/api/pdf/verify") return false;
+        response.writeHead(400, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        response.end('{"errors":[{"code":"pdf.notAPdf"}]}');
+        return true;
+      }
+    });
+    const result = await check(["--endpoint", uncounted.url, "--capabilities", "flood", "--only", "FLD-01"]);
+    expect(result.code).toBe(1);
+    expect(result.out).toMatch(/FAIL FLD-01[\s\S]*after 62 requests to \/pdf\/verify: expected HTTP 429/);
+    const counted = await host({ pdf: "up" });
+    expect((await check(["--endpoint", counted.url, "--capabilities", "flood"])).code).toBe(0);
+  });
+
+  it("fails FLD-03 on a host whose PDF routes look at the body before the address, and skips it when they are off", async () => {
+    const early = await host({
+      pdf: "up",
+      fault: (request, response) => {
+        if (request.target !== "/api/pdf" || request.body.length <= 1024 * 1024) return false;
+        response.writeHead(413, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        response.end('{"errors":[{"code":"bad_document"}]}');
+        return true;
+      }
+    });
+    const result = await check(["--endpoint", early.url, "--capabilities", "flood"]);
+    expect(result.code).toBe(1);
+    expect(result.out).toMatch(/FAIL FLD-03[\s\S]*a huge body from an address over its limit: expected HTTP 429/);
+    const off = await host();
+    const skipped = await check(["--endpoint", off.url, "--capabilities", "flood"]);
+    expect(skipped.code).toBe(0);
+    expect(skipped.out).toMatch(/SKIP FLD-03[\s\S]*the PDF routes are off/);
   });
 
   it("leaves the recommended address limit (200) a margin over every body POST before FLD-02, across every capability the mock serves", async () => {
@@ -945,7 +983,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(85);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(94);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");

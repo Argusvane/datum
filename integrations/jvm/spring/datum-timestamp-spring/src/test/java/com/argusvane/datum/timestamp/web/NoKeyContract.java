@@ -6,7 +6,10 @@ import com.argusvane.datum.timestamp.TimestampRefusal;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;
 import org.junit.jupiter.api.Test;
 
-/** The server is on but has no signing key: refusals in DER, 503 plain text for the certificates, health DOWN. */
+/**
+ * The server is on, lists a retired certificate and has no signing key: refusals in DER, 503 plain text for the
+ * certificates (the retired one alone is not served), health DOWN.
+ */
 public abstract class NoKeyContract extends TsaContract {
 
     @Test
@@ -15,6 +18,7 @@ public abstract class NoKeyContract extends TsaContract {
 
         assertThat(reply.status()).isEqualTo(503);
         assertThat(reply.type()).isEqualTo("application/timestamp-reply");
+        assertThat(reply.headers().getFirst("Retry-After")).isEqualTo("5");
         assertThat(parse(reply).getFailInfo().intValue()).isEqualTo(bcMask(TimestampRefusal.FAIL_SYSTEM_FAILURE));
         assertThat(parse(reply).getStatusString()).isEqualTo("The timestamp server has no usable key.");
     }
@@ -27,7 +31,7 @@ public abstract class NoKeyContract extends TsaContract {
         assertThat(one.status()).isEqualTo(503);
         assertThat(one.text()).isEqualTo("The timestamp server has no certificate it can use.\n");
         assertThat(many.status()).isEqualTo(503);
-        assertThat(many.text()).isEqualTo("The timestamp server has no certificate.\n");
+        assertThat(many.text()).isEqualTo("The timestamp server has no certificate it can use.\n");
     }
 
     @Test

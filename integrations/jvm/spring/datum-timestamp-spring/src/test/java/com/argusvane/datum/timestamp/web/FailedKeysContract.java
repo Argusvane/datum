@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-/** Ten wrong keys per address per hour, then 429 for that address, whatever key it sends next. */
+/** Ten wrong keys per address per window (an hour by default), then 429 for that address, whatever key it sends next. */
 public abstract class FailedKeysContract extends TsaContract {
 
     @Test
@@ -17,7 +17,9 @@ public abstract class FailedKeysContract extends TsaContract {
         Reply eleventh = stamp("Authorization", "Bearer dtsa_wrong10");
 
         assertThat(eleventh.status()).isEqualTo(429);
-        assertThat(eleventh.headers().getFirst("Retry-After")).isEqualTo("3600");
+        assertThat(Integer.parseInt(eleventh.headers().getFirst("Retry-After")))
+                .as("what is left of the window")
+                .isBetween(3480, 3600);
         assertThat(eleventh.text())
                 .isEqualTo("Too many requests with a wrong key from this address. Try again later.\n");
         assertThat(stamp("Authorization", "Bearer " + KEY_ONE).status())

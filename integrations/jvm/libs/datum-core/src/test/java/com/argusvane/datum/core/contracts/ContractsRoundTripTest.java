@@ -237,7 +237,7 @@ class ContractsRoundTripTest {
             case "capabilities" -> "{\"abi\": \"1.0.0\", \"op\": \"capabilities\"}";
             case "document" ->
                 "{\"abi\": \"1.0.0\", \"op\": \"document\", " + FONTS + ", " + ENV
-                        + ", \"options\": {\"compact\": true, \"tagged\": true, \"pdfa\": {\"level\": \"2b\"}},"
+                        + ", \"options\": {\"compact\": true, \"tagged\": true, \"pdfa\": \"2b\"},"
                         + " \"template\": {\"data\": \"AAEC\"}, \"signature\": " + SIGNATURE + ", " + inputs + "}";
             case "build" -> "{\"abi\": \"1.0.0\", \"op\": \"build\", " + inputs + "}";
             case "render" ->
@@ -248,7 +248,7 @@ class ContractsRoundTripTest {
             case "fill" ->
                 "{\"abi\": \"1.0.0\", \"op\": \"fill\", \"template\": {\"data\": \"AAEC\"}, \"values\": {\"f\": \"v\", \"c\": true, \"l\": [\"a\"]},"
                         + " \"areas\": [{\"id\": \"a1\"}], " + FONTS + ", " + ENV
-                        + ", \"options\": {\"flatten\": false}, \"conformance\": {\"pdfa\": {\"level\": \"2b\"}},"
+                        + ", \"options\": {\"flatten\": false}, \"conformance\": {\"pdfa\": \"2b\"},"
                         + " \"attachments\": [{\"name\": \"x\"}], \"signature\": " + SIGNATURE
                         + ", \"typography\": {}, \"colors\": {}}";
             case "inspect" ->
@@ -318,7 +318,7 @@ class ContractsRoundTripTest {
                 "\"bytes\": \"JVBERg==\", \"pageCount\": 2, \"pages\": [{\"index\": 0, \"width\": 612, \"height\": 792, \"blockIds\": [\"b\"]}],"
                         + " \"warnings\": [{\"code\": \"w\", \"message\": \"m\", \"componentId\": \"c\"}],"
                         + " \"fields\": [{\"pdfField\": \"f\", \"status\": \"filled\", \"kind\": \"text\"}], \"areas\": [{\"id\": \"a\", \"page\": 0, \"status\": \"overflow\"}],"
-                        + " \"pdfa\": {\"level\": \"2b\"}, \"attachments\": [\"a.json\"],"
+                        + " \"pdfa\": \"2b\", \"attachments\": [\"a.json\"],"
                         + " \"signing\": {\"field\": \"Sig1\", \"byteRange\": [0, 10, 20, 30], \"digest\": \"d\", \"toBeSigned\": \"t\", \"toBeSignedDigest\": \"td\","
                         + " \"signatureAlgorithm\": \"ECDSA-P256-SHA256\", \"subFilter\": \"ETSI.CAdES.detached\"}";
         Map<String, Class<? extends PdfResponse>> replies = Map.ofEntries(

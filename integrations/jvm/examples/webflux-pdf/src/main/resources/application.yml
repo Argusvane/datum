@@ -36,7 +36,8 @@ datum:
     seal:
       # PDFs the application issues from an accepted submission (GET /receipts/{id}.pdf) are sealed with the server's key.
       # PDFs of answers merely posted to POST /api/pdf are not the server's to vouch for: they get a throwaway test
-      # certificate unless datum.pdf.seal.posted-answers is switched on.
+      # certificate unless datum.pdf.seal.posted-answers is switched on. POST /api/pdf/sign is the explicit request for
+      # the server's own seal, and always gets it.
       enabled: true
       # A token from this application's own timestamp authority (datum.tsa below) is embedded in every seal. The PDF
       # module asks the authority in process; no HTTP request is made to /tsa for it.

@@ -626,7 +626,11 @@ class Seal(_Section):
     reason: str | None = text(None, "Signature reason.")
     location: str | None = text(None, "Signature location.")
     visible: bool | None = Field(default=None, description="Draw a visible signature; unset leaves it to the layout.")
-    posted_answers: bool = flag(False, "Seal PDFs of posted, unstored answers with the real certificate.")
+    posted_answers: bool = flag(
+        False,
+        "Make the preset's seal on the PDFs of posted, unstored answers (render and fill) with the server's key, not a"
+        " throwaway test certificate. The sign route always uses the server's key.",
+    )
 
 
 class TsaClientOptions(_Section):
@@ -695,7 +699,12 @@ class Flood(_Section):
 
     limit: Count = count(1000, "Requests per window; 0 turns it off.", ge=0)
     window: Seconds = seconds(3600, "Length of the window.", ge=1)
-    failed_keys: Count = count(10, "Failed authentications tolerated per window; 0 turns the lockout off.", ge=0)
+    failed_keys: Count = count(
+        10,
+        "Wrong keys tolerated per address per window; past them every request from the address is refused until the"
+        " window ends. 0 turns the lockout off.",
+        ge=0,
+    )
 
 
 class TsaSigner(_Section):
