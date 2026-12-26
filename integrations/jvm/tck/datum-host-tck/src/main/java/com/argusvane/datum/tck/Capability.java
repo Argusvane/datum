@@ -52,6 +52,12 @@ public enum Capability {
     BUILDER,
 
     /**
+     * The builder is on over a form repository that cannot save: every create and save is 501
+     * ({@link BuilderReadOnlyContract}). A test deployment only.
+     */
+    BUILDER_READ_ONLY,
+
+    /**
      * The kit's hostile rule module is registered for the fixture form ({@link TckFixtures#HARDENING_RULES}): the
      * hardening subset over HTTP ({@link HardeningContract}). A test deployment only.
      */

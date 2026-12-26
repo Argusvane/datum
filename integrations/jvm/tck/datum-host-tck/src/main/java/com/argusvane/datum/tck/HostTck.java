@@ -3,6 +3,7 @@ package com.argusvane.datum.tck;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
 
 import com.argusvane.datum.tck.run.AssetsRun;
+import com.argusvane.datum.tck.run.BuilderReadOnlyRun;
 import com.argusvane.datum.tck.run.BuilderRun;
 import com.argusvane.datum.tck.run.ConventionsRun;
 import com.argusvane.datum.tck.run.DataSourcesRun;
@@ -70,6 +71,7 @@ public final class HostTck {
         // The order is the Node kit's (datum-host-check, packages/conformance-suite): the builder before pdf, tsa,
         // passkeys.
         RUNS.put(Capability.BUILDER, BuilderRun.class);
+        RUNS.put(Capability.BUILDER_READ_ONLY, BuilderReadOnlyRun.class);
         RUNS.put(Capability.PDF, PdfRun.class);
         RUNS.put(Capability.TSA, TsaRun.class);
         RUNS.put(Capability.PASSKEYS, PasskeysRun.class);

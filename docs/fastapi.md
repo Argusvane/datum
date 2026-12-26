@@ -1588,7 +1588,8 @@ seeds = [json.loads(path.read_text("utf-8")) for path in sorted(Path("forms").gl
 datum = Datum(config=config, form_repository=MemoryFormDefinitionRepository(seeds))
 ```
 
-Without one, the builder's writes answer 501 `forms.readOnly`.
+Without one, the builder's creates and saves answer 501 `forms.readOnly`. A translations write is stored all the same: the
+catalogue has a store of its own.
 
 ## Testing your application
 
@@ -1653,6 +1654,7 @@ What each capability needs from the application under test:
 | `data-sources` | `datum.web.api.endpoints.data_sources` and a TEST-ONLY provider of the kit's two sources: `datum_core.testing.data_sources.ContractDataSources()` in `data_sources` |
 | `problem-details` | a test deployment of its own with `datum.web.api.problem_details` and `datum.web.api.endpoints.definition` |
 | `builder` | `datum.builder.enabled`, a writable repository, and `routers.builder(datum, dependencies=[...])` with a dependency that lets the test person build and refuses the others (401 or 403, any body); the kit names the form a person may build (`--build-form`) |
+| `builder-read-only` | a test deployment with `datum.builder.enabled`, `datum.web.api.endpoints.definition`, `routers.builder` included and the default repository, which reads `datum.forms.locations` and cannot save; `--build-form` |
 | `pdf` | the `pdf` extra, `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify`; the seal tests also need a signing key (`datum.pdf.signing.*`) and `--pdf-signing`; the per-route test (PDF-06) needs the fixture form and its copy (`fixture-form-b.json`) in `datum.forms.locations`, `datum.bindings.*` routing the copy to a binding whose PDF theme is the kit's `datum-host-check-pdf` (its object is `fixture-pdf-theme.json` of `fixtures --out`, under `datum.bindings.pdf_themes`) and the fixture form to another, the assets router, and `--pdf-bindings`; the layouts tests (PDF-11, PDF-16) need `fixture-pdf-layouts-form.json` in `datum.forms.locations` and `--pdf-layouts`; they are skipped, not passed, without it. Give `--pdf-seal` when `datum.pdf.seal.enabled` is on: a host with no key then has to refuse every print (503) |
 | `tsa` | `datum.tsa.enabled`, a signer, and `datum.tsa.access` / `allow_memory_stores` as the deployment needs; with `access=clients`, `--tsa-client-key` with a key whose hash is in `datum.tsa.clients` (TSA-06 then ends with the kit's address locked out) |
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form through `rules_providers` (`RuleModule("datum-tck-hardening", "1", <the file's text>)`), with `DATUM_RUNTIME__VALIDATION__MEMORY=512MiB`; never in a deployment people use |
@@ -1682,6 +1684,10 @@ export DATUM_WEB__API__ENDPOINTS__INSPECT=true DATUM_WEB__API__ENDPOINTS__DATA_S
 uv run --frozen --no-sync --package datum-example-submissions uvicorn host_check_app:app --port 8765 &
 datum-host-check --endpoint http://127.0.0.1:8765 --capabilities submissions,submissions-test,inspect,conventions,forms,data-sources,assets,hardening,host-context,flood
 ```
+
+`builder-read-only` needs its own process too: the same module with `DATUM_BUILDER__ENABLED=true` and the definition route, which opens the
+builder's routes to anyone over the default repository, which cannot save, checked with
+`--capabilities builder-read-only --build-form datum-security-suite`.
 
 The `runtime-down` capability needs its own process: the same module started with
 `DATUM_RUNTIME__PROGRAMS__SANDBOX=kit/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false` (no test, assets or

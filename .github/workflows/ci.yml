@@ -1502,6 +1502,16 @@ jobs:
           export DATUM_WEB__API__ENDPOINTS__DEFINITION=true DATUM_WEB__API__PROBLEM_DETAILS=true DATUM_WEB__ASSETS__ENABLED=true
           node integrations/fastapi/scripts/host-run.mjs --port 18767 --path /datum/assets/host.json --deadline 180 --cwd integrations/fastapi --log fastapi-reports/host-check-app-problem-details.log -- uv run --frozen --no-sync --package datum-example-submissions uvicorn --app-dir examples/submissions host_check_app:app --port 18767 --check node packages/conformance-suite/dist/host-check.mjs --endpoint http://127.0.0.1:18767 --capabilities problem-details --out fastapi-reports/host-check-problem-details
 
+      # The builder over the default repository, which reads the form files and cannot save.
+      - name: Host check (Node kit), submissions example with read-only forms
+        run: |
+          mkdir -p fastapi-reports
+          kit="$RUNNER_TEMP/host-check-fastapi"
+          export HOST_CHECK_TEST_WIRING=yes-this-is-a-test-deployment
+          export DATUM_FORMS__LOCATIONS="[\"$kit/fixture-form.json\"]"
+          export DATUM_WEB__API__ENDPOINTS__DEFINITION=true DATUM_BUILDER__ENABLED=true
+          node integrations/fastapi/scripts/host-run.mjs --port 18768 --path /api/forms/datum-security-suite/definition --deadline 180 --cwd integrations/fastapi --log fastapi-reports/host-check-app-read-only.log -- uv run --frozen --no-sync --package datum-example-submissions uvicorn --app-dir examples/submissions host_check_app:app --port 18768 --check node packages/conformance-suite/dist/host-check.mjs --endpoint http://127.0.0.1:18768 --capabilities builder-read-only --build-form datum-security-suite --out fastapi-reports/host-check-read-only
+
       - name: Upload the reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

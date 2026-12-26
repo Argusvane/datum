@@ -361,7 +361,7 @@ The server's signing certificate chain, PEM (`application/x-pem-file`), signer f
 ## Builder
 
 - These routes are on only with `datum.builder.enabled`. With it off there is no such route: the application's own 404 (or a 405 where the path has a read, as the translations have).
-- A host whose form repository cannot save answers a write 501 `forms.readOnly`.
+- A host whose form repository cannot save answers a definition create or save 501 `forms.readOnly`, at its place in [the order of checks](#the-order-of-checks-on-a-builder-write). The reads answer as usual, and a translations write is stored all the same: the catalogue has a store of its own.
 - They are guarded by the application's security, which refuses before the form is looked for: someone who may not build cannot tell which forms exist.
 - A write goes through the application's customizer and validator hooks and the kernel's check, then is stored.
 - Every reply is `Cache-Control: no-store`.

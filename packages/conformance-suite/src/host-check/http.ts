@@ -11,7 +11,7 @@ import { KIT_VERSION } from "./version.js";
  * Requests to the host under test: the port of the Java kit's HostHttp and Reply, with the rules every
  * reply meets before a case sees it (the Java kit's WireRules holds a JVM run to the same ones):
  *
- *  - any 5xx but a typed 503 (a Datum error body `{errors: [{code}]}` whose code is one of
+ *  - any 5xx but a read-only repository's 501 forms.readOnly and a typed 503 (a Datum error body `{errors: [{code}]}` whose code is one of
  *    TYPED_503_CODES) fails the case;
  *  - on a JSON route (under the API or WebAuthn path unless the case says otherwise) a body that is
  *    not JSON fails the case, except the empty 204/304, the 404/405/413 a router or proxy may answer
@@ -623,7 +623,8 @@ export function wireProblems(reply: Reply, jsonRoute: boolean, datumRoute = json
   const where = `${reply.method} ${reply.path} -> ${reply.status}`;
   if (reply.status >= 500) {
     const code = reply.isJson() ? path(reply.json(), "errors", 0, "code") : undefined;
-    if (!(reply.status === 503 && typeof code === "string" && TYPED_503_CODES.has(code))) {
+    const readOnly = reply.status === 501 && code === "forms.readOnly";
+    if (!readOnly && !(reply.status === 503 && typeof code === "string" && TYPED_503_CODES.has(code))) {
       problems.push(`${where}: a server error that is not a typed 503`);
     }
   }
