@@ -16,6 +16,7 @@ import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.media.ArraySchema;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MapSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.Schema;
@@ -108,6 +109,11 @@ public final class DatumOpenApiCustomizer implements OpenApiCustomizer {
             schema = new ArraySchema().items(new StringSchema());
         } else if ("array:integer".equals(property.type())) {
             schema = new ArraySchema().items(new IntegerSchema());
+        } else if ("map:string".equals(property.type())) {
+            // A member's value may be null: an entry the file no longer has.
+            StringSchema value = new StringSchema();
+            value.nullable(true);
+            schema = new MapSchema().additionalProperties(value);
         } else if (property.type().startsWith("array:")) {
             schema = new ArraySchema()
                     .items(new Schema<>().$ref(SCHEMAS + property.type().substring("array:".length())));

@@ -94,11 +94,12 @@ final class SealPlanner {
      * the key, or none; whether to timestamp; the commitment complete must repeat; why the render must fail, or why
      * it goes out unsealed.
      *
-     * <p>The test mode ({@link SealMode#TEST}) is planned as a real issue, so a layout that
-     * requires a seal fails there too while the server has no key, but the key is the issue's throwaway
+     * <p>A PDF to be sealed on a server with no signing key is refused as unavailable, in every mode but
+     * {@link SealMode#NEVER}: never delivered unsealed, and never sealed with a test certificate in the key's place.
+     *
+     * <p>The test mode ({@link SealMode#TEST}) is planned as a real issue, but the key is the issue's throwaway
      * {@link TestSeal} certificate, never the server's: the reason is {@value TestSeal#REASON} and no timestamp is
-     * asked for. Whether a test seal is made at all is whether the server has a signing key (a server that signs
-     * nothing makes no test seal either).
+     * asked for.
      */
     SealPlan plan(String layout, ObjectNode definition, SealMode mode, TestKey testKey) {
         ObjectNode declared = PdfLayouts.signature(definition, layout);
@@ -111,32 +112,26 @@ final class SealPlanner {
                 && declared.path("required").isBoolean()
                 && declared.path("required").booleanValue();
         boolean test = mode.test();
-        PdfSigner key = null;
-        String why = null;
         if (mode == SealMode.NEVER) {
-            why = "a template the caller posted is never sealed with the server's key.";
-        } else if (signer == null) {
-            why = "the server has no PDF signing key (datum.pdf.signing.*).";
-        } else if (test) {
-            try {
-                key = testKey.get();
-            } catch (RuntimeException e) {
-                why = "no test certificate could be made: " + e.getMessage();
-            }
-        } else {
-            key = signer;
-        }
-        if (key == null) {
+            String why = "a template the caller posted is never sealed with the server's key.";
             if (required) {
                 return SealPlan.refuse(
                         String.format("The PDF layout \"%s\" requires a sealed PDF, and %s", layout, why));
             }
-            if (test) {
-                return SealPlan.warn("The test PDF is not sealed: " + why);
-            }
             // A layout's own non-required block already warns through the program (signature.noCertificates); the
             // host's own wish warns here.
             return formSeals ? SealPlan.warn("The server seals its PDFs, and " + why) : SealPlan.NONE;
+        }
+        if (signer == null) {
+            return formSeals || required ? SealPlan.noKey() : SealPlan.NONE;
+        }
+        PdfSigner key = signer;
+        if (test) {
+            try {
+                key = testKey.get();
+            } catch (RuntimeException e) {
+                return SealPlan.refuse("No test certificate could be made: " + e.getMessage());
+            }
         }
         ObjectNode spec = NODES.objectNode();
         if (formSeals) {
@@ -167,11 +162,30 @@ final class SealPlanner {
                         && declared.path("timestamp").isBoolean()
                         && declared.path("timestamp").booleanValue());
         // A test seal asks no timestamp server: nothing about it is evidence.
-        boolean timestamp = !test && wantsTimestamp && timestampAvailable;
+        SealNote noTimestamp = test ? SealNote.TIMESTAMP_TEST_SEAL : noTimestamp(wantsTimestamp);
+        boolean timestamp = noTimestamp == null;
         spec.put("timestamp", timestamp);
         ArrayNode certificates = spec.putArray("certificates");
         key.certificatesBase64().forEach(certificates::add);
-        return new SealPlan(spec, key, timestamp, commitmentOf(declared), null, null, test);
+        return new SealPlan(spec, key, timestamp, noTimestamp, commitmentOf(declared), null, false, null, test);
+    }
+
+    /** Why a seal of the server's key asks no timestamp, or null when it asks one. */
+    private SealNote noTimestamp(boolean wanted) {
+        if (!wanted) {
+            return SealNote.TIMESTAMP_OFF;
+        }
+        return timestampAvailable ? null : SealNote.TIMESTAMP_NOT_SET_UP;
+    }
+
+    /** Whether every layout is refused for want of a key, so no run is needed to learn which one prints. */
+    boolean refusesEveryLayout(SealMode mode) {
+        return lacksKey(mode) && (mode.forced() || seal.sealsEveryLayout());
+    }
+
+    /** Whether a PDF that has to be signed cannot be, for want of a key. */
+    boolean lacksKey(SealMode mode) {
+        return signer == null && mode != SealMode.NEVER;
     }
 
     /**
@@ -187,12 +201,13 @@ final class SealPlanner {
                 }
             });
         }
-        boolean timestamp =
-                spec.path("timestamp").isBoolean() && spec.path("timestamp").booleanValue() && timestampAvailable;
+        SealNote noTimestamp = noTimestamp(
+                spec.path("timestamp").isBoolean() && spec.path("timestamp").booleanValue());
+        boolean timestamp = noTimestamp == null;
         spec.put("timestamp", timestamp);
         ArrayNode certificates = spec.putArray("certificates");
         signer.certificatesBase64().forEach(certificates::add);
-        return new SealPlan(spec, signer, timestamp, commitmentOf(spec), null, null, false);
+        return new SealPlan(spec, signer, timestamp, noTimestamp, commitmentOf(spec), null, false, null, false);
     }
 
     /** A reason or location: trimmed, at most 500 characters (code points, so a cut never splits a pair). */

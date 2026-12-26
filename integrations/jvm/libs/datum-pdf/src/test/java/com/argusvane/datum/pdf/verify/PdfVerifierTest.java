@@ -137,6 +137,13 @@ class PdfVerifierTest {
         assertThat(algorithm.valueDetail()).isEqualTo("The signature algorithm 1.2.3 is not checked here.");
         assertThat(algorithm.intact()).isFalse();
 
+        // id-ecPublicKey names the key: it says neither the signature algorithm nor the digest.
+        SignatureVerdict keyType =
+                plain().signature(report("p256", "1.2.840.10045.2.1", sign("p256", "SHA256withECDSA", SIGNED)));
+        assertThat(keyType.value()).isEqualTo("unchecked");
+        assertThat(keyType.valueDetail()).isEqualTo("The signature algorithm 1.2.840.10045.2.1 is not checked here.");
+        assertThat(keyType.intact()).isFalse();
+
         ObjectNode unsigned = rsaReport();
         unsigned.putNull("signer");
         SignatureVerdict noSigner = plain().signature(unsigned);

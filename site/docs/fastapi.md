@@ -363,7 +363,7 @@ export DATUM_PDF__SIGNING__PKCS12_PASSWORD=...
 
 | Setting | Does |
 |---|---|
-| `datum.pdf.seal.enabled`, `.layouts`, `.certify`, `.reason`, `.location`, `.visible` | Turn the seal on, limit it to some layouts, and set what the signature says. Without a key the start warns (`datum.W013`). |
+| `datum.pdf.seal.enabled`, `.layouts`, `.certify`, `.reason`, `.location`, `.visible` | Turn the seal on, limit it to some layouts, and set what the signature says. Without a key, every PDF it would seal is 503 `server.unavailable`, and the start warns (`datum.W013`). |
 | `datum.pdf.signing.type`, `.pkcs12_file`, `.pkcs12_password`, `.key_file`, `.cert_file`, `.key_password` | The key: a PKCS#12 file, or a PEM key and a certificate chain. Or pass your own `pdf_signer`. |
 | `datum.pdf.seal.timestamp` | Ask for a token over each seal. With no [timestamp source](/timestamps#on-a-built-host) the start warns (`datum.W011`). |
 | `datum.pdf.signing.trust_anchors`, `.retired_certificates` | Anchors the verify route builds a chain to, and the certificates the seal key replaced. |

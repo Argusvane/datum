@@ -27,17 +27,18 @@ import {
 } from "@argusvane/datum-engine/render";
 import { readEmbeddedFiles } from "../embedded-files.js";
 import { pdfDateToXmp } from "../pdfa.js";
-import { sha256 } from "../util/sha256.js";
 import {
+  SHA2,
   commitmentTypeName,
   digestFor,
   ecdsaToP1363,
   parseSignedData,
   parseTimestampToken,
+  sha2For,
   timestampCovers,
   type ParsedTimestamp
 } from "./cms.js";
-import { OID, bytesEqual, fromHex, toHex } from "./der.js";
+import { OID, bytesEqual, concat, fromHex, toHex } from "./der.js";
 import { certificationSignature, docMdpPermissionsOf, findSignatureFields } from "./field.js";
 import { digestOverRanges, rangeIsWellFormed, type ByteRange } from "./placeholder.js";
 import { loadRevision } from "./revision.js";
@@ -764,16 +765,22 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
       continue;
     }
     let digestMatches = false;
-    if (cms.digestAlgorithm === OID.sha256) {
-      digestMatches =
-        wellFormed &&
-        hexMatches &&
-        cms.messageDigest !== undefined &&
-        bytesEqual(cms.messageDigest, digestOverRanges(bytes, range));
+    if (SHA2.includes(cms.digestAlgorithm)) {
+      if (wellFormed && hexMatches && cms.messageDigest) {
+        // The digest the SignerInfo names: a rewritten name gives another digest than the signed one, never a match.
+        const digest =
+          cms.digestAlgorithm === OID.sha256
+            ? digestOverRanges(bytes, range)
+            : sha2For(
+                cms.digestAlgorithm,
+                concat([bytes.subarray(0, range[1]), bytes.subarray(range[2], range[2] + range[3])])
+              );
+        digestMatches = !!digest && bytesEqual(cms.messageDigest, digest);
+      }
     } else {
       warnings.push({
         code: "signature.digestAlgorithm",
-        message: `The signature in "${label}" uses digest algorithm ${cms.digestAlgorithm}; only SHA-256 is checked.`
+        message: `The signature in "${label}" uses digest algorithm ${cms.digestAlgorithm}; only SHA-256, SHA-384 and SHA-512 are checked.`
       });
     }
     const certificates = certificatesOf(cms.certificates, warnings, label);
@@ -788,8 +795,9 @@ export async function verifySignatures(bytes: Uint8Array, options: VerifyOptions
     const leaf = carriedLeaf ?? knownLeaf;
     let certificateMatches = false;
     if (leaf) {
-      if (cms.essCertHash) {
-        certificateMatches = bytesEqual(cms.essCertHash, sha256(leaf.der));
+      if (cms.essCertId) {
+        const hash = sha2For(cms.essCertId.algorithm, leaf.der);
+        certificateMatches = !!hash && bytesEqual(cms.essCertId.hash, hash);
       } else {
         // A carried certificate without the attribute is the signer's by the CMS's own word; a known one is
         // named only by the unsigned SignerIdentifier, so without the attribute nothing binds it.

@@ -13,8 +13,8 @@ service.
 The answers: a printed PDF is 200 `application/pdf` with `X-Page-Count` (the catalog's header) and the headers the kit
 reads: `Content-Disposition` (the file's name), `X-Signed-By` (the sealing certificate's common name),
 `X-Signature-Field` and `X-Timestamped` when the file is signed, `X-Datum-Layout` when a layout was printed,
-`X-Datum-Pdf-Theme` when the form's binding suggests a PDF theme, `X-Datum-Seal-Note` when a server that seals its PDFs
-has no key of its own. A file's name keeps letters, digits, `.`, `_` and `-` only; each other value is percent-encoded
+`X-Datum-Pdf-Theme` when the form's binding suggests a PDF theme, `X-Datum-Seal-Note` when the seal lacks something (the
+`SealNote` code). A file's name keeps letters, digits, `.`, `_` and `-` only; each other value is percent-encoded
 UTF-8 (`%20` for a space and `%2B` for a plus, since the kit decodes them as form data), so no CR, LF or non-ASCII byte
 can reach a header. A verify report is 200 JSON with the catalog's `PdfVerifyReport` members and
 nothing else (`trustReason` stays off the wire). `/server/certificate` is the PEM chain or 404 `certificate.notFound`.
@@ -71,8 +71,15 @@ from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import PdfKernelError
 
 if TYPE_CHECKING:
+    from datum_core.pdf._certificates import CertificateSummary
     from datum_core.pdf.outcomes import PdfOutcome, Printed, VerifyOutcome
-    from datum_core.pdf.verify import LaterRevisions, PdfVerifyReport, SignatureVerdict
+    from datum_core.pdf.verify import (
+        AttachmentReport,
+        LaterRevisions,
+        PdfVerifyReport,
+        SignatureVerdict,
+        TimestampVerdict,
+    )
 
 __all__ = [
     "FILL_OPERATION",
@@ -442,23 +449,70 @@ def _later_revisions(later: "LaterRevisions") -> dict[str, JsonValue]:
     }
 
 
+def _timestamp(timestamp: "TimestampVerdict") -> dict[str, JsonValue]:
+    signer = timestamp.signer
+    return {
+        "time": timestamp.time,
+        "tsa": timestamp.tsa,
+        "coversSignature": timestamp.covers_signature,
+        "verified": timestamp.verified,
+        "trust": timestamp.trust,
+        "site": timestamp.trust == "site",
+        "signer": None
+        if signer is None
+        else {"subject": signer.subject, "commonName": signer.common_name, "fingerprint": signer.fingerprint},
+        "signerSource": timestamp.signer_source,
+        "problem": timestamp.problem,
+    }
+
+
+def _signer(signer: "CertificateSummary") -> dict[str, JsonValue]:
+    return {
+        "subject": signer.subject,
+        "issuer": signer.issuer,
+        "commonName": signer.common_name,
+        "serial": signer.serial,
+        "notBefore": signer.not_before,
+        "notAfter": signer.not_after,
+        "fingerprint": signer.fingerprint,
+    }
+
+
+def _embedded_file(attachment: "AttachmentReport") -> dict[str, JsonValue]:
+    """Write an embedded file as the program reports it: a relationship it does not give is left out."""
+    document: dict[str, JsonValue] = {"name": attachment.name, "sha256": attachment.sha256, "size": attachment.size}
+    return document if attachment.relationship is None else {**document, "relationship": attachment.relationship}
+
+
 def _verdict(verdict: "SignatureVerdict") -> dict[str, JsonValue]:
+    commitment = verdict.commitment
     return {
         "field": verdict.field,
+        "subFilter": verdict.sub_filter,
+        "byteRange": list(verdict.byte_range),
         "value": verdict.value,
+        "valueDetail": verdict.value_detail,
         "digestMatches": verdict.digest_matches,
         "certificateMatches": verdict.certificate_matches,
         "coversDocument": verdict.covers_document,
         "intact": verdict.intact,
+        "signer": None if verdict.signer is None else _signer(verdict.signer),
+        "signerSource": verdict.signer_source,
         "trust": verdict.trust,
+        "signedDocumentId": verdict.signed_document_id,
+        "reason": verdict.reason,
+        "location": verdict.location,
+        "name": verdict.name,
         "signingTime": verdict.signing_time,
+        "details": verdict.details,
+        "changedAfter": dict(verdict.changed_after),
         "trustedAt": None if verdict.trusted_at is None else _instant(verdict.trusted_at),
         "certification": verdict.certification,
-        "timestamp": None
-        if verdict.timestamp_claim is None
-        else {"time": verdict.timestamp_claim, "verified": verdict.timestamped},
+        "timestamp": None if verdict.timestamp is None else _timestamp(verdict.timestamp),
         "laterRevisions": None if verdict.later_revisions is None else _later_revisions(verdict.later_revisions),
+        "laterSignaturesHold": verdict.later_signatures_hold,
         "certificationState": verdict.certification_state,
+        "commitment": None if commitment is None else {"type": commitment.type, "statement": commitment.statement},
     }
 
 
@@ -471,6 +525,7 @@ def _report(report: "PdfVerifyReport") -> HttpAnswer:
         "documentId": report.document_id,
         "documentIdSource": report.document_id_source,
         "warnings": list(report.warnings),
+        "attachments": [_embedded_file(attachment) for attachment in report.attachments],
         "trustPolicy": {
             "name": summary.name,
             "revocationChecking": summary.revocation_checking,

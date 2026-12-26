@@ -16,19 +16,31 @@ public class TimestampClientException extends DatumException {
     public static final String CODE = "timestamp.unavailable";
 
     private final int status;
+    private final boolean tokenUnusable;
 
     /**
      * @param status the HTTP status the server answered with, or 0 when it did not answer
      * @param message what went wrong
      */
     public TimestampClientException(int status, String message) {
+        this(status, message, false);
+    }
+
+    private TimestampClientException(int status, String message, boolean tokenUnusable) {
         super(CODE, 503, message);
         this.status = status;
+        this.tokenUnusable = tokenUnusable;
+    }
+
+    /** The server granted a token (HTTP 200) that does not hold over the data sent. */
+    public static TimestampClientException unusable(String message) {
+        return new TimestampClientException(200, message, true);
     }
 
     public TimestampClientException(int status, String message, Throwable cause) {
         super(CODE, 503, message, cause);
         this.status = status;
+        this.tokenUnusable = false;
     }
 
     /**
@@ -37,5 +49,10 @@ public class TimestampClientException extends DatumException {
      */
     public int status() {
         return status;
+    }
+
+    /** Whether a token came and does not hold ({@link #unusable}), rather than no token at all. */
+    public boolean tokenUnusable() {
+        return tokenUnusable;
     }
 }

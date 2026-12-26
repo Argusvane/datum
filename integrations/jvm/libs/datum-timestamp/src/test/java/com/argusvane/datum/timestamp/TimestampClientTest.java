@@ -425,7 +425,17 @@ class TimestampClientTest {
     void aGrantedReplyWithNoReadableTokenOrNoCertificateIsNoToken() {
         assertThatThrownBy(() ->
                         answering(query -> Fixtures.unhex("30053003020100")).stamp(DATA, "sealing"))
-                .isInstanceOf(TimestampClientException.class)
+                .isInstanceOfSatisfying(
+                        TimestampClientException.class,
+                        e -> assertThat(e.tokenUnusable()).as("no token came").isFalse())
+                .hasMessage("No timestamp from https://tsa.example/stamp: it granted a timestamp and sent no token.");
+        assertThatThrownBy(() -> answering(query -> Fixtures.unhex("30073003020100" + "3000"))
+                        .stamp(DATA, "sealing"))
+                .isInstanceOfSatisfying(
+                        TimestampClientException.class,
+                        e -> assertThat(e.tokenUnusable())
+                                .as("a token came that cannot be read")
+                                .isTrue())
                 .hasMessage(
                         "No timestamp from https://tsa.example/stamp: it granted a timestamp whose token cannot be read.");
         // A server that ignores certReq leaves nothing to check its signature with.

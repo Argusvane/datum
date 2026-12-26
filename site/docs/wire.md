@@ -244,7 +244,7 @@ Request body, `application/json`:
 | Member | Meaning |
 |---|---|
 | `document` | Required. The envelope, as for a submission. |
-| `layoutId` | The layout to print, at most 128 characters. Required on fill, where it names a template layout. Optional on render and sign: without it the form's definition chooses. `default` is the layout made for a form that declares none. |
+| `layoutId` | The layout to print, at most 128 characters. Required on fill, where it names a template layout. Optional on render and sign: without it the form's definition chooses. `default` is the layout made for a form that declares none. A layout named here is the one printed, or the answer is a refusal. |
 | `locale` | The language to print in: letters, digits and hyphens, at most 32. Without it, the document's own. |
 | `options.fonts` | The font pack: `default`, `standard` or `all`. Without it, `datum.pdf.fonts`. |
 | `options.compact` | `true` for a smaller file that takes longer to write. |
@@ -254,10 +254,12 @@ Request body, `application/json`:
 Every member but `document` may be left out or null. Any other member, in the body or in `options`, is 400 `bad_document`.
 
 - `/pdf` renders.
-- `/pdf/fill` writes the answers into the layout's fillable template. The template comes from the form or the host, never from the request. A template layout the program cannot use is refused: a fill never answers a print of another layout.
+- `/pdf/fill` writes the answers into the layout's fillable template. The template comes from the form or the host, never from the request.
 - `/pdf/sign` renders and always seals with the server's key.
 
-With `datum.pdf.seal.enabled` on, the files of `/pdf` and `/pdf/fill` are sealed too. That seal is made with a throwaway test certificate, because the answers were posted and not stored, unless `datum.pdf.seal.posted-answers` (`posted_answers` on FastAPI) lets the server's key vouch for them.
+With `datum.pdf.seal.enabled` on, the files of `/pdf` and `/pdf/fill` are sealed too. That seal is made with a throwaway test certificate, because the answers were posted and not stored, unless `datum.pdf.seal.posted-answers` (`posted_answers` on FastAPI) lets the server's key vouch for them. A host with no signing key seals nothing: every file it would seal, every file whose layout says its signature is `required`, and every `/pdf/sign`, is 503 `server.unavailable`, never an unsealed file and never one sealed with a test certificate in the key's place. On FastAPI, an application that gives `TestSealSigner()` as its `pdf_signer` asks for the test certificate by name, for development: posted answers are then sealed with it, and `/pdf/sign` stays the 503.
+
+The program makes a layout of its own from the form when it cannot use one, such as a template layout with no template in it. For a layout you named that is 422 `template`, on all three routes. When you named none, that layout is printed and `X-Datum-Layout` says `default`.
 
 | Status | Meaning |
 |---|---|
@@ -267,9 +269,9 @@ With `datum.pdf.seal.enabled` on, the files of `/pdf` and `/pdf/fill` are sealed
 | 404 | `form.notFound` or `layout.notFound`. |
 | 409 | `form.outdated`: the document was made for a version of the form the host does not have. A hook may refuse with 409 too. |
 | 413, 415, 429 | As above. |
-| 422 | The answers were refused, with the submission's codes; or the program refused the form: `template` (on any of the three routes, a layout whose template cannot be read or is not inline in the form; on fill, also a template layout that cannot be used), `render_limit`, `unknown_component`, `conformance`, `attachment_budget`. |
+| 422 | The answers were refused, with the submission's codes; or the program refused the form: `template` (on any of the three routes, the layout named cannot be used: its definition is incomplete, or its template cannot be read or is not inline in the form), `render_limit`, `unknown_component`, `conformance`, `attachment_budget`. |
 | 500 | `signature` when a seal could not be made; `internal`. |
-| 503 | `server.busy` (with `Retry-After`); `server.unavailable`, which `/pdf/sign` also answers when the host holds no signing key; `signing.not_set_up` for a document signed with a passkey on a host that cannot check one. A run that gave no answer is a 503 too, with the run's own code (`wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a form nested too deep) and no `Retry-After`. |
+| 503 | `server.busy` (with `Retry-After`); `server.unavailable`, which is also the answer for a file to be sealed on a host that holds no signing key; `signing.not_set_up` for a document signed with a passkey on a host that cannot check one. A run that gave no answer is a 503 too, with the run's own code (`wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a form nested too deep) and no `Retry-After`. |
 
 The headers of a print:
 
@@ -277,12 +279,23 @@ The headers of a print:
 |---|---|
 | `Content-Disposition` | `attachment; filename="<form>-<layout>.pdf"`, with `-filled` or `-signed` before `.pdf` on fill and sign. Any run of characters other than letters, digits, `.`, `_` and `-` is one `-`. |
 | `X-Page-Count` | The number of pages. |
-| `X-Datum-Layout` | The layout that was printed. It is `default` when the program had to make one, which `/pdf` and `/pdf/sign` also do for a layout whose definition is incomplete, such as a template layout with no template. |
+| `X-Datum-Layout` | The layout that was printed: the one named in `layoutId`, or the one the form's definition chose when none was named. It is `default` when the program had to make one. |
 | `X-Datum-Pdf-Theme` | The PDF theme the form's binding suggests. Left out when it suggests none. |
 | `X-Signed-By` | The signing certificate's common name, when the file is signed. |
 | `X-Signature-Field` | The signature's field, when the file is signed. |
 | `X-Timestamped` | `true` or `false`, when the file is signed: whether the signature carries a timestamp. |
-| `X-Datum-Seal-Note` | Why `/pdf` or `/pdf/fill` did not seal with the server's key, in words: `datum.pdf.seal.enabled` is on and the server has no signing key, or, on Spring Boot, the layout asks for a signature of its own and there is no key. FastAPI then seals with a test certificate, and Spring Boot sends the file unsealed. |
+| `X-Datum-Seal-Note` | What the file's seal lacks, as one of the codes below. A signed file whose `X-Timestamped` is `false` always has it, and one whose `X-Timestamped` is `true` never does. |
+
+The codes of `X-Datum-Seal-Note`:
+
+| Code | The file |
+|---|---|
+| `timestamp.testSeal` | Signed with a test certificate, which is never timestamped. |
+| `timestamp.off` | Signed without a timestamp because none is asked for: `datum.pdf.seal.timestamp` is off. |
+| `timestamp.notSetUp` | Signed without a timestamp because the host has no timestamp server and no authority of its own. |
+| `timestamp.unavailable` | Signed without a timestamp because the timestamp server did not answer, refused, or sent no token with its grant. |
+| `timestamp.unusable` | Signed without a timestamp because the token that came does not hold: it is over other data or under another policy, its signature does not verify, or it is signed in a way the host does not check. |
+| `seal.missing` | Not signed, though its layout asks for a signature with `signature` settings that do not say `required`, and this host does not sign it. |
 
 Every value but the file's name is percent-encoded UTF-8: every byte but a letter, a digit and `-._~`, so a space is `%20`.
 
@@ -305,25 +318,37 @@ The report holds:
 - `signatures`, one entry per signature.
 - `documentId` and `documentIdSource` (`signed` or `current`), both null when the file carries no document key.
 - `warnings`, a list of texts.
+- `attachments`, one entry per file embedded in the PDF: `name`, `sha256` of its bytes (base64), `size` in bytes and, when the file names one, `relationship` (its `/AFRelationship`, such as `Data`). An entry without a relationship has no such member.
 - `trustPolicy` (`name`, `revocationChecking`, `validationTime`).
 
-Each signature carries every member below; one that has nothing to say is null. A host may add members of its own.
+Each signature carries every member below, on every host; one that has nothing to say is null. Ignore a member you do not know.
 
 | Member | Meaning |
 |---|---|
 | `field` | The signature field, empty when no field links it any more. |
-| `value` | `valid`, `invalid` or `unchecked`: the signature value under the signer's key. An RSA signature whose algorithm names no digest (`rsaEncryption`, as `openssl cms` writes it) is tried with SHA-256, SHA-384 and SHA-512. |
-| `digestMatches` | The file still hashes to what was signed. Compared for SHA-256 only, as `certificateMatches` is, so a file signed over SHA-384 or SHA-512 is never `intact`. |
-| `certificateMatches` | The signed attributes name the signer's certificate. |
+| `subFilter` | The signature's format (`/SubFilter`), such as `ETSI.CAdES.detached`. Empty when the file names none. |
+| `byteRange` | The integers of its `/ByteRange`: the parts of the file that were signed. |
+| `value` | `valid`, `invalid` or `unchecked`: the signature value under the signer's key. A signature that names an algorithm its key is not for, such as an RSA one over an EC key, is `invalid`. One is `unchecked` when it carries no certificate or no signed attributes, or names an algorithm outside RSA (PKCS #1 v1.5) and ECDSA over SHA-256, SHA-384 and SHA-512; the identifier of a key type (`1.2.840.10045.2.1`) is no signature algorithm. An RSA signature whose algorithm names no digest (`rsaEncryption`, as `openssl cms` writes it) is tried with SHA-256, SHA-384 and SHA-512. |
+| `valueDetail` | Why the value is `unchecked`, a sentence for a person. Null for `valid` and `invalid`. |
+| `digestMatches` | The file still hashes to what was signed, over the digest the signature names: SHA-256, SHA-384 or SHA-512. A signature over any other digest reads `false`, with a warning. |
+| `certificateMatches` | The signed attributes name the signer's certificate, by its SHA-256, SHA-384 or SHA-512. |
 | `coversDocument` | Nothing was appended after the signature. |
 | `intact` | Digest, binding and value all hold. The hosts differ on a signature that something follows: see below. |
+| `signer` | The certificate the signature is checked under: `subject` and `issuer` (`CN=…, O=…`, the most specific first), `commonName` (the whole subject when it has none), `serial` (upper-case hex, an even number of digits), `notBefore` and `notAfter` (Unix seconds) and `fingerprint` (its SHA-256, lowercase hex). Null when there is no certificate that reads. |
+| `signerSource` | Where that certificate came from: `signature` (the signature carries it) or `known` (the host holds it). Null without one. |
 | `trust` | `site` (the server's own key), `site_retired`, `trusted` (a configured anchor, or a chain from one to a certificate that may sign documents), `self_signed` or `unknown`. A signature that is not intact is always `unknown`. |
-| `signingTime` | The signer's claim, ISO 8601, or null. |
+| `signedDocumentId` | The document key in the revision the signature covers, or null. |
+| `reason`, `location`, `name` | What the signature says of itself (`/Reason`, `/Location`, `/Name`), or null. The signer's claims. |
+| `signingTime` | The signer's claim of when (`/M`), ISO 8601, or null. |
+| `details` | Where the four members above and `certification` were read: `signed` (the revision this signature covers) or `current` (that revision could not be read, so they are what the file says now). |
+| `changedAfter` | The entries of the signature that a later update rewrote, each name with its value now, or null for one it removed. `{}` when none was. |
 | `trustedAt` | When the chain was judged, ISO 8601, for a signature whose `trust` is `trusted`; null for any other. |
 | `certification` | What the signature certifies the file against: `noChanges`, `formFilling` or `annotations`. Null for a signature that certifies nothing. |
-| `timestamp` | The signature's RFC 3161 token, or null: `time` (ISO 8601, empty when it cannot be read) and `verified` (the token is over this signature and its own signature holds). |
+| `timestamp` | The signature's RFC 3161 token, or null: `time` (ISO 8601, empty when it cannot be read), `tsa` (the authority it names, or null), `coversSignature`, `verified` (the token is over this signature and its own signature holds), `trust` (its authority: `site`, `trusted` or `unknown`; `invalid` for a token that does not hold), `site` (`true` for the server's own authority), `signer` (`subject`, `commonName` and `fingerprint` of the authority's certificate, or null), `signerSource` (`token`, `known` or null) and `problem` (null for a token that holds, else the first of `unreadable`, `imprint`, `signature`, `binding` and `time` that is wrong). The token is judged for itself, also in a signature that is not intact. |
 | `laterRevisions` | What the updates after the signature changed, or null when it covers the whole file or they could not be judged: `revisions` (how many), `changes` (each with `ref`, `kind` and `detail`), `permitted` (whether the certification permits all of them, null for a signature that certifies nothing) and `reliedOnSignatures` (`field` and `byteRange` of each later signature that judgement rests on). |
+| `laterSignaturesHold` | Whether every later signature the judgement of those changes rests on holds. `true` when there is none. |
 | `certificationState` | Whether a certification still holds: `kept` (nothing follows it), `allowed` (it permits what follows), `broken` (it does not, or a later signature it rests on does not hold), `changed` (what follows could not be judged, never a pass). Null for a signature that certifies nothing. |
+| `commitment` | What the signature commits its signer to, or null: `type` (a known type's name, else its OID) and `statement` (text or null). |
 
 Spring Boot reads `intact` from the digest, the binding and the value alone, whatever follows the signature; FastAPI also asks that nothing follows it, or that its certification permits what does and the later signatures it rests on are intact. So the first of two ordinary signatures on one file is intact on Spring Boot and not on FastAPI, where its `trust` is then `unknown`. On either host, read `coversDocument`, `laterRevisions` and `certificationState` before you accept a signature that does not cover the whole file.
 

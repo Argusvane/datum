@@ -43,7 +43,8 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code signature}, a signing handoff shaped as the kernel's ({@code sign.ts prepareSignature}): the byte range
  * {@code [0, 10, 20, length - 20]}, its SHA-256 as {@code digest}, and as {@code toBeSigned} a DER SET of signed
  * attributes ({@link #signedAttributes}: contentType, messageDigest = that digest, and the commitment the kernel
- * reads, the request's over the printed layout's, a statement kept unless ""). {@code sign} prepares the same way.
+ * reads, the request's over the printed layout's, a statement kept unless ""). A layout that requires a signature is
+ * refused with the code {@code signature} when the request carries none. {@code sign} prepares the same way.
  * {@code complete} checks what the kernel checks of the host's half: a known prepared file, the same certificates,
  * the attributes rebuilt from the bytes and the completion's commitment whose SHA-256 must be the echoed
  * {@code toBeSignedDigest}, a value that verifies over them with the leaf's key (an ECDSA value as DER or
@@ -218,6 +219,11 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
                     body.path("layoutId").isString() ? "asked" : (layout.equals("default") ? "derived" : "default"));
         }
         JsonNode signature = body.get("signature");
+        if (signature == null && layoutBlock(body).path("required").asBoolean(false)) {
+            return failure(
+                    "signature",
+                    "The layout requires the document to be signed, and the request carries no certificates");
+        }
         if (signature != null && signature.isObject()) {
             List<String> certificates = new ArrayList<>();
             signature.path("certificates").values().forEach(c -> certificates.add(c.asString()));

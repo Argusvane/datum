@@ -74,10 +74,13 @@ public final class TckFixtures {
     public static final String PDF_THEME = RESOURCES + "fixture-pdf-theme.json";
 
     /**
-     * The PDF layouts fixture's form ({@link PdfContract}), one required text field {@code name} and four layouts:
+     * The PDF layouts fixture's form ({@link PdfContract}), one required text field {@code name} and six layouts:
      * {@link #LAYOUT_GENERATED} is drawn by the program, {@link #LAYOUT_TEMPLATE} fills a small PDF that has a text field
-     * {@code Name}, {@link #LAYOUT_BROKEN} names a template that starts as a PDF and holds none, and
-     * {@link #LAYOUT_UNMAPPED} fills the good template through a mapping with no source, which the program cannot use.
+     * {@code Name}, {@link #LAYOUT_BROKEN} names a template that starts as a PDF and holds none,
+     * {@link #LAYOUT_UNMAPPED} fills the good template through a mapping with no source, which the program cannot use,
+     * {@link #LAYOUT_SIGNATURE} asks for a signature and {@link #LAYOUT_SIGNATURE_REQUIRED} for one it cannot do without.
+     * With no layout named the answer "Ada Lovelace" chooses {@link #LAYOUT_GENERATED}, and any other prints
+     * {@link #LAYOUT_SIGNATURE_REQUIRED}, the form's default.
      */
     public static final String PDF_LAYOUTS_FORM = "datum-host-check-layouts";
 
@@ -85,6 +88,8 @@ public final class TckFixtures {
     public static final String LAYOUT_TEMPLATE = "paper";
     public static final String LAYOUT_BROKEN = "broken";
     public static final String LAYOUT_UNMAPPED = "unmapped";
+    public static final String LAYOUT_SIGNATURE = "signature";
+    public static final String LAYOUT_SIGNATURE_REQUIRED = "signature-required";
 
     /** The PDF layouts fixture as a class-path resource, the Node kit's {@code pdf-layouts-form.json} byte for byte. */
     public static final String PDF_LAYOUTS_FORM_RESOURCE = RESOURCES + "pdf-layouts-form.json";
@@ -98,6 +103,13 @@ public final class TckFixtures {
             "SHA-256", RESOURCES + "signed-rsa-sha256.pdf",
             "SHA-384", RESOURCES + "signed-rsa-sha384.pdf",
             "SHA-512", RESOURCES + "signed-rsa-sha512.pdf");
+
+    /**
+     * A PDF whose signature says all it can ({@link PdfContract}) as a class-path resource, the Node kit's byte for byte:
+     * a reason, a location, a name, a time, a certification that lets forms be filled in and a commitment, over a file
+     * that has a document key and one embedded file. Signed by another throwaway self-signed RSA key.
+     */
+    public static final String SIGNED_DETAILS_PDF_RESOURCE = RESOURCES + "signed-details.pdf";
 
     /**
      * The host context fixture's form ({@link HostContextContract}): {@code name} required, and {@code admin_note} required

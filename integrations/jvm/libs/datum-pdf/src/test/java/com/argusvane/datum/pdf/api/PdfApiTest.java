@@ -31,6 +31,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -559,14 +560,25 @@ class PdfApiTest {
                 .containsEntry("X-Signature-Field", "Signature1")
                 .containsEntry("X-Timestamped", "false")
                 .containsEntry("X-Datum-Layout", "copy");
-        // No key, preset on: unsealed with a note.
-        PdfService keyless = PdfService.builder()
-                .runtime(new ScriptedPdfRuntime().pdfRuntime())
-                .seal(SealPreset.on())
+        assertThat(reply.headers()).containsEntry("X-Datum-Seal-Note", "timestamp.notSetUp");
+    }
+
+    @Test
+    void withTheSealOnAndNoKeyEveryPrintIsA503() {
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
+        PdfApi keyless = api(
+                        PdfService.builder()
+                                .runtime(runtime.pdfRuntime())
+                                .seal(SealPreset.on())
+                                .build(),
+                        new Accepting())
                 .build();
-        PdfReply note = api(keyless, new Accepting()).build().pdf(body("{\"document\":" + ENVELOPE + "}"), json());
-        assertThat(note.headers()).doesNotContainKey("X-Signed-By").containsKey("X-Datum-Seal-Note");
-        assertThat(note.headers().get("X-Datum-Seal-Note")).doesNotContain(" ");
+        String print = "{\"document\":" + ENVELOPE + "}";
+        String fill = "{\"document\":" + ENVELOPE + ",\"layoutId\":\"form-a\"}";
+        assertThatThrownBy(() -> keyless.pdf(body(print), json())).isInstanceOf(PdfUnavailableException.class);
+        assertThatThrownBy(() -> keyless.fill(body(fill), json())).isInstanceOf(PdfUnavailableException.class);
+        assertThatThrownBy(() -> keyless.sign(body(print), json())).isInstanceOf(PdfUnavailableException.class);
+        assertThat(runtime.count("document")).isZero();
     }
 
     @Test
@@ -673,9 +685,9 @@ class PdfApiTest {
         assertThat(third.requests()).isEmpty();
     }
 
-    /** The program prints the derived layout when it cannot use the template: that is not the form asked for. */
+    /** The program prints the derived layout when it cannot use the one named: that is not the layout asked for. */
     @Test
-    void aFillWhoseTemplateTheProgramCannotUseIsRefusedAndNothingIsSealed() {
+    void aLayoutNamedThatTheProgramCannotUseIsRefusedAndNothingIsSealed() {
         ScriptedPdfRuntime runtime = new ScriptedPdfRuntime()
                 .on(
                         "document",
@@ -686,13 +698,17 @@ class PdfApiTest {
         PdfApi api = api(PdfService.builder().runtime(runtime.pdfRuntime()).build(), new Accepting())
                 .build();
         String request = "{\"document\":" + ENVELOPE + ",\"layoutId\":\"form-a\"}";
-        assertThatThrownBy(() -> api.fill(body(request), json())).isInstanceOfSatisfying(PdfException.class, e -> {
-            assertThat(e.httpStatus()).isEqualTo(422);
-            assertThat(e.code()).isEqualTo(PdfException.TEMPLATE);
-        });
+        for (ThrowingCallable print : List.<ThrowingCallable>of(
+                () -> api.fill(body(request), json()), () -> api.pdf(body(request), json()))) {
+            assertThatThrownBy(print).isInstanceOfSatisfying(PdfException.class, e -> {
+                assertThat(e.httpStatus()).isEqualTo(422);
+                assertThat(e.code()).isEqualTo(PdfException.TEMPLATE);
+            });
+        }
         assertThat(runtime.count("complete")).isZero();
-        // A print is not a fill: it names the layout it printed instead.
-        assertThat(api.pdf(body(request), json()).headers()).containsEntry("X-Datum-Layout", "default");
+        // A print that names no layout takes the one the program chose.
+        assertThat(api.pdf(body("{\"document\":" + ENVELOPE + "}"), json()).headers())
+                .containsEntry("X-Datum-Layout", "default");
     }
 
     /** What the program refuses in the form or the answers is a 422, a layout it cannot find a 404, the rest a 500. */
@@ -711,8 +727,12 @@ class PdfApiTest {
         answers.forEach((kernel, wire) -> {
             ScriptedPdfRuntime runtime =
                     new ScriptedPdfRuntime().on("document", body -> ScriptedPdfRuntime.failure(kernel, "ZZGUESTZZ"));
-            PdfApi api = api(PdfService.builder().runtime(runtime.pdfRuntime()).build(), new Accepting())
+            // With a key: without one the program's "signature" on an unsealed print is the 503 of a missing key.
+            PdfService pdf = PdfService.builder()
+                    .runtime(runtime.pdfRuntime())
+                    .signer(TestAssets.signer("rsa2048"))
                     .build();
+            PdfApi api = api(pdf, new Accepting()).build();
             assertThatThrownBy(() -> api.pdf(body("{\"document\":" + ENVELOPE + "}"), json()))
                     .isInstanceOfSatisfying(PdfException.class, e -> {
                         assertThat(e.httpStatus() + " " + e.code()).isEqualTo(wire);

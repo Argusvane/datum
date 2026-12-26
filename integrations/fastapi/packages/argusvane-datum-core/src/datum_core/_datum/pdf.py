@@ -242,7 +242,7 @@ def pdf_checks(owner: PdfOwner) -> list[DatumCheck]:
     signing = config.pdf.signing
     named = bool(signing.pkcs12_file or signing.key_file or signing.cert_file)
     if seal_on and not named and not _server_signer_given(owner):
-        found.append(pdf_seal_without_key())
+        found.append(pdf_seal_without_key(test_seal=owner.pdf_signer is not None))
     server_key = named or _server_signer_given(owner)
     if config.pdf.seal.timestamp and server_key and pdf_timestamp_source(owner) == "none":
         found.append(pdf_timestamp_without_source())

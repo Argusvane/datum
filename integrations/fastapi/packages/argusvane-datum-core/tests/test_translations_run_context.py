@@ -96,8 +96,12 @@ def test_a_store_that_raises_is_the_typed_unavailable_outcome_on_submit_and_vali
         assert outcome.code == "server.unavailable"
 
 
+UNSEALED = {"pdf": {"seal": {"enabled": False}}}
+"""A host with no signing key prints only when it does not seal."""
+
+
 def test_a_pdf_job_carries_the_definitions_map_as_form_translations() -> None:
-    with started_pdf(form=with_map(pdf_definition())) as rig:
+    with started_pdf(UNSEALED, form=with_map(pdf_definition())) as rig:
         rig.render()
         runtime: ScriptedPdfRuntime = rig.runtime
         (request,) = runtime.requests("document")
@@ -109,7 +113,7 @@ def test_a_pdf_job_carries_the_stored_host_catalog_beside_the_form_map() -> None
     catalog = {"fr-CA": {"form": {"title": "Titre"}}}
     store = MemoryTranslationCatalogStore(10)
     store.put("contact", catalog)
-    with started_pdf(form=with_map(pdf_definition()), translation_store=store) as rig:
+    with started_pdf(UNSEALED, form=with_map(pdf_definition()), translation_store=store) as rig:
         rig.render()
         (request,) = rig.runtime.requests("document")
     assert request["formTranslations"] == FR_CA
@@ -117,7 +121,7 @@ def test_a_pdf_job_carries_the_stored_host_catalog_beside_the_form_map() -> None
 
 
 def test_a_pdf_job_of_a_definition_without_a_map_carries_no_key() -> None:
-    with started_pdf(form=pdf_definition()) as rig:
+    with started_pdf(UNSEALED, form=pdf_definition()) as rig:
         rig.render()
         (request,) = rig.runtime.requests("document")
     assert "formTranslations" not in request

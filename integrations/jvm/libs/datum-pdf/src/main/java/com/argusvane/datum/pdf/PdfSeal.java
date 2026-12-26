@@ -8,6 +8,7 @@ package com.argusvane.datum.pdf;
  * @param subject its subject, as {@code Certificates.subject} writes it (the verify report's order)
  * @param commonName its common name, or the whole subject when it has none: what the wire names a signer by
  * @param timestamped whether an RFC 3161 token is in the signature (never for a test seal)
+ * @param note why no token is in it, or null when one is
  * @param field the signature field
  * @param sha256 the SHA-256 of the sealed file, lowercase hex
  * @param test whether the certificate is a throwaway {@link TestSeal} one and not the server's: such a PDF says
@@ -18,6 +19,7 @@ public record PdfSeal(
         String subject,
         String commonName,
         boolean timestamped,
+        SealNote note,
         String field,
         String sha256,
         boolean test) {}

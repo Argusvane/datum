@@ -26,7 +26,7 @@ from typing import Any
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from cryptography.x509.oid import ExtendedKeyUsageOID
+from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from pdf_kernel import ec_sign, rsa_sign
 from pdf_support import (
     ABI,
@@ -219,16 +219,54 @@ def test_an_rsa_value_labelled_rsa_encryption_is_checked_over_each_sha2_digest(
         over_ec = first(rig, signature_report(pki.ec, algorithm_oid=rsa_encryption))
     assert (good.value, good.intact, good.trust) == ("valid", True, "trusted")
     assert (bad.value, bad.intact, bad.trust) == ("invalid", False, "unknown")
-    assert (over_ec.value, over_ec.intact) == ("unchecked", False)
+    assert (over_ec.value, over_ec.intact) == ("invalid", False)
+
+
+def test_what_a_signature_says_is_read_from_the_revision_it_signed(pki: DocumentPki) -> None:
+    """A later update may write the dictionary again: the signed entries are told, and the rewritten ones apart."""
+    report = signature_report(pki.signer, covers_document=False, certification="annotations")
+    report |= {"reason": "Rewritten", "location": "Elsewhere"}
+    report["signedRevision"] = {
+        "reason": "Approved",
+        "name": "Ada Lovelace",
+        "signingTime": "2026-01-02T03:04:05Z",
+        "certification": {"permissions": "noChanges"},
+    }
+    report["changedAfter"] = {"reason": "Rewritten", "name": None, "certification": {"permissions": "annotations"}}
+    with started_pdf(pdf_trust_policy=policy(pki)) as rig:
+        signed = first(rig, report)
+        current = first(rig, {**report, "details": "current"})
+    assert (signed.details, signed.reason, signed.location, signed.name) == ("signed", "Approved", None, "Ada Lovelace")
+    assert (signed.signing_time, signed.certification) == ("2026-01-02T03:04:05Z", "noChanges")
+    assert signed.changed_after == {"reason": "Rewritten", "name": None, "certification": "annotations"}
+    assert (current.details, current.reason, current.location) == ("current", "Rewritten", "Elsewhere")
+    assert (current.signing_time, current.changed_after) == ("2026-10-20T12:00:00Z", {})
+
+
+def test_the_signer_is_told_as_every_host_writes_a_certificate(pki: DocumentPki) -> None:
+    with started_pdf(pdf_trust_policy=policy(pki)) as rig:
+        verdict = first(rig, signature_report(pki.signer))
+        unreadable = first(rig, signature_report(pki.signer, signer={"certificate": b64(b"no certificate")}))
+    leaf = pki.signer.leaf
+    assert verdict.signer.subject.startswith("CN=")
+    assert verdict.signer.common_name == leaf.subject.get_attributes_for_oid(NameOID.COMMON_NAME)[0].value
+    assert int(verdict.signer.serial, 16) == leaf.serial_number
+    assert len(verdict.signer.serial) % 2 == 0
+    assert verdict.signer.not_before == int(leaf.not_valid_before_utc.timestamp())
+    assert verdict.signer.fingerprint == hashlib.sha256(pki.signer.leaf_der).hexdigest()
+    assert verdict.signer_source == "signature"
+    assert unreadable.signer is None
 
 
 def test_a_value_the_host_cannot_check_is_unchecked_and_never_intact(pki: DocumentPki) -> None:
     pss = "1.2.840.113549.1.1.10"  # RSASSA-PSS: not in the list the host verifies
     sha1_rsa = "1.2.840.113549.1.1.5"
+    ec_public_key = "1.2.840.10045.2.1"  # a type of key: it names neither a signature algorithm nor a digest
     with started_pdf(pdf_trust_policy=policy(pki)) as rig:
         no_signer = first(rig, signature_report(pki.signer, signer=False))
         unsupported = first(rig, signature_report(pki.signer, algorithm_oid=pss))
         weak_hash = first(rig, signature_report(pki.signer, algorithm_oid=sha1_rsa))
+        key_type = first(rig, signature_report(pki.ec, algorithm_oid=ec_public_key))
         broken_key = first(
             rig,
             signature_report(
@@ -247,9 +285,14 @@ def test_a_value_the_host_cannot_check_is_unchecked_and_never_intact(pki: Docume
         no_attributes = signature_report(pki.signer)
         del no_attributes["toBeVerified"]
         missing = first(rig, no_attributes)
-    for verdict in (no_signer, unsupported, weak_hash, broken_key, missing):
+    for verdict in (no_signer, unsupported, weak_hash, key_type, broken_key, missing):
         assert verdict.value == "unchecked"
         assert verdict.intact is False
+    assert no_signer.value_detail == "The signature carries no signer certificate."
+    assert unsupported.value_detail == f"The signature algorithm {pss} is not checked here."
+    assert key_type.value_detail == f"The signature algorithm {ec_public_key} is not checked here."
+    assert broken_key.value_detail == "The program's public key of the signer is not its certificate's."
+    assert missing.value_detail == "The signature has no signed attributes to check."
 
 
 def test_garbage_in_a_report_is_unchecked_not_a_crash(pki: DocumentPki) -> None:
@@ -639,6 +682,47 @@ def test_a_token_whose_authority_certificate_cannot_be_found_is_not_timestamped(
     assert any("timestamp" in warning.lower() for warning in outcome.warnings)
 
 
+@pytest.mark.parametrize(
+    ("change", "problem"),
+    [
+        ({"token": "%%%"}, "unreadable"),
+        ({"token": b64(b"not a token")}, "unreadable"),
+        ({"time": "yesterday"}, "unreadable"),
+        ({"coversSignature": False}, "imprint"),
+        ({"messageDigestMatches": False}, "signature"),
+        ({"contentTypeMatches": False}, "signature"),
+        ({"certificateMatches": False}, "binding"),
+    ],
+)
+def test_a_token_that_does_not_hold_names_the_first_problem(
+    pki: DocumentPki, tsa_pki: TsaPki, change: dict[str, Any], problem: str
+) -> None:
+    report, _grant = stamped(pki, tsa_pki)
+    report["timestamp"].update(change)
+    with started_pdf(pdf_trust_policy=policy(pki, tsa_pki)) as rig:
+        verdict = first(rig, report)
+    assert verdict.timestamp.problem == problem
+    assert (verdict.timestamp.verified, verdict.timestamp.trust) == (False, "invalid")
+    assert (verdict.timestamp.signer is None) == (problem in {"unreadable", "signature"})
+
+
+def test_a_token_is_judged_for_itself_and_never_makes_a_broken_signature_timestamped(
+    pki: DocumentPki, tsa_pki: TsaPki
+) -> None:
+    report, grant = stamped(pki, tsa_pki)
+    with started_pdf(pdf_trust_policy=policy(pki, tsa_pki)) as rig:
+        whole = first(rig, report)
+        broken = first(rig, {**report, "digestMatches": False})
+    with started_pdf(pdf_trust_policy=policy(pki)) as rig:
+        elsewhere = first(rig, report)
+    assert whole.timestamp == broken.timestamp
+    assert (whole.timestamp.verified, whole.timestamp.problem, whole.timestamp.trust) == (True, None, "trusted")
+    assert whole.timestamp.time == grant.gen_time.strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert whole.timestamp.signer.fingerprint == hashlib.sha256(tsa_pki.rsa.leaf_der).hexdigest()
+    assert (whole.timestamped, broken.timestamped) == (True, False)
+    assert (elsewhere.timestamp.verified, elsewhere.timestamp.trust) == (True, "unknown")
+
+
 def test_a_signature_with_no_timestamp_member_is_not_timestamped_and_says_nothing_about_it(pki: DocumentPki) -> None:
     with started_pdf(pdf_trust_policy=policy(pki)) as rig:
         outcome = verified(rig, signature_report(pki.signer))
@@ -848,13 +932,12 @@ def test_a_relied_on_list_the_host_cannot_read_is_never_intact(pki: DocumentPki,
 
 
 @pytest.mark.parametrize(("identity", "oid"), [("signer", "1.2.840.10045.4.3.2"), ("ec", "1.2.840.113549.1.1.11")])
-def test_an_algorithm_for_the_other_key_type_is_unchecked_and_never_intact(
-    pki: DocumentPki, identity: str, oid: str
-) -> None:
+def test_an_algorithm_for_the_other_key_type_is_invalid(pki: DocumentPki, identity: str, oid: str) -> None:
     report = signature_report(getattr(pki, identity), algorithm_oid=oid)
     with started_pdf(pdf_trust_policy=policy(pki)) as rig:
         verdict = first(rig, report)
-    assert (verdict.value, verdict.intact, verdict.trust) == ("unchecked", False, "unknown")
+    assert (verdict.value, verdict.value_detail) == ("invalid", None)
+    assert (verdict.intact, verdict.trust) == (False, "unknown")
 
 
 @pytest.mark.parametrize("key", ["digestMatches", "certificateMatches", "coversDocument"])
@@ -903,7 +986,8 @@ def test_a_known_look_alike_the_token_does_not_name_is_never_its_signer(pki: Doc
     with started_pdf(pdf_trust_policy=known) as rig:
         outcome = verified(rig, report)
     assert outcome.signatures[0].timestamped is False
-    assert any("binding" in warning for warning in outcome.warnings)
+    assert outcome.signatures[0].timestamp.problem == "binding"
+    assert any("names another certificate" in warning for warning in outcome.warnings)
 
 
 def test_a_token_dated_outside_its_authoritys_certificate_is_not_timestamped(pki: DocumentPki, tsa_pki: TsaPki) -> None:

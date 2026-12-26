@@ -51,13 +51,13 @@ export interface PdfSignatureVerdict {
     coversDocument: boolean;
     /**
      * The document's bytes are what was signed. Undefined when that was not settled: the kernel could
-     * not read the signature, or the digest is not SHA-256, the one the kernel checks. Over SHA-384 or
-     * SHA-512, bytes that differ from what was signed are still `false`.
+     * not read the signature, or the digest is not SHA-256, SHA-384 or SHA-512, the ones the kernel
+     * checks.
      */
     digestMatches: boolean | undefined;
     /**
      * The signing-certificate attribute names the signer's certificate. Undefined when there is no
-     * signer certificate, or the attribute names it by a hash other than SHA-256.
+     * signer certificate, or the attribute names it by a hash other than SHA-256, SHA-384 and SHA-512.
      */
     certificateMatches: boolean | undefined;
     /** The signature value under the signer's public key — WebCrypto's verdict, or undefined when it could not be run. */
@@ -132,8 +132,8 @@ const ALGORITHM_WORDS: Record<string, string> = {
 
 const SHA256 = "2.16.840.1.101.3.4.2.1";
 
-/** The document digests the kernel does not check and WebCrypto can compute, by dotted OID. */
-const OTHER_DIGESTS = new Map([
+/** The hashes the kernel checks that others are as long as (SHA3), by dotted OID: WebCrypto's names. */
+const LONG_DIGESTS = new Map([
   ["2.16.840.1.101.3.4.2.2", "SHA-384"],
   ["2.16.840.1.101.3.4.2.3", "SHA-512"]
 ]);
@@ -217,7 +217,7 @@ async function timestampHolds(
 
 /**
  * What is known of the document's digest (see `digestMatches`). The kernel's `true` is a comparison
- * made; its `false` is one only where it read the signature and the digest is SHA-256.
+ * made; its `false` is one only where it read the signature and knows the digest.
  */
 async function documentDigestHolds(
   bytes: Uint8Array,
@@ -236,7 +236,7 @@ async function documentDigestHolds(
     return false;
   }
   // The hash is a guess by length until the signature value verifies with it, so only then is a difference a finding.
-  const hash = OTHER_DIGESTS.get(signed.messageDigest);
+  const hash = LONG_DIGESTS.get(signed.messageDigest);
   if (!hash || !signed.messageDigestValue || signatureValid !== true || !subtle) {
     return undefined;
   }
@@ -266,8 +266,11 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
   const signatures: PdfSignatureVerdict[] = [];
   for (const signature of report.signatures) {
     const signed = signedDigestsOf(base64ToBytes(signature.toBeVerified));
-    // The kernel compares with SHA-256 only, so its `false` over another hash is not a finding.
-    const bindingUnchecked = signed.signingCertificate !== undefined && signed.signingCertificate !== SHA256;
+    // The kernel compares with SHA-256, SHA-384 and SHA-512, so its `false` over another hash is not a finding.
+    const bindingUnchecked =
+      signed.signingCertificate !== undefined &&
+      signed.signingCertificate !== SHA256 &&
+      !LONG_DIGESTS.has(signed.signingCertificate);
     let signatureValid: boolean | undefined;
     try {
       signatureValid = await verifyWithWebCrypto(
@@ -328,13 +331,13 @@ export async function inspectPdfSignatures(bytes: Uint8Array, deps: PdfVerifierD
       reason = "the signature could not be read here";
     } else if (checks.digestMatches === undefined) {
       status = "unverifiable";
-      reason = "the document's digest could not be checked here (only SHA-256 is)";
+      reason = "the document's digest could not be checked here (only SHA-256, SHA-384 and SHA-512 are)";
     } else if (!signature.signer) {
       status = "unverifiable";
       reason = "the signature carries no certificate";
     } else if (checks.certificateMatches === undefined) {
       status = "unverifiable";
-      reason = "the signing-certificate attribute could not be checked here (only SHA-256 is)";
+      reason = "the signing-certificate attribute could not be checked here (only SHA-256, SHA-384 and SHA-512 are)";
     } else if (checks.signatureValid === undefined) {
       status = "unverifiable";
       reason = "the signature value could not be checked here (no WebCrypto, or an algorithm it lacks)";

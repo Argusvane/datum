@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
-import { SIGNED_PDFS } from "../../src/host-check/fixtures.js";
+import { SIGNED_DETAILS_PDF, SIGNED_PDFS } from "../../src/host-check/fixtures.js";
 
 /**
  * BLD and PDF against small stand-in hosts that answer as the Spring examples do (ui-builder-jpa and
@@ -422,6 +422,10 @@ interface PdfFaults {
   unsealed?: boolean;
   /** The host holds no signing key: no certificate, and a sign that would print is 503. */
   noKey?: boolean;
+  /** The host seals its PDFs, so one with no key prints nothing. */
+  seals?: boolean;
+  /** Every seal has a timestamp, and verify reports this one. */
+  timestamp?: Record<string, unknown>;
   /** The certificate route answers HEAD as its GET. */
   certificateByHead?: boolean;
   /** Answers in place of the host's own when it returns one. */
@@ -476,13 +480,24 @@ function verdictOf(pdf: Buffer): Record<string, unknown> {
   const update = signed && pdf.subarray(PDF.length).includes("/Prev");
   return {
     field: "Signature1",
+    subFilter: "ETSI.CAdES.detached",
+    byteRange: [0, 10, 20, 30],
     value: "valid",
+    valueDetail: null,
     digestMatches: signed,
     certificateMatches: signed,
     coversDocument: whole,
     intact: signed,
+    signer: null,
+    signerSource: null,
     trust: signed ? "self_signed" : "unknown",
+    signedDocumentId: null,
+    reason: null,
+    location: null,
+    name: null,
     signingTime: "2026-12-25T10:00:00Z",
+    details: "signed",
+    changedAfter: {},
     trustedAt: null,
     certification: "noChanges",
     timestamp: null,
@@ -494,26 +509,104 @@ function verdictOf(pdf: Buffer): Record<string, unknown> {
           permitted: update ? false : null,
           reliedOnSignatures: []
         },
-    certificationState: whole ? "kept" : "broken"
+    laterSignaturesHold: true,
+    certificationState: whole ? "kept" : "broken",
+    commitment: null
   };
 }
 
-/** What a host reports of a signed file of the kit, or undefined: the program compares a SHA-256 digest only. */
+/** What the kit's signed files say of themselves, each signed by the one throwaway key. */
+const KIT_FILE = {
+  byteRange: [0, 498, 3800, 195],
+  signer: {
+    subject: "CN=Datum kit signer",
+    issuer: "CN=Datum kit signer",
+    commonName: "Datum kit signer",
+    serial: "74D4B82A21700CEC48C9E0493A232AF44349A667",
+    notBefore: 1798263655,
+    notAfter: 2489463655,
+    fingerprint: "6d0bf02614171926992ec1df2b164cc0f360ffe93ba9c5e98130f78722bbdc69"
+  },
+  signerSource: "signature",
+  signingTime: null,
+  certification: null,
+  certificationState: null
+};
+
+/** What the kit's detailed file says of itself. */
+const DETAILED_FILE = {
+  field: "Office",
+  byteRange: [0, 594, 3796, 796],
+  signer: {
+    subject: "CN=Datum kit office, O=Datum, C=CA",
+    issuer: "CN=Datum kit office, O=Datum, C=CA",
+    commonName: "Datum kit office",
+    serial: "0A2B4C6D8E0F1122334455667788990011223344",
+    notBefore: 1798243200,
+    notAfter: 2492553600,
+    fingerprint: "cf9241e7baecee535cb0a8687a60b3f54a7a08444d1108a476d0e4f1d008fbd5"
+  },
+  signedDocumentId: "00112233445566778899aabbccddeeff",
+  reason: "Order approved",
+  location: "Montr\u00e9al",
+  name: "Ada Lovelace",
+  signingTime: "2026-12-26T10:00:00Z",
+  certification: "formFilling",
+  commitment: { type: "approval", statement: "I approve this order." }
+};
+const ORDER = {
+  name: "order.xml",
+  sha256: "cNTksbjGwUacNh/aKhCAqYeq+dmjKXDNbcwUJ8Nungk=",
+  size: 41,
+  relationship: "Data"
+};
+
+/** What a host reports of the kit's file under another signature algorithm: ecdsa-with-SHA256, or a key type's own. */
+const OTHER_ALGORITHMS: Record<string, Record<string, unknown>> = {
+  "300d06082a8648ce3d040302040100": { value: "invalid" },
+  "300d06072a8648ce3d020104020000": { value: "unchecked", valueDetail: "The signature algorithm is not checked here." }
+};
+
+/** What a host reports of a signed file of the kit, whole or with an update after it, or undefined for another file. */
 function verdictOfKitFile(text: string): Record<string, unknown> | undefined {
-  const file = SIGNED_PDFS.find((signed) => signed.text === text);
-  if (file === undefined) return undefined;
-  const intact = file.digest === "SHA-256";
-  return { ...verdictOf(PDF), digestMatches: intact, intact, trust: intact ? "self_signed" : "unknown" };
+  const updateOf = (whole: boolean) => ({
+    coversDocument: whole,
+    laterRevisions: whole ? null : { revisions: 1, changes: [], permitted: null, reliedOnSignatures: [] }
+  });
+  if (text.startsWith(SIGNED_DETAILS_PDF)) {
+    const whole = text === SIGNED_DETAILS_PDF;
+    const changes = whole ? {} : { changedAfter: { reason: "Order refused", location: null } };
+    const certificationState = whole ? "kept" : "broken";
+    return { ...verdictOf(PDF), ...KIT_FILE, ...DETAILED_FILE, ...updateOf(whole), ...changes, certificationState };
+  }
+  const file = SIGNED_PDFS.find((signed) => text.startsWith(signed.text));
+  if (file !== undefined) return { ...verdictOf(PDF), ...KIT_FILE, ...updateOf(file.text === text) };
+  const [, other] = Object.entries(OTHER_ALGORITHMS).find(([hex]) => text.includes(hex)) ?? [];
+  return other && { ...verdictOf(PDF), ...KIT_FILE, intact: false, trust: "unknown", ...other };
 }
 
+/** What a host reports of the timestamp of a signature that has one. */
+const TIMESTAMP = {
+  time: "2026-12-25T10:00:00Z",
+  tsa: null,
+  coversSignature: true,
+  verified: true,
+  trust: "site",
+  site: true,
+  signer: { subject: "CN=Clock", commonName: "Clock", fingerprint: "ab".repeat(32) },
+  signerSource: "token",
+  problem: null
+};
+
 /** The report's own members around these signatures. */
-const reportOf = (pdf: Buffer, signatures: unknown[]): Record<string, unknown> => ({
+const reportOf = (pdf: Buffer, signatures: unknown[], detailed = false): Record<string, unknown> => ({
   sha256: createHash("sha256").update(pdf).digest("hex"),
   bytes: pdf.length,
   signatures,
-  documentId: "0123456789abcdef0123456789abcdef",
+  documentId: detailed ? DETAILED_FILE.signedDocumentId : "0123456789abcdef0123456789abcdef",
   documentIdSource: signatures.length > 0 ? "signed" : "current",
   warnings: [],
+  attachments: detailed ? [ORDER] : [],
   trustPolicy: { name: "none", revocationChecking: false, validationTime: null }
 });
 
@@ -543,7 +636,9 @@ const LAYOUTS: Record<string, string | undefined> = {
   summary: "generated",
   paper: "template",
   broken: "unusable",
-  unmapped: "unusable"
+  unmapped: "unusable",
+  signature: "generated",
+  "signature-required": "generated"
 };
 
 /** What a route adds to the name of the file it prints. */
@@ -595,11 +690,14 @@ function judgePrint(
   if (version !== "1") return err(409, "form.outdated");
   if ((wrapper || listed) && !(signedPrinted && wrapper && listed)) return err(503, "signing.not_set_up");
   if ((sent.submission.values.name ?? "") === "") return err(422, "required");
-  const kind = id === "datum-host-check-layouts" ? LAYOUTS[layoutId ?? ""] : undefined;
+  const layouts = id === "datum-host-check-layouts";
+  const chosen = sent.submission.values.name === "Ada Lovelace" ? "summary" : "signature-required";
+  const layout = layoutId ?? (layouts ? chosen : "default");
+  const kind = layouts ? LAYOUTS[layout] : undefined;
   if (kind === undefined && layoutId !== undefined && layoutId !== "default") return err(404, "layout.notFound");
   if (route === "/api/pdf/fill" && kind === "generated") return err(400, "layout.notTemplate");
   if (kind === "unusable") return err(422, "template");
-  return { layout: layoutId ?? "default", form: id, pdf: printed(route, Object.fromEntries(given)) };
+  return { layout, form: id, pdf: printed(route, Object.fromEntries(given)) };
 }
 
 /** A PDF whose one content stream (Flate, as the PDF program writes it) draws its text in this fill colour. */
@@ -666,9 +764,10 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
       const print = judgePrint(url, body.toString("utf8"), faults.signedPrinted);
       if ("status" in print) return print;
       if (faults.server500) return err(500, "internal");
-      if (url === "/api/pdf/sign" && faults.noKey === true) return err(503, "server.unavailable");
-      const sealed = url === "/api/pdf/sign" || faults.unsealed !== true;
       const { form, layout } = print;
+      const demanded = url === "/api/pdf/sign" || layout === "signature-required" || faults.seals === true;
+      if (demanded && faults.noKey === true) return err(503, "server.unavailable");
+      const sealed = faults.noKey !== true && (url === "/api/pdf/sign" || faults.unsealed !== true);
       const named = faults.bindings?.themeHeaders?.[form];
       const drawnIn = faults.bindings?.drawnIn?.[form] ?? named;
       const fill = drawnIn !== undefined ? TEXT_FILL[drawnIn] : undefined;
@@ -685,10 +784,15 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
             ? {
                 "X-Signed-By": url === "/api/pdf/sign" ? SERVER_NAME : TEST_NAME,
                 "X-Signature-Field": "Signature1",
-                "X-Timestamped": "false",
-                ...(faults.noKey === true ? { "X-Datum-Seal-Note": "Sealed%20with%20a%20test%20certificate." } : {})
+                ...(faults.timestamp !== undefined
+                  ? { "X-Timestamped": "true" }
+                  : {
+                      "X-Timestamped": "false",
+                      "X-Datum-Seal-Note": url === "/api/pdf/sign" ? "timestamp.notSetUp" : "timestamp.testSeal"
+                    })
               }
             : {}),
+          ...(!sealed && layout === "signature" ? { "X-Datum-Seal-Note": "seal.missing" } : {}),
           ...faults.printHeaders
         },
         body: fill !== undefined ? pdfFilling(fill) : print.pdf
@@ -703,19 +807,21 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
       const kitFile = verdictOfKitFile(text);
       const site = kitFile ?? (body.equals(SIGNED) ? { ...verdictOf(PDF), trust: "site" } : verdictOf(body));
       const signatures =
-        faults.unsealed === true && kitFile === undefined ? [] : [{ ...site, ...faults.verdict?.(body) }];
-      return ok(reportOf(body, signatures), { "Cache-Control": "no-store" });
+        (faults.unsealed === true || faults.noKey === true) && kitFile === undefined
+          ? []
+          : [{ ...site, timestamp: faults.timestamp ?? null, ...faults.verdict?.(body) }];
+      return ok(reportOf(body, signatures, text.startsWith(SIGNED_DETAILS_PDF)), { "Cache-Control": "no-store" });
     }
     return err(404, "form.notFound");
   });
 }
 
 describe("PDF", () => {
-  it("passes twelve with --pdf-signing and --pdf-layouts, and skips the per-route and the no-key cases", async () => {
+  it("passes thirteen with --pdf-signing and --pdf-layouts, and skips the per-route and the no-key cases", async () => {
     const url = await pdfHost();
     const result = await run(["--endpoint", url, "--capabilities", "pdf", "--pdf-signing", "--pdf-layouts"]);
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== pdf: 12 passed, 0 failed, 2 skipped");
+    expect(result.out).toContain("== pdf: 13 passed, 0 failed, 3 skipped");
     expect(result.out).toMatch(/SKIP PDF-06/);
     expect(result.out).toMatch(/SKIP PDF-12[\s\S]*holds a signing key/);
   });
@@ -724,6 +830,7 @@ describe("PDF", () => {
     const noKey = await run(["--endpoint", await pdfHost({ noKey: true }), "--capabilities", "pdf"]);
     expect(noKey.code, noKey.out).toBe(0);
     expect(noKey.out).toContain("PASS PDF-12");
+    expect(noKey.out).toMatch(/SKIP PDF-16[\s\S]*--pdf-layouts/);
     const undeclared = await run(["--endpoint", await pdfHost(), "--capabilities", "pdf"]);
     expect(undeclared.out).toMatch(/SKIP PDF-12[\s\S]*--pdf-signing was not given/);
   });
@@ -861,7 +968,19 @@ describe("PDF", () => {
       "a default print in place of a template that cannot be used",
       "PDF-11",
       on("/api/pdf/fill", '"unmapped"', print(200, { "X-Datum-Layout": "default" })),
-      /cannot be used: expected HTTP 422/
+      /cannot be used to \/pdf\/fill: expected HTTP 422/
+    ],
+    [
+      "a print of another layout in place of the unusable one that was named",
+      "PDF-11",
+      on("/api/pdf", '"unmapped"', print(200, { "X-Datum-Layout": "default" })),
+      /cannot be used to \/pdf: expected HTTP 422/
+    ],
+    [
+      "a signed file of another layout in place of a template that cannot be read",
+      "PDF-11",
+      on("/api/pdf/sign", '"broken"', print(200, { "X-Datum-Layout": "default" })),
+      /cannot be read to \/pdf\/sign: expected HTTP 422/
     ],
     [
       "a certificate with no file name",
@@ -896,9 +1015,22 @@ describe("PDF", () => {
   );
 
   it.each([
+    ["does not check an algorithm the key is not for", 0, { value: "unchecked", valueDetail: "No." }, /value of/],
+    ["calls a key type's identifier a wrong algorithm", 1, { value: "invalid", valueDetail: null }, /value of/],
+    ["does not say why a value is unchecked", 1, { valueDetail: null }, /valueDetail does not say why/]
+  ])("PDF-13 fails a host that %s", async (_what, which, wrong, message) => {
+    const algorithm = Object.keys(OTHER_ALGORITHMS)[which] ?? "";
+    const url = await pdfHost({ verdict: (pdf) => (pdf.toString("latin1").includes(algorithm) ? wrong : {}) });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-13"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(message);
+  });
+
+  it.each([
     ["has no name", { "Content-Disposition": "attachment" }, /Content-Disposition/],
     ["says a timestamp is there that is not", { "X-Timestamped": "true" }, /X-Timestamped/],
-    ["leaves a note though it has a key", { "X-Datum-Seal-Note": "x" }, /X-Datum-Seal-Note of a host that has a key/]
+    ["gives a sentence for a reason", { "X-Datum-Seal-Note": "no%20clock" }, /does not say why.*no clock/],
+    ["calls the seal it has missing", { "X-Datum-Seal-Note": "seal.missing" }, /does not say why/]
   ])("fails PDF-14 when a print %s", async (_what, printHeaders, message) => {
     const url = await pdfHost({ printHeaders });
     const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-14"]);
@@ -906,34 +1038,107 @@ describe("PDF", () => {
     expect(result.out).toMatch(message);
   });
 
-  it("PDF-14 lets a host with no key deliver unsealed, with or without a note, and never seal without one", async () => {
-    const only14 = async (faults: PdfFaults) =>
-      run(["--endpoint", await pdfHost({ noKey: true, ...faults }), "--capabilities", "pdf", "--only", "PDF-14"]);
-    for (const faults of [
-      { unsealed: true },
-      { unsealed: true, printHeaders: { "X-Datum-Seal-Note": "no%20key" } },
-      {}
-    ]) {
-      const passed = await only14(faults);
-      expect(passed.code, passed.out).toBe(0);
+  const only14 = async (faults: PdfFaults, ...switches: string[]) =>
+    run(["--endpoint", await pdfHost(faults), "--capabilities", "pdf", ...switches, "--only", "PDF-14"]);
+
+  it("PDF-14 wants a timestamp that holds, and no reason for a missing one beside it", async () => {
+    const passed = await only14({ timestamp: TIMESTAMP });
+    expect(passed.code, passed.out).toBe(0);
+    const noted = await only14({ timestamp: TIMESTAMP, printHeaders: { "X-Datum-Seal-Note": "timestamp.off" } });
+    expect(noted.out).toContain("X-Datum-Seal-Note of a file that has a timestamp");
+    for (const [wrong, message] of [
+      [{ verified: false, problem: "imprint" }, /verified of the timestamp/],
+      [{ trust: "unknown" }, /site of the timestamp/],
+      [{ signer: null }, /does not say who issued it/]
+    ] as const) {
+      const result = await only14({ timestamp: { ...TIMESTAMP, ...wrong } });
+      expect(result.code, result.out).toBe(1);
+      expect(result.out).toMatch(message);
     }
-    const silent = await only14({ printHeaders: { "X-Datum-Seal-Note": "" } });
-    expect(silent.code, silent.out).toBe(1);
-    expect(silent.out).toMatch(/X-Datum-Seal-Note is blank|does not say why/);
   });
 
-  it("PDF-14 with --pdf-seal wants the note of a host with no key, sealed or not", async () => {
-    const only14 = async (faults: PdfFaults) => {
-      const url = await pdfHost({ noKey: true, ...faults });
-      return run(["--endpoint", url, "--capabilities", "pdf", "--pdf-seal", "--only", "PDF-14"]);
-    };
-    const silent = await only14({ unsealed: true });
-    expect(silent.code, silent.out).toBe(1);
-    expect(silent.out).toContain("a host that seals its PDFs and has no key does not say so");
-    for (const faults of [{ unsealed: true, printHeaders: { "X-Datum-Seal-Note": "no%20key" } }, {}]) {
-      const passed = await only14(faults);
-      expect(passed.code, passed.out).toBe(0);
+  it("PDF-14 fails a sign whose seal is called a test seal", async () => {
+    const result = await only14({ printHeaders: { "X-Datum-Seal-Note": "timestamp.testSeal" } }, "--pdf-signing");
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toContain("the server's own seal is called a test seal");
+  });
+
+  it("PDF-14 lets an unsigned print say only that a seal is missing", async () => {
+    expect((await only14({ noKey: true })).code).toBe(0);
+    const missing = await only14({ noKey: true, printHeaders: { "X-Datum-Seal-Note": "seal.missing" } });
+    expect(missing.code, missing.out).toBe(0);
+    const other = await only14({ noKey: true, printHeaders: { "X-Datum-Seal-Note": "timestamp.off" } });
+    expect(other.code, other.out).toBe(1);
+    expect(other.out).toContain("X-Datum-Seal-Note of a file that is not signed");
+  });
+
+  it("with --pdf-seal a host with no key prints nothing: PDF-14 wants the 503, and the cases that print are skipped", async () => {
+    const url = await pdfHost({ noKey: true, seals: true });
+    const passed = await run(["--endpoint", url, "--capabilities", "pdf", "--pdf-layouts", "--pdf-seal"]);
+    expect(passed.code, passed.out).toBe(0);
+    expect(passed.out).toContain("PASS PDF-14");
+    for (const id of ["PDF-01", "PDF-10", "PDF-11", "PDF-16"]) expect(passed.out).toContain(`SKIP ${id}`);
+    for (const faults of [{ noKey: true }, { unsealed: true }, {}]) {
+      const printed = await only14(faults, "--pdf-seal");
+      expect(printed.code, printed.out).toBe(1);
+      expect(printed.out).toMatch(/a print to be sealed with no key: expected HTTP 503/);
     }
+    const retry = on("/api/pdf", "Ada", err(503, "server.unavailable", { "Retry-After": "5" }));
+    const promised = await only14({ noKey: true, seals: true, answer: retry }, "--pdf-seal");
+    expect(promised.code, promised.out).toBe(1);
+    expect(promised.out).toContain("Retry-After when there is no key");
+  });
+
+  it.each([
+    ["leaves a member out", { commitment: undefined }, /the signature has no commitment/],
+    ["writes the serial another way", { signer: { ...KIT_FILE.signer, serial: "0x74" } }, /signer: expected/],
+    ["says the updated file's entries are the file's own", { details: "current" }, /details: expected/],
+    ["never tells a reason", { reason: null }, /reason: expected "Order approved", got null/],
+    ["never tells a location", { location: null }, /location: expected/],
+    ["never tells a name", { name: null }, /name: expected/],
+    ["never tells a commitment", { commitment: null }, /commitment: expected/],
+    ["never tells what an update rewrote", { changedAfter: {} }, /changedAfter: expected/]
+  ])("PDF-15 fails a host that %s", async (_what, wrong, message) => {
+    const url = await pdfHost({ verdict: () => wrong });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-15"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(message);
+  });
+
+  it.each([
+    ["never lists an attachment", []],
+    ["leaves its relationship out", [{ ...ORDER, relationship: undefined }]]
+  ])("PDF-15 fails a host that %s", async (_what, attachments) => {
+    const answer = (_route: string, _type: string, text: string) =>
+      text === SIGNED_DETAILS_PDF
+        ? ok(
+            { ...reportOf(Buffer.from(text, "latin1"), [verdictOfKitFile(text)], true), attachments },
+            { "Cache-Control": "no-store" }
+          )
+        : undefined;
+    const url = await pdfHost({ answer });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-15"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(/attachments of a file with one: expected/);
+  });
+
+  it("PDF-16 wants the missing signature told, and a required one refused", async () => {
+    const only16 = async (faults: PdfFaults) => {
+      const url = await pdfHost({ noKey: true, ...faults });
+      return run(["--endpoint", url, "--capabilities", "pdf", "--pdf-layouts", "--only", "PDF-16"]);
+    };
+    expect((await only16({})).code).toBe(0);
+    const silent = await only16({
+      answer: on("/api/pdf", '"signature"', print(200, { "X-Datum-Layout": "signature" }))
+    });
+    expect(silent.code, silent.out).toBe(1);
+    expect(silent.out).toContain("X-Datum-Seal-Note");
+    const unsigned = await only16({ answer: on("/api/pdf", '"signature-required"', print(200, {})) });
+    expect(unsigned.code, unsigned.out).toBe(1);
+    expect(unsigned.out).toMatch(/requires a signature: expected HTTP 503/);
+    const byDefault = await only16({ answer: on("/api/pdf", "Grace Hopper", err(500, "signature")) });
+    expect(byDefault.code, byDefault.out).toBe(1);
+    expect(byDefault.out).toContain("POST /api/pdf -> 500");
   });
 
   it("fails PDF-03 when the certificate route answers HEAD", async () => {
@@ -958,7 +1163,7 @@ describe("PDF", () => {
   it("skips the three seal cases without --pdf-signing, never passes them", async () => {
     const result = await run(["--endpoint", await pdfHost(), "--capabilities", "pdf"]);
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== pdf: 8 passed, 0 failed, 6 skipped");
+    expect(result.out).toContain("== pdf: 9 passed, 0 failed, 7 skipped");
     expect(result.out).toMatch(/SKIP PDF-03/);
     expect(result.out).toMatch(/SKIP PDF-05/);
     expect(result.out).toMatch(/SKIP PDF-07/);

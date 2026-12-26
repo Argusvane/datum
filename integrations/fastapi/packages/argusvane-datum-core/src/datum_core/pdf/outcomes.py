@@ -38,6 +38,7 @@ __all__ = [
     "PdfUnavailableError",
     "Printed",
     "ResultRejected",
+    "SealNote",
     "SealWord",
     "Unreadable",
     "Verified",
@@ -46,6 +47,18 @@ __all__ = [
 
 type SealWord = Literal["server", "test", "none"]
 """Which key sealed a printed PDF: the server's, the throwaway test seal, or none."""
+
+type SealNote = Literal[
+    "timestamp.testSeal",
+    "timestamp.off",
+    "timestamp.notSetUp",
+    "timestamp.unavailable",
+    "timestamp.unusable",
+    "seal.missing",
+]
+"""What a printed PDF's seal lacks, and why. A sealed file without a timestamp: its certificate is a test one, the
+preset asks no timestamp, no timestamp source is set up, the source gave no token, or the token it gave does not hold
+for this signature. `seal.missing`: the file is unsealed though the layout printed asks for a signature."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,8 +70,7 @@ class Printed:
     are, in order, the dry run's non-blocking findings, the program's warnings (component id as the field), the result
     validators' warnings and the seal's (`sealing.timestamp`). `seal` names the key: `server`, `test` or `none`.
     `pdf_theme` is the id of the PDF theme the form's binding suggests (`datum.bindings`), None when it suggests none.
-    `form_key` is the form printed. `seal_note` says why a server that seals its PDFs did not use a key of its own (it
-    has none), None otherwise.
+    `form_key` is the form printed. `seal_note` says what the seal lacks (`SealNote`), None when nothing is missing.
     """
 
     data: bytes = field(repr=False)
@@ -71,7 +83,7 @@ class Printed:
     seal: SealWord = "none"
     pdf_theme: str | None = None
     form_key: str | None = None
-    seal_note: str | None = None
+    seal_note: SealNote | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,8 +155,7 @@ type VerifyOutcome = Verified | NotAPdf | Unreadable | TooLarge | Throttled | Un
 class PdfError(DatumError):
     """The PDF service could not finish a call it accepted: 500 `internal`, the cause on `datum.pdf` only.
 
-    Raised for a program that prepared no signature; a seal the server cannot make (`render_submission` of a sealed
-    layout with no key of the server's) and a signing refusal are `PdfSignatureError`.
+    Raised for a program that prepared no signature; a signing refusal is `PdfSignatureError`.
     The message is Datum's words and names no key, value or file.
     """
 
@@ -155,9 +166,9 @@ class PdfError(DatumError):
 class PdfSignatureError(PdfError):
     """The seal refused to sign or to embed: 500 `signature`, the cause on `datum.pdf` only.
 
-    Raised for a seal that needs the server's key when the server has none; before the key signs, for a handoff that
-    is not over the prepared file or names another algorithm than the signer's, and for a signer that names no
-    certificate; for a signer that raises while it signs; after it signs, for a value of no shape the program takes.
+    Raised before the key signs, for a handoff that is not over the prepared file or names another algorithm than the
+    signer's, and for a signer that names no certificate; for a signer that raises while it signs; after it signs, for
+    a value of no shape the program takes.
     The code is the PDF program's own word for a signing refusal, so a client reads one code for a signature the
     server would not make; a 500 carries no message, so the words stay in the log.
     """
@@ -166,10 +177,11 @@ class PdfSignatureError(PdfError):
 
 
 class PdfUnavailableError(PdfError):
-    """PDFs cannot be made now (no engine that runs the PDF program, a program that failed its ABI proof, a stop).
+    """PDFs cannot be made now, or not as this server seals them.
 
-    The kernel accessor a `PdfService` is built with raises it; the service answers `Unavailable` with the code
-    `server.unavailable` (503).
+    No engine that runs the PDF program, a program that failed its ABI proof, a stop (the kernel accessor a
+    `PdfService` is built with raises it), or a PDF to be sealed on a server with no signing key; the service answers
+    `Unavailable` with the code `server.unavailable` (503).
     """
 
     code = "server.unavailable"

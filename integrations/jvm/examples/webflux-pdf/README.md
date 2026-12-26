@@ -47,7 +47,7 @@ Every route is off until switched on; this application's `application.yml` sets 
 | `GET /api/server/certificate` | the server's signing chain, PEM, leaf first | `certificate` |
 
 Answers carry `Content-Disposition`, `X-Page-Count`, `X-Datum-Layout` and, when sealed, `X-Signed-By`, `X-Signature-Field`,
-`X-Timestamped`; `X-Datum-Seal-Note` says why an answer the preset seals is not.
+`X-Timestamped`; `X-Datum-Seal-Note` says why a seal has no timestamp.
 Every endpoint is documented in the `datum-pdf` springdoc group when springdoc is present.
 
 ## Whose key seals what

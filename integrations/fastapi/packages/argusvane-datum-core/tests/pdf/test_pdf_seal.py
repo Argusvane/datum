@@ -119,32 +119,84 @@ def test_the_explicit_sign_route_never_uses_the_test_seal() -> None:
     assert rig.runtime.requests("complete") == []
 
 
-def test_render_submission_with_the_seal_on_and_no_key_is_the_500_and_never_falls_back_to_the_test_seal() -> None:
-    """An accepted submission is sealed with the server's key or not printed at all: the 500 `signature`."""
-    from datum_core.pdf.outcomes import PdfSignatureError  # noqa: PLC0415 - one use
-
-    with started_pdf({"pdf": {"seal": {"enabled": True, "timestamp": False}}}) as rig:
-        with pytest.raises(PdfSignatureError) as raised:
-            rig.render_submission()
-        assert (raised.value.code, raised.value.status) == ("signature", 500)
-        assert all("signature" not in call.request for call in rig.runtime.calls)
-        assert rig.runtime.requests("sign") == []
-        assert rig.runtime.requests("complete") == []
+@pytest.mark.parametrize("posted_answers", [False, True])
+@pytest.mark.parametrize("op", ["render", "fill", "sign", "render_submission"])
+def test_with_the_seal_on_and_no_key_every_pdf_it_would_seal_is_the_503_before_any_run(
+    op: str, posted_answers: bool
+) -> None:
+    config = {"pdf": {"seal": {"enabled": True, "timestamp": False, "posted_answers": posted_answers}}}
+    with started_pdf(config, form=pdf_definition(template_layout("t1"))) as rig:
+        outcome = getattr(rig, op)(layout_id="t1")
+        assert isinstance(outcome, Unavailable), outcome
+        assert outcome.code == "server.unavailable"
+        assert rig.runtime.calls == []
         assert rig.kinds() == []
-        posted = printed(rig.render())  # the same start still seals posted answers with the test seal
-        assert SEAL_CN in (posted.signed_by or "")
 
 
-def test_a_seal_with_no_key_of_the_servers_says_so_and_one_with_a_key_or_no_seal_says_nothing(pki: DocumentPki) -> None:
-    with started_pdf({"pdf": {"seal": {"enabled": True, "timestamp": False}}}) as rig:
-        note = printed(rig.render()).seal_note
-    assert note is not None
-    assert "test certificate" in note
-    assert "datum.pdf.signing" in note
-    with started_pdf(signer=pki.signer) as rig:
-        assert printed(rig.render()).seal_note is None
+def test_with_no_key_a_layout_the_preset_does_not_list_still_prints_and_a_listed_one_the_program_chose_is_the_503() -> (
+    None
+):
+    form = pdf_definition(template_layout("default"))
+    for layouts, sealed in (["other"], False), (["default"], True):
+        with started_pdf(
+            {"pdf": {"seal": {"enabled": True, "timestamp": False, "layouts": layouts}}}, form=form
+        ) as rig:
+            outcome = rig.render()
+            assert isinstance(outcome, Unavailable) is sealed, outcome
+            assert rig.runtime.ops() == ["document"]
+
+
+def test_a_layout_that_requires_a_signature_is_the_503_on_a_server_with_no_key(pki: DocumentPki) -> None:
+    off = {"pdf": {"seal": {"enabled": False}}}
+    with started_pdf(off) as rig:
+        rig.runtime.fail("document", "signature")
+        outcome = rig.render()
+        assert isinstance(outcome, Unavailable), outcome
+        assert outcome.code == "server.unavailable"
+    with started_pdf(off, signer=pki.signer) as rig:
+        rig.runtime.fail("document", "signature")
+        with pytest.raises(PdfKernelError):
+            rig.render()
+
+
+# -- the note: why a seal carries no timestamp, and a layout's signature nobody made -------------------------------
+def test_the_note_of_a_test_seal_and_of_a_preset_that_asks_no_timestamp(pki: DocumentPki, tsa_pki: TsaPki) -> None:
+    with started_pdf({"pdf": {"seal": SECOND}}, signer=pki.signer, tsa=tsa_pki.rsa) as rig:
+        assert printed(rig.render()).seal_note == "timestamp.testSeal"
+        assert printed(rig.render_submission()).seal_note is None, "a timestamped seal lacks nothing"
+    config = {"pdf": {"seal": {"enabled": True, "timestamp": False}}}
+    with started_pdf(config, signer=pki.signer, tsa=tsa_pki.rsa) as rig:
+        assert printed(rig.sign()).seal_note == "timestamp.off"
     with started_pdf({"pdf": {"seal": {"enabled": False}}}) as rig:
         assert printed(rig.render()).seal_note is None
+
+
+def test_the_note_of_an_unsealed_file_whose_layout_asks_for_a_signature() -> None:
+    with started_pdf({"pdf": {"seal": {"enabled": False}}}) as rig:
+
+        def unsigned(request: dict[str, Any]) -> dict[str, Any]:
+            warning = {"code": "signature.noCertificates", "message": "The document is unsigned."}
+            return {**rig.runtime.answer_of("document", request), "warnings": [warning]}
+
+        rig.runtime.on("document", unsigned)
+        out = printed(rig.render())
+    assert (out.signed_by, out.seal_note) == (None, "seal.missing")
+
+
+def test_a_token_the_program_refuses_costs_the_timestamp_and_not_the_seal(pki: DocumentPki, tsa_pki: TsaPki) -> None:
+    with started_pdf({"pdf": {"seal": SECOND}}, signer=pki.signer, tsa=tsa_pki.rsa) as rig:
+
+        def complete(request: dict[str, Any]) -> dict[str, Any]:
+            if "timestamp" in request["signing"]:
+                return {"ok": False, "error": {"code": "signature", "message": "The token is over another value."}}
+            return rig.runtime.answer_of("complete", request)
+
+        rig.runtime.on("complete", complete)
+        out = printed(rig.render_submission())
+        assert len(rig.runtime.requests("complete")) == 2
+    assert (out.timestamped, out.seal_note) == (False, "timestamp.unusable")
+    assert "sealing.timestamp" in codes(out)
+    assert out.signed_by is not None
 
 
 def test_fill_of_posted_answers_is_sealed_like_render(pki: DocumentPki) -> None:
@@ -287,15 +339,21 @@ def test_the_kernel_is_told_to_reserve_room_when_a_timestamp_is_wanted(pki: Docu
 
 
 @pytest.mark.parametrize(
-    "error",
+    ("error", "note"),
     [
-        TimestampClientError("unreachable"),
-        TimestampClientError("rejected", pki_status=2, fail_info=("badAlg",), server_text="no"),
-        TimestampRefusedError("systemFailure", "the authority is down"),
+        (TimestampClientError("unreachable"), "timestamp.unavailable"),
+        (
+            TimestampClientError("rejected", pki_status=2, fail_info=("badAlg",), server_text="no"),
+            "timestamp.unavailable",
+        ),
+        (TimestampRefusedError("systemFailure", "the authority is down"), "timestamp.unavailable"),
+        (TimestampClientError("unreadable"), "timestamp.unavailable"),  # a granted reply with no token is one
+        (TimestampClientError("imprint"), "timestamp.unusable"),
+        (TimestampClientError("token"), "timestamp.unusable"),
     ],
 )
 def test_a_timestamp_the_authority_or_the_server_refuses_is_a_warning_and_the_seal_goes_on(
-    pki: DocumentPki, tsa_pki: TsaPki, error: Exception
+    pki: DocumentPki, tsa_pki: TsaPki, error: Exception, note: str
 ) -> None:
     with started_pdf({"pdf": {"seal": SECOND}}, signer=pki.signer, tsa=tsa_pki.rsa) as rig:
         assert rig.timestamper is not None
@@ -305,6 +363,7 @@ def test_a_timestamp_the_authority_or_the_server_refuses_is_a_warning_and_the_se
     assert "sealing.timestamp" in codes(out)
     assert out.timestamped is False
     assert out.signed_by is not None
+    assert out.seal_note == note
     assert "timestamp" not in signing
     assert "PdfRenderedEvent" in rig.kinds()
 
@@ -327,6 +386,7 @@ def test_a_seal_that_wants_a_timestamp_with_no_timestamper_is_signed_with_the_se
     with started_pdf({"pdf": {"seal": SECOND}}, signer=pki.signer) as rig:
         out = printed(rig.render_submission())
     assert "sealing.timestamp" in codes(out)
+    assert out.seal_note == "timestamp.notSetUp"
     assert out.timestamped is False
     assert out.signed_by is not None
 
@@ -550,7 +610,7 @@ def test_a_value_of_no_known_shape_is_refused_before_complete(pki: DocumentPki, 
 def test_a_posted_answers_document_id_is_a_fresh_random_token_and_the_time_is_the_datums_clock_in_utc(
     pki: DocumentPki,
 ) -> None:
-    with started_pdf() as rig:
+    with started_pdf(signer=pki.signer) as rig:
         printed(rig.render())
         printed(rig.render())
         first, second = (call.request["env"] for call in rig.runtime.calls if call.op == "document")
@@ -582,19 +642,12 @@ def test_validators_are_told_the_form_the_operation_and_the_page_count(pki: Docu
 
 # -- guards: the seal refuses what it must not sign ---------------------------------------------------------------
 def test_a_test_seal_signer_given_as_the_applications_signer_is_never_the_servers_key() -> None:
-    from datum_core.pdf.outcomes import PdfSignatureError  # noqa: PLC0415 - one use
-
     config = {"pdf": {"seal": {"enabled": True, "timestamp": False}}}
     with started_pdf(config, pdf_signer=TestSealSigner()) as rig:
-        outcome = rig.sign()
-        assert isinstance(outcome, Unavailable), outcome
-        assert outcome.code == "server.unavailable"
-        assert rig.runtime.requests("sign") == []
-        assert rig.runtime.requests("complete") == []
-        with pytest.raises(PdfSignatureError) as raised:
-            rig.render_submission()
-        assert (raised.value.code, raised.value.status) == ("signature", 500)
-        assert all("signature" not in call.request for call in rig.runtime.calls)
+        for outcome in rig.sign(), rig.render_submission():
+            assert isinstance(outcome, Unavailable), outcome
+            assert outcome.code == "server.unavailable"
+        assert rig.runtime.calls == []
         assert rig.service.certificate_chain() is None
         assert printed(rig.render()).seal == "test"
 
@@ -649,14 +702,6 @@ def test_a_layout_the_program_chooses_is_not_sealed_when_it_is_not_listed(pki: D
         assert rig.runtime.requests("complete") == []
         assert rig.signer is not None
         assert rig.signer.signs == []
-
-
-def test_posted_answers_with_the_servers_key_asked_for_and_no_key_keep_the_test_seal() -> None:
-    config = {"pdf": {"seal": {"enabled": True, "timestamp": False, "posted_answers": True}}}
-    with started_pdf(config) as rig:
-        out = printed(rig.render())
-    assert out.seal == "test"
-    assert SEAL_CN in (out.signed_by or "")
 
 
 @pytest.mark.parametrize("op", ["render_submission", "sign"])
@@ -775,7 +820,7 @@ def test_the_servers_key_on_posted_answers_keeps_its_timestamp_and_the_test_seal
         out = printed(rig.render())
         assert (out.seal, out.timestamped) == ("server", True)
         assert signature_request(rig)["timestamp"] is True
-    with started_pdf({"pdf": {"seal": SECOND}}) as rig:
+    with started_pdf({"pdf": {"seal": SECOND}}, signer=pki.signer) as rig:
         out = printed(rig.render())
     assert out.seal == "test"
     assert "sealing.timestamp" not in codes(out)

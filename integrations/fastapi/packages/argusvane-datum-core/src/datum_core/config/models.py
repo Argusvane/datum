@@ -612,7 +612,9 @@ class Builder(_Section):
 class Seal(_Section):
     """The seal preset applied to every PDF the application issues."""
 
-    enabled: bool = flag(False, "Seal issued PDFs.")
+    enabled: bool = flag(
+        False, "Seal issued PDFs. With no key in datum.pdf.signing, every PDF it would seal answers 503 (datum.W013)."
+    )
     layouts: tuple[str, ...] = words("Layouts sealed; empty means all.")
     certify: Certify = Field(
         default=Certify.NO_CHANGES,

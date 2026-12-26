@@ -24,9 +24,9 @@ export interface HostTarget {
   pdfSigning: boolean;
   /** The host publishes per-route bindings and has both fixture forms installed (the pdf-bindings case, PDF-06). */
   pdfBindings: boolean;
-  /** The host has the kit's PDF layouts fixture form installed (the layouts case, PDF-11). */
+  /** The host has the kit's PDF layouts fixture form installed (PDF-11, PDF-16). */
   pdfLayouts: boolean;
-  /** The host seals its PDFs (datum.pdf.seal.enabled): with no key it says why in X-Datum-Seal-Note (PDF-14). */
+  /** The host seals its PDFs (datum.pdf.seal.enabled): with no key it prints nothing (PDF-14). */
   pdfSeal: boolean;
   /** A client key of the timestamp server under test (access=clients); undefined for an open server. */
   tsaClientKey: string | undefined;

@@ -237,18 +237,18 @@ def w013_records(config: dict[str, Any], caplog: pytest.LogCaptureFixture, **sea
     return [r for r in caplog.records if getattr(r, "datum_check_id", None) == W013 and r.msg != "HINT: %s"]
 
 
-def test_a_seal_with_no_server_key_warns_once_that_posted_answers_carry_the_test_seal(
+def test_a_seal_with_no_server_key_warns_once_that_the_pdfs_it_would_seal_are_refused(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     (record,) = w013_records({"pdf": {"seal": {"enabled": True, "timestamp": False}}}, caplog)
     assert record.levelno == logging.WARNING
-    assert "test seal" in record.getMessage()
-    assert "render_submission answers 500" in record.getMessage()
+    assert "every PDF it would seal answers 503 server.unavailable" in record.getMessage()
 
 
 def test_a_test_seal_given_as_the_signer_is_still_no_server_key(caplog: pytest.LogCaptureFixture) -> None:
     config = {"pdf": {"seal": {"enabled": True, "timestamp": False}}}
-    assert len(w013_records(config, caplog, pdf_signer=TestSealSigner())) == 1
+    (record,) = w013_records(config, caplog, pdf_signer=TestSealSigner())
+    assert "a test certificate, which seals posted answers only" in record.getMessage()
 
 
 def test_a_server_key_from_the_application_or_the_settings_is_no_warning(

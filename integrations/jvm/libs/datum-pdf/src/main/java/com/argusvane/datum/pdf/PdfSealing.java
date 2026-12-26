@@ -5,6 +5,7 @@ import com.argusvane.datum.core.contracts.pdf.PdfSigningHandoff;
 import com.argusvane.datum.pdf.PdfService.Completed;
 import com.argusvane.datum.pdf.PdfService.SealMode;
 import com.argusvane.datum.pdf.verify.Certificates;
+import com.argusvane.datum.timestamp.TimestampClientException;
 import com.argusvane.datum.timestamp.Timestamper;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -21,7 +22,7 @@ import tools.jackson.databind.node.ObjectNode;
  * Issuing a PDF and sealing it: a {@code document} request rendered under its layout's {@link SealPlan}, judged by
  * the application's validators, then (when the plan has a key) the prepared file's handoff checked
  * ({@link SigningChecks}), signed, timestamped and {@code complete}d. A missing timestamp is a warning, never a
- * failed seal; a layout that requires a seal the server cannot make fails the render.
+ * failed seal; a PDF to be sealed on a server that has no key is not made ({@link PdfUnavailableException}).
  */
 final class PdfSealing {
 
@@ -63,7 +64,8 @@ final class PdfSealing {
 
     /**
      * {@link #issue(ObjectNode, ObjectNode, PdfOptions, SealMode)}, saying whether the request names a template layout
-     * to fill: a file the program made of any other layout is then refused before a validator, a key or an event.
+     * to fill. A layout named that the program could not use (it answers with one of its own making) is refused before
+     * a validator, a key or an event.
      */
     PdfResult issue(ObjectNode request, ObjectNode definition, PdfOptions options, SealMode mode, boolean fill) {
         SealPlanner.TestKey testKey = new SealPlanner.TestKey(clock);
@@ -71,14 +73,14 @@ final class PdfSealing {
                 request.path("layoutId").isString() ? request.path("layoutId").stringValue() : null;
         String guess = asked != null ? asked : PdfLayouts.guess(definition);
         SealPlan plan = planner.plan(guess, definition, mode, testKey);
-        boolean probe = asked == null && plan.refuse() != null;
+        boolean probe = asked == null && plan.refuse() != null && !planner.refusesEveryLayout(mode);
         SealPlan rendered = probe ? SealPlan.NONE : plan;
-        PdfResult result = attempt(request.deepCopy(), rendered);
-        if (fill && !"template".equals(result.layoutKind())) {
+        PdfResult result = firstAttempt(request.deepCopy(), rendered, options.formKey(), mode);
+        if (asked != null && "derived".equals(result.layoutKind()) || fill && !"template".equals(result.layoutKind())) {
             LOG.warn(
-                    "Datum PDF: a template layout of {} cannot be used, and nothing was filled.",
+                    "Datum PDF: a layout asked for of {} cannot be used, and nothing was printed.",
                     options.formKey() == null ? "a form" : options.formKey());
-            throw PdfException.templateNotUsed();
+            throw PdfException.layoutNotUsed();
         }
         String printed = !result.layoutId().isEmpty() ? result.layoutId() : guess;
         if (asked == null && (probe || !printed.equals(guess))) {
@@ -112,10 +114,30 @@ final class PdfSealing {
         return seal(result, plan, warnings, options.formKey());
     }
 
+    /**
+     * Renders the plan of the first run. The program refuses an unsealed print of a layout that requires a signature, so
+     * on a server with no key a layout the form or the answers chose is refused as one named by its id is.
+     */
+    private PdfResult firstAttempt(ObjectNode request, SealPlan plan, String formKey, SealMode mode) {
+        try {
+            return attempt(request, plan);
+        } catch (PdfException e) {
+            if (plan.spec() != null || !planner.lacksKey(mode) || !"signature".equals(e.kernelCode())) {
+                throw e;
+            }
+            LOG.warn(
+                    "Datum PDF: the layout chosen for {} requires a signature and the server has no PDF signing key.",
+                    formKey == null ? "a form" : formKey);
+            throw new PdfUnavailableException(PdfUnavailableException.NO_KEY, e);
+        }
+    }
+
     /** Renders once under a plan. */
     private PdfResult attempt(ObjectNode request, SealPlan plan) {
         if (plan.refuse() != null) {
-            throw PdfException.signature(plan.refuse());
+            throw plan.unavailable()
+                    ? new PdfUnavailableException(plan.refuse())
+                    : PdfException.signature(plan.refuse());
         }
         if (plan.spec() == null) {
             request.remove("signature");
@@ -170,12 +192,14 @@ final class PdfSealing {
         if (plan.commitment() != null) {
             completion.set("commitment", plan.commitment().deepCopy());
         }
+        SealNote note = plan.noTimestamp();
         if (plan.timestamp()) {
-            byte[] token = timestamp(value, warnings);
-            if (token != null) {
+            Stamped stamped = timestamp(value, warnings);
+            note = stamped.note();
+            if (stamped.token() != null) {
                 completion
                         .putObject("timestamp")
-                        .put("token", Base64.getEncoder().encodeToString(token));
+                        .put("token", Base64.getEncoder().encodeToString(stamped.token()));
             }
         }
         Completed completed;
@@ -192,6 +216,7 @@ final class PdfSealing {
                     formKey == null ? "a form" : formKey,
                     said);
             completion.remove("timestamp");
+            note = SealNote.TIMESTAMP_UNUSABLE;
             completed = complete(preparedBytes, completion);
         }
         byte[] bytes = completed.bytes();
@@ -200,6 +225,7 @@ final class PdfSealing {
         boolean handedOver = completion.has("timestamp");
         boolean timestamped = handedOver && completed.timestamped();
         if (handedOver && !completed.timestamped()) {
+            note = SealNote.TIMESTAMP_UNUSABLE;
             warnings.add(PdfCalls.warning(
                     "sealing.timestamp",
                     "The PDF program did not embed the timestamp token. The PDF is sealed without one."));
@@ -212,6 +238,7 @@ final class PdfSealing {
                 Certificates.subject(key.leaf()),
                 Certificates.commonName(key.leaf()),
                 timestamped,
+                note,
                 signing.field() == null ? "" : signing.field(),
                 PdfService.sha256(bytes),
                 plan.test());
@@ -234,14 +261,15 @@ final class PdfSealing {
         return PdfCalls.completed(calls.answer(request, true, false).answer());
     }
 
+    /** A TimeStampResp (DER), or null and why there is none. */
+    private record Stamped(byte[] token, SealNote note) {}
+
     /**
      * An RFC 3161 token over a signature value: from the timestamp server the host names, or its own authority.
      * None is a warning, never a failed seal: a timestamper that throws,
      * or one that answers nothing.
-     *
-     * @return the TimeStampResp (DER), or null
      */
-    private byte[] timestamp(byte[] signature, List<ObjectNode> warnings) {
+    private Stamped timestamp(byte[] signature, List<ObjectNode> warnings) {
         byte[] token;
         try {
             token = timestamper.stamp(signature, "sealing");
@@ -249,14 +277,15 @@ final class PdfSealing {
             String problem = e.getMessage() == null ? "The timestamp server gave no token." : e.getMessage();
             warnings.add(PdfCalls.warning("sealing.timestamp", problem + " The PDF is sealed without one."));
             LOG.warn("Datum PDF: {} The PDF was sealed without a timestamp.", problem);
-            return null;
+            boolean unusable = e instanceof TimestampClientException named && named.tokenUnusable();
+            return new Stamped(null, unusable ? SealNote.TIMESTAMP_UNUSABLE : SealNote.TIMESTAMP_UNAVAILABLE);
         }
         if (token == null || token.length == 0) {
             warnings.add(PdfCalls.warning(
                     "sealing.timestamp", "The timestamp server gave no token. The PDF is sealed without one."));
             LOG.warn("Datum PDF: the timestamp server gave no token. The PDF was sealed without a timestamp.");
-            return null;
+            return new Stamped(null, SealNote.TIMESTAMP_UNAVAILABLE);
         }
-        return token;
+        return new Stamped(token, null);
     }
 }

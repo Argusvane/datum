@@ -3,15 +3,16 @@
 `datum.pdf.seal.*` presets what the service signs. Which key:
 
 - `render` and `fill` of POSTED answers (nothing stored): the throwaway "Datum test seal", made once when the seal is
-  built, unless `posted_answers` is true and the server has a key (with no key, posted answers keep the test seal:
-  `datum.W013` says so at start, and the plan's `note` with each PDF);
-- `render_submission` (an accepted submission): the server's key, never the test seal; a sealed layout with no key is
-  the 500 `signature` (`PdfSignatureError`);
+  built, unless `posted_answers` is true;
+- `render_submission` (an accepted submission): the server's key, never the test seal;
 - `sign`: the server's key whatever `enabled` and `layouts` say ("keeps its explicit shape": the seal's settings, its
-  own route); with no key the service answers `Unavailable` before anything runs.
+  own route).
 
-A `TestSealSigner` given as the application's own signer is still the test seal: it never serves `sign` or
-`render_submission`. `layouts` lists the sealed layouts (empty: every one). The settings reach the program as the
+A server with no key seals nothing: every PDF it would have sealed is `PdfUnavailableError` (503
+`server.unavailable`), before the program runs when the layout is known by then (`datum.W013` says so at start). The one
+exception is asked for by name: an application that gives `TestSealSigner()` as its `pdf_signer` has its posted answers
+sealed with that test certificate, for development; it is not a key of the server's, so `sign` and `render_submission`
+stay the 503. `layouts` lists the sealed layouts (empty: every one). The settings reach the program as the
 request's `signature` member: the certificates, `certify`, `reason`, `location`, `appearance` (`false` for
 `visible=false`, the program's default drawing for `true`, the layout's choice when unset) and `timestamp: true` when a
 token will be asked, so the placeholder has room. The private key never leaves the signer: the seal hands it the
@@ -26,9 +27,10 @@ The timestamp: the SHA-256 of the signature VALUE, asked of the `Timestamper` wi
 certificate requested; the whole `TimeStampResp` goes to `complete`, which checks it covers the value. A
 `TimestampClientError` (a remote authority) or a `TimestampRefusedError` (the in-process one) is the
 `sealing.timestamp` warning and the seal goes on without a token; so is a seal that asks a timestamp with no
-timestamper. Any other raise is not swallowed. The throwaway test seal is NEVER timestamped: it proves nothing about
-the server, so it burns no serial, makes no timestamp request and warns of nothing missing; only the server's key
-carries a token.
+timestamper, and a token the program refuses or does not embed. Any other raise is not swallowed. The throwaway test
+seal is NEVER timestamped: it proves nothing about the server, so it burns no serial, makes no timestamp request and
+warns of nothing missing; only the server's key carries a token. `Sealed.note` is the reason code of every seal that
+carries none (`SealNote`).
 
 Built on: the standard library (`dataclasses`, `hashlib`, `hmac`, `typing`), `cryptography` (the certificate's name),
 `datum_core.pdf.signer` (`TestSealSigner`, `wire_signature_value`, `certificate_chain_pem`) and `datum_core.timestamp`
@@ -51,7 +53,7 @@ from cryptography.x509.oid import NameOID
 from datum_core.config.models import Seal, TsaClientOptions
 from datum_core.hooks import HookProblem
 from datum_core.loggers import PDF
-from datum_core.pdf.outcomes import PdfSignatureError, PdfUnavailableError, SealWord
+from datum_core.pdf.outcomes import PdfSignatureError, PdfUnavailableError, SealNote, SealWord
 from datum_core.pdf.protocols import PdfOperation, PdfSigner
 from datum_core.pdf.request import b64
 from datum_core.pdf.signer import TestSealSigner, certificate_chain_pem, wire_signature_value
@@ -59,7 +61,7 @@ from datum_core.timestamp.attributes import signed_attributes_digest
 from datum_core.timestamp.client import TimestampClient, TimestampClientError
 from datum_core.timestamp.protocols import Timestamper, TimestampRefusedError, TsaTransport
 from datum_sandbox.json import JsonValue
-from datum_sandbox.protocol import DatumError, PdfKernel, PdfSigningHandoff
+from datum_sandbox.protocol import DatumError, PdfCompleted, PdfKernel, PdfKernelError, PdfSigningHandoff
 
 __all__ = ["PdfSeal", "SealPlan", "Sealed", "TimestampSource", "choose_timestamper"]
 
@@ -72,7 +74,9 @@ in-process authority, or nowhere (the `info()` word)."""
 _TIMESTAMP_CODE: Final = "sealing.timestamp"
 _NO_TIMESTAMPER: Final = "The seal asked for a timestamp and no timestamper is set up, so the PDF carries none."
 _REFUSED: Final = "The timestamp authority did not issue a token, so the PDF carries none."
-_NO_KEY: Final = "The PDF is sealed with a test certificate: the server has no PDF signing key (datum.pdf.signing.*)."
+_UNUSABLE: Final = "The timestamp authority's token is not one for this signature, so the PDF carries none."
+_UNUSABLE_REASONS: Final = frozenset({"imprint", "nonce", "policy", "token"})
+"""The `TimestampClientError.reason`s of a token that came and does not hold; every other one is no token at all."""
 _UNNAMED: Final = "unnamed signer"
 _RANGE_LENGTH: Final = 4
 
@@ -109,8 +113,6 @@ class SealPlan:
     """Ask a token (a timestamper exists and the preset asks one)."""
     timestamp_wanted: bool
     """The preset asks a token, whether or not there is a timestamper (none: the `sealing.timestamp` warning)."""
-    note: str | None = None
-    """Why the server's key is not there to seal with, None when the server has one."""
 
     def signature(self) -> dict[str, JsonValue]:
         """Return the request's `signature` member: the certificates (DER, base64, leaf first) and the settings."""
@@ -123,13 +125,17 @@ class SealPlan:
 
 @dataclass(frozen=True, slots=True)
 class Sealed:
-    """A sealed file: its bytes, the signature's field, the signer's name, whether a token is in, the warnings."""
+    """A sealed file: its bytes, the signature's field, the signer's name, whether a token is in, the warnings.
+
+    `note` says why no token is in, None when one is.
+    """
 
     pdf: bytes = field(repr=False)
     field_name: str
     signed_by: str
     timestamped: bool
     warnings: tuple[HookProblem, ...] = ()
+    note: SealNote | None = None
 
 
 class PdfSeal:
@@ -147,17 +153,20 @@ class PdfSeal:
         now: Callable[[], datetime] | None = None,
         test_seal: PdfSigner | None = None,
     ) -> None:
-        """Keep the preset; make the test seal now when posted answers will need it and none is given.
+        """Keep the preset; make the test seal now when posted answers are sealed with one and none is given.
 
         `signer` is the server's key (`KeyFilePdfSigner` or the application's `pdf_signer`; a `TestSealSigner` here is
-        not a key of the server's). `timestamp_source` defaults to `custom` for a given timestamper and `none` else.
+        not a key of the server's: it is the test seal posted answers get). `timestamp_source` defaults to `custom` for
+        a given timestamper and `none` else.
         """
         self._settings = settings
         self._signer = None if signer is None or isinstance(signer, TestSealSigner) else signer
         self._timestamper = timestamper
         self._timestamp_source: TimestampSource = timestamp_source or ("none" if timestamper is None else "custom")
-        if test_seal is None and settings.enabled and (not settings.posted_answers or self._signer is None):
-            test_seal = signer if isinstance(signer, TestSealSigner) else TestSealSigner(now=now() if now else None)
+        if test_seal is None and isinstance(signer, TestSealSigner):
+            test_seal = signer
+        if test_seal is None and settings.enabled and self._signer is not None and not settings.posted_answers:
+            test_seal = TestSealSigner(now=now() if now else None)
         self._test_seal = test_seal
 
     def __repr__(self) -> str:
@@ -198,16 +207,14 @@ class PdfSeal:
         return layout_id in self._settings.layouts
 
     def plan(self, op: PdfOperation) -> SealPlan:
-        """Return how a sealed PDF of `op` is signed; `PdfSignatureError` when the server has no key it needs."""
-        signer: PdfSigner | None
-        word: SealWord
-        if op in {"sign", "render_submission"} or (self._settings.posted_answers and self._signer is not None):
-            signer, word = self._signer, "server"
-        else:
+        """Return how a sealed PDF of `op` is signed; `PdfUnavailableError` when the server has no key for it."""
+        signer: PdfSigner | None = self._signer
+        word: SealWord = "server"
+        if op not in {"sign", "render_submission"} and not (self._settings.posted_answers and signer is not None):
             signer, word = self._test_seal, "test"
         if signer is None:
-            logger.error("a %s PDF must be sealed with the server's key and none is set up (datum.pdf.signing)", op)
-            raise PdfSignatureError("the PDF must be sealed and the server has no signing key")
+            logger.warning("a %s PDF was to be sealed and the server has no signing key (datum.pdf.signing)", op)
+            raise PdfUnavailableError("the PDF is to be sealed and the server has no signing key")
         wanted = self._settings.timestamp and word == "server"  # the test seal proves nothing: no token, no serial
         return SealPlan(
             signer=signer,
@@ -215,7 +222,6 @@ class PdfSeal:
             settings=self._signature_settings(),
             timestamp=wanted and self._timestamper is not None,
             timestamp_wanted=wanted,
-            note=_NO_KEY if self._signer is None else None,
         )
 
     def _signature_settings(self) -> dict[str, JsonValue]:
@@ -282,33 +288,53 @@ class PdfSeal:
             "toBeSignedDigest": b64(handoff.to_be_signed_digest),
         }
         warnings: list[HookProblem] = []
-        token = self._token(value, plan, warnings)
-        if token is not None:
-            signing["timestamp"] = {"token": b64(token)}
-        completed = kernel.complete({"pdf": {"data": b64(prepared)}, "signing": signing})
+        token, note = self._token(value, plan, warnings)
+        completed = _complete(kernel, prepared, signing, token)
+        if token is not None and not completed.timestamped:
+            warnings.append(HookProblem(None, _TIMESTAMP_CODE, _UNUSABLE))
+            note = "timestamp.unusable"
         return Sealed(
             pdf=completed.pdf,
             field_name=completed.field_name,
             signed_by=signer_name(certificates[0]),
             timestamped=completed.timestamped,
             warnings=tuple(warnings),
+            note=note,
         )
 
-    def _token(self, value: bytes, plan: SealPlan, warnings: list[HookProblem]) -> bytes | None:
-        """Ask a token over SHA-256 of the value (channel `seal`); a refusal is the `sealing.timestamp` warning."""
+    def _token(self, value: bytes, plan: SealPlan, warnings: list[HookProblem]) -> tuple[bytes | None, SealNote | None]:
+        """Ask a token over SHA-256 of the value (channel `seal`), or say why there is none.
+
+        One that was asked for and did not come is the `sealing.timestamp` warning too.
+        """
+        if plan.word == "test":
+            return None, "timestamp.testSeal"
         if not plan.timestamp_wanted:
-            return None
+            return None, "timestamp.off"
         timestamper = self._timestamper
         if not plan.timestamp or timestamper is None:
             warnings.append(HookProblem(None, _TIMESTAMP_CODE, _NO_TIMESTAMPER))
-            return None
+            return None, "timestamp.notSetUp"
         try:
             grant = timestamper.request(hashlib.sha256(value).digest(), "sha256", cert_req=True, channel="seal")
         except (TimestampClientError, TimestampRefusedError) as error:
             logger.warning("the seal's timestamp was refused (%s); the PDF carries none", _refusal_word(error))
-            warnings.append(HookProblem(None, _TIMESTAMP_CODE, _REFUSED))
-            return None
-        return bytes(grant.response)
+            unusable = isinstance(error, TimestampClientError) and error.reason in _UNUSABLE_REASONS
+            warnings.append(HookProblem(None, _TIMESTAMP_CODE, _UNUSABLE if unusable else _REFUSED))
+            return None, "timestamp.unusable" if unusable else "timestamp.unavailable"
+        return bytes(grant.response), None
+
+
+def _complete(kernel: PdfKernel, prepared: bytes, signing: dict[str, JsonValue], token: bytes | None) -> PdfCompleted:
+    """Embed the signature and its token; a token the program refuses costs the timestamp, not the seal."""
+    pdf: dict[str, JsonValue] = {"data": b64(prepared)}
+    if token is None:
+        return kernel.complete({"pdf": pdf, "signing": signing})
+    try:
+        return kernel.complete({"pdf": pdf, "signing": {**signing, "timestamp": {"token": b64(token)}}})
+    except PdfKernelError as error:
+        logger.warning("the PDF program refused the seal's timestamp (%s); the PDF carries none", error.code)
+    return kernel.complete({"pdf": pdf, "signing": signing})
 
 
 def _require_handoff_over(prepared: bytes, handoff: PdfSigningHandoff) -> None:

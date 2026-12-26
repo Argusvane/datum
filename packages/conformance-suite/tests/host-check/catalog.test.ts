@@ -145,6 +145,8 @@ describe("the case catalogue", () => {
       "PDF-12",
       "PDF-13",
       "PDF-14",
+      "PDF-15",
+      "PDF-16",
       "FLD-01",
       "FLD-02",
       "FLD-03",

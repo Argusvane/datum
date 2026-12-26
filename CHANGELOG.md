@@ -55,7 +55,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   cases against a server for clients only. A host that passed before may fail.
 - FastAPI: the PDF routes take `locale` and `options` (`fonts`, `compact`, `tagged`, `pdfa`) beside the document, as
   Spring Boot does, and `layoutId: "default"`, the layout made for a form that declares none.
-- FastAPI: the verify report gives each signature `certification` and `timestamp`.
+- FastAPI: the verify report has every member Spring Boot's has. Each signature gives its `signer`, `reason`,
+  `location`, `name`, `commitment`, `byteRange`, `subFilter`, `valueDetail`, `certification` and the rest, its
+  `timestamp` says who issued it and what is wrong with it, and `attachments` lists the files embedded in the PDF. The
+  [wire reference](site/docs/wire.md) and the OpenAPI schema list all of them, on both hosts.
 - `datum-host-check` and the Java host kit: the new cases SUB-11 to SUB-16, DRY-05 to DRY-07, INS-02 to INS-05, HRD-06 and
   HRD-07 hold a host to the submission and inspect rules of the wire reference; SUB-01, SUB-07, INS-01, DRY-02 to DRY-04,
   PDF-02, FLD-01 and FLD-02 ask for more. A host of your own may fail them on its first run, and a full run posts about 230
@@ -64,11 +67,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - `datum-host-check` and the Java host kit: PDF-13 checks that verify reads an RSA signature over SHA-256, SHA-384 and
   SHA-512, PDF-14 the headers of a print, and PDF-11 that a fill refuses a template layout that cannot be used. Install
   `fixture-pdf-layouts-form.json` again: it has a fourth layout. Give `--pdf-seal` (`datum.tck.pdf-seal=true` in Java) for
-  a host with `datum.pdf.seal.enabled` on: PDF-14 then wants `X-Datum-Seal-Note` when the host has no signing key. A host
-  of your own may fail these cases on its first run.
-- FastAPI: a print answers `Content-Disposition` with a file name, `X-Timestamped` when it is sealed, and
-  `X-Datum-Seal-Note` when the seal is on and the server has no signing key; the server's certificate has a file name too.
-  Spring Boot sent them already, and the wire reference lists them now.
+  a host with `datum.pdf.seal.enabled` on: every print of a host with no signing key then has to be a 503. A host of your
+  own may fail these cases on its first run.
+- FastAPI: a print answers `Content-Disposition` with a file name, and `X-Timestamped` when it is sealed; the server's
+  certificate has a file name too. Spring Boot sent them already, and the wire reference lists them now.
+- A sealed PDF with no timestamp says why, on both hosts: `X-Datum-Seal-Note` is one of `timestamp.testSeal`,
+  `timestamp.off`, `timestamp.notSetUp`, `timestamp.unavailable` and `timestamp.unusable`. It is `seal.missing` on an
+  unsigned PDF whose layout asks for a signature. The [wire reference](site/docs/wire.md) explains each. In Java it is
+  `PdfResult.sealNote()`, and in Python `Printed.seal_note`.
 - Spring Boot: `datum.tsa.flood.failed-keys=0` turns the lock-out after too many wrong keys off, as on FastAPI.
 - FastAPI: `POST /api/inspect` takes `form`, the key of a form the host serves, in place of `definition`.
 - Spring Boot: `POST /api/inspect` answers the ops `check` and `test` too.
@@ -86,8 +92,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   the form's scope and statement, by a passkey the host knows, judged after the answers. It runs when the signing form is
   the kit's `datum-security-suite-b` and the submissions and validate routes are on, and is skipped otherwise. SUB-14 and
   PDF-02 on a host that verifies passkeys now ask for `signature.invalid` exactly, and SUB-14 also asks that refused
-  answers are reported before the signature.
-  The case set is `2026.12.26-4`. A host of your own may fail them on its first run.
+  answers are reported before the signature. A host of your own may fail them on its first run.
+- `datum-host-check` and the Java host kit: PDF-15 checks every member of the verify report on two files of the kit's
+  own, one of which has a reason, a location, a commitment, a certification and an embedded file, and PDF-16 what a
+  host with no signing key does with a layout that asks for a signature. PDF-05 and PDF-14 check the code in
+  `X-Datum-Seal-Note`, PDF-11 that `/api/pdf` and `/api/pdf/sign` refuse a layout that cannot be used too, and PDF-13
+  that a signature over each digest is intact and one that names a wrong algorithm is not. Install
+  `fixture-pdf-layouts-form.json` again: it has two more layouts, and its answers choose between two of them. The case
+  set is `2026.12.26-5`. A host of your own may fail these cases on its first run.
 
 ### Changed
 
@@ -111,14 +123,22 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   its body is read, and the per-form limit counts it with the dry runs of the same form (kind `test`; a posted
   definition whose `id` is no form key counts as one that names no form, on FastAPI too). Over either it answers 429
   `flood` with `Retry-After`. A `SubmissionThrottle` of your own is asked about these requests too.
-- **`POST /api/pdf/fill` refuses a template layout that cannot be used**, on both hosts: 422 `template`. The answer was a
-  200 with a plain print of the form in place of its own document, marked only by `X-Datum-Layout: default`. In Java,
-  `PdfService.fillSubmission` throws a `PdfException` with the code `template`, and in Python `PdfService.fill` raises a
-  `PdfKernelError` with it.
+- **A host with no signing key refuses a PDF it would have sealed** (breaking), on both hosts: 503 `server.unavailable`
+  on `/api/pdf`, `/api/pdf/fill` and `/api/pdf/sign`. With `datum.pdf.seal.enabled` on and no key, Spring Boot sent the
+  file unsealed and FastAPI sealed it with a test certificate. It covers a layout whose `signature` settings say
+  `required`, which was a 500 `signature`, and the PDF of a stored submission: `renderSubmission` throws a
+  `PdfUnavailableException` in Java, and `render_submission` answers `Unavailable` in Python. To develop on FastAPI
+  without a key, pass `Datum(pdf_signer=TestSealSigner())`: posted answers are then sealed with a test certificate.
+- `X-Datum-Seal-Note` (breaking) is a code, listed under Added, where it was a sentence. The constructor of `PdfSeal`
+  takes the note.
+- **`POST /api/pdf`, `/api/pdf/fill` and `/api/pdf/sign` refuse a layout that cannot be used** (breaking), on both hosts:
+  422 `template` for a layout asked for by its id whose definition is incomplete, such as a template layout with no
+  template. The answer was a 200 with a plain print of the form in place of that layout, marked only by
+  `X-Datum-Layout: default`. In Java the methods of `PdfService` that print a submission throw a `PdfException` with the
+  code `template`, and in Python those of `PdfService` raise a `PdfKernelError` with it. A print that names no layout
+  still takes the one the form's definition chooses.
 - FastAPI (breaking): `/api/pdf`, `/api/pdf/fill` and `/api/pdf/sign` answer 422 `template` for a layout whose template is
   not inline in the form, as Spring Boot does. It was a 404 `layout.notFound`.
-- FastAPI (breaking): `/api/pdf` and `/api/pdf/sign` print the default layout for a template layout with no template or
-  no data in it, as Spring Boot does, with `X-Datum-Layout: default`. It was a 404 `layout.notFound`.
 - FastAPI (breaking): `datum.tsa.flood.failed_keys` is at most 10,000, as on Spring Boot. A larger number stops the start.
 - Spring Boot (breaking): a `DataSourceProvider` implements `items(DataSourceRequest)`, and `allowed(DataSourceRequest,
   List)` when it overrides that. The request holds the source, the form it is read for, the locale, the other query
@@ -404,6 +424,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- PDFs: a PDF signed over SHA-384 or SHA-512 verifies: `digestMatches`, `certificateMatches` and `intact` compare with
+  the digest the signature names. They were `false` for a genuine one, because only SHA-256 was checked.
+- The two hosts read a doubtful PDF signature the same way. One that names an RSA algorithm over an elliptic-curve key,
+  or the reverse, is `invalid` (FastAPI said `unchecked`). One that gives the identifier of a key type,
+  `1.2.840.10045.2.1`, as its algorithm is `unchecked` (Spring Boot tried each digest).
+- FastAPI: a timestamp token the PDF program refuses costs the timestamp, not the PDF, as on Spring Boot. It was a 500.
 - FastAPI: every error, and every reply to a submission, check, dry run or inspect, is `Cache-Control: no-store`.
 - FastAPI: with problem details on, an error always has its `title` and `detail`.
 - Spring Boot: a 500 is logged under the request's `X-Request-ID` when it sends one. It got an id of its own.
@@ -530,12 +556,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: the properties panel says what draws a component you have just added ("Drawn by …") when the one selected
   before it was of the same type. The line was missing until the panel was next redrawn.
 - `@argusvane/datum-submissions`: most genuine PDF signatures that could not be checked are no longer called invalid.
-  Signatures by a P-521 key are checked. These are now `unverifiable`, with the reason: one over a SHA-384 or SHA-512
-  digest, one with an algorithm this verifier does not know, one read where there is no WebCrypto (a page served over
+  Signatures by a P-521 key are checked, and so are those over a SHA-384 or SHA-512 digest. These are now
+  `unverifiable`, with the reason: one with an algorithm this verifier does not know, one read where there is no WebCrypto (a page served over
   plain http), one that carries no signer certificate, and one Datum cannot read at all (its signer named by key
   identifier, no signed attributes, damaged, or prepared and never completed). `checks.digestMatches` and
-  `checks.certificateMatches` are `undefined` when they were not checked. A PDF signed over SHA-384 or SHA-512 and
-  changed afterwards is still `invalid`, unless its signature value cannot be checked either. A genuine signature over
+  `checks.certificateMatches` are `undefined` when they were not checked. A genuine signature over
   a hash as long as one of the SHA-2 hashes, such as SHA3-256 or SHA-512/256, can still read `invalid`, because Datum
   takes it for that one, and so does a document timestamp (`ETSI.RFC3161`).
 - `@argusvane/datum-submissions`: a PDF whose signing time is not a real date is judged by whether the certificate is

@@ -12,6 +12,7 @@ import com.argusvane.datum.pdf.PdfOptions;
 import com.argusvane.datum.pdf.PdfResult;
 import com.argusvane.datum.pdf.PdfService;
 import com.argusvane.datum.pdf.PdfSigner;
+import com.argusvane.datum.pdf.SealNote;
 import com.argusvane.datum.pdf.verify.PdfVerification;
 import com.argusvane.datum.submissions.receiver.SubmissionRejectedException;
 import com.argusvane.datum.submissions.receiver.ThrottledException;
@@ -68,12 +69,13 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code SubmissionPreCheck}, which the PDF mode's dry run asks too. No sandbox run is spent on a request the server would refuse anyway. The PDF
  * answers carry {@code X-Page-Count}, {@code X-Datum-Layout}, {@code X-Datum-Pdf-Theme} (the PDF theme the form's binding suggests) and, when sealed, {@code X-Signed-By},
  * {@code X-Signature-Field} and {@code X-Timestamped}, every value percent-encoded UTF-8; {@code Content-Disposition}
- * names the file, and {@code X-Datum-Seal-Note} says why a PDF the preset seals went out unsealed.
+ * names the file, and {@code X-Datum-Seal-Note} says what the seal lacks, and why ({@link SealNote}).
  *
  * <p>Whose key seals: the answers these endpoints print were never submitted (they passed the receiver's dry run,
  * nothing stored them), so when the preset seals them {@link #pdf} and {@link #fill} use a throwaway
  * {@link com.argusvane.datum.pdf.TestSeal} certificate and never the server's key ({@link PdfService.SealMode#TEST}):
- * a seal of the server's says "this server issued this". {@link Builder#serverKeySealsPostedAnswers(boolean)} turns
+ * a seal of the server's says "this server issued this". Without a signing key a PDF the preset seals is 503
+ * {@code server.unavailable}. {@link Builder#serverKeySealsPostedAnswers(boolean)} turns
  * the server's key on for those two. {@link #sign} is the explicit request for the server's seal and always uses its
  * key ({@link PdfService.SealMode#FORCE}), so who may call it is who may have answers certified by this server. An
  * application that records what it issues writes it in a {@code PdfResultValidator}, not a listener:
@@ -528,11 +530,8 @@ public final class PdfApi {
             headers.put("X-Signature-Field", headerSafe(result.seal().field()));
             headers.put("X-Timestamped", String.valueOf(result.seal().timestamped()));
         }
-        for (JsonNode warning : result.warnings()) {
-            if ("sealing.unavailable".equals(warning.path("code").asString(""))) {
-                headers.put(
-                        "X-Datum-Seal-Note", headerSafe(warning.path("message").asString("")));
-            }
+        if (result.sealNote() != null) {
+            headers.put("X-Datum-Seal-Note", result.sealNote().code());
         }
         return new PdfReply(200, "application/pdf", headers, result.bytes());
     }

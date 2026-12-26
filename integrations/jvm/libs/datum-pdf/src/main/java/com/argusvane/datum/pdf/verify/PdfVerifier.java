@@ -69,10 +69,10 @@ public class PdfVerifier {
             "1.2.840.10045.4.3.2", List.of("SHA256withECDSA"),
             "1.2.840.10045.4.3.3", List.of("SHA384withECDSA"),
             "1.2.840.10045.4.3.4", List.of("SHA512withECDSA"),
-            // rsaEncryption and id-ecPublicKey name no digest: the signer's digest algorithm, which the report does not
-            // carry, is one of these.
-            "1.2.840.113549.1.1.1", List.of("SHA256withRSA", "SHA384withRSA", "SHA512withRSA"),
-            "1.2.840.10045.2.1", List.of("SHA256withECDSA", "SHA384withECDSA", "SHA512withECDSA"));
+            // rsaEncryption names no digest (RFC 3370 section 3.2): the signer's digest algorithm, which the report
+            // does
+            // not carry, is one of these. id-ecPublicKey names a key, never a signature, so it is not in the list.
+            "1.2.840.113549.1.1.1", List.of("SHA256withRSA", "SHA384withRSA", "SHA512withRSA"));
 
     /** A timestamp SignerInfo's digest algorithms checked here: SHA-256, SHA-384, SHA-512. */
     static final Set<String> TIMESTAMP_DIGESTS =

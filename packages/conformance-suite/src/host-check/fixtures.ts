@@ -4,6 +4,7 @@ import pdfThemeText from "./fixtures/fixture-pdf-theme.json?raw";
 import hardeningRulesText from "./fixtures/hardening-rules.js?raw";
 import hostContextFormJson from "./fixtures/host-context-form.json?raw";
 import pdfLayoutsFormJson from "./fixtures/pdf-layouts-form.json?raw";
+import signedDetailsText from "./fixtures/signed-details.pdf?raw";
 import signedSha256Text from "./fixtures/signed-rsa-sha256.pdf?raw";
 import signedSha384Text from "./fixtures/signed-rsa-sha384.pdf?raw";
 import signedSha512Text from "./fixtures/signed-rsa-sha512.pdf?raw";
@@ -47,16 +48,20 @@ export const PDF_THEME_ID = "datum-host-check-pdf";
 export const PDF_THEME_TEXT = "#123456";
 
 /**
- * The PDF layouts fixture's id (PDF-11), one required text field `name` and four layouts: {@link LAYOUT_GENERATED} is
+ * The PDF layouts fixture's id (PDF-11, PDF-16), one required text field `name` and six layouts: {@link LAYOUT_GENERATED} is
  * drawn by the program, {@link LAYOUT_TEMPLATE} fills a small PDF that has a text field `Name`,
- * {@link LAYOUT_BROKEN} names a template that starts as a PDF and holds none, and {@link LAYOUT_UNMAPPED} fills the good
- * template through a mapping with no source, which the program cannot use.
+ * {@link LAYOUT_BROKEN} names a template that starts as a PDF and holds none, {@link LAYOUT_UNMAPPED} fills the good
+ * template through a mapping with no source, which the program cannot use, {@link LAYOUT_SIGNATURE} asks for a signature
+ * and {@link LAYOUT_SIGNATURE_REQUIRED} for one it cannot do without. With no layout named the answer "Ada Lovelace"
+ * chooses {@link LAYOUT_GENERATED}, and any other prints {@link LAYOUT_SIGNATURE_REQUIRED}, the form's default.
  */
 export const LAYOUTS_FORM = "datum-host-check-layouts";
 export const LAYOUT_GENERATED = "summary";
 export const LAYOUT_TEMPLATE = "paper";
 export const LAYOUT_BROKEN = "broken";
 export const LAYOUT_UNMAPPED = "unmapped";
+export const LAYOUT_SIGNATURE = "signature";
+export const LAYOUT_SIGNATURE_REQUIRED = "signature-required";
 
 /**
  * One small PDF per digest (PDF-13), signed by one throwaway self-signed RSA key as `openssl cms -sign -cades -md <digest>`
@@ -67,6 +72,13 @@ export const SIGNED_PDFS: readonly { digest: string; text: string }[] = [
   { digest: "SHA-384", text: signedSha384Text },
   { digest: "SHA-512", text: signedSha512Text }
 ];
+
+/**
+ * A PDF whose signature says all it can (PDF-15): a reason, a location, a name, a time, a certification that lets forms
+ * be filled in and a commitment, over a file that has a document key and one embedded file. Signed by another throwaway
+ * self-signed RSA key, as {@link SIGNED_PDFS} an ASCII file.
+ */
+export const SIGNED_DETAILS_PDF = signedDetailsText;
 
 /**
  * The host context fixture's id and version (the `host-context` capability): `name` required, `admin_note` required and

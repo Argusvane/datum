@@ -393,18 +393,20 @@ class KitTest {
                             TckFixtures.LAYOUT_GENERATED,
                             TckFixtures.LAYOUT_TEMPLATE,
                             TckFixtures.LAYOUT_BROKEN,
-                            TckFixtures.LAYOUT_UNMAPPED);
+                            TckFixtures.LAYOUT_UNMAPPED,
+                            TckFixtures.LAYOUT_SIGNATURE,
+                            TckFixtures.LAYOUT_SIGNATURE_REQUIRED);
         }
     }
 
     @Test
     void theSignedPdfsAreInTheJar() {
         assertThat(TckFixtures.SIGNED_PDF_RESOURCES).containsOnlyKeys("SHA-256", "SHA-384", "SHA-512");
-        TckFixtures.SIGNED_PDF_RESOURCES
-                .values()
-                .forEach(name -> assertThat(TckFixtures.resource(name))
-                        .as(name)
-                        .startsWith("%PDF-1.7\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+        List<String> names = new ArrayList<>(TckFixtures.SIGNED_PDF_RESOURCES.values());
+        names.add(TckFixtures.SIGNED_DETAILS_PDF_RESOURCE);
+        names.forEach(name -> assertThat(TckFixtures.resource(name))
+                .as(name)
+                .startsWith("%PDF-1.7\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
     }
 
     @Test

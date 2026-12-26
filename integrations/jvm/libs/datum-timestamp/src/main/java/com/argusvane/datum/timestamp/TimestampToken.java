@@ -216,6 +216,15 @@ public final class TimestampToken {
         return parseToken(Der.raw(response, parts.get(1)));
     }
 
+    /** Whether a granted TimeStampResp carries a token, readable or not. */
+    static boolean isIn(byte[] response) {
+        try {
+            return Der.children(response, Der.readAll(response)).size() > 1;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     /**
      * Reads a TimeStampToken, or the token out of a whole TimeStampResp (told apart as the PDF kernel tells them
      * apart: a reply's first field is its PKIStatusInfo SEQUENCE, a token's is its content type).

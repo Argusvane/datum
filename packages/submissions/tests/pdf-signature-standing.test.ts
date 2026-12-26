@@ -138,13 +138,12 @@ describe("a signature this verifier can or cannot check", () => {
     ["P-384", "SHA-384", ECDSA_SHA384],
     ["P-521", "SHA-512", ECDSA_SHA512],
     ["RSA", "SHA-512", RSA_ENCRYPTION]
-  ] as const)("calls %s over a %s document digest unverifiable, its value checked", async (kind, hash, algorithm) => {
+  ] as const)("calls %s over a %s document digest valid", async (kind, hash, algorithm) => {
     const signer = await testSigner(kind, "Signer");
-    const verdict = await verdictOn(signer, { hash, signatureAlgorithm: algorithm });
-    expect(verdict).toMatchObject({ status: "unverifiable", checks: { coversDocument: true, signatureValid: true } });
-    expect(verdict.checks.digestMatches).toBeUndefined();
-    expect(verdict.checks.certificateMatches).toBeUndefined();
-    expect(verdict.reason).toBe("the document's digest could not be checked here (only SHA-256 is)");
+    expect(await verdictOn(signer, { hash, signatureAlgorithm: algorithm })).toMatchObject({
+      status: "valid",
+      checks: { coversDocument: true, digestMatches: true, certificateMatches: true, signatureValid: true }
+    });
   });
 
   it.each([
@@ -171,6 +170,9 @@ describe("a signature this verifier can or cannot check", () => {
     });
     expect(verdict.status).toBe("unverifiable");
     expect(verdict.checks.digestMatches).toBeUndefined();
+    expect(verdict.reason).toBe(
+      "the document's digest could not be checked here (only SHA-256, SHA-384 and SHA-512 are)"
+    );
   });
 
   it("calls a signature the kernel cannot read unverifiable, and one the file went on after invalid", async () => {
@@ -219,10 +221,12 @@ describe("a signature this verifier can or cannot check", () => {
 
   it("calls a signing-certificate attribute over another hash unverifiable, never another certificate's", async () => {
     const signer = await testSigner("P-256", "Signer");
-    const verdict = await verdictOn(signer, { certificateHash: "SHA-512", signatureAlgorithm: ECDSA_SHA256 });
+    const verdict = await verdictOn(signer, { certificateHash: "SHA-1", signatureAlgorithm: ECDSA_SHA256 });
     expect(verdict).toMatchObject({ status: "unverifiable", checks: { digestMatches: true, signatureValid: true } });
     expect(verdict.checks.certificateMatches).toBeUndefined();
-    expect(verdict.reason).toBe("the signing-certificate attribute could not be checked here (only SHA-256 is)");
+    expect(verdict.reason).toBe(
+      "the signing-certificate attribute could not be checked here (only SHA-256, SHA-384 and SHA-512 are)"
+    );
   });
 
   it("calls an algorithm it does not know, a missing WebCrypto and a missing certificate unverifiable", async () => {

@@ -69,10 +69,14 @@ __all__ = [
     "ErrorItem",
     "ErrorsBody",
     "OperationDoc",
+    "PdfAttachmentReport",
+    "PdfCertificateSummary",
+    "PdfCommitment",
     "PdfLaterRevisions",
     "PdfReliedOnSignature",
     "PdfRevisionChange",
     "PdfSignatureVerdict",
+    "PdfTimestampSigner",
     "PdfTimestampVerdict",
     "PdfTrustPolicySummary",
     "PdfVerifyReport",
@@ -183,13 +187,80 @@ class PdfLaterRevisions(_Documented):
     """The later signatures that `permitted` relies on, or null when the program names none."""
 
 
+class PdfCertificateSummary(_Documented):
+    """The certificate a signature is checked under."""
+
+    subject: str
+    """Its subject, as `attribute=value` pairs joined by a comma and a space, the most specific first."""
+    issuer: str
+    """Its issuer, written the same way."""
+    common_name: str
+    """The subject's common name, or the whole subject without one."""
+    serial: str
+    """Its serial number, upper-case hex of an even length."""
+    not_before: int
+    """When it starts to be valid, Unix seconds."""
+    not_after: int
+    """When it stops being valid, Unix seconds."""
+    fingerprint: str
+    """Its SHA-256, lowercase hex."""
+
+
+class PdfTimestampSigner(_Documented):
+    """The certificate of the timestamp authority that signed a token."""
+
+    subject: str
+    """Its subject, as `attribute=value` pairs joined by a comma and a space, the most specific first."""
+    common_name: str
+    """The subject's common name, or the whole subject without one."""
+    fingerprint: str
+    """Its SHA-256, lowercase hex."""
+
+
+class PdfCommitment(_Documented):
+    """What a signature says it commits its signer to."""
+
+    type: str
+    """A known commitment type's name, else its OID."""
+    statement: str | None
+    """The signer's statement."""
+
+
+class PdfAttachmentReport(_Documented):
+    """A file embedded in the PDF."""
+
+    name: str
+    """Its name."""
+    sha256: str
+    """The SHA-256 of its bytes, base64."""
+    size: int
+    """Its size in bytes."""
+    relationship: str | None = None
+    """Its relationship to the document (/AFRelationship); left out when the file names none."""
+
+
 class PdfTimestampVerdict(_Documented):
-    """The RFC 3161 token of a signature, checked."""
+    """The RFC 3161 token of a signature, checked for itself, whatever the signature it is in."""
 
     time: str
     """The token's time, ISO 8601; empty when it cannot be read."""
+    tsa: str | None
+    """The authority the token names, or null."""
+    covers_signature: bool
+    """Whether the token is over this signature's value."""
     verified: bool
     """Whether the token counts: it is over this signature and its own signature holds."""
+    trust: Literal["site", "trusted", "unknown", "invalid"]
+    """Where its authority stands; `invalid` for a token that does not hold."""
+    site: bool
+    """Whether the authority is this server's own."""
+    signer: PdfTimestampSigner | None
+    """The authority's certificate; null when none is found that signed the token."""
+    signer_source: Literal["token", "known"] | None
+    """Where that certificate came from: `token` (the token carries it) or `known` (this server's)."""
+    problem: Literal["unreadable", "imprint", "signature", "binding", "time"] | None
+    """The first thing found wrong: `unreadable`, `imprint` (it is over another value), `signature`, `binding` (it names
+    another certificate) or `time` (outside its certificate's validity); null for a token that holds."""
 
 
 class PdfSignatureVerdict(_Documented):
@@ -197,8 +268,14 @@ class PdfSignatureVerdict(_Documented):
 
     field: str
     """The signature field, or empty when no field links it any more."""
+    sub_filter: str
+    """The signature's format (/SubFilter), or empty."""
+    byte_range: tuple[int, ...]
+    """The integers of its /ByteRange."""
     value: Literal["valid", "invalid", "unchecked"]
     """The signature value under the signer's key."""
+    value_detail: str | None
+    """Why the value is unchecked, for a person; null for one that was checked."""
     digest_matches: bool
     """The file still hashes to what was signed."""
     certificate_matches: bool
@@ -209,10 +286,28 @@ class PdfSignatureVerdict(_Documented):
     """The digest, the binding and the value all hold, and either nothing follows the signature or its certification
     permits what does and every signature that relies on is itself intact. So a signature that was co-signed later reads
     false: `laterRevisions` says what followed."""
+    signer: PdfCertificateSummary | None
+    """The signer's certificate; null when the signature names none that could be read."""
+    signer_source: Literal["signature", "known"] | None
+    """Where that certificate came from: `signature` (it carries it) or `known` (this server's)."""
     trust: Literal["site", "site_retired", "trusted", "self_signed", "unknown"]
     """Where the signer's chain stands; `unknown` for a signature that is not intact."""
+    signed_document_id: str | None
+    """The document key in the revision it signed."""
+    reason: str | None
+    """The signed revision's /Reason: the signer's claim."""
+    location: str | None
+    """The signed revision's /Location: the signer's claim."""
+    name: str | None
+    """The signed revision's /Name: the signer's claim."""
     signing_time: str | None
     """The signed revision's /M: the signer's own claim, never used for trust."""
+    details: Literal["signed", "current"]
+    """Where `reason`, `location`, `name`, `signingTime` and `certification` were read: `signed` (the revision this
+    signature covers) or `current` (that revision could not be read)."""
+    changed_after: dict[str, str | None]
+    """The entries of the signature that a later update rewrote, each with its value now (null for one it removed);
+    empty when none was."""
     trusted_at: datetime | None
     """The instant the chain to an anchor was judged at; null unless `trust` is `trusted`."""
     certification: str | None
@@ -222,9 +317,13 @@ class PdfSignatureVerdict(_Documented):
     """Its RFC 3161 token, checked; null when it carries none."""
     later_revisions: PdfLaterRevisions | None
     """What the updates after the signature changed; null when it covers the whole file or they could not be judged."""
+    later_signatures_hold: bool
+    """Whether every later signature that the judgement of the changes rests on holds; true when there is none."""
     certification_state: Literal["kept", "allowed", "broken", "changed"] | None
     """Whether a certification still holds: `kept` (nothing follows it), `allowed` (it permits what follows), `broken`,
     or `changed` (what follows could not be judged, never a pass); null for a signature that certifies nothing."""
+    commitment: PdfCommitment | None
+    """The commitment its signed attributes state; null when they state none."""
 
 
 class PdfVerifyReport(_Documented):
@@ -242,6 +341,8 @@ class PdfVerifyReport(_Documented):
     """Where `documentId` came from: `signed` or `current`; null without one."""
     warnings: tuple[str, ...]
     """The program's warnings, then the host's."""
+    attachments: tuple[PdfAttachmentReport, ...]
+    """The files embedded in the PDF."""
     trust_policy: PdfTrustPolicySummary
     """The policy the signers were placed under."""
 
@@ -1045,13 +1146,28 @@ _OWN_HEADERS: Final = {
     },
     "X-Datum-Seal-Note": {
         "description": (
-            "Why the seal is not the server's own, when datum.pdf.seal.enabled is on and the server has no signing "
-            f"key. {_PERCENT}"
+            "What the seal lacks. On a signed file without a timestamp: timestamp.testSeal (a test certificate signed "
+            "it), timestamp.off (the seal asks none), timestamp.notSetUp (no timestamp source), timestamp.unavailable "
+            "(the source gave no token) or timestamp.unusable (its token does not hold). On an unsigned file: "
+            "seal.missing (the layout asks for a signature)."
         ),
-        "schema": {"type": "string"},
+        "schema": {
+            "type": "string",
+            "enum": [
+                "timestamp.testSeal",
+                "timestamp.off",
+                "timestamp.notSetUp",
+                "timestamp.unavailable",
+                "timestamp.unusable",
+                "seal.missing",
+            ],
+        },
     },
     "X-Datum-Layout": {
-        "description": f"The id of the layout printed. {_PERCENT}",
+        "description": (
+            "The id of the layout printed: the one asked for, or the one the program chose when none was named. "
+            f"{_PERCENT}"
+        ),
         "schema": {"type": "string"},
     },
     "X-Datum-Pdf-Theme": {
