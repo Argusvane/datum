@@ -20,7 +20,7 @@ class JsonBodiesTest {
     void onlyJsonContentTypesPass() {
         JsonBodies.requireJson("application/json");
         JsonBodies.requireJson("application/json; charset=UTF-8");
-        JsonBodies.requireJson("application/problem+json");
+        JsonBodies.requireJson("APPLICATION/JSON; Charset=\"UTF-8\"; foo=bar");
         for (String bad : new String[] {
             null,
             "",
@@ -28,6 +28,8 @@ class JsonBodiesTest {
             "application/x-www-form-urlencoded",
             "application/json; charset=iso-8859-1",
             "application/jsonx",
+            "application/problem+json",
+            "application/vnd.example+json",
             "multipart/form-data; boundary=x"
         }) {
             assertThatThrownBy(() -> JsonBodies.requireJson(bad))
@@ -88,6 +90,17 @@ class JsonBodiesTest {
         // A string cannot be longer than the body cap the mapper was built for (1024).
         assertBad("{\"s\":\"" + "x".repeat(2000) + "\"}");
         JsonBodies.parse(json, ("[".repeat(256) + "]".repeat(256)).getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void whatJacksonReadsAndStrictJsonRefusesIsBad() {
+        assertBad("{\"n\":1e999}");
+        assertBad("[[{\"n\":-1e999}]]");
+        assertBad("{\"n\":" + "9".repeat(400) + "}");
+        assertBad("{\"s\":\"\\ud800\"}");
+        assertBad("{\"\\udc00\":1}");
+        assertBad("\uFEFF{}");
+        JsonBodies.parse(json, "{\"s\":\"\\ud83d\\ude00\",\"n\":1e308}".getBytes(StandardCharsets.UTF_8));
     }
 
     private void assertBad(String text) {

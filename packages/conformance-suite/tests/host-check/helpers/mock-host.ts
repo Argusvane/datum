@@ -2,12 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
+import { canonicalizeSubmission } from "@argusvane/datum-engine";
+
 import fixtureText from "../../../fixtures/endpoint-fixture.definition.json?raw";
 import goldenText from "../../../golden/abi-1.0.json?raw";
 import hostContextText from "../../../src/host-check/fixtures/host-context-form.json?raw";
 
 /**
- * A GOOD host for the kit's self-tests: it answers the five host capabilities the way the Spring
+ * A GOOD host for the kit's self-tests: it answers the capabilities that need no key, person or second form the way the Spring
  * examples do (the statuses, codes, headers and bodies the Java kit asserts), judging the fixture's
  * answers with the three rules the golden controls exercise. Every request's raw target is kept, so
  * a test can see that a dot segment left the kit as written. `fault` replaces any answer, which is how
@@ -27,7 +29,7 @@ export interface MockHostOptions {
    */
   addressLimit?: number;
   /** Routes switched off (a router's own 404, not a Datum error): every Datum route is off until an application switches it on. */
-  off?: readonly ("submissions" | "validate" | "test" | "definition" | "assets")[];
+  off?: readonly ("submissions" | "validate" | "test" | "inspect" | "definition" | "data-sources" | "assets")[];
   /** The fixture form is installed (default true), and at which version. */
   fixture?: boolean;
   fixtureVersion?: string;
@@ -37,6 +39,12 @@ export interface MockHostOptions {
    * no header has no context, so the dry run leaves the host-shown field out (visibilitySkipped).
    */
   hostContext?: boolean;
+  /** Wires the kit's TEST-ONLY data sources (default true). */
+  dataSources?: boolean;
+  /** Errors are problem documents (Spring Boot's datum.web.api.problem-details). */
+  problemDetails?: boolean;
+  /** The checks its JSON reader leaves out (default none). */
+  readsLeniently?: readonly Leniency[];
   /** Serves the builder's files. */
   builderEnabled?: boolean;
   /** The cookie-token CSRF recipe: GET / sets XSRF-TOKEN; writes need X-XSRF-TOKEN equal to the cookie. */
@@ -68,12 +76,60 @@ const hostContextForm = JSON.parse(hostContextText) as Record<string, unknown>;
 
 function json(response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
   const text = JSON.stringify(body);
-  response.writeHead(status, { "Content-Type": "application/json", ...headers });
+  // Every error is no-store, and so is every reply to a write (`written`, below).
+  const cache = status >= 400 ? { "Cache-Control": "no-store" } : {};
+  response.writeHead(status, { "Content-Type": "application/json", ...cache, ...headers });
   response.end(text);
+}
+
+/** The reply to a write: never stored. */
+function written(response: ServerResponse, status: number, body: unknown): void {
+  json(response, status, body, { "Cache-Control": "no-store" });
 }
 
 function error(response: ServerResponse, status: number, code: string, headers: Record<string, string> = {}): void {
   json(response, status, { errors: [{ code, message: code }] }, headers);
+}
+
+/** What a reader that is not strict lets through ({@link MockHostOptions.readsLeniently}). */
+export type Leniency = "a repeated member" | "a number" | "a surrogate" | "depth" | "UTF-8" | "a byte order mark";
+
+/**
+ * Reads one strict JSON object, or undefined: UTF-8 with no byte order mark, no repeated member (of those the kit
+ * repeats, whose value is its marker), no number or text JSON cannot carry, 256 levels. `lenient` leaves checks out.
+ */
+function strictObject(body: Buffer, lenient: readonly Leniency[] = []): Record<string, unknown> | undefined {
+  const checks = (what: Leniency): boolean => !lenient.includes(what);
+  try {
+    const text = new TextDecoder("utf-8", { fatal: checks("UTF-8"), ignoreBOM: checks("a byte order mark") }).decode(
+      body
+    );
+    if (checks("a repeated member") && text.split('":"ZZECHOZZ"').length > 2) return undefined;
+    if (checks("depth") && text.includes("[".repeat(256))) return undefined;
+    const parsed = JSON.parse(text, (_key, value: unknown) => {
+      if (checks("a number") && typeof value === "number" && !Number.isFinite(value))
+        throw new Error("a number out of range");
+      if (
+        checks("a surrogate") &&
+        typeof value === "string" &&
+        /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(value)
+      )
+        throw new Error("a lone surrogate");
+      return value;
+    }) as unknown;
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a Content-Type is `application/json`, in UTF-8 when it names a charset. */
+function isJsonType(contentType: string | undefined): boolean {
+  const [type, ...parameters] = (contentType ?? "").toLowerCase().split(";");
+  const charset = parameters.map((part) => part.trim()).find((part) => part.startsWith("charset="));
+  return type?.trim() === "application/json" && (charset === undefined || /^charset="?utf-?8"?$/.test(charset));
 }
 
 /** The public copy: every rule run on the server ("server-secret") left out, as a host's public copy does. */
@@ -151,7 +207,9 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
   const version = options.fixtureVersion ?? "1";
   const publicCopy = { ...(stripSecret(fixture) as Record<string, unknown>), version };
   const publicText = JSON.stringify(publicCopy);
-  const etag = `"${createHash("sha256").update(publicText).digest("hex")}"`;
+  const etag = `"${createHash("sha256")
+    .update(JSON.stringify(canonicalizeSubmission(publicCopy as never)))
+    .digest("hex")}"`;
   const token = randomUUID();
 
   const server: Server = createServer((request, response) => {
@@ -190,14 +248,14 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
     if (role === "admin" && (typeof values["admin_note"] !== "string" || values["admin_note"] === ""))
       errors.push({ field: "admin_note", code: "required" });
     if (path === "/api/submissions/validate") {
-      json(response, 200, { accepted: errors.length === 0, errors });
+      written(response, 200, { accepted: errors.length === 0, errors });
       return;
     }
     if (path === "/api/submissions/test") {
       // The host-shown field is stored only when a context shows it; whatever the client wrote under `host` never counts.
       const kept: Record<string, unknown> = { name: values["name"] };
       if (role === "admin" && values["admin_note"] !== undefined) kept["admin_note"] = values["admin_note"];
-      json(
+      written(
         response,
         200,
         dryRunReport(values, errors, { values: kept, visibilitySkipped: role === undefined ? ["admin_note"] : [] })
@@ -208,7 +266,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       json(response, 422, { errors });
       return;
     }
-    json(response, 200, {
+    written(response, 200, {
       status: "accepted",
       id: randomUUID(),
       reference: "HC-1",
@@ -220,9 +278,14 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
     const path = target.split("?")[0] as string;
     const off = options.off ?? [];
     const switchedOff =
+      // The builder's save routes, which the mock never serves.
+      path === "/api/forms" ||
+      (method === "PUT" && path.startsWith("/api/forms/")) ||
       (off.includes("submissions") && path === "/api/submissions") ||
       (off.includes("validate") && path === "/api/submissions/validate") ||
       (off.includes("test") && path === "/api/submissions/test") ||
+      (off.includes("inspect") && path === "/api/inspect") ||
+      (off.includes("data-sources") && path.startsWith("/api/data-sources/")) ||
       (off.includes("definition") && /^\/api\/forms\/[^/]+\/definition$/.test(path)) ||
       (off.includes("assets") && path.startsWith("/datum/assets/"));
     if (switchedOff) {
@@ -254,6 +317,11 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
     if (method === "GET" && definition !== null) {
       const key = decodeURIComponent(definition[1] as string);
       const [id, at] = key.split("@");
+      const publicParameter = new URLSearchParams(target.split("?")[1]).get("public");
+      if (publicParameter !== null && publicParameter !== "true" && publicParameter !== "false") {
+        json(response, 400, { errors: [{ field: "public", code: "bad_request" }] });
+        return;
+      }
       // The author's copy is the builder's: with the builder off the host answers 404 for any key.
       if (options.builderEnabled !== true && target.split("?")[1] === "public=false") {
         error(response, 404, "form.notFound");
@@ -264,6 +332,22 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         return;
       }
       if (options.fixture === false || id !== FORM || (at !== undefined && at !== version)) {
+        if (options.problemDetails === true) {
+          json(
+            response,
+            404,
+            {
+              type: "about:blank",
+              title: "Not Found",
+              status: 404,
+              detail: "form.notFound",
+              code: "form.notFound",
+              errors: [{ code: "form.notFound" }]
+            },
+            { "Content-Type": "application/problem+json" }
+          );
+          return;
+        }
         error(response, 404, "form.notFound");
         return;
       }
@@ -272,15 +356,44 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         response.end();
         return;
       }
-      response.writeHead(200, { "Content-Type": "application/json", ETag: etag });
+      response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store", ETag: etag });
       response.end(publicText);
+      return;
+    }
+    const translations = /^\/api\/forms\/([^/]+)\/translations$/.exec(path);
+    if (method === "GET" && translations !== null) {
+      if (options.fixture === false || translations[1] !== FORM) error(response, 404, "form.notFound");
+      else if (headers["if-none-match"] === '"empty"') {
+        response.writeHead(304, { ETag: '"empty"' });
+        response.end();
+      } else json(response, 200, { catalog: {} }, { ETag: '"empty"' });
+      return;
+    }
+    if (method === "GET" && path.startsWith("/api/data-sources/")) {
+      const id = path.slice("/api/data-sources/".length);
+      const query = new URLSearchParams(target.split("?")[1]);
+      if (options.dataSources === false || !id.startsWith("datum-tck-") || id === "datum-tck-no-such-source")
+        error(response, 404, "data_source.notFound");
+      else if (id === "datum-tck-fails") json(response, 503, { errors: [{ code: "data_source.unavailable" }] });
+      else {
+        const locale = query.get("locale") ?? "";
+        const told = {
+          locale: /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/.test(locale) ? locale : (headers["accept-language"] ?? ""),
+          form: query.get("form") ?? "",
+          q: query.get("q") ?? ""
+        };
+        json(response, 200, { items: Object.entries(told).map(([value, label]) => ({ value, label })) });
+      }
       return;
     }
     if (
       method === "POST" &&
-      (path === "/api/submissions" || path === "/api/submissions/validate" || path === "/api/submissions/test")
+      (path === "/api/inspect" ||
+        path === "/api/submissions" ||
+        path === "/api/submissions/validate" ||
+        path === "/api/submissions/test")
     ) {
-      if (!(headers["content-type"] ?? "").startsWith("application/json")) {
+      if (!isJsonType(headers["content-type"])) {
         error(response, 415, "unsupported_media_type");
         return;
       }
@@ -294,11 +407,13 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         error(response, 413, "bad_document");
         return;
       }
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = JSON.parse(body.toString("utf8")) as Record<string, unknown>;
-      } catch {
+      const parsed = strictObject(body, options.readsLeniently);
+      if (parsed === undefined) {
         error(response, 400, "bad_document");
+        return;
+      }
+      if (path === "/api/inspect") {
+        written(response, 200, { ok: true, op: parsed["op"] });
         return;
       }
       // The check is strict about its request before the form is looked up.
@@ -338,11 +453,11 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       }
       const errors = judge(document.submission?.values ?? {});
       if (path === "/api/submissions/validate") {
-        json(response, 200, { accepted: errors.length === 0, errors });
+        written(response, 200, { accepted: errors.length === 0, errors });
         return;
       }
       if (path === "/api/submissions/test") {
-        json(
+        written(
           response,
           200,
           dryRunReport(document.submission?.values ?? {}, errors, { values: golden.controls["CTL-01"]?.values })
@@ -356,20 +471,26 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       }
       const digest = createHash("sha256").update(JSON.stringify(document)).digest("hex");
       receipts += 1;
-      json(response, 200, { status: "accepted", id: randomUUID(), reference: `SUB-${receipts}`, digest });
+      written(response, 200, { status: "accepted", id: randomUUID(), reference: `SUB-${receipts}`, digest });
       return;
     }
     if (method === "GET" && path === "/datum/assets/host.json") {
-      json(response, 200, {
-        buildId: BUILD,
-        assetsBase: `/datum/assets/${BUILD}`,
-        apiBase: "/api",
-        csrf: { headerName: null }
-      });
+      json(
+        response,
+        200,
+        {
+          buildId: BUILD,
+          assetsBase: `/datum/assets/${BUILD}`,
+          apiBase: "/api",
+          csrf: { headerName: "X-XSRF-TOKEN", cookieName: "XSRF-TOKEN", metaName: "_csrf" },
+          bindings: { default: "html", routes: {}, catalog: [{ id: "html", label: "HTML" }] }
+        },
+        { "Cache-Control": "no-cache" }
+      );
       return;
     }
     if (method === "GET" && path === "/datum/assets/datum-host.js") {
-      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" });
       response.end("window.DatumHost = { headers: ['If-Match'] };");
       return;
     }
@@ -382,11 +503,15 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         ...(options.builderEnabled === true ? ["datum-builder.js"] : [])
       ];
       if (served.includes(file)) {
-        response.writeHead(200, {
+        const text = `// ${file}`;
+        const tag = `"${createHash("sha256").update(text).digest("hex")}"`;
+        const matches = headers["if-none-match"] === tag;
+        response.writeHead(matches ? 304 : 200, {
           "Content-Type": "text/javascript",
-          "Cache-Control": "public, max-age=31536000, immutable"
+          "Cache-Control": "public, max-age=31536000, immutable",
+          ETag: tag
         });
-        response.end(`// ${file}`);
+        response.end(matches ? undefined : text);
         return;
       }
     }

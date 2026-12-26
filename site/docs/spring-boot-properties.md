@@ -45,6 +45,7 @@ The route switches are described on [Spring Boot](/spring-boot); the paths they 
 | `datum.web.api.path` | `/api` | Where the JSON endpoints live. A leading slash is added and a trailing one removed; blank means the default. |
 | `datum.web.api.max-body-size` | `1MB` | The largest request body a JSON endpoint reads, counted on the raw stream before parsing. It must be at least `1B`. The runtime then keeps it between `16KB` and `64MB` and logs a warning when it moves the value. |
 | `datum.web.api.problem-details` | `false` | Answer errors as RFC 9457 problem details (`application/problem+json`) with the same codes. |
+| `datum.web.api.correlation-header` | `X-Request-ID` | The request header that names a request in the log line of a `500` and, with problem details on, in its `correlationId`. |
 | `datum.web.api.busy-retry-after` | `5s` | The `Retry-After` carried by a `503 server.busy` answer. Whole seconds from `1s` to `1h`; a fraction or a value outside that stops the start. |
 | `datum.web.api.endpoints.<key>` | off | One switch per endpoint, listed in the next table. Every endpoint is off until its key is `true`; a key that is not set is off. |
 | `datum.web.assets.enabled` | `false` | Serve the form and builder bundles from the classpath under the versioned assets path. |
@@ -162,7 +163,7 @@ The output size caps of a run are fixed and have no property.
 | `datum.forms.data-sources.timeout` | `15s` | How long one provider call may take. Positive. |
 | `datum.forms.data-sources.max-threads` | `16` | The most provider calls in flight at once; a hung provider can hold this many threads. At least `1`. |
 | `datum.forms.too-costly-memory` | `300s` | How long a definition the sandbox could not check in time is refused without another run. From `1s` to `1h`. |
-| `datum.forms.cache.definition` | `no-store` | The `Cache-Control` of a definition answer. Not blank and no line breaks. |
+| `datum.forms.cache.definition` | `no-store` | The `Cache-Control` of the public copy of the current definition. The author's copy is always `no-store`. Not blank and no line breaks. |
 | `datum.forms.cache.snapshot` | follows `cache.definition` | The `Cache-Control` of the public copy of a version asked for by hash. Set a cacheable value only when the read routes are unauthenticated: a shared cache may then keep the answer, and the bytes of a public copy can change under the same hash after an upgrade. |
 
 ## Builder

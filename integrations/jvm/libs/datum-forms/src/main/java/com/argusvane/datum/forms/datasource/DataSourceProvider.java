@@ -1,7 +1,6 @@
 package com.argusvane.datum.forms.datasource;
 
 import com.argusvane.datum.core.contracts.sandbox.OptionItem;
-import java.security.Principal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -12,20 +11,19 @@ import java.util.Set;
  * (the option snapshot is empty).
  *
  * <p>Implementations are called on a worker thread under a timeout ({@code datum.forms.data-sources.timeout}),
- * so they must not rely on thread-bound state such as the security context: the principal is passed in.
+ * so they must not rely on thread-bound state such as the security context: the request carries the principal.
  */
 public interface DataSourceProvider {
 
     /**
-     * The options of source {@code id} in a locale, as {@code principal} (null when anonymous) may see them.
+     * The options of source {@code request.sourceId()} in the request's locale, as its principal may see them.
      * Labels and descriptions are plain text in the locale, or a LocalizedText ({@code default, locales?})
      * a source holding every language returns; the browser resolves it, and {@link DataSourceItems#resolve}
      * does for anything that crosses the sandbox.
      *
-     * @param locale the form's locale (fr-CA), or "" for the application's default
      * @throws com.argusvane.datum.forms.DataSourceNotFoundException for an id this provider lacks
      */
-    List<OptionItem> items(String id, String locale, Principal principal);
+    List<OptionItem> items(DataSourceRequest request);
 
     /**
      * Whether the provider has a source with this id; a source it lacks is left out of the option snapshot. With several
@@ -47,9 +45,9 @@ public interface DataSourceProvider {
      * filters {@link #items}, which suits short lists; a source with a large option set should override it
      * with a query for the candidates, because a submission must never list a whole table.
      */
-    default List<String> allowed(String id, List<String> candidates, String locale, Principal principal) {
+    default List<String> allowed(DataSourceRequest request, List<String> candidates) {
         Set<String> options = new HashSet<>();
-        for (OptionItem item : items(id, locale, principal)) {
+        for (OptionItem item : items(request)) {
             if (item.value() != null) {
                 options.add(item.value());
             }

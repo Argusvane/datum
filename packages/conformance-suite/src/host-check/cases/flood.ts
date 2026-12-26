@@ -1,6 +1,6 @@
 import { hostCase, type CapabilityModule } from "../case.js";
 import { check, expectCode, expectHeader, expectStatus } from "../expect.js";
-import { envelope, delivered } from "../fixtures.js";
+import { delivered, envelope, FORM } from "../fixtures.js";
 import type { Reply } from "../http.js";
 import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE } from "../preflight.js";
 
@@ -9,7 +9,7 @@ import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE } from "../preflight.
  * Retry-After. FLD-01 posts the refused CTL-02 document (no record is made) until the host refuses,
  * at most 120 times, with no pause. FLD-02 posts a body that does not parse, at most 400 times, until
  * the host refuses: the address limit counts a request before its body is read, so a body that never
- * parses is counted too. Both spend the address's budget: the capability always runs last, and the
+ * parses is counted too, one of the wrong type is not, and a read never is. Both spend the address's budget: the capability always runs last, and the
  * host sets a low per-form limit and an address limit above the rest of a kit run and below FLD-02's
  * 400 tries (Spring Boot: datum.web.throttle.limit=30 and datum.web.throttle.address-limit=200;
  * FastAPI: DATUM_WEB__THROTTLE__LIMIT=30 and DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200).
@@ -24,7 +24,7 @@ export const FLOOD: CapabilityModule = {
       order: 1073741823 + 9000, // Order.DEFAULT + 9000
       oracle: "FloodContract#askingTooOftenIs429WithRetryAfter",
       expects:
-        "POST <api>/submissions {document: CTL-02} up to 120 times until 429 -> the last answer is 429 flood with a Retry-After header",
+        "POST <api>/submissions {document: CTL-02} up to 120 times until 429 -> the last answer is 429 flood with a Retry-After of whole seconds",
       async run(context) {
         const body = delivered(envelope("CTL-02"));
         let last: Reply | undefined;
@@ -34,7 +34,7 @@ export const FLOOD: CapabilityModule = {
         }
         check(last !== undefined, "no request was sent");
         expectStatus(last, 429, "after 120 submissions");
-        expectHeader(last, "Retry-After");
+        expectHeader(last, "Retry-After", /[0-9]+/);
         expectCode(last, "flood");
       }
     }),
@@ -44,11 +44,16 @@ export const FLOOD: CapabilityModule = {
       order: 1073741823 + 9001, // Order.DEFAULT + 9001
       oracle: "FloodContract#aBodyThatDoesNotParseIsCountedBeforeTheParse",
       expects:
-        "POST <api>/submissions with Content-Type application/json and the body { (it does not parse) up to 400 times until 429 -> the last answer is 429 flood with a Retry-After header",
+        "POST <api>/submissions as text/plain 400 times -> always 415 (never counted); then as application/json with the body { (it does not parse) up to 400 times until 429 -> the first is 400, the last answer is 429 flood with a Retry-After of whole seconds; then a body over the limit -> 429 as well (counted before it is read), and GET <api>/forms/{fixture form}/definition is not 429",
       async run(context) {
+        for (let i = 0; i < 400; i += 1) {
+          const wrongType = await context.http.post(context.api("/submissions"), "text/plain", "{");
+          expectStatus(wrongType, 415, `text/plain, request ${i + 1}`);
+        }
         let last: Reply | undefined;
         for (let i = 0; i < 400; i += 1) {
           last = await context.http.postJson(context.api("/submissions"), "{");
+          if (i === 0) expectStatus(last, 400, "the first body that does not parse, after 400 of the wrong type");
           if (last.status === 429) break;
         }
         check(last !== undefined, "no request was sent");
@@ -57,8 +62,12 @@ export const FLOOD: CapabilityModule = {
           429,
           "after 400 bodies that do not parse (a host without the address limit answers 400 bad_document every time)"
         );
-        expectHeader(last, "Retry-After");
+        expectHeader(last, "Retry-After", /[0-9]+/);
         expectCode(last, "flood");
+        const huge = await context.http.postJson(context.api("/submissions"), "{".padEnd(1024 * 1024 + 16, " "));
+        expectStatus(huge, 429, "a body over the limit from an address over its own");
+        const read = await context.http.get(context.api(`/forms/${FORM}/definition`));
+        check(read.status !== 429, () => `only POST routes are throttled: ${read.describe()}`);
       }
     })
   ]

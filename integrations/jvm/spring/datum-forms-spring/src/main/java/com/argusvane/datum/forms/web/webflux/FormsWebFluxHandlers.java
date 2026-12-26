@@ -5,7 +5,10 @@ import com.argusvane.datum.forms.web.FormsApi;
 import com.argusvane.datum.forms.web.FormsReply;
 import com.argusvane.datum.springweb.webflux.WebFluxRequestViews;
 import java.security.Principal;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -42,13 +45,8 @@ public final class FormsWebFluxHandlers {
 
     @FormsOperations.GetFormDefinition
     public Mono<ServerResponse> definition(ServerRequest request) {
-        // The principal and the locale (WebFlux's LocaleContextResolver) reach the application's DefinitionCustomizers.
-        // With no Accept-Language WebFlux's default resolver answers null where MVC's falls back to the servlet
-        // request's
-        // locale, the JVM default on a servlet container; the same fallback here, so a customizer that branches on the
-        // locale serves one copy (and one ETag) for the same request on both stacks.
-        java.util.Locale resolved = request.exchange().getLocaleContext().getLocale();
-        java.util.Locale locale = resolved != null ? resolved : java.util.Locale.getDefault();
+        // The principal and the locale reach the application's DefinitionCustomizers.
+        Locale locale = locale(request);
         return call(
                 request,
                 principal -> api.definition(
@@ -70,8 +68,22 @@ public final class FormsWebFluxHandlers {
 
     @FormsOperations.GetDataSourceItems
     public Mono<ServerResponse> dataSource(ServerRequest request) {
-        return call(
-                request, principal -> api.dataSource(request.pathVariable("id"), param(request, "locale"), principal));
+        Locale locale = locale(request);
+        // Every query parameter goes on (FormsApi reads its own two); of a repeated one, the last value.
+        Map<String, String> parameters = new LinkedHashMap<>();
+        request.queryParams().forEach((name, values) -> parameters.put(name, values.get(values.size() - 1)));
+        return call(request, principal -> api.dataSource(request.pathVariable("id"), parameters, locale, principal));
+    }
+
+    /**
+     * The request's locale (WebFlux's {@code LocaleContextResolver}). With no {@code Accept-Language} WebFlux's default
+     * resolver answers null where MVC's falls back to the servlet request's locale, the JVM default on a servlet
+     * container; the same fallback here, so a customizer or a data source that branches on the locale serves one copy
+     * for the same request on both stacks.
+     */
+    private static Locale locale(ServerRequest request) {
+        Locale resolved = request.exchange().getLocaleContext().getLocale();
+        return resolved != null ? resolved : Locale.getDefault();
     }
 
     private Mono<ServerResponse> call(ServerRequest request, Function<Principal, FormsReply> work) {

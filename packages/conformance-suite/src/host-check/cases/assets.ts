@@ -1,6 +1,15 @@
 import { hostCase, type CapabilityModule, type CaseContext } from "../case.js";
-import { check, expectContains, expectEqual, expectHeader, expectStatus, textAt } from "../expect.js";
-import { has, path } from "../json.js";
+import {
+  check,
+  expectCacheDirective,
+  expectContains,
+  expectEqual,
+  expectHeader,
+  expectSha256Tag,
+  expectStatus,
+  textAt
+} from "../expect.js";
+import { isRecord, path } from "../json.js";
 import { ASSETS_ROUTE, REACHABLE } from "../preflight.js";
 
 /**
@@ -14,11 +23,36 @@ import { ASSETS_ROUTE, REACHABLE } from "../preflight.js";
 async function host(context: CaseContext): Promise<unknown> {
   const reply = await context.http.get(`${context.target.assetsPath}/host.json`);
   expectStatus(reply, 200, "host.json");
+  expectCacheDirective(reply, "no-cache", "host.json");
   check(
     reply.mediaType().endsWith("json"),
     () => `host.json: the media type ${JSON.stringify(reply.mediaType())} does not end with json`
   );
   return reply.json();
+}
+
+/** Whether `base` (a path, or a URL) leads to `path`: a context path or a proxy's prefix may come before it. */
+function leadsTo(base: string, path: string): boolean {
+  return base.replace(/\/$/, "").endsWith(path);
+}
+
+/** `{default, routes, catalog: [{id, label}]}`, where the default and every route name a catalogue entry. */
+function expectBindings(bindings: unknown): void {
+  const catalog = path(bindings, "catalog");
+  check(Array.isArray(catalog), () => `host.json: bindings.catalog is not a list: ${JSON.stringify(bindings)}`);
+  const ids = new Set(catalog.map((entry) => textAt(entry, "id")));
+  check(
+    catalog.every((entry) => textAt(entry, "id") !== "" && textAt(entry, "label") !== ""),
+    () => `host.json: a bindings.catalog entry has no id or no label: ${JSON.stringify(catalog)}`
+  );
+  const routes = path(bindings, "routes");
+  check(isRecord(routes), () => `host.json: bindings.routes is not an object: ${JSON.stringify(bindings)}`);
+  for (const named of [path(bindings, "default"), ...Object.values(routes)]) {
+    check(
+      typeof named === "string" && ids.has(named),
+      () => `host.json: bindings names ${JSON.stringify(named)}, which is not in its catalog`
+    );
+  }
 }
 
 async function assetsBase(context: CaseContext): Promise<string> {
@@ -35,7 +69,7 @@ export const ASSETS: CapabilityModule = {
       order: 1301,
       oracle: "AssetsContract#hostJsonNamesTheBuildTheAssetsAndTheApi",
       expects:
-        "GET <assets>/host.json -> 200 JSON: a buildId, an assetsBase ending in /<buildId>, an apiBase member, csrf.headerName",
+        "GET <assets>/host.json -> 200 JSON, Cache-Control no-cache: a buildId, an assetsBase ending in /<buildId>, an apiBase that leads to the API path, csrf.headerName, cookieName and metaName, bindings whose default and routes name entries of its catalog (each an id and a label); with passkeys or tsa named, paths.webauthn or paths.tsa leads to that path",
       async run(context) {
         const json = await host(context);
         const buildId = textAt(json, "buildId");
@@ -44,8 +78,26 @@ export const ASSETS: CapabilityModule = {
           textAt(json, "assetsBase").endsWith(`/${buildId}`),
           () => `host.json: assetsBase ${JSON.stringify(textAt(json, "assetsBase"))} does not end with /${buildId}`
         );
-        check(has(json, "apiBase"), () => `host.json has no apiBase: ${JSON.stringify(json)}`);
-        check(has(path(json, "csrf"), "headerName"), () => `host.json has no csrf.headerName: ${JSON.stringify(json)}`);
+        const { target } = context;
+        const bases: [string, string, string][] = [["apiBase", textAt(json, "apiBase"), target.apiPath]];
+        if (target.capabilities.includes("passkeys"))
+          bases.push(["paths.webauthn", textAt(json, "paths", "webauthn"), target.webAuthnPath]);
+        if (target.capabilities.includes("tsa"))
+          bases.push(["paths.tsa", textAt(json, "paths", "tsa"), target.tsaPath]);
+        for (const [name, base, expected] of bases) {
+          check(
+            leadsTo(base, expected),
+            () => `host.json: ${name} is ${JSON.stringify(base)}, which does not lead to ${expected}`
+          );
+        }
+        for (const name of ["headerName", "cookieName", "metaName"]) {
+          const value = path(json, "csrf", name);
+          check(
+            typeof value === "string" && value.trim() !== "",
+            () => `host.json: csrf.${name} is ${JSON.stringify(value)}`
+          );
+        }
+        expectBindings(path(json, "bindings"));
       }
     }),
     hostCase({
@@ -54,13 +106,15 @@ export const ASSETS: CapabilityModule = {
       order: 1302,
       oracle: "AssetsContract#theFormsBundlesAreServedImmutableUnderTheBuildId",
       expects:
-        "GET <assetsBase>/datum-form.js -> 200 text/javascript, Cache-Control immutable, a body; <assetsBase>/datum-wasm.js -> 200",
+        "GET <assetsBase>/datum-form.js -> 200 text/javascript, Cache-Control immutable with a max-age of a day or more, a body; <assetsBase>/datum-wasm.js -> 200",
       async run(context) {
         const base = await assetsBase(context);
         const form = await context.http.get(`${base}/datum-form.js`);
         expectStatus(form, 200, "datum-form.js");
         expectEqual(form.mediaType(), "text/javascript", "datum-form.js media type");
-        expectHeader(form, "Cache-Control", (value) => value.includes("immutable"), "datum-form.js");
+        expectCacheDirective(form, "immutable", "datum-form.js");
+        const maxAge = expectCacheDirective(form, "max-age", "datum-form.js");
+        check(Number(maxAge) >= 86_400, () => `datum-form.js: max-age is ${maxAge}, less than a day`);
         check(form.body.length > 0, "datum-form.js: the body is empty");
         expectStatus(await context.http.get(`${base}/datum-wasm.js`), 200, "datum-wasm.js");
       }
@@ -70,11 +124,13 @@ export const ASSETS: CapabilityModule = {
       capability: "assets",
       order: 1303,
       oracle: "AssetsContract#theGlueIsServed",
-      expects: "GET <assets>/datum-host.js -> 200 text/javascript holding DatumHost and If-Match",
+      expects:
+        "GET <assets>/datum-host.js -> 200 text/javascript, Cache-Control no-cache, holding DatumHost and If-Match",
       async run(context) {
         const glue = await context.http.get(`${context.target.assetsPath}/datum-host.js`);
         expectStatus(glue, 200, "datum-host.js");
         expectEqual(glue.mediaType(), "text/javascript", "datum-host.js media type");
+        expectCacheDirective(glue, "no-cache", "datum-host.js");
         expectContains(glue.text(), "DatumHost", "datum-host.js");
         expectContains(glue.text(), "If-Match", "datum-host.js");
       }
@@ -114,7 +170,7 @@ export const ASSETS: CapabilityModule = {
       order: 1305,
       oracle: "AssetsContract#aWrongBuildIdAndAPathOutOfTheAssetsAreNotFound",
       expects:
-        "GET <assets>/nope/datum-form.js -> 404; <assetsBase>/../manifest.json, /%2e%2e/manifest.json, /sub/../../manifest.json -> 400 or 404",
+        "GET <assets>/nope/datum-form.js and <assetsBase>/datum-tck-no-such-file.js -> 404; <assetsBase>/../manifest.json, /%2e%2e/manifest.json, /sub/../../manifest.json -> 400 or 404",
       async run(context) {
         expectStatus(
           await context.http.get(`${context.target.assetsPath}/nope/datum-form.js`),
@@ -122,10 +178,39 @@ export const ASSETS: CapabilityModule = {
           "a wrong build id"
         );
         const base = await assetsBase(context);
+        expectStatus(await context.http.get(`${base}/datum-tck-no-such-file.js`), 404, "a file that does not exist");
         // Over the wire a server may refuse a dot segment itself (400) before Datum sees it; either way nothing is served.
         for (const segment of ["/../manifest.json", "/%2e%2e/manifest.json", "/sub/../../manifest.json"]) {
           expectStatus(await context.http.get(`${base}${segment}`), [400, 404], segment);
         }
+      }
+    }),
+    hostCase({
+      id: "AST-06",
+      capability: "assets",
+      order: 1306,
+      oracle: "AssetsContract#aBundlesETagIsItsSha256AndEarnsA304",
+      expects:
+        "GET <assetsBase>/datum-form.js -> ETag is the SHA-256 of the bytes in quotes; again with If-None-Match: <etag> -> 304, the same ETag, an empty body; with Accept-Encoding: gzip -> the same hash, as a strong or a weak ETag, which earns a 304 too",
+      async run(context) {
+        const url = `${await assetsBase(context)}/datum-form.js`;
+        const form = await context.http.get(url, "visitor", { "Accept-Encoding": "identity" });
+        expectStatus(form, 200, "datum-form.js");
+        const etag = expectSha256Tag(form, form.body, "datum-form.js");
+        const again = await context.http.get(url, "visitor", {
+          "Accept-Encoding": "identity",
+          "If-None-Match": etag
+        });
+        expectStatus(again, 304, "If-None-Match");
+        expectHeader(again, "ETag", etag, "the 304");
+        expectEqual(again.body.length, 0, "the 304's body length");
+        // A server may compress only under a weak tag, so either form is right for a request that accepts gzip.
+        const gzip = await context.http.get(url, "visitor", { "Accept-Encoding": "gzip" });
+        expectStatus(gzip, 200, "Accept-Encoding: gzip");
+        const tag = expectHeader(gzip, "ETag", undefined, "Accept-Encoding: gzip");
+        expectEqual(tag.replace(/^W\//, ""), etag, "the hash in the ETag with Accept-Encoding: gzip");
+        const unchanged = await context.http.get(url, "visitor", { "Accept-Encoding": "gzip", "If-None-Match": tag });
+        expectStatus(unchanged, 304, "If-None-Match with Accept-Encoding: gzip");
       }
     })
   ]

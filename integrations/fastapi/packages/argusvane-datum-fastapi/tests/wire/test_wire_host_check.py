@@ -1,5 +1,5 @@
-"""The forms and assets wire gate: `datum-host-check --capabilities forms,assets` against `tests/wire/app.py` under
-uvicorn.
+"""The forms, data sources and assets wire gate: `datum-host-check --capabilities forms,data-sources,assets` against
+`tests/wire/app.py` under uvicorn.
 
 Needs node, the built kit (`npm run build` in packages/conformance-suite), uvicorn and the real engine; skipped with a
 reason when any is missing. Serial: the boot is a subprocess.
@@ -75,6 +75,7 @@ def boot(fixture_form: Path, *, builder: bool, log: Path) -> Generator[int]:
         **os.environ,
         "PYTHONPATH": os.pathsep.join(filter(None, [str(WIRE), os.environ.get("PYTHONPATH", "")])),
         "DATUM_WEB__API__ENDPOINTS__DEFINITION": "true",
+        "DATUM_WEB__API__ENDPOINTS__DATA_SOURCES": "true",
         "DATUM_WEB__ASSETS__ENABLED": "true",
         "DATUM_FORMS__LOCATIONS": json.dumps([str(fixture_form)]),
         "DATUM_BUILDER__ENABLED": "true" if builder else "false",
@@ -111,15 +112,22 @@ def report_text(done: subprocess.CompletedProcess[str], out: Path) -> str:
 
 
 @needs_kit
-def test_the_forms_and_assets_cases_pass_with_the_builder_off(fixture_form: Path, tmp_path: Path) -> None:
+def test_the_forms_data_sources_and_assets_cases_pass_with_the_builder_off(fixture_form: Path, tmp_path: Path) -> None:
     out = tmp_path / "report"
     with boot(fixture_form, builder=False, log=tmp_path / "uvicorn.log") as port:
-        done = kit("--endpoint", f"http://127.0.0.1:{port}", "--capabilities", "forms,assets", "--out", str(out))
+        done = kit(
+            "--endpoint", f"http://127.0.0.1:{port}", "--capabilities", "forms,data-sources,assets", "--out", str(out)
+        )
         assert done.returncode == 0, done.stdout + done.stderr
         statuses = {
             result["id"]: result["status"] for result in json.loads((out / "report.json").read_text())["results"]
         }
-        for case in ("FRM-01", "FRM-02", "FRM-03", "FRM-04", "AST-01", "AST-02", "AST-03", "AST-04", "AST-05"):
+        cases = (
+            *(f"FRM-0{number}" for number in range(1, 9)),
+            *(f"DAT-0{number}" for number in range(1, 5)),
+            *(f"AST-0{number}" for number in range(1, 7)),
+        )
+        for case in cases:
             assert statuses.get(case) == "PASS", (case, statuses.get(case))
 
 

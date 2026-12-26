@@ -188,6 +188,7 @@ public abstract class FormsWebContract {
         Reply bad = get(api() + "/forms/endpoint/definition?public=maybe");
         assertThat(bad.status()).isEqualTo(400);
         assertThat(bad.code()).isEqualTo("bad_request");
+        assertThat(bad.json().get("errors").get(0).get("field").asString()).isEqualTo("public");
     }
 
     /** The application's security refuses before the route runs (the chain, written with DatumRequestMatchers). */
@@ -275,21 +276,31 @@ public abstract class FormsWebContract {
         assertThat(items).hasSize(2);
         assertThat(items.get(0).get("value").asString()).isEqualTo("red");
         assertThat(items.get(0).get("label").asString()).isEqualTo("Red [fr-CA]");
-        // Anything that is not a locale code reads as the application's default.
-        assertThat(get(api() + "/data-sources/colours?locale=%3Cb%3E")
-                        .json()
-                        .get("items")
-                        .get(0)
-                        .get("label")
-                        .asString())
-                .isEqualTo("Red []");
-        assertThat(get(api() + "/data-sources/colours")
-                        .json()
-                        .get("items")
-                        .get(0)
-                        .get("label")
-                        .asString())
-                .isEqualTo("Red []");
+        // Without one, or with what is not a locale code, the negotiated language stands.
+        assertThat(firstLabel("/data-sources/colours?locale=%3Cb%3E", "Accept-Language", "de-CH"))
+                .isEqualTo("Red [de-CH]");
+        assertThat(firstLabel("/data-sources/colours", "Accept-Language", "fr;q=0.9, it;q=0.2"))
+                .isEqualTo("Red [fr]");
+        assertThat(firstLabel("/data-sources/colours?locale=fr-CA", "Accept-Language", "de"))
+                .isEqualTo("Red [fr-CA]");
+        // With no Accept-Language the framework still resolves one: the server's own default.
+        assertThat(firstLabel("/data-sources/colours")).matches("Red \\[[A-Za-z0-9-]+\\]");
+    }
+
+    @Test
+    void aDataSourceIsGivenTheFormAndTheOtherQueryParameters() {
+        assertThat(firstLabel("/data-sources/asked?locale=en&form=endpoint&q=ab&q=abc&page=2"))
+                .isEqualTo("en endpoint {page=2, q=abc}");
+        assertThat(firstLabel("/data-sources/asked?locale=en")).isEqualTo("en null {}");
+    }
+
+    private String firstLabel(String path, String... headers) {
+        return get(api() + path, headers)
+                .json()
+                .get("items")
+                .get(0)
+                .get("label")
+                .asString();
     }
 
     @Test

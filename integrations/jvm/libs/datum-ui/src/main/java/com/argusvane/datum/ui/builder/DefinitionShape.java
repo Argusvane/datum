@@ -2,6 +2,7 @@ package com.argusvane.datum.ui.builder;
 
 import com.argusvane.datum.forms.translation.TranslationCatalog;
 import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
+import com.argusvane.datum.sandbox.protocol.StrictJson;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -298,28 +299,15 @@ public final class DefinitionShape {
     }
 
     /**
-     * Whether the definition holds a number JSON cannot write (1e999 decodes to infinity): a save answers 422
+     * Whether the definition holds a number JSON cannot write (1e999 decodes to infinity). A request body
+     * holding one is refused before this ({@code JsonBodies.parse}, 400); a definition from elsewhere (an in-process
+     * save, a hook) answers 422
      * {@code definition.number.nonFinite} (BLD-06, numbers past the float range) because such a number breaks the
      * snapshot and the sandbox request after the save began, and would hash as {@code null} (the canonical writer has
      * no form for it).
      */
     public static boolean hasNonFiniteNumber(JsonNode value) {
-        Deque<JsonNode> stack = new ArrayDeque<>();
-        stack.push(value);
-        while (!stack.isEmpty()) {
-            JsonNode node = stack.pop();
-            // Through java.lang.Number: Jackson's own doubleValue() throws for an integer past the double range,
-            // where BigInteger.doubleValue() answers infinity.
-            if (node.isNumber() && !Double.isFinite(node.numberValue().doubleValue())) {
-                return true;
-            }
-            if (node.isContainer()) {
-                for (JsonNode child : node.values()) {
-                    stack.push(child);
-                }
-            }
-        }
-        return false;
+        return StrictJson.holdsNonFiniteNumber(value);
     }
 
     /** The visitor of {@link #walk}: a node and its location, written out only if the visitor asks. */

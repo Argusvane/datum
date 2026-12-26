@@ -129,16 +129,16 @@ class ErrorMapperTest {
     /** {@code datum.web.api.busy-retry-after}: the busy answer's Retry-After is the configured whole seconds. */
     @Test
     void theBusyRetryAfterIsConfigurable() {
-        ErrorMapper slow =
-                new ErrorMapper(false, List.of(), ErrorMapper.FrameworkErrors.NONE, java.time.Duration.ofSeconds(30));
+        ErrorMapper slow = new ErrorMapper(
+                false, List.of(), ErrorMapper.FrameworkErrors.NONE, java.time.Duration.ofSeconds(30), null);
         assertThat(slow.map(failure("busy")).headers()).containsEntry("Retry-After", "30");
-        assertThat(new ErrorMapper(false, List.of(), ErrorMapper.FrameworkErrors.NONE, null)
+        assertThat(new ErrorMapper(false, List.of(), ErrorMapper.FrameworkErrors.NONE, null, null)
                         .map(failure("busy"))
                         .headers())
                 .as("unset: 5 s")
                 .containsEntry("Retry-After", "5");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> new ErrorMapper(
-                        false, List.of(), ErrorMapper.FrameworkErrors.NONE, java.time.Duration.ofMillis(400)))
+                        false, List.of(), ErrorMapper.FrameworkErrors.NONE, java.time.Duration.ofMillis(400), null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -284,6 +284,38 @@ class ErrorMapperTest {
         assertThat(code(answer)).isEqualTo("internal");
         assertThat(answer.headers().get(ErrorMapper.CORRELATION_HEADER)).hasSize(12);
         assertThat(new String(answer.bodyBytes(JSON))).doesNotContain("secret");
+    }
+
+    @Test
+    void a500IsNamedByTheRequestsOwnId() {
+        ErrorMapper problems = new ErrorMapper(true, List.of());
+        ErrorResponse named = problems.map(failure("unknown"), Map.of("X-Request-ID", "req-42.a_B")::get);
+        assertThat(named.headers().get(ErrorMapper.CORRELATION_HEADER)).isEqualTo("req-42.a_B");
+        assertThat(body(named).get("correlationId").asString()).isEqualTo("req-42.a_B");
+
+        ErrorMapper own = new ErrorMapper(false, List.of(), ErrorMapper.FrameworkErrors.NONE, null, "X-Trace");
+        assertThat(own.map(failure("unknown"), Map.of("X-Trace", "t1", "X-Request-ID", "r1")::get)
+                        .headers()
+                        .get(ErrorMapper.CORRELATION_HEADER))
+                .isEqualTo("t1");
+
+        // An id that is not a plain one is not repeated anywhere, and only a 500 names its request.
+        for (String bad : List.of("a b", "x\ny", "", "x".repeat(65))) {
+            assertThat(problems.map(failure("unknown"), name -> bad).headers().get(ErrorMapper.CORRELATION_HEADER))
+                    .as(bad)
+                    .hasSize(12);
+        }
+        assertThat(body(problems.map(failure("busy"), name -> "req-42")).has("correlationId"))
+                .isFalse();
+    }
+
+    @Test
+    void aBadParameterIsNamedByItsField() {
+        ErrorResponse answer =
+                mapper.map(new BadParameterException("public", "The public parameter is true or false."));
+        assertThat(answer.status()).isEqualTo(400);
+        assertThat(code(answer)).isEqualTo("bad_request");
+        assertThat(body(answer).get("errors").get(0).get("field").asString()).isEqualTo("public");
     }
 
     @Test

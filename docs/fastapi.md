@@ -880,10 +880,11 @@ retired certificates, all PEM.
 ### Web: every route
 
 Request bodies are read as a counted stream, so a chunked body cannot pass the cap; the strict JSON reader refuses
-non-finite numbers, a lone surrogate, nesting past 256, numbers of more than 1000 characters and an object that repeats a
-key (another reader of the same bytes could keep another of its values), and every parse refusal is 400 `bad_document`. Refusals never echo the body. Every refusal is
+non-finite numbers, a lone surrogate, nesting past 256, numbers of more than 1000 characters, bytes that are not UTF-8, a
+byte order mark and an object that repeats a key (another reader of the same bytes could keep another of its values), and every parse refusal is 400 `bad_document`. Refusals never echo the body. Every refusal is
 `{"errors": [{"field"?, "code", "message"?}]}` or, with `datum.web.api.problem_details`, RFC 9457 `application/problem+json`
-with `type`, `title`, `status`, `detail`, `code`, `correlationId` and `errors`. A 500 carries no field or message.
+with `type`, `title`, `status`, `detail`, `code`, `errors` and, on a 500 only, `correlationId`. A 500 carries no field or message.
+Every error and every reply to a write is `Cache-Control: no-store`.
 
 ## Using the engine without HTTP
 
@@ -1028,8 +1029,8 @@ Attributes are `datum.`-prefixed and carry no answer, byte, digest, address or s
 a normal outcome (span status unset); the error status and `error.type` mark an infrastructure failure only.
 
 **Correlation.** A request is named in the logs by the `datum.web.api.correlation_header` value when it matches
-`[A-Za-z0-9._-]{1,64}`, else by the current trace id, else by 12 random hex digits. In problem-details mode it is the
-`correlationId` of an error body. A 500 is logged with it and its body says nothing else.
+`[A-Za-z0-9._-]{1,64}`, else by the current trace id, else by 12 random hex digits. A 500 is logged with it and its body says nothing else; in
+problem-details mode it is the 500's `correlationId`, and no other error carries one.
 
 **Logging.** Datum installs no handler. The loggers are `datum.sandbox` (the guest's run log), `datum.events`,
 `datum.checks` (the start checks, with `datum_check_id` on the record), `datum.runtime`, `datum.submissions`,
@@ -1097,7 +1098,8 @@ tags `datum-forms`, `datum-submissions` (the dry run and inspect too), `datum-ui
 body, a `default` response (so FastAPI does not add its own 422; Datum answers a bad parameter as 400 `bad_request`), and
 `429` on a POST that takes a body. With `datum.web.api.problem_details` the error content type is
 `application/problem+json`. `datum.web.openapi.enabled=false` leaves the Datum routes out of the document. The asset
-routes, the author's copy and the group documents are never in it. A test holds the documented routes to the endpoint
+routes, the author's copy as a route of its own (`getFormDefinition` names the `public` parameter that asks for it) and the
+group documents are never in it. A test holds the documented routes to the endpoint
 catalog, so a document that disagrees with the code fails.
 
 With `datum.web.openapi.group_documents`, each router also serves its own document at `{prefix}/openapi/{factory}.json`
@@ -1638,6 +1640,10 @@ What each capability needs from the application under test:
 | `forms` | `datum.web.api.endpoints.definition` |
 | `assets` | `datum.web.assets.enabled` and `routers.assets(datum)` included |
 | `submissions-test` | `datum.web.api.endpoints.test`, with `routers.authoring(datum, dependencies=[...])` included |
+| `inspect` | `datum.web.api.endpoints.inspect`, on the same router |
+| `conventions` | nothing of its own: it sends its bodies to the JSON write routes of the other capabilities you name |
+| `data-sources` | `datum.web.api.endpoints.data_sources` and a TEST-ONLY provider of the kit's two sources: `datum_core.testing.data_sources.ContractDataSources()` in `data_sources` |
+| `problem-details` | a test deployment of its own with `datum.web.api.problem_details` and `datum.web.api.endpoints.definition` |
 | `builder` | `datum.builder.enabled`, a writable repository, and `routers.builder(datum, dependencies=[...])` with a dependency that lets the test person build and refuses the others (401 or 403, any body); the kit names the form a person may build (`--build-form`) |
 | `pdf` | the `pdf` extra, `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify`; the seal tests also need a signing key (`datum.pdf.signing.*`) and `--pdf-signing`; the per-route test (PDF-06) needs the fixture form and its copy (`fixture-form-b.json`) in `datum.forms.locations`, `datum.bindings.*` routing the copy to a binding whose PDF theme is the kit's `datum-host-check-pdf` (its object is `fixture-pdf-theme.json` of `fixtures --out`, under `datum.bindings.pdf_themes`) and the fixture form to another, the assets router, and `--pdf-bindings`; they are skipped, not passed, without it |
 | `tsa` | `datum.tsa.enabled`, a signer, and `datum.tsa.access` / `allow_memory_stores` as the deployment needs |
@@ -1655,8 +1661,8 @@ case, hardening, the builder, PDF with a signing key, the timestamp server).
 #### Running the host check against the example
 
 `examples/submissions/host_check_app.py` is TEST WIRING for `datum-host-check`, never for production: it adds the dry-run
-route, a host context provider that trusts the `X-Datum-Test-Role` header for the `datum-host-context` form, and the kit's
-hostile rule module for the fixture form. It refuses to start without `HOST_CHECK_TEST_WIRING=yes-this-is-a-test-deployment`.
+route, a host context provider that trusts the `X-Datum-Test-Role` header for the `datum-host-context` form, the kit's two
+data sources and its hostile rule module for the fixture form. It refuses to start without `HOST_CHECK_TEST_WIRING=yes-this-is-a-test-deployment`.
 
 ```sh
 datum-host-check fixtures --out kit/
@@ -1664,14 +1670,16 @@ export HOST_CHECK_TEST_WIRING=yes-this-is-a-test-deployment
 export DATUM_FORMS__LOCATIONS='["kit/fixture-form.json","kit/fixture-host-context-form.json"]'
 export DATUM_WEB__API__ENDPOINTS__SUBMISSIONS=true DATUM_WEB__API__ENDPOINTS__VALIDATE=true DATUM_WEB__API__ENDPOINTS__TEST=true
 export DATUM_WEB__API__ENDPOINTS__DEFINITION=true DATUM_WEB__ASSETS__ENABLED=true DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200 DATUM_RUNTIME__VALIDATION__MEMORY=512MiB
+export DATUM_WEB__API__ENDPOINTS__INSPECT=true DATUM_WEB__API__ENDPOINTS__DATA_SOURCES=true
 uv run --frozen --no-sync --package datum-example-submissions uvicorn host_check_app:app --port 8765 &
-datum-host-check --endpoint http://127.0.0.1:8765 --capabilities submissions,submissions-test,forms,assets,hardening,host-context,flood
+datum-host-check --endpoint http://127.0.0.1:8765 --capabilities submissions,submissions-test,inspect,conventions,forms,data-sources,assets,hardening,host-context,flood
 ```
 
 The `runtime-down` capability needs its own process: the same module started with
-`DATUM_RUNTIME__PROGRAMS__SANDBOX=kit/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false` (no test, assets or memory
-settings needed), checked with `--capabilities runtime-down`. Boot a fresh process for each run (the flood case spends the
-request budget).
+`DATUM_RUNTIME__PROGRAMS__SANDBOX=kit/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false` (no test, assets or
+memory settings needed), checked with `--capabilities runtime-down`. So does `problem-details`: the same module with
+`DATUM_WEB__API__PROBLEM_DETAILS=true` and the definition route, checked with `--capabilities problem-details`. Boot a
+fresh process for each run (the flood case spends the request budget).
 
 ### The security suite
 

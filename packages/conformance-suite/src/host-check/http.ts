@@ -2,19 +2,22 @@ import { Agent as HttpAgent, request as httpRequest, type IncomingMessage, type 
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 
 import { CaseFailure } from "./expect.js";
-import { asString, path } from "./json.js";
+import { asString, isRecord, path } from "./json.js";
 import type { HostTarget, Who } from "./target.js";
 import { KIT_VERSION } from "./version.js";
 
 /**
- * Requests to the host under test: the port of the Java kit's HostHttp and Reply, plus the two
- * rules every reply meets before a case sees it (the security suite's never-500 rule, wire.ts):
+ * Requests to the host under test: the port of the Java kit's HostHttp and Reply, with the rules every
+ * reply meets before a case sees it (the Java kit's WireRules holds a JVM run to the same ones):
  *
  *  - any 5xx but a typed 503 (a Datum error body `{errors: [{code}]}` whose code is one of
  *    TYPED_503_CODES) fails the case;
  *  - on a JSON route (under the API or WebAuthn path unless the case says otherwise) a body that is
  *    not JSON fails the case, except the empty 204/304, the 404/405/413 a router or proxy may answer
- *    in its own format (the suite's NON_JSON_OK), and the 401/403 of the application's own security.
+ *    in its own format (the suite's NON_JSON_OK), and the 401/403 of the application's own security;
+ *  - a Datum error (4xx or 5xx with an `errors` list) names at least one error, each entry holds `field`, `code`
+ *    and `message` only, as text that is not blank, and it is `Cache-Control: no-store`; so is the
+ *    success of a write under the API or WebAuthn path.
  *
  * Built on node:http and node:https, not fetch: the WHATWG URL parser behind fetch rewrites dot
  * segments (`sub/../x`, `%2e%2e`) before the request leaves, and the assets cases exist to send
@@ -71,18 +74,22 @@ export const TYPED_503_CODES: ReadonlySet<string> = new Set([
 ]);
 const MAX_RESPONSE_BYTES = 64 * 1024 * 1024;
 const EXCERPT_CHARS = 300;
+/** The members an entry of a Datum error body's `errors` list may have. */
+const ERROR_MEMBERS = new Set(["field", "code", "message"]);
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
 export interface SendOptions {
   /** The body's type, or none. */
   contentType?: string;
   body?: string | Uint8Array;
+  /** Sends the body with Transfer-Encoding: chunked, so the host has no Content-Length to judge it by. */
+  chunked?: boolean;
   /** Who sends it (default the visitor). */
   who?: Who;
   /** More headers for this request. */
   headers?: Record<string, string>;
   /**
-   * Whether the route promises JSON (the second half of the never-5xx rule). Default: the URL's
+   * Whether the route promises JSON (so a body that is not JSON fails the case). Default: the URL's
    * path is under the API or WebAuthn path. A case that expects a PDF or DER on an API route says false.
    */
   jsonRoute?: boolean;
@@ -100,7 +107,7 @@ export interface Exchange {
   responseBytes: number;
   elapsedMs: number;
   excerpt: string;
-  /** What broke the never-5xx rule (empty: clean). */
+  /** What broke a rule every reply meets (empty: clean). */
   problems: string[];
 }
 
@@ -235,6 +242,8 @@ export interface RawRequest {
   url: string;
   headers: OutgoingHttpHeaders;
   body: Uint8Array | undefined;
+  /** The body goes out chunked, with no Content-Length. */
+  chunked: boolean;
   timeoutMs: number;
 }
 
@@ -319,7 +328,7 @@ export class HostHttp {
     return this.send("POST", url, { ...(contentType !== undefined ? { contentType } : {}), body, who });
   }
 
-  /** Any request; the reply has passed the never-5xx rule (else the case FAILs here). */
+  /** Any request; the reply has met the rules every reply meets (else the case FAILs here). */
   public async send(method: string, url: string, options: SendOptions = {}): Promise<Reply> {
     const who = options.who ?? "visitor";
     const absolute = this.absolute(url);
@@ -411,7 +420,14 @@ export class HostHttp {
     this.requestsSent += 1;
     let response: RawResponse;
     try {
-      response = await this.transport({ method, url, headers, body, timeoutMs: this.target.timeoutMs });
+      response = await this.transport({
+        method,
+        url,
+        headers,
+        body,
+        chunked: options.chunked === true,
+        timeoutMs: this.target.timeoutMs
+      });
     } catch (error) {
       const failure =
         error instanceof TransportError
@@ -437,7 +453,7 @@ export class HostHttp {
     }
     const reply = new Reply(method, requestTarget, response.status, response.headers, response.body);
     const jsonRoute = options.jsonRoute ?? this.isJsonRoute(url);
-    const problems = judged ? wireProblems(reply, jsonRoute) : [];
+    const problems = judged ? wireProblems(reply, jsonRoute, this.isJsonRoute(url)) : [];
     this.options.onExchange?.({
       label,
       method,
@@ -452,7 +468,7 @@ export class HostHttp {
       problems
     });
     if (problems.length > 0) {
-      throw new CaseFailure(`never-5xx rule: ${problems.join("; ")} (${reply.describe()})`);
+      throw new CaseFailure(`wire rule: ${problems.join("; ")} (${reply.describe()})`);
     }
     return reply;
   }
@@ -507,7 +523,8 @@ export class HostHttp {
   private nodeTransport(request: RawRequest): Promise<RawResponse> {
     const { protocol, hostname, port, requestTarget } = splitUrl(request.url);
     const headers: OutgoingHttpHeaders = { ...request.headers };
-    if (request.body !== undefined) headers["Content-Length"] = String(request.body.length);
+    if (request.chunked) headers["Transfer-Encoding"] = "chunked";
+    else if (request.body !== undefined) headers["Content-Length"] = String(request.body.length);
     else if (!["GET", "HEAD", "DELETE", "OPTIONS", "TRACE"].includes(request.method.toUpperCase()))
       headers["Content-Length"] = "0";
     return new Promise<RawResponse>((resolve, reject) => {
@@ -595,8 +612,11 @@ export class HostHttp {
   }
 }
 
-/** The never-5xx rule over one reply; a list of problems (empty: clean). */
-export function wireProblems(reply: Reply, jsonRoute: boolean): string[] {
+/**
+ * The rules every reply meets, over one reply; a list of problems (empty: clean). `jsonRoute` is a route that promises
+ * JSON, `datumRoute` one under the API or WebAuthn path.
+ */
+export function wireProblems(reply: Reply, jsonRoute: boolean, datumRoute = jsonRoute): string[] {
   const problems: string[] = [];
   const where = `${reply.method} ${reply.path} -> ${reply.status}`;
   if (reply.status >= 500) {
@@ -609,6 +629,32 @@ export function wireProblems(reply: Reply, jsonRoute: boolean): string[] {
     const emptyOk = (reply.status === 204 || reply.status === 304) && reply.body.length === 0;
     if (!emptyOk && !NON_JSON_TOLERATED.has(reply.status) && !reply.isJson()) {
       problems.push(`${where}: the body is not JSON`);
+    }
+  }
+  const errors = reply.status >= 400 && reply.isJson() ? path(reply.json(), "errors") : undefined;
+  if (Array.isArray(errors)) problems.push(...errorListProblems(errors).map((problem) => `${where}: ${problem}`));
+  const written = datumRoute && reply.status < 300 && WRITE_METHODS.has(reply.method.toUpperCase());
+  if ((written || Array.isArray(errors)) && !/(^|,)\s*no-store\s*(,|$)/i.test(reply.header("cache-control") ?? "")) {
+    problems.push(`${where}: ${written ? "a write's reply" : "an error"} is not Cache-Control: no-store`);
+  }
+  return problems;
+}
+
+/** What is wrong with a Datum error body's `errors` list. */
+function errorListProblems(errors: readonly unknown[]): string[] {
+  if (errors.length === 0) return ["the errors list is empty"];
+  const problems: string[] = [];
+  for (const [index, entry] of errors.entries()) {
+    if (!isRecord(entry) || !("code" in entry)) {
+      problems.push(`errors[${index}] has no code`);
+      continue;
+    }
+    for (const [name, value] of Object.entries(entry)) {
+      if (!ERROR_MEMBERS.has(name)) problems.push(`errors[${index}] has the member ${name}`);
+      else if (typeof value !== "string" || value.trim() === "")
+        problems.push(
+          `errors[${index}].${name} is ${JSON.stringify(value)}, not text (it is left out when there is none)`
+        );
     }
   }
   return problems;

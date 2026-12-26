@@ -1,5 +1,6 @@
 package com.argusvane.datum.springweb.mvc;
 
+import com.argusvane.datum.springweb.config.AssetTags;
 import com.argusvane.datum.web.assets.AssetReply;
 import com.argusvane.datum.web.assets.AssetService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,6 +10,7 @@ import java.util.Optional;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
@@ -18,8 +20,8 @@ import org.springframework.web.servlet.resource.ResourceResolverChain;
 
 /**
  * The versioned asset files on Spring MVC's own resource handler (framework-first). Finding the file, its
- * media type (Spring's {@code mime.types}), conditional requests, ranges and the {@code Last-Modified} and
- * {@code ETag} validators are the framework's; the immutable {@code Cache-Control} is the registration's. What Datum
+ * media type (Spring's {@code mime.types}), conditional requests, ranges and {@code Last-Modified} are the framework's;
+ * the immutable {@code Cache-Control} and the {@code ETag} (the file's SHA-256, {@link AssetTags}) are the registration's. What Datum
  * adds is the gate ({@link AssetService#gate}): the build id, the files of omitted features, the builder's files while
  * the builder is off, case-folded, and a strict path.
  *
@@ -48,6 +50,7 @@ public final class MvcAssetResources implements WebMvcConfigurer {
                 .addResourceLocations(AssetService.RESOURCE_LOCATION)
                 .setCacheControl(
                         CacheControl.maxAge(service.cachePeriod()).cachePublic().immutable())
+                .setEtagGenerator(resource -> AssetTags.of(service, resource))
                 .resourceChain(false)
                 .addResolver(new Gate(service));
     }
@@ -79,7 +82,11 @@ public final class MvcAssetResources implements WebMvcConfigurer {
                 List<? extends Resource> locations,
                 ResourceResolverChain chain) {
             Optional<String> file = service.gate(requestPath);
-            return file.isEmpty() ? null : chain.resolveResource(request, file.get(), locations);
+            if (file.isEmpty()) {
+                return null;
+            }
+            Resource found = chain.resolveResource(request, file.get(), locations);
+            return AssetTags.marked(found, request.getHeader(HttpHeaders.ACCEPT_ENCODING));
         }
 
         @Override

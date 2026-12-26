@@ -8,11 +8,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Requests to the host under test. Redirects are never followed (a contract asserts the first answer); every
- * request carries the target's headers and goes through its {@link HostTarget.RequestDecorator}.
+ * request carries the target's headers and goes through its {@link HostTarget.RequestDecorator}, and every reply meets
+ * {@link WireRules} before a contract sees it.
  */
 public final class HostHttp {
 
@@ -20,8 +22,6 @@ public final class HostHttp {
             .followRedirects(HttpClient.Redirect.NEVER)
             .connectTimeout(Duration.ofSeconds(20))
             .build();
-
-    private static final java.util.Set<String> WRITES = java.util.Set.of("POST", "PUT", "PATCH", "DELETE");
 
     private final HostTarget target;
 
@@ -58,6 +58,17 @@ public final class HostHttp {
         return send("POST", url, contentType, body, HostTarget.Who.VISITOR, Map.of());
     }
 
+    /** A POST of bytes sent chunked, so the host has no {@code Content-Length} to judge it by. */
+    public Reply postChunked(String url, String contentType, byte[] body, HostTarget.Who who) {
+        return exchange(
+                "POST",
+                url,
+                contentType,
+                HttpRequest.BodyPublishers.ofInputStream(() -> new java.io.ByteArrayInputStream(body)),
+                who,
+                Map.of());
+    }
+
     /**
      * Any request.
      *
@@ -75,14 +86,25 @@ public final class HostHttp {
             byte[] body,
             HostTarget.Who who,
             Map<String, String> headers) {
+        return exchange(
+                method,
+                url,
+                contentType,
+                body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body),
+                who,
+                headers);
+    }
+
+    private Reply exchange(
+            String method,
+            String url,
+            String contentType,
+            HttpRequest.BodyPublisher body,
+            HostTarget.Who who,
+            Map<String, String> headers) {
         URI uri = URI.create(url.startsWith("http://") || url.startsWith("https://") ? url : target.baseUrl() + url);
-        HttpRequest.Builder request = HttpRequest.newBuilder(uri)
-                .timeout(Duration.ofSeconds(120))
-                .method(
-                        method,
-                        body == null
-                                ? HttpRequest.BodyPublishers.noBody()
-                                : HttpRequest.BodyPublishers.ofByteArray(body));
+        HttpRequest.Builder request =
+                HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(120)).method(method, body);
         if (contentType != null) {
             request.header("Content-Type", contentType);
         }
@@ -96,7 +118,7 @@ public final class HostHttp {
             // carries it, from the persona's reply jar and nothing else (the Node kit sends only that cookie from its
             // jar).
             String token = csrf.token(who);
-            if (token == null && WRITES.contains(method.toUpperCase(java.util.Locale.ROOT))) {
+            if (token == null && WireRules.WRITES.contains(method.toUpperCase(java.util.Locale.ROOT))) {
                 send("GET", target.baseUrl() + "/", null, null, who, Map.of());
                 token = csrf.token(who);
                 if (token == null) {
@@ -106,7 +128,7 @@ public final class HostHttp {
                 }
             }
             if (token != null) {
-                if (WRITES.contains(method.toUpperCase(java.util.Locale.ROOT))) {
+                if (WireRules.WRITES.contains(method.toUpperCase(java.util.Locale.ROOT))) {
                     request.header(csrf.header(), token);
                 }
                 request.header("Cookie", csrf.cookie() + "=" + token);
@@ -117,7 +139,13 @@ public final class HostHttp {
             if (csrf != null) {
                 csrf.take(who, response.headers().allValues("Set-Cookie"));
             }
-            return new Reply(response.statusCode(), response.headers(), response.body());
+            Reply reply = new Reply(response.statusCode(), response.headers(), response.body());
+            List<String> problems = WireRules.problems(target, method, uri, reply);
+            if (!problems.isEmpty()) {
+                throw new AssertionError(
+                        "wire rule: " + method + " " + uri + ": " + String.join("; ", problems) + " (" + reply + ")");
+            }
+            return reply;
         } catch (IOException e) {
             throw new UncheckedIOException(method + " " + uri + " failed", e);
         } catch (InterruptedException e) {

@@ -4,7 +4,8 @@ Refusals go through the answer table (`ANSWER_ROWS`), so a status and code the c
 cannot be answered. The one answer built outside the table is a pre-check refusal an application's
 `pre_check_statuses` maps to a status with no open row (a 429 above all): no window is known, so it carries no
 `Retry-After` (Datum's own 429 `flood` always does). A mapping that raises or answers outside 400 to 599 is the 500
-`internal` answer. No answer carries a reason, a hash, the form key or a cause's words.
+`internal` answer. No answer carries a reason, a hash, the form key or a cause's words, and every one is `Cache-Control:
+no-store`.
 
 Libraries: the table's `errors_answer` builds every refusal; `json` writes the success bodies as it writes the
 error bodies; `http.HTTPStatus` only names the problem-details title of an outside-the-table status (the table holds
@@ -22,13 +23,16 @@ from datum_core.http.answer import HttpAnswer
 from datum_core.http.errors import (
     ANSWER_ROWS,
     JSON,
+    NO_STORE,
     PROBLEM_JSON,
     RETRY_AFTER,
     ErrorItem,
     _row_for,  # pyright: ignore[reportPrivateUsage] - the table's own lookup, one package
     error_answer,
+    error_item,
     errors_answer,
     internal_answer,
+    problem_document,
 )
 from datum_core.loggers import ROOT
 from datum_core.submissions import (
@@ -147,7 +151,7 @@ def inspect_answer(
 # -- bodies --------------------------------------------------------------------------------------------------------
 def _ok(document: Mapping[str, JsonValue]) -> HttpAnswer:
     text = json.dumps(document, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-    return HttpAnswer(200, {"Content-Type": JSON}, text.encode("utf-8"))
+    return HttpAnswer(200, {"Content-Type": JSON, "Cache-Control": NO_STORE}, text.encode("utf-8"))
 
 
 def _receipt_body(receipt: SubmissionReceipt, digest: str, *, warnings: Sequence[HookProblem]) -> dict[str, JsonValue]:
@@ -243,25 +247,16 @@ def _outside_the_table(
 ) -> HttpAnswer:
     """Build an application-chosen status the table has no open row for: the same body, no `Retry-After`."""
     field, code, message = item
-    entry: dict[str, JsonValue] = {} if field is None else {"field": field}
-    entry["code"] = code
-    if message is not None:
-        entry["message"] = message
+    entry: JsonValue = error_item(code, field, message)
+    headers = {"Content-Type": PROBLEM_JSON if problem_details else JSON, "Cache-Control": NO_STORE}
     if not problem_details:
-        return HttpAnswer(chosen, {"Content-Type": JSON}, _dump({"errors": [entry]}))
+        return HttpAnswer(chosen, headers, _dump({"errors": [entry]}))
     titles = [row.title for row in ANSWER_ROWS if row.status == chosen]
     try:
         title = titles[0] if titles else HTTPStatus(chosen).phrase
     except ValueError:
         title = "Error"
-    document: dict[str, JsonValue] = {"type": "about:blank", "title": title, "status": chosen}
-    if message is not None:
-        document["detail"] = message
-    document["code"] = code
-    if correlation_id is not None:
-        document["correlationId"] = correlation_id
-    document["errors"] = [entry]
-    return HttpAnswer(chosen, {"Content-Type": PROBLEM_JSON}, _dump(document))
+    return HttpAnswer(chosen, headers, _dump(problem_document(chosen, title, [item], [entry], correlation_id)))
 
 
 def _dump(document: Mapping[str, JsonValue]) -> bytes:

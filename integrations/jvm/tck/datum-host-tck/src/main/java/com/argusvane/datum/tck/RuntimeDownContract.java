@@ -18,8 +18,7 @@ public interface RuntimeDownContract extends HostContract {
     default void aRuntimeThatCannotProveItsProgramAnswers503ToEverySubmission() {
         Reply reply =
                 http().postJson(target().api("/submissions"), TckFixtures.delivered(TckFixtures.envelope("CTL-01")));
-        assertThat(reply.status()).as(reply.toString()).isEqualTo(503);
-        assertThat(reply.code()).isIn("server.unavailable", "validator_unavailable");
+        unavailable(reply);
     }
 
     /** The check is no verdict either: a runtime that is down answers it 503, never a 200 with a code in the errors. */
@@ -30,8 +29,15 @@ public interface RuntimeDownContract extends HostContract {
         check.set("document", TckFixtures.envelope("CTL-01"));
         check.put("scope", "journey");
         Reply reply = http().postJson(target().api("/submissions/validate"), check.toString());
-        assertThat(reply.status()).as(reply.toString()).isEqualTo(503);
-        assertThat(reply.code()).isIn("server.unavailable", "validator_unavailable");
+        unavailable(reply);
         assertThat(reply.json().has("accepted")).isFalse();
+    }
+
+    private static void unavailable(Reply reply) {
+        assertThat(reply.status()).as(reply.toString()).isEqualTo(503);
+        assertThat(reply.code()).isEqualTo("server.unavailable");
+        assertThat(reply.header("Retry-After"))
+                .as("only server.busy carries it: " + reply)
+                .isEmpty();
     }
 }

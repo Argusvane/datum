@@ -69,6 +69,19 @@ export function jsonEquals(a: unknown, b: unknown): boolean {
   return false;
 }
 
+/**
+ * The canonical JSON text of a parsed value (RFC 8785): members sorted by UTF-16 code unit, no white space, numbers and
+ * strings as `JSON.stringify` writes them. A definition's ETag is the SHA-256 of this text.
+ */
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (!isRecord(value)) return JSON.stringify(value);
+  const members = Object.keys(value)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
+  return `{${members.join(",")}}`;
+}
+
 /** Short text of a value for a failure message. */
 export function shown(value: unknown, limit = 300): string {
   const text = value === undefined ? "(missing)" : JSON.stringify(value);

@@ -213,9 +213,21 @@ def test_the_defaults_every_route_gets_are_the_500_and_the_503(doc: dict[str, An
 
 def test_the_parameters_the_routes_take_are_documented(doc: dict[str, Any]) -> None:
     definition_params = {p["name"]: p for p in operations(doc)["getFormDefinition"][2]["parameters"]}
-    assert {name: p["in"] for name, p in definition_params.items()} == {"key": "path"}  # no `public` parameter
+    assert {name: p["in"] for name, p in definition_params.items()} == {"key": "path", "public": "query"}
+    assert definition_params["public"]["required"] is False
+    assert definition_params["public"]["schema"] == {"type": "boolean", "default": True}
+    assert "400 bad_request" in definition_params["public"]["description"]
     sources = {p["name"]: p["in"] for p in operations(doc)["getDataSourceItems"][2]["parameters"]}
     assert sources == {"id": "path", "locale": "query", "form": "query"}
+
+
+def test_the_translations_reply_is_an_object_holding_the_catalog(doc: dict[str, Any]) -> None:
+    reply = operations(doc)["getFormTranslations"][2]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert reply["type"] == "object"
+    assert reply["required"] == ["catalog"]
+    by_kind = reply["properties"]["catalog"]["additionalProperties"]
+    # An owner is an object, but a text of the form itself sits right under the kind: {"form": {"title": "..."}}.
+    assert by_kind["additionalProperties"] == {"type": "object", "additionalProperties": True}
 
 
 def test_the_dry_run_reply_is_the_flat_report_every_member_described(doc: dict[str, Any]) -> None:
@@ -330,7 +342,6 @@ def test_the_builder_factory_carries_the_ui_tag_and_the_author_copy_is_in_no_doc
     definition_path = doc["paths"]["/api/forms/{key}/definition"]
     assert list(definition_path) == ["get"]
     assert definition_path["get"]["operationId"] == "getFormDefinition"
-    assert "public" not in [p["name"] for p in definition_path["get"]["parameters"]]
 
 
 @pytest.mark.parametrize("operation_id", BUILDER_OPERATIONS)

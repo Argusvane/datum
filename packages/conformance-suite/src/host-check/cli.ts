@@ -115,7 +115,7 @@ function explain(args: HostCheckArgs, io: HostCliIo): number {
       `  sends and expects: ${entry.expects}`,
       `  the host needs: ${note.needs}`,
       ...probes.map((probe) => `  preflight ${probe.id}: ${probe.checks}`),
-      "  every reply: no 5xx but a typed 503, and JSON on a JSON route (the never-5xx rule)",
+      "  every reply: no 5xx but a typed 503, JSON on a JSON route, whole error entries, no-store on writes and errors",
       ""
     ].join("\n")
   );

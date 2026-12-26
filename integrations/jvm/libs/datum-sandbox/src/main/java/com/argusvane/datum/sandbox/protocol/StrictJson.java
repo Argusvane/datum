@@ -168,6 +168,29 @@ public final class StrictJson {
         return firstRefused(value) != null;
     }
 
+    /**
+     * Whether a parsed value holds a number JSON cannot write back (1e999 reads as an infinity): any number whose double
+     * is not finite, so an integer or a decimal past the range of a double counts too. Iterative.
+     */
+    public static boolean holdsNonFiniteNumber(JsonNode value) {
+        Deque<JsonNode> stack = new ArrayDeque<>();
+        stack.push(value);
+        while (!stack.isEmpty()) {
+            JsonNode node = stack.pop();
+            // Through java.lang.Number: Jackson's own doubleValue() throws for an integer past the double range, where
+            // BigInteger.doubleValue() answers infinity.
+            if (node.isNumber() && !Double.isFinite(node.numberValue().doubleValue())) {
+                return true;
+            }
+            if (node.isContainer()) {
+                for (JsonNode child : node.values()) {
+                    stack.push(child);
+                }
+            }
+        }
+        return false;
+    }
+
     /** What the parser read that Datum refuses (an unpaired surrogate), or null. */
     private static String firstRefused(JsonNode root) {
         Deque<JsonNode> stack = new ArrayDeque<>();

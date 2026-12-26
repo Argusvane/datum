@@ -13,7 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * {@code datum.forms.cache.definition} and {@code datum.forms.cache.snapshot}: the definition answers keep
  * {@code no-store} by default (the contract test), a public copy asked by hash is the one answer a shared cache may keep, and a
- * full (non-public) copy never takes the snapshot value, however it is asked.
+ * full (non-public) copy is {@code no-store} whatever they are and however it is asked.
  */
 @SpringBootTest(
         classes = FormsMvcTestApp.class,
@@ -32,7 +32,7 @@ class MvcFormsCacheTest {
     MockMvc mvc;
 
     @Test
-    void theCurrentDefinitionAndAFullCopyTakeTheDefinitionHeader() {
+    void theCurrentDefinitionTakesTheDefinitionHeaderAndAFullCopyIsNeverStored() {
         assertThat(MvcTransport.get(mvc, "/api/forms/endpoint/definition")
                         .headers()
                         .getFirst("Cache-Control"))
@@ -40,12 +40,12 @@ class MvcFormsCacheTest {
         assertThat(MvcTransport.get(mvc, "/api/forms/endpoint/definition?public=false")
                         .headers()
                         .getFirst("Cache-Control"))
-                .isEqualTo("private, max-age=30");
+                .isEqualTo("no-store");
         Reply full = MvcTransport.get(mvc, "/api/forms/endpoint/definition?public=false&sha256=" + FULL_SHA);
         assertThat(full.status()).isEqualTo(200);
         assertThat(full.headers().getFirst("Cache-Control"))
                 .as("a full copy by hash is still the author's")
-                .isEqualTo("private, max-age=30");
+                .isEqualTo("no-store");
     }
 
     @Test

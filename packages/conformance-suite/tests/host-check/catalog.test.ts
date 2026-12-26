@@ -31,7 +31,10 @@ function javaTests(contract: string): { method: string; order: string }[] {
 const PORTED: Record<string, { contract: string; prefix: string }> = {
   submissions: { contract: "SubmissionsContract", prefix: "SUB" },
   "submissions-test": { contract: "SubmissionsDryRunContract", prefix: "DRY" },
+  inspect: { contract: "InspectContract", prefix: "INS" },
+  conventions: { contract: "ConventionsContract", prefix: "CNV" },
   forms: { contract: "FormsContract", prefix: "FRM" },
+  "data-sources": { contract: "DataSourcesContract", prefix: "DAT" },
   assets: { contract: "AssetsContract", prefix: "AST" },
   builder: { contract: "BuilderContract", prefix: "BLD" },
   pdf: { contract: "PdfContract", prefix: "PDF" },
@@ -39,6 +42,7 @@ const PORTED: Record<string, { contract: string; prefix: string }> = {
   passkeys: { contract: "PasskeysContract", prefix: "PKY" },
   hardening: { contract: "HardeningContract", prefix: "HRD" },
   "runtime-down": { contract: "RuntimeDownContract", prefix: "RDN" },
+  "problem-details": { contract: "ProblemDetailsContract", prefix: "PRB" },
   "host-context": { contract: "HostContextContract", prefix: "HCX" },
   flood: { contract: "FloodContract", prefix: "FLD" }
 };
@@ -59,7 +63,7 @@ describe("the case catalogue", () => {
       );
       expect([...own].sort((a, b) => a.order - b.order)).toEqual(own);
     }
-    expect(ids.filter((id) => /^(SUB|DRY|FRM|AST|BLD|PDF|FLD)-/.test(id))).toEqual([
+    expect(ids.filter((id) => /^(SUB|DRY|INS|CNV|FRM|DAT|AST|BLD|PDF|FLD)-/.test(id))).toEqual([
       "SUB-01",
       "SUB-02",
       "SUB-03",
@@ -74,16 +78,30 @@ describe("the case catalogue", () => {
       "DRY-02",
       "DRY-03",
       "DRY-04",
+      "INS-01",
+      "CNV-01",
+      "CNV-02",
+      "CNV-03",
+      "CNV-04",
+      "CNV-05",
       "FRM-01",
       "FRM-02",
       "FRM-03",
       "FRM-04",
       "FRM-05",
+      "FRM-06",
+      "FRM-07",
+      "FRM-08",
+      "DAT-01",
+      "DAT-02",
+      "DAT-03",
+      "DAT-04",
       "AST-01",
       "AST-02",
       "AST-03",
       "AST-04",
       "AST-05",
+      "AST-06",
       "BLD-01",
       "BLD-02",
       "BLD-03",

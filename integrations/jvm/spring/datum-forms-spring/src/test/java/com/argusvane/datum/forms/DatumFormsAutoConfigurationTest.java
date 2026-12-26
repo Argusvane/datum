@@ -392,7 +392,7 @@ class DatumFormsAutoConfigurationTest {
         return new DataSourceProvider() {
             @Override
             public java.util.List<com.argusvane.datum.core.contracts.sandbox.OptionItem> items(
-                    String id, String locale, java.security.Principal principal) {
+                    com.argusvane.datum.forms.datasource.DataSourceRequest request) {
                 return java.util.List.of();
             }
 

@@ -13,7 +13,6 @@ import com.argusvane.datum.pdf.PdfResult;
 import com.argusvane.datum.pdf.PdfService;
 import com.argusvane.datum.pdf.PdfSigner;
 import com.argusvane.datum.pdf.verify.PdfVerification;
-import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.submissions.receiver.SubmissionRejectedException;
 import com.argusvane.datum.submissions.receiver.ThrottledException;
 import com.argusvane.datum.submissions.service.HostContexts;
@@ -310,25 +309,18 @@ public final class PdfApi {
         }
         JsonNode parsed = JsonBodies.parse(json, body);
         if (!parsed.isObject()) {
-            throw new BadRequestException("bad_request", "The request is an object with a document.");
+            throw new BadRequestException("The request is an object with a document.");
         }
         for (String name : parsed.propertyNames()) {
             if (!MEMBERS.contains(name) || (name.equals("template") && !allowTemplate)) {
                 // Fixed words: a 4xx body never repeats what the caller sent; the name is for the log.
                 LOG.debug("Datum PDF: a print request had the member {}.", name);
-                throw new BadRequestException("bad_request", "The request has a member it does not take.");
+                throw new BadRequestException("The request has a member it does not take.");
             }
         }
         JsonNode document = parsed.get("document");
         if (document == null || !document.isObject()) {
-            throw new BadRequestException("bad_request", "The request carries the submission as document.");
-        }
-        // The dry run judges a re-serialised copy, and Jackson writes 1e999 back as the string "Infinity": refuse a
-        // number
-        // JSON cannot write back here, with the receiver's own 400, before the copy hides it.
-        if (SubmissionReceiver.hasNonFiniteNumber(document)) {
-            throw new BadRequestException(
-                    "bad_request", "The submission holds a number outside the range of a number.");
+            throw new BadRequestException("The request carries the submission as document.");
         }
         String layoutId = optionalText(parsed, "layoutId");
         if (allowTemplate && layoutId == null) {

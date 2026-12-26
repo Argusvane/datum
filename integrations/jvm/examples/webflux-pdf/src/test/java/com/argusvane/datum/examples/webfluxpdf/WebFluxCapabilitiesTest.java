@@ -243,8 +243,8 @@ class WebFluxCapabilitiesTest {
     void pdfRoutesAnswerWithTheirOwnTypedErrors() {
         byte[] none = "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         // A body that is not an answer set is refused by the handler (400), not unknown (404) and not a crash (500).
-        postRefused("/api/pdf", MediaType.APPLICATION_JSON, none, 400, "bad_request");
-        postRefused("/api/pdf/fill", MediaType.APPLICATION_JSON, none, 400, "bad_request");
+        postRefused("/api/pdf", MediaType.APPLICATION_JSON, none, 400, "bad_document");
+        postRefused("/api/pdf/fill", MediaType.APPLICATION_JSON, none, 400, "bad_document");
         // The fake runtime has no PDF program behind sign, so the typed "unavailable" answer is the handler working.
         postRefused("/api/pdf/sign", MediaType.APPLICATION_JSON, none, 503, "server.unavailable");
         // verify reads a PDF, not JSON: its own 415.

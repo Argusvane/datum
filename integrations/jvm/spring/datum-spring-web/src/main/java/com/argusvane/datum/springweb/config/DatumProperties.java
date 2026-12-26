@@ -52,7 +52,8 @@ public record DatumProperties(
                         api.maxBodySize().toBytes(),
                         api.problemDetails(),
                         api.endpoints(),
-                        api.busyRetryAfter()),
+                        api.busyRetryAfter(),
+                        api.correlationHeader()),
                 new WebSettings.Assets(assets.enabled(), assets.path(), assets.cachePeriod(), assets.omitFeatures()),
                 new WebSettings.Csrf(csrf.headerName(), csrf.cookieName(), csrf.metaName()),
                 new WebSettings.Throttle(throttle.enabled(), throttle.limit(), throttle.window(), throttle.by()),
@@ -95,13 +96,16 @@ public record DatumProperties(
          * @param problemDetails answer errors as RFC 9457 problem details ({@code application/problem+json}) with the same codes
          * @param endpoints      per endpoint switches ({@code submissions}, {@code validate}, {@code definition}, ...)
          * @param busyRetryAfter the {@code Retry-After} a {@code server.busy} 503 carries; whole seconds from 1 s to 1 h
+         * @param correlationHeader the request header that names a request in the log entry of a 500, and in the answer's
+         *                       {@code X-Datum-Correlation-Id}
          */
         public record Api(
                 @DefaultValue("/api") String path,
                 @DefaultValue("1MB") DataSize maxBodySize,
                 @DefaultValue("false") boolean problemDetails,
                 Map<String, Boolean> endpoints,
-                @DefaultValue("5s") Duration busyRetryAfter) {
+                @DefaultValue("5s") Duration busyRetryAfter,
+                @DefaultValue("X-Request-ID") String correlationHeader) {
 
             public Api {
                 path = WebSettings.normalise(path, WebSettings.Api.DEFAULT_PATH);
@@ -109,10 +113,12 @@ public record DatumProperties(
                         maxBodySize == null ? DataSize.ofBytes(WebSettings.Api.DEFAULT_MAX_BODY_BYTES) : maxBodySize;
                 endpoints = endpoints == null ? Map.of() : Map.copyOf(endpoints);
                 busyRetryAfter = busyRetryAfter == null ? WebSettings.Api.DEFAULT_BUSY_RETRY_AFTER : busyRetryAfter;
+                correlationHeader =
+                        correlationHeader == null ? WebSettings.Api.DEFAULT_CORRELATION_HEADER : correlationHeader;
             }
 
             static Api defaults() {
-                return new Api(null, null, false, null, null);
+                return new Api(null, null, false, null, null, null);
             }
 
             /** Whether an endpoint is on: only when switched on; every endpoint is off by default. */

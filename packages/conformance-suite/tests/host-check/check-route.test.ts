@@ -43,7 +43,7 @@ const bodyOf = (request: SeenRequest): Record<string, unknown> =>
   JSON.parse(request.body.toString("utf8")) as Record<string, unknown>;
 
 function answer(response: ServerResponse, status: number, body: unknown): true {
-  response.writeHead(status, { "Content-Type": "application/json" });
+  response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   response.end(JSON.stringify(body));
   return true;
 }

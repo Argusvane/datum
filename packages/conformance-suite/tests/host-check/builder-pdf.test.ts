@@ -34,7 +34,7 @@ async function start(
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
     request.on("end", () => {
       const answer = handler(request.method ?? "GET", request.url ?? "/", request.headers, Buffer.concat(chunks));
-      response.writeHead(answer.status, answer.headers ?? {});
+      response.writeHead(answer.status, { "Cache-Control": "no-store", ...(answer.headers ?? {}) });
       response.end(answer.body);
     });
   });

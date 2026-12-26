@@ -61,7 +61,7 @@ function read(request: IncomingMessage): Promise<Buffer> {
 }
 
 function json(response: ServerResponse, code: number, body: unknown): void {
-  response.writeHead(code, { "Content-Type": "application/json" });
+  response.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   response.end(JSON.stringify(body));
 }
 const refuse = (response: ServerResponse, code: number, id: string): void =>

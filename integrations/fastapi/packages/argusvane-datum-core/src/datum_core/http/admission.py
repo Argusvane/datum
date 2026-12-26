@@ -92,10 +92,7 @@ def _foreign_charset(value: str | None) -> bool:
     if value is None:
         return False
     media_type, _, parameters = value.partition(";")
-    media_type = media_type.strip().lower()
-    if media_type != "application/json" and not (
-        media_type.startswith("application/") and media_type.endswith("+json")
-    ):
+    if media_type.strip().lower() not in JSON_MEDIA_TYPES:
         return False
     for parameter in parameters.split(";"):
         name, _, given = parameter.partition("=")

@@ -4,8 +4,8 @@ Boot G (`pdf_app.py`: `routers.forms` and `routers.pdf(dependencies=[])`; the ki
 `datum.forms.locations`; the five PDF switches and the definition switch; a PKCS#12 key the test builds in
 `DATUM_PDF__SIGNING__PKCS12_FILE`; `DATUM_PDF__SEAL__ENABLED=true` and `..__TIMESTAMP=true` with the in-process
 authority `DATUM_TSA__ENABLED=true`, `..__SIGNER__SELF_SIGNED=true`, `..__ALLOW_MEMORY_STORES=true` and a
-labelled-placeholder `DATUM_TSA__POLICY`): `datum-host-check --capabilities pdf --pdf-signing` exits 0 with PDF-01..05
-and PDF-07.
+labelled-placeholder `DATUM_TSA__POLICY`): `datum-host-check --capabilities pdf,conventions --pdf-signing` exits 0 with
+PDF-01..05, PDF-07 and CNV-01..04.
 The same boot answers the checks the kit has no case for: posted answers verify as exactly one intact signature read
 `self_signed`, a sealed `/api/pdf/sign` names the key's subject and reads `site` with a timestamp,
 `/api/server/certificate` is the key's chain, `openssl cms -verify` accepts the signature over its ByteRange bytes and
@@ -301,14 +301,14 @@ def test_boot_g_the_kit_passes_pdf_01_to_05_with_the_signing_key(
             "--endpoint",
             f"http://127.0.0.1:{port}",
             "--capabilities",
-            "pdf",
+            "pdf,conventions",
             "--pdf-signing",
             "--out",
             str(out),
         )
         assert done.returncode == 0, done.stdout + done.stderr
         text = report_text(done, out)
-    for case in ("PDF-01", "PDF-02", "PDF-03", "PDF-04", "PDF-05", "PDF-07"):
+    for case in ("PDF-01", "PDF-02", "PDF-03", "PDF-04", "PDF-05", "PDF-07", "CNV-01", "CNV-02", "CNV-03", "CNV-04"):
         assert status_of_case(text, case) == "PASS", case
 
 

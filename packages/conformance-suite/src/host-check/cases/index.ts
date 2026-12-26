@@ -2,12 +2,16 @@ import { CAPABILITY_ORDER, type Capability } from "../capabilities.js";
 import type { CapabilityModule, HostCase } from "../case.js";
 import { ASSETS } from "./assets.js";
 import { BUILDER } from "./builder.js";
+import { CONVENTIONS } from "./conventions.js";
+import { DATA_SOURCES } from "./data-sources.js";
 import { FLOOD } from "./flood.js";
 import { FORMS } from "./forms.js";
 import { HARDENING } from "./hardening.js";
 import { HOST_CONTEXT } from "./host-context.js";
+import { INSPECT } from "./inspect.js";
 import { PASSKEYS } from "./passkeys.js";
 import { PDF } from "./pdf.js";
+import { PROBLEM_DETAILS } from "./problem-details.js";
 import { RUNTIME_DOWN } from "./runtime-down.js";
 import { SUBMISSIONS } from "./submissions.js";
 import { SUBMISSIONS_TEST } from "./submissions-test.js";
@@ -17,7 +21,10 @@ import { TSA } from "./tsa.js";
 export const MODULES: readonly CapabilityModule[] = [
   SUBMISSIONS,
   SUBMISSIONS_TEST,
+  INSPECT,
+  CONVENTIONS,
   FORMS,
+  DATA_SOURCES,
   ASSETS,
   BUILDER,
   PDF,
@@ -25,6 +32,7 @@ export const MODULES: readonly CapabilityModule[] = [
   PASSKEYS,
   HARDENING,
   RUNTIME_DOWN,
+  PROBLEM_DETAILS,
   HOST_CONTEXT,
   FLOOD
 ];

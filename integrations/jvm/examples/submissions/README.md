@@ -182,8 +182,9 @@ answer so the run's output caps, not the module failing, are what stop it.
 ### Running the host check against the example
 
 The Spring profile `host-check` (`HostCheckConfiguration` and `application-host-check.yml`) prepares one boot for the
-Node host check's `submissions`, `submissions-test`, `forms`, `hardening` and `host-context` capabilities: it switches
-the dry-run route on, serves the kit's host context fixture beside the example's form, registers the hostile rule
+Node host check's `submissions`, `submissions-test`, `inspect`, `conventions`, `forms`, `data-sources`, `hardening` and
+`host-context` capabilities: it switches the dry-run, inspect and data source routes on, answers the kit's two data
+sources, serves the kit's host context fixture beside the example's form, registers the hostile rule
 module, raises the validation memory and the throttle limit, and wires a TEST-ONLY `HostContextProvider` that reads
 `X-Datum-Test-Role` for the form `datum-host-context` only. Never enable it where real submissions are taken. The profile
 names no default for `datum.example.host-check-fixtures`, the directory `fixtures --out` wrote, so it refuses to start
@@ -194,10 +195,11 @@ datum-host-check fixtures --out /tmp/kit
 java -jar examples/submissions/target/datum-example-submissions-0.1.0-SNAPSHOT-exec.jar \
   --spring.profiles.active=host-check --datum.example.host-check-fixtures=/tmp/kit
 datum-host-check --endpoint http://localhost:8080 \
-  --capabilities submissions,submissions-test,forms,hardening,host-context --out /tmp/report
+  --capabilities submissions,submissions-test,inspect,conventions,forms,data-sources,hardening,host-context --out /tmp/report
 ```
 
-`runtime-down` and `flood` each need a boot of their own (the stale program with fail-fast off; a low
+`runtime-down`, `problem-details` and `flood` each need a boot of their own (the stale program with fail-fast off;
+`--datum.web.api.problem-details=true`; a low
 `--datum.web.throttle.limit=30` and `--datum.web.throttle.address-limit=200`, which the other cases would exceed), as
 described above and in
 docs/conformance-suite.md ("Fresh deployments").
@@ -223,13 +225,13 @@ docs/conformance-suite.md ("Fresh deployments").
 ## Tests
 
 `SubmissionsExampleIT` boots the application with the real runtime and runs the host test kit's contracts
-(`integrations/jvm/tck/datum-host-tck`: submissions, dry run, forms reads, flood) over HTTP: the golden documents of
+(`integrations/jvm/tck/datum-host-tck`: submissions, dry run, inspect, the reading rules, forms reads, data sources, flood) over HTTP: the golden documents of
 `packages/conformance-suite/golden/abi-1.0.json` (CTL-01 valid, CTL-02 to CTL-04 invalid) and every refusal of the
 receiving routes; it also checks this example's own handler references and actuator. `SubmissionsExampleDownIT` runs
 the kit's runtime-down contract (the 503) with an unreadable program, `SubmissionsStaleProgramIT` with the kit's stale
 program (`abi_mismatch`), and `SubmissionsHardeningIT` the kit's hardening contract: a test-only rule module makes a
 loop, memory without bound, a 40 MiB answer and bytes after the answer frame, and each is refused (503 for a run that
-gave no verdict) while the next submission still answers. `SubmissionsHostContextIT` runs the kit's host context contract
+gave no verdict) while the next submission still answers; it runs with problem details on, for that contract. `SubmissionsHostContextIT` runs the kit's host context contract
 (HCX-01 to HCX-04) with a TEST-ONLY `HostContextProvider` that reads `X-Datum-Test-Role` for the kit's
 `datum-host-context` form; the example itself wires no provider. `SubmissionChannelsIT` sends the golden documents through the route and through the queue: the
 same rejections, the same 409 for a stale version, the same dry-run report, and a valid document stored once with

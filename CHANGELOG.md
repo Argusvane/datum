@@ -12,6 +12,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Added
 
+- `datum-host-check` and the Java host kit: 15 new cases hold every host to more of the wire contract. Four capabilities
+  are new: `conventions` (content types, strict JSON, the size limit, on every write route you name), `inspect`,
+  `data-sources` and `problem-details`. `forms` has FRM-06 to FRM-08 and `assets` AST-06, and older cases check more.
+  A host of your own may fail them on its first run.
+- Spring Boot: `datum.web.api.correlation-header` names the request header a 500 is logged under (`X-Request-ID` by
+  default), as `datum.web.api.correlation_header` does on FastAPI.
+- FastAPI: `datum_core.testing.data_sources` answers the host kit's two test data sources.
 - `@argusvane/datum-submissions`: a PDF renderer of your own (`SubmissionPdfRenderer`) is given the options of the
   form's data sources, by component id, as `optionSnapshot`.
 - FastAPI: a `PdfService` you build yourself takes `data_sources`, a `DataSourceService`, for the labels
@@ -45,6 +52,22 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Changed
 
+- Spring Boot (breaking): a `DataSourceProvider` implements `items(DataSourceRequest)`, and `allowed(DataSourceRequest,
+  List)` when it overrides that. The request holds the source, the form it is read for, the locale, the other query
+  parameters and who is asking.
+- Spring Boot (breaking): a JSON route takes `application/json` in UTF-8 only. `application/vnd.example+json` or another
+  charset is 415 `unsupported_media_type`, as on FastAPI.
+- Spring Boot (breaking): a body of the wrong shape on the inspect and PDF routes is 400 `bad_document`, not
+  `bad_request`. A definition sent to the builder with a number JSON cannot carry (`1e999`) is 400 `bad_document`, not
+  422 `definition.refused`.
+- Spring Boot (breaking, for code that builds these itself): `WebSettings.Api` and `ErrorMapper` take the name of the
+  correlation header, and the Spring MVC and WebFlux exception handlers pass the request's headers to
+  `ErrorMapper.map`.
+- FastAPI and Spring Boot: `?public=` on a form's definition takes `true` or `false`; anything else is 400
+  `bad_request` with `field: "public"`. FastAPI took it as `true`.
+- FastAPI and Spring Boot: with problem details on, only a 500 carries `correlationId`.
+- `datum-host-check` and the Java host kit: every reply is held to more rules. A Datum error's entries carry `field`,
+  `code` and `message` only, and every Datum error and every reply to a write is `Cache-Control: no-store`.
 - Builder: selecting a component and opening a phone's sheet are faster.
 - The bundles are smaller: the CSS inside them is written more compactly (about 2.2 KB gzip off `datum-builder.js`
   and its core, 0.4 KB off `datum-form.js` and its core).
@@ -136,8 +159,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - `@argusvane/datum-conformance-suite`: `withPdf()` and the type `RunnerReportContext` are exported beside
   `withEndpoint()` and `withBuilder()`, so a script can merge every runner's results, in any order. `contextFor()` is no
   longer exported.
-- FastAPI: `GET /api/forms/{key}/translations` answers `{ "catalog": { ... } }`, as Spring Boot does, in place of the bare
-  catalogue. **A client of your own that read the bare catalogue now reads `catalog`.**
+- FastAPI (breaking): `GET /api/forms/{key}/translations` answers `{ "catalog": { ... } }`, as Spring Boot does and as the
+  builder saves it, in place of the bare catalogue. **A client of your own that read the bare catalogue now reads `catalog`.**
 - Spring Boot: `If-Match` on a builder save and on a translations save is read strictly, as FastAPI and the wire docs say.
   **A weak tag (`W/"..."`), an empty value, a tag without its quotes or any other text is now 409 `form.outdated`**, where
   it used to match or to save without a check. Send the `ETag` as you got it. Builder pages already do.
@@ -166,9 +189,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Spring Boot: a form repository that cannot save says so before the definition is checked (501 `forms.readOnly`). A
   `FormDefinitionRepository` of your own that cannot save answers `true` from the new `readOnly()`.
 - `datum-host-check` and the Java host kit: fifteen new cases. BLD-05 to BLD-14 hold a host to the builder's and the
-  translations' wire rules, FRM-05 checks that nothing can be written with the builder off, and PKY-05 to PKY-08 cover a
-  passkey request's shape, contexts, tokens and the answer of a site where passkeys are not set up. **A host of your own
-  may fail them on its first run.** BLD-07 leaves a form named `datum-tck-<number>` on the host.
+  translations' wire rules, FRM-05 checks that nothing can be written with the builder off and that Datum gives no
+  answer of its own there, and PKY-05 to PKY-08 cover a passkey request's shape, contexts, tokens and the answer of a
+  site where passkeys are not set up. **A host of your own may fail them on its first run.** BLD-07 leaves a form
+  named `datum-tck-<number>` on the host.
 
 ### Removed
 
@@ -235,10 +259,22 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- FastAPI: every error, and every reply to a submission, check, dry run or inspect, is `Cache-Control: no-store`.
+- FastAPI: with problem details on, an error always has its `title` and `detail`.
+- Spring Boot: a 500 is logged under the request's `X-Request-ID` when it sends one. It got an id of its own.
+- Spring Boot: a file under the build id has its SHA-256 as its `ETag`, and a matching `If-None-Match` is 304, on both
+  MVC and WebFlux. The tag is weak (`W/"..."`) for a request that accepts compression, so `server.compression.enabled`
+  still compresses these files. `host.json` is `no-cache`, as the wire page says, not `no-store`.
+- Spring Boot: the author's copy of a definition is always `no-store`, whatever `datum.forms.cache.definition` says.
+- Spring Boot: a body sent to inspect with `1e999` or half a surrogate pair is 400 `bad_document`. It was a 503.
+- Spring Boot: `GET /api/data-sources/{id}` gives the provider the page's language (`Accept-Language`) when there is no
+  `?locale`, and the form and other parameters it was sent.
 - Spring Boot: Actuator's `configprops` endpoint lists `datum.bindings.default`. It left the value out.
 - Browser assistants: `try_it` reads and writes a design system's or a plugin's field as the field it is based on, as
   the form's own tools do. It took a mapped date, number or checkbox as text, so `5` was written as `"5"`, `true` as
   `"true"`, and any words were accepted as a date.
+- FastAPI: a `?locale` that is no language tag on `GET /api/data-sources/{id}` gives the provider the page's language, as
+  on Spring Boot. The provider was handed the text as it was sent.
 - FastAPI: a form with exactly 10,000 components below its root can be saved, as on Spring Boot; the root was counted.
   A form with more than 50,000 options in all is refused with `option.total.tooMany`, as on Spring Boot, not
   `option.tooMany`.

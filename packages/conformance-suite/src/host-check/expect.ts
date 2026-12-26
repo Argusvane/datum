@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { asString, jsonEquals, path, shown } from "./json.js";
 import type { Reply } from "./http.js";
 
@@ -100,6 +102,22 @@ export function expectJsonEqual(actual: unknown, expected: unknown, what: string
 /** Strict equality of two scalars. */
 export function expectEqual<T>(actual: T, expected: T, what: string): void {
   check(Object.is(actual, expected), () => `${what}: expected ${shown(expected)}, got ${shown(actual)}`);
+}
+
+/** The header is an ETag that names these bytes: their SHA-256 in lower-case hex, in quotes. */
+export function expectSha256Tag(reply: Reply, content: string | Uint8Array, what: string): string {
+  return expectHeader(reply, "ETag", `"${createHash("sha256").update(content).digest("hex")}"`, what);
+}
+
+/** `Cache-Control` holds the directive, and its value when one is asked for (`no-store`, `max-age`). */
+export function expectCacheDirective(reply: Reply, directive: string, what: string): string {
+  const value = expectHeader(reply, "Cache-Control", undefined, what);
+  const found = value
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .find((part) => part === directive || part.startsWith(`${directive}=`));
+  check(found !== undefined, () => `${what}: Cache-Control is ${JSON.stringify(value)}, without ${directive}`);
+  return found.slice(directive.length + 1);
 }
 
 /** A whole-string match (Java's String.matches). */

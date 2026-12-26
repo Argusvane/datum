@@ -86,11 +86,12 @@ public final class DataSourceOptions {
      * @throws DataSourceNotFoundException when there is no provider or the source is unknown to it
      * @throws DataSourceUnavailableException on a timeout or a failure
      */
-    public List<OptionItem> items(String id, String locale, Principal principal) {
+    public List<OptionItem> items(DataSourceRequest request) {
+        String id = request.sourceId();
         if (provider == null || !guarded(id, () -> provider.exists(id), null)) {
             throw new DataSourceNotFoundException(id);
         }
-        return guarded(id, () -> provider.items(id, locale == null ? "" : locale, principal), null);
+        return guarded(id, () -> provider.items(request), null);
     }
 
     // ---------------------------------------------------------------- the walks
@@ -162,10 +163,12 @@ public final class DataSourceOptions {
             return snapshot;
         }
         String where = locale == null ? "" : locale;
+        String form = textOf(definition.path("id"));
         // One deadline for the whole snapshot: twenty hung sources must not hold a request for twenty timeouts.
         // Callers on a reactive stack run this off the event loop (it blocks while providers answer).
         Instant deadline = Instant.now().plus(timeout);
         for (String id : sourceIds(definition)) {
+            DataSourceRequest request = new DataSourceRequest(id, form, where, principal);
             try {
                 if (!guarded(id, () -> provider.exists(id), deadline)) {
                     continue;
@@ -178,7 +181,7 @@ public final class DataSourceOptions {
                     List<String> candidates = candidateTexts(answers, choiceKeys(definition, id));
                     List<String> allowed = candidates == null || candidates.isEmpty()
                             ? List.of()
-                            : guarded(id, () -> provider.allowed(id, candidates, where, principal), deadline);
+                            : guarded(id, () -> provider.allowed(request, candidates), deadline);
                     ArrayNode entry = snapshot.putArray(id);
                     if (allowed == null) {
                         throw new DataSourceUnavailableException(
@@ -190,10 +193,7 @@ public final class DataSourceOptions {
                     }
                     continue;
                 }
-                snapshot.set(
-                        id,
-                        DataSourceItems.resolve(
-                                guarded(id, () -> provider.items(id, where, principal), deadline), where));
+                snapshot.set(id, DataSourceItems.resolve(guarded(id, () -> provider.items(request), deadline), where));
             } catch (RuntimeException e) {
                 if (forValidation) {
                     throw e;

@@ -167,6 +167,7 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.web.api.path` | `/api` | where the JSON endpoints live |
 | `datum.web.api.max-body-size` | `1MB` | counted on the raw stream before parsing (413 over it); at least `1B` |
 | `datum.web.api.problem-details` | `false` | answer errors as RFC 9457 `application/problem+json` with the same codes |
+| `datum.web.api.correlation-header` | `X-Request-ID` | the header that names a request in the log line of a 500 and, in problem-details mode, in its `correlationId`; it is used when it matches `[A-Za-z0-9._-]{1,64}`, else the host makes an id |
 | `datum.web.api.busy-retry-after` | `5s` | the `Retry-After` of a 503 `server.busy`; whole seconds, `1s` to `1h` (anything else stops the start) |
 | `datum.web.api.endpoints.<name>` | `false` | per-endpoint switch, every one off until set: `submissions`, `validate`, `test`, `inspect`, `definition`, `data-sources`, `pdf`, `fill`, `sign`, `verify`, `certificate` |
 | `datum.web.assets.enabled` | `false` | serve the bundles from the class path (the asset routes are endpoints too) |
@@ -189,7 +190,7 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.forms.snapshots.public-copy-cache-size` | `256` | public copies kept, by definition hash |
 | `datum.forms.data-sources.timeout` / `max-threads` | `15s` / `16` | how long one provider call, and all the sources of one request together, may take, and calls in flight (the pool is the bean `datumDataSourceExecutor`, see "Beans the binding takes from you") |
 | `datum.forms.too-costly-memory` | `300s` | how long a definition the kernel could not check in time is refused without another run; `1s` to `1h` |
-| `datum.forms.cache.definition` | `no-store` | the `Cache-Control` of a definition answer (the current definition, and a full copy asked with `public=false`, even by hash) |
+| `datum.forms.cache.definition` | `no-store` | the `Cache-Control` of the public copy of the current definition; the author's copy (`public=false`, even by hash) is always `no-store` |
 | `datum.forms.cache.snapshot` | the `definition` value (`no-store`) | the `Cache-Control` of the **public copy** of a version asked by hash (`?sha256=`). Opt in to a cacheable value (for example `public, max-age=3600`) only when the read routes are unauthenticated: a shared cache may then keep the answer, and the kernel can change a public copy's bytes under the same hash after an upgrade, so do not use `immutable`. A blank value or one with a line break stops the start |
 | `datum.builder.enabled` | `false` | serve the builder bundle, register `POST /api/forms`, `PUT /api/forms/{key}`, `PUT /api/forms/{key}/translations`, and serve the author's copy (`GET /api/forms/{key}/definition?public=false`; off, it is a 404) |
 | `datum.builder.max-definition-size` | `1MB` | the largest definition a save reads (413 over it); `1B` to `64MB` |
@@ -448,7 +449,7 @@ every bean.
 | `FormDefinitionRepository` | `forms` | read-only, over `datum.forms.locations` | `find`, `save`, the conditional `save(definition, expectedSha256)` (refuses with `FormOutdatedException` when the stored hash is not the one given), `current`; implement it to store forms in a database |
 | `DefinitionSnapshotStore` | `forms.snapshot` | bounded in memory with a WARN; JDBC when a `DataSource` exists | the versions a submission is judged against, by hash |
 | `TranslationCatalogStore` | `forms.translation` | in memory; the start-up report WARNs when the builder is on, because the authors' translations are lost on a restart | the builder's translation grid |
-| `DataSourceProvider` (ordered when there are several) | `forms.datasource` | none (404) | option lists and values a form loads (`GET /api/data-sources/{id}`). Several beans (separate modules each contributing a source) are asked in turn, in the framework's order, and the first whose `exists(id)` is true answers; every provider implements `items` and `exists` (the ids it owns); one bean, or one `@Primary`, is used alone |
+| `DataSourceProvider` (ordered when there are several) | `forms.datasource` | none (404) | option lists and values a form loads (`GET /api/data-sources/{id}`). Several beans (separate modules each contributing a source) are asked in turn, in the framework's order, and the first whose `exists(id)` is true answers; every provider implements `items` and `exists` (the ids it owns). `items(DataSourceRequest)` is told the source, the form it is read for (`formKey`), the locale, the route's other query parameters (`query`) and who asks (`principal`); one bean, or one `@Primary`, is used alone |
 | `SubmissionPreCheck` (ordered) | `submissions.spi` | none | refuse before the sandbox runs (anti-spam, quotas); sees `IncomingSubmission{formKey, mode, context}`, the context's channel, principal, client facts, headers and body digest |
 | `SubmissionValidator` (ordered) | `submissions.spi` | none | host-side validation after the kernel's |
 | `SandboxRulesProvider` (ordered) | `submissions.spi` | none | host rule modules for a form: `rules(formKey, definition, SubmissionContext)`. A rule module has no `eval`, `Function` or `import()` (ADR 0186) |
@@ -730,7 +731,7 @@ existence (404) -> media type (415) -> size (413) -> If-Match (409) -> JSON (400
 | Stage | Hook | Refusal on the wire |
 |---|---|---|
 | existence (save), the size, the precondition | `FormDefinitionRepository` | 404 `form.notFound`, 413 `bad_document`, 409 `form.outdated` (current `ETag`) |
-| strict JSON, the repository is writable, the shape, the id, the language changes, finite numbers | | 400 `bad_document`, 501 `forms.readOnly`, 422 `definition.refused` (`definition.id.mismatch`, `definition.id.invalid`, `definition.version.invalid`, `definition.schemaVersion.invalid`, `definition.number.nonFinite`), 409 `form.exists` (create) |
+| strict JSON, the repository is writable, the shape, the id, the language changes, finite numbers | | 400 `bad_document`, 501 `forms.readOnly`, 422 `definition.refused` (`definition.id.mismatch`, `definition.id.invalid`, `definition.version.invalid`, `definition.schemaVersion.invalid`, `definition.number.nonFinite`), 409 `form.exists` (create). A number JSON cannot carry (`1e999`) is refused with the strict JSON; the finite-number rule judges a definition a program built |
 | customize | `BuilderSaveCustomizer` | `INVALID`: 422 `definition.refused`, each problem a finding (`errors[]` and `kernel[]`, its `field` as `where`); `FORBIDDEN` 403, `CONFLICT` 409 with the errors body; a throw, or a changed `id`, 500 `internal` |
 | what the customizers left, held to the size, strict-JSON, shape and finite-number rules | | the same codes as above |
 | the kernel's check | `Sandbox` | 422 `definition.refused` (the kernel's codes), `definition.tooDeep`, `definition.tooCostly`; 503 `server.unavailable` |
@@ -1272,14 +1273,16 @@ application writes its own pages and sets every element attribute itself; the gl
 `DatumHost.load` reads `host.json` (build id, assets base, API base, CSRF names, and the `bindings` table of `datum.bindings.*`) once; `binding(element, { formKey })` sets the `binding` of a `<datum-form>` to the binding that route is drawn by (the page registers the design systems it loads on its own `bindings`); `submit` posts each accepted
 submission to `{api}/submissions` with the CSRF header and shows the receipt or the refusals; `dataSources` builds the
 loaders for `{api}/data-sources/{id}`; `builder` wires a `<datum-form-builder>` to the definition and save endpoints
-(story three). `host.json` is never cached; everything under the build id is `immutable`.
+(story three). `host.json` is `no-cache` (revalidated on every use); everything under the build id is `immutable`.
 
 ### How the files are served
 
 The versioned files (`{assets}/{buildId}/**`) are served by the **web framework's own resource handler**: Spring MVC's
 `ResourceHandlerRegistry` and WebFlux's resource handler, from `classpath:/META-INF/datum/assets/`. The framework finds the
-file, names its media type (its `mime.types`), answers conditional and range requests, writes the validators and the
-registration's `Cache-Control: max-age=<cache-period>, public, immutable`. Datum adds one thing in front: a gate
+file, names its media type (its `mime.types`), answers conditional and range requests, writes the
+registration's `Cache-Control: max-age=<cache-period>, public, immutable` and its `ETag`, the file's SHA-256. The tag is weak
+(`W/"..."`) when the request's `Accept-Encoding` takes a compressed answer, because Tomcat compresses no response with a
+strong tag: `server.compression.enabled` works on these files. Datum adds one thing in front: a gate
 (`AssetService.gate`, a `ResourceResolver` first in the handler's chain, so it judges exactly the path the framework would
 resolve) that answers 404 unless
 
@@ -1353,7 +1356,7 @@ traced; every one is held by a test in the library that applies it and by the co
 | a stop grace of 5 s and `max(2, CPUs)` stray runs; a guest realtime clock and file times fixed at the Unix epoch and a `random_get` stream the same for every run; a read-only `/app` | `EndiveGuestRuntime`, `GuestIo`, `ReadOnlyFileSystem` | the engine kit (`datum-sandbox-tck`'s hardening and runtime contracts) |
 
 The development stores (`InMemoryTsaLog` 1000 rows, `InMemoryTsaFlood` 50,000 keys), the self-signed development
-certificate, the correlation header and its 12-hex id, and the English wire messages (an `ErrorTranslator` rewrites them)
+certificate, the 12-hex id of a request that named none, and the English wire messages (an `ErrorTranslator` rewrites them)
 are conveniences, not contracts, and are not settings either.
 
 ## The sandbox as a library
@@ -1838,6 +1841,10 @@ What each capability needs from the application under test:
 | `builder` | `datum.builder.enabled=true`, a security chain that lets the test person build and refuses the others (401 or 403, any body); the target names the form a person may build (`HostTarget`; `datum.tck.build-form` and `datum.tck.builder-enabled=true` for `HostTck`) |
 | `pdf` | the PDF starter; the seal tests also need a signing key (`datum.pdf.signing.*`) and the target's `pdfSigning` (`datum.tck.pdf-signing=true` for `HostTck`); the per-route test (two routes on one host get each route's catalog PDF theme) needs the fixture form and its copy (`DatumTck.FIXTURE_FORM_B_LOCATION`) in `datum.forms.locations`, `datum.bindings.*` routing the copy to a binding whose PDF theme is the kit's `datum-host-check-pdf` (`datum.bindings.pdf-themes.datum-host-check-pdf=` `DatumTck.FIXTURE_PDF_THEME_LOCATION`) and the fixture form to another, and the target's `pdfBindings` (`datum.tck.pdf-bindings=true`); they are skipped, not passed, without it |
 | `tsa` | `datum.tsa.enabled=true` |
+| `inspect` | `datum.web.api.endpoints.inspect=true` |
+| `conventions` | nothing of its own: it sends its bodies to the JSON write routes of the other capabilities you run (`HostTarget`'s capabilities) |
+| `data-sources` | `datum.web.api.endpoints.data-sources=true` and a TEST-ONLY `DataSourceProvider` of the kit's two sources (`TckFixtures.ECHO_SOURCE` and `FAILING_SOURCE`) |
+| `problem-details` | a test deployment with `datum.web.api.problem-details=true` and `datum.web.api.endpoints.definition=true` |
 | `passkeys` | `datum.webauthn.enabled=true` with a form that asks for a signature, named by the target (`datum.tck.signing-form` for `HostTck`) |
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form (a `SandboxRulesProvider` answering `TckFixtures.hardeningRules()`); never in a deployment people use |
 | `runtime-down` | a test deployment started with `datum.runtime.programs.sandbox` set to the kit's stale program and `datum.runtime.fail-fast=false` |

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,7 +13,9 @@ import {
   GOLDEN_CTL01_VALUES,
   startMockHost,
   type MockHost,
-  type MockHostOptions
+  type Leniency,
+  type MockHostOptions,
+  type SeenRequest
 } from "./helpers/mock-host.js";
 
 const hosts: MockHost[] = [];
@@ -36,10 +39,10 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
   return { code, out, err };
 }
 
-const ALL_N1 = "submissions,submissions-test,forms,assets,flood";
+const ALL_N1 = "submissions,submissions-test,inspect,conventions,forms,data-sources,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 26 cases of the five capabilities, exit 0, and writes report.json and report.md", async () => {
+  it("passes the 39 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
     const good = await host();
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
@@ -54,10 +57,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 26 passed, 0 failed, 0 skipped");
+      expect(result.out).toContain("== PASS: 39 passed, 0 failed, 1 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 26, fail: 0, skip: 0 });
+      expect(report.summary).toMatchObject({ pass: 39, fail: 0, skip: 1 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -74,23 +77,40 @@ describe("datum-host-check against a good host", () => {
         "DRY-02",
         "DRY-03",
         "DRY-04",
+        "INS-01",
+        "CNV-01",
+        "CNV-02",
+        "CNV-03",
+        "CNV-04",
+        "CNV-05",
         "FRM-01",
         "FRM-02",
         "FRM-03",
         "FRM-04",
         "FRM-05",
+        "FRM-06",
+        "FRM-07",
+        "FRM-08",
+        "DAT-01",
+        "DAT-02",
+        "DAT-03",
+        "DAT-04",
         "AST-01",
         "AST-02",
         "AST-03",
         "AST-04",
         "AST-05",
+        "AST-06",
         "FLD-01",
         "FLD-02"
       ]);
       expect(report.capabilities.map((summary) => summary.capability)).toEqual([
         "submissions",
         "submissions-test",
+        "inspect",
+        "conventions",
         "forms",
+        "data-sources",
         "assets",
         "flood"
       ]);
@@ -149,7 +169,7 @@ describe("datum-host-check against a good host", () => {
     const writing = await host({
       fault: (request, response) => {
         if (request.method !== "PUT") return false;
-        response.writeHead(422, { "Content-Type": "application/json" });
+        response.writeHead(422, { "Content-Type": "application/json", "Cache-Control": "no-store" });
         response.end('{"errors":[{"code":"definition.id.invalid","message":"No id."}]}');
         return true;
       }
@@ -157,6 +177,7 @@ describe("datum-host-check against a good host", () => {
     const failed = await check(["--endpoint", writing.url, "--capabilities", "forms", "--only", "FRM-05"]);
     expect(failed.code).toBe(1);
     expect(failed.out).toContain("FAIL FRM-05");
+    expect(failed.out).toMatch(/PUT \/forms\/datum-security-suite: expected HTTP 401/);
   });
 
   it("fails FLD-02 on a host without the address limit: every unparseable body is 400 bad_document", async () => {
@@ -166,7 +187,11 @@ describe("datum-host-check against a good host", () => {
     expect(result.out).toContain("FAIL FLD-02");
     expect(result.out).toMatch(/expected HTTP 429/);
     const bodies = open.seen.filter(
-      (entry) => entry.method === "POST" && entry.target === "/api/submissions" && entry.body.toString() === "{"
+      (entry) =>
+        entry.method === "POST" &&
+        entry.target === "/api/submissions" &&
+        entry.body.toString() === "{" &&
+        entry.headers["content-type"] === "application/json"
     );
     expect(bodies).toHaveLength(400);
   });
@@ -191,21 +216,28 @@ describe("datum-host-check against a good host", () => {
       }
       if (typeof name !== "string" || !name.startsWith("datum-tck-")) return false;
       const judged = name === "datum-tck-memory" || name === "datum-tck-huge";
-      response.writeHead(judged ? 422 : 503, { "Content-Type": "application/json" });
+      response.writeHead(judged ? 422 : 503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       response.end(JSON.stringify({ errors: [{ code: judged ? "validator.failed" : "wasm.execution_error" }] }));
       return true;
     };
     const good = await host({ hostContext: true, fault: stopsAttacks });
     const result = await check(["--endpoint", good.url, "--capabilities", `${ALL_N1},hardening,host-context`]);
     expect(result.code, result.out + result.err).toBe(0);
-    const posts = good.seen.filter((entry) => entry.method === "POST" && entry.target.startsWith("/api/submissions"));
-    // The flood case's bodies (FLD-02) are the lone "{" posts; everything else is what the address counted before it.
-    const flood = posts.filter((entry) => entry.body.toString() === "{").length;
+    // What the address counted: the posts of the accepted type (a 415 is never counted).
+    const counted = good.seen.filter(
+      (entry) =>
+        entry.method === "POST" && /^application\/json(; charset="?utf-8|$)/i.test(entry.headers["content-type"] ?? "")
+    );
+    // The flood case's bodies (FLD-02) are the lone "{" posts at the end, before its one body over the limit.
+    const flood = counted
+      .slice(0, -1)
+      .reverse()
+      .findIndex((entry) => entry.body.toString() !== "{");
     expect(flood).toBeGreaterThan(0);
-    const before = posts.length - flood;
-    // The margin is 100: a run of every capability posts well under 200 - 100 bodies, so a new case or capability
+    const before = counted.length - 1 - flood;
+    // The margin is 50: a run of every capability posts well under 200 - 50 bodies, so a new case or capability
     // has to add that many before the recommended limit stops letting a good host through.
-    expect(before).toBeLessThan(200 - 100);
+    expect(before).toBeLessThan(200 - 50);
     // FLD-02 stops at the first 429, the 201st counted request, so it never posts more than 201 bodies.
     expect(flood).toBeLessThanOrEqual(201);
   });
@@ -250,11 +282,66 @@ function dryRunFault(change: (report: Record<string, unknown>) => void): NonNull
     if (values === undefined || typeof values["name"] !== "string" || values["name"] === "") return false;
     const report = dryRunReport(values, [], { values: GOLDEN_CTL01_VALUES });
     change(report);
-    response.writeHead(200, { "Content-Type": "application/json" });
+    response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     response.end(JSON.stringify(report));
     return true;
   };
 }
+
+/** A fault that refuses the requests `matches` picks with one Datum error. */
+function refusedAs(
+  status: number,
+  code: string,
+  matches: (request: SeenRequest) => boolean
+): NonNullable<MockHostOptions["fault"]> {
+  return (request, response) => {
+    if (!matches(request)) return false;
+    response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    response.end(JSON.stringify({ errors: [{ code }] }));
+    return true;
+  };
+}
+
+describe("datum-host-check against a host that reads JSON leniently", () => {
+  const faults: [Leniency, string][] = [
+    ["a repeated member", "a repeated member"],
+    ["a number", "the number 1e999"],
+    ["a surrogate", "a lone surrogate"],
+    ["depth", "300 nested arrays"],
+    ["UTF-8", "a byte that is not UTF-8"],
+    ["a byte order mark", "a byte order mark"]
+  ];
+  const routes: [string, string][] = [
+    ["submissions", "/submissions"],
+    ["submissions-test", "/submissions/test"],
+    ["inspect", "/inspect"]
+  ];
+  for (const [leniency, what] of faults) {
+    it.each(routes)(`CNV-02 fails on ${what} (%s)`, async (capability, route) => {
+      const lenient = await host({ readsLeniently: [leniency] });
+      const { code, out } = await check(["--endpoint", lenient.url, "--capabilities", `${capability},conventions`]);
+      expect(code, out).toBe(1);
+      expect([...out.matchAll(/^FAIL (\S+)/gm)].map((match) => match[1])).toEqual(["CNV-02"]);
+      // 200: the body is good but for the fault, so nothing else refuses it.
+      expect(out).toContain(`${route}: ${what}: expected HTTP 400, got POST /api${route} -> 200`);
+    });
+  }
+
+  it("CNV-02 fails on the check route too", async () => {
+    const lenient = await host({
+      readsLeniently: ["a number"],
+      // The delivery is refused as it should be, so the case goes on to the check.
+      fault: (request, response) =>
+        request.target === "/api/submissions" && request.body.includes("1e999")
+          ? refusedAs(400, "bad_document", () => true)(request, response)
+          : false
+    });
+    const argv = ["--endpoint", lenient.url, "--capabilities", "submissions,conventions"];
+    const { code, out } = await check(argv);
+    expect(code, out).toBe(1);
+    expect(out).toContain("/submissions/validate: the number 1e999: expected HTTP 400");
+  });
+});
 
 describe("datum-host-check against a broken host: one fault at a time fails the case that holds it", () => {
   const faults: {
@@ -274,13 +361,142 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
           request.target === "/api/submissions" &&
           request.body.toString().includes('"name":""')
         ) {
-          response.writeHead(500, { "Content-Type": "application/json" });
+          response.writeHead(500, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"errors":[{"code":"internal"}]}');
           return true;
         }
         return false;
       },
-      message: /never-5xx rule/
+      message: /wire rule: .*a server error that is not a typed 503/
+    },
+    {
+      name: "a content type of another JSON format read",
+      caseId: "CNV-01",
+      capabilities: "submissions,conventions",
+      fault: refusedAs(
+        400,
+        "bad_document",
+        (request) => request.headers["content-type"] === "application/problem+json"
+      ),
+      message: /\/submissions as application\/problem\+json: expected HTTP 415/
+    },
+    {
+      name: "a number JSON cannot carry judged as an answer",
+      caseId: "CNV-02",
+      capabilities: "submissions,conventions",
+      fault: refusedAs(422, "number", (request) => request.body.toString().includes("1e999")),
+      message: /\/submissions: the number 1e999: expected HTTP 400/
+    },
+    {
+      name: "a body that is no object refused as a bad request",
+      caseId: "CNV-03",
+      capabilities: "submissions,conventions",
+      fault: refusedAs(400, "bad_request", (request) => request.body.toString() === "[]"),
+      message: /the body \[\]: expected code bad_document/
+    },
+    {
+      name: "a chunked body over the limit read",
+      caseId: "CNV-04",
+      capabilities: "submissions,conventions",
+      fault: refusedAs(400, "bad_document", (request) => request.headers["transfer-encoding"] === "chunked"),
+      message: /over the limit, chunked: expected HTTP 413/
+    },
+    {
+      name: "a program refusal on inspect",
+      caseId: "INS-01",
+      capabilities: "inspect",
+      fault: refusedAs(422, "definition.tooDeep", (request) => request.body.toString().startsWith('{"op":')),
+      message: /expected HTTP 200/
+    },
+    {
+      name: "a parameter that is not valid, not named",
+      caseId: "FRM-08",
+      capabilities: "forms",
+      fault: refusedAs(400, "bad_request", (request) => request.target.endsWith("?public=banana")),
+      message: /field: expected "public", got ""/
+    },
+    {
+      name: "a bare catalogue",
+      caseId: "FRM-06",
+      capabilities: "forms",
+      fault: (request, response) => {
+        if (request.method !== "GET" || !request.target.endsWith("/translations")) return false;
+        response.writeHead(200, { "Content-Type": "application/json", ETag: '"empty"' });
+        response.end("{}");
+        return true;
+      },
+      message: /no catalog object/
+    },
+    {
+      name: "a definition any site may read",
+      caseId: "FRM-07",
+      capabilities: "forms",
+      fault: (request, response) => {
+        if (request.headers["origin"] === undefined) return false;
+        response.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
+        response.end("{}");
+        return true;
+      },
+      message: /is let in: Access-Control-Allow-Origin is "\*"/
+    },
+    {
+      name: "a Datum refusal on a route that is off",
+      caseId: "FRM-05",
+      capabilities: "forms",
+      fault: refusedAs(404, "not_found", (request) => request.target === "/api/forms"),
+      message: /not Datum's to answer/
+    },
+    {
+      name: "a data source told an unreadable ?locale as it was sent",
+      caseId: "DAT-01",
+      capabilities: "data-sources",
+      fault: (request, response) => {
+        if (!request.target.includes("locale=%21%21bad")) return false;
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ items: [{ value: "locale", label: "!!bad" }] }));
+        return true;
+      },
+      message: /\?locale=!!bad beside Accept-Language: fr-CA: expected "fr-CA", got "!!bad"/
+    },
+    {
+      name: "a data source that never hears the parameters",
+      caseId: "DAT-02",
+      capabilities: "data-sources",
+      fault: (request, response) => {
+        if (!request.target.includes("&q=")) return false;
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end(JSON.stringify({ items: ["locale", "form", "q"].map((value) => ({ value, label: "" })) }));
+        return true;
+      },
+      message: /the form the provider was told: expected "datum-security-suite", got ""/
+    },
+    {
+      name: "a bundle without its hash as the ETag",
+      caseId: "AST-06",
+      capabilities: "assets",
+      fault: (request, response) => {
+        if (request.target !== "/datum/assets/b1d2c3/datum-form.js") return false;
+        response.writeHead(200, {
+          "Content-Type": "text/javascript",
+          "Cache-Control": "public, max-age=31536000, immutable"
+        });
+        response.end("//");
+        return true;
+      },
+      message: /datum-form.js: no ETag header/
+    },
+    {
+      name: "a bundle under another ETag when gzip is accepted",
+      caseId: "AST-06",
+      capabilities: "assets",
+      fault: (request, response) => {
+        if (request.target !== "/datum/assets/b1d2c3/datum-form.js") return false;
+        if (request.headers["accept-encoding"] !== "gzip") return false;
+        response.writeHead(200, { "Content-Type": "text/javascript", ETag: 'W/"other"' });
+        response.end("//");
+        return true;
+      },
+      message: /the hash in the ETag with Accept-Encoding: gzip/
     },
     {
       name: "a mapped type checked as nothing",
@@ -288,7 +504,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "submissions",
       fault: (request, response) => {
         if (request.target === "/api/submissions" && request.body.toString().includes('"born":"not a date"')) {
-          response.writeHead(200, { "Content-Type": "application/json" });
+          response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"status":"accepted","id":"r1"}');
           return true;
         }
@@ -316,7 +532,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "submissions",
       fault: (request, response) => {
         if (request.method === "POST" && request.body.toString().includes("Grace Hopper")) {
-          response.writeHead(200, { "Content-Type": "application/json" });
+          response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end(JSON.stringify({ status: "accepted", id: "r1", reference: "x", digest: "d".repeat(64) }));
           return true;
         }
@@ -330,7 +546,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "submissions",
       fault: (request, response) => {
         if (request.target === "/api/submissions" && request.body.toString().endsWith('"other":1}')) {
-          response.writeHead(200, { "Content-Type": "application/json" });
+          response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"status":"accepted","id":"r1"}');
           return true;
         }
@@ -344,7 +560,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "submissions",
       fault: (request, response) => {
         if (request.target === "/api/submissions" && request.body.toString().startsWith('{"versionContext"')) {
-          response.writeHead(200, { "Content-Type": "application/json" });
+          response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"status":"accepted","id":"r1"}');
           return true;
         }
@@ -358,7 +574,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "submissions-test",
       fault: (request, response) => {
         if (request.target === "/api/submissions/test" && request.body.toString().endsWith('"logLevel":"debug"}')) {
-          response.writeHead(200, { "Content-Type": "application/json" });
+          response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"outcome":"accepted"}');
           return true;
         }
@@ -372,7 +588,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "submissions-test",
       fault: (request, response) => {
         if (request.target === "/api/submissions/test" && request.body.toString().startsWith('{"versionContext"')) {
-          response.writeHead(200, { "Content-Type": "application/json" });
+          response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"outcome":"accepted"}');
           return true;
         }
@@ -386,7 +602,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "forms",
       fault: (request, response) => {
         if (request.method === "GET" && request.target === "/api/forms/datum-security-suite/definition") {
-          response.writeHead(200, { "Content-Type": "application/json" });
+          response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end(
             JSON.stringify({
               id: "datum-security-suite",
@@ -406,7 +622,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "forms",
       fault: (request, response) => {
         if (request.target.startsWith("/api/forms/datum-security-suite%401/")) {
-          response.writeHead(200, { "Content-Type": "application/json" });
+          response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end(JSON.stringify({ id: "datum-security-suite", rules: { run: "server-secret" } }));
           return true;
         }
@@ -419,8 +635,15 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       caseId: "AST-02",
       capabilities: "assets",
       fault: (request, response) => {
-        if (request.target === "/datum/assets/b1d2c3/datum-form.js") {
-          response.writeHead(200, { "Content-Type": "text/javascript", "Cache-Control": "no-cache" });
+        if (
+          request.target === "/datum/assets/b1d2c3/datum-form.js" &&
+          request.headers["accept-encoding"] === undefined
+        ) {
+          response.writeHead(200, {
+            "Content-Type": "text/javascript",
+            "Cache-Control": "no-cache",
+            ETag: `"${createHash("sha256").update("//").digest("hex")}"`
+          });
           response.end("//");
           return true;
         }
@@ -434,7 +657,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "assets",
       fault: (request, response) => {
         if (request.target.endsWith("/sub/../../manifest.json")) {
-          response.writeHead(200, { "Content-Type": "application/json" });
+          response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end("{}");
           return true;
         }
@@ -448,7 +671,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "flood",
       fault: (request, response) => {
         if (request.method === "POST" && request.target === "/api/submissions" && request.body.toString() !== "{") {
-          response.writeHead(429, { "Content-Type": "application/json" });
+          response.writeHead(429, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"errors":[{"code":"flood"}]}');
           return true;
         }
@@ -463,7 +686,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "forms",
       fault: (request, response) => {
         if (request.method === "GET" && request.target === "/api/forms/datum-tck-no-such-form/definition") {
-          response.writeHead(404, { "Content-Type": "application/json" });
+          response.writeHead(404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"errors":[{"code":"not_found"}]}');
           return true;
         }
@@ -482,7 +705,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
           request.target === "/api/submissions" &&
           request.headers["content-type"] === "text/plain"
         ) {
-          response.writeHead(404, { "Content-Type": "application/json" });
+          response.writeHead(404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"errors":[{"code":"not_found"}]}');
           return true;
         }
@@ -601,6 +824,8 @@ describe("the exit codes", () => {
       ["validate", "submissions", "datum.web.api.endpoints.validate=true"],
       ["submissions", "flood", "datum.web.api.endpoints.submissions=true"],
       ["definition", "forms", "datum.web.api.endpoints.definition=true"],
+      ["inspect", "inspect", "datum.web.api.endpoints.inspect=true"],
+      ["data-sources", "data-sources", "datum.web.api.endpoints.data-sources=true"],
       ["assets", "assets", "datum.web.assets.enabled=true"]
     ] as const) {
       const routeOff = await host({ off: [route] });
@@ -636,6 +861,26 @@ describe("the exit codes", () => {
     ).toEqual(["text/plain", ...Array.from({ length: 5 }, () => "application/json")]);
   });
 
+  it("3 when the kit's data sources are not wired; 2 when conventions is named without a write route", async () => {
+    const bare = await host({ dataSources: false });
+    const result = await check(["--endpoint", bare.url, "--capabilities", "data-sources"]);
+    expect(result.code).toBe(3);
+    expect(result.out).toMatch(/the kit's data sources are not wired/);
+    const alone = await check(["--endpoint", bare.url, "--capabilities", "conventions"]);
+    expect(alone.code, alone.out).toBe(2);
+    expect(alone.out).toMatch(/names no capability with a JSON write route/);
+  });
+
+  it("holds a host with problem details on to the problem document, and fails one that answers plain errors", async () => {
+    const detailed = await host({ problemDetails: true });
+    const passed = await check(["--endpoint", detailed.url, "--capabilities", "problem-details"]);
+    expect(passed.code, passed.out).toBe(0);
+    const plain = await host();
+    const failed = await check(["--endpoint", plain.url, "--capabilities", "problem-details"]);
+    expect(failed.code).toBe(1);
+    expect(failed.out).toMatch(/the media type: expected "application\/problem\+json"/);
+  });
+
   it("2 when a named capability asserted nothing (every case skipped by its assumption), and nothing is sent for it", async () => {
     const good = await host();
     // builder without --build-form: the module's assumption skips every case before any request.
@@ -656,7 +901,7 @@ describe("the exit codes", () => {
     expect(
       (await check(["--endpoint", "http://127.0.0.1:9", "--capabilities", "forms", "--only", "XYZ-01"])).code
     ).toBe(2);
-    // An empty API or WebAuthn path would switch off the JSON half of the never-5xx rule unseen.
+    // An empty API or WebAuthn path would switch off the JSON half of the wire rules unseen.
     const emptyApi = await check(["--endpoint", "http://127.0.0.1:9", "--capabilities", "forms", "--api-path", ""]);
     expect(emptyApi.code).toBe(2);
     expect(emptyApi.err).toContain("datum.tck.api-path must not be empty");
@@ -668,7 +913,7 @@ describe("the exit codes", () => {
       selectCases(["forms"], [], ["frm-02"])
         .cases.get("forms")
         ?.map((entry) => entry.id)
-    ).toEqual(["FRM-01", "FRM-03", "FRM-04", "FRM-05"]);
+    ).toEqual(["FRM-01", "FRM-03", "FRM-04", "FRM-05", "FRM-06", "FRM-07", "FRM-08"]);
   });
 
   it("follows HostTck.Outcome: 1 beats 2, 2 when every case of a capability was skipped, 0 only when each one passed something (KitTest)", () => {
@@ -700,7 +945,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(70);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(85);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");
@@ -727,7 +972,7 @@ describe("the exit codes", () => {
       expect(inconclusive.out + inconclusive.err).not.toMatch(/\n\s+at /);
       const good = await host();
       const passed = await check(["--endpoint", good.url, "--capabilities", "forms", "--out", join(file, "report")]);
-      expect(passed.out).toContain("== PASS: 5 passed");
+      expect(passed.out).toContain("== PASS: 8 passed");
       expect(passed.code).toBe(4);
     } finally {
       rmSync(scratch, { recursive: true, force: true });

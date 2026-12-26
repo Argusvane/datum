@@ -713,7 +713,7 @@ public abstract class SubmissionsWebContract {
                 "{\"form\":\"contact\",\"op\":\"check\"}")) {
             Reply reply = post("/inspect", Fixtures.bytes(bad));
             assertThat(reply.status()).as(bad).isEqualTo(400);
-            assertThat(reply.code()).as(bad).isIn("bad_request", "bad_document");
+            assertThat(reply.code()).as(bad).isEqualTo("bad_document");
         }
         assertThat(send("POST", api() + "/inspect", "text/plain", Fixtures.bytes("{}"))
                         .status())

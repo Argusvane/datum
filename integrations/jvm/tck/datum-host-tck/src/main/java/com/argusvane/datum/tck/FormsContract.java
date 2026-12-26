@@ -13,7 +13,9 @@ import org.junit.jupiter.api.Test;
  * the catalog key {@code id@version} (as the security suite's SEC-02 asks), its {@code ETag} and the 304 it earns,
  * and 404 {@code form.notFound} for a version that is not current and for a form that does not exist. With the builder off
  * ({@link HostTarget#builderEnabled()} false) the author's copy, {@code ?public=false}, is not served: 404, never the
- * server-secret rule, and no route writes a form or its translations.
+ * server-secret rule, and no route writes a form or its translations: a route the host has switched off is the
+ * framework's own answer. The translations the form has (an empty catalogue when it has none) are read as the public
+ * copy is, another site's page gets no CORS header, and a parameter the host cannot read is named.
  */
 public interface FormsContract extends HostContract {
 
@@ -29,6 +31,7 @@ public interface FormsContract extends HostContract {
             Reply reply = http().get(definition(key));
             assertThat(reply.status()).as(key + " " + reply).isEqualTo(200);
             assertThat(reply.mediaType()).endsWith("json");
+            assertThat(reply.header("Cache-Control")).as(key).isPresent();
             assertThat(reply.text()).as(key).doesNotContain("server-secret").doesNotContain(TckFixtures.SECRET_MARKER);
             assertThat(reply.json().path("id").asString()).isEqualTo(form);
         }
@@ -45,19 +48,33 @@ public interface FormsContract extends HostContract {
         String etag = reply.header("ETag")
                 .orElseThrow(
                         () -> new AssertionError("no ETag: " + reply.headers().map()));
-        assertThat(etag).matches("\"[0-9a-f]{64}\"");
+        assertThat(etag)
+                .as("the SHA-256 of the canonical definition")
+                .isEqualTo(TckFixtures.sha256Tag(
+                        TckFixtures.canonicalJson(reply.json()).getBytes(StandardCharsets.UTF_8)));
         Reply again = http().get(definition(TckFixtures.FORM), HostTarget.Who.VISITOR, Map.of("If-None-Match", etag));
         assertThat(again.status()).as(again.toString()).isEqualTo(304);
         assertThat(again.header("ETag")).hasValue(etag);
         assertThat(again.body()).isEmpty();
+        Reply stale = http().get(
+                        definition(TckFixtures.FORM),
+                        HostTarget.Who.VISITOR,
+                        Map.of("If-None-Match", "\"" + "0".repeat(64) + "\""));
+        assertThat(stale.status()).as(stale.toString()).isEqualTo(200);
+        assertThat(stale.header("ETag")).hasValue(etag);
     }
 
     @Test
     @Order(1203)
     default void aFormThatDoesNotExistIs404() {
-        Reply reply = http().get(definition("datum-tck-no-such-form"));
-        assertThat(reply.status()).as(reply.toString()).isEqualTo(404);
-        assertThat(reply.code()).isEqualTo("form.notFound");
+        for (String key : new String[] {"datum-tck-no-such-form", "bad%20key"}) {
+            Reply reply = http().get(definition(key));
+            assertThat(reply.status()).as(key + " " + reply).isEqualTo(404);
+            assertThat(reply.code()).as(key).isEqualTo("form.notFound");
+            assertThat(reply.json().path("errors").path(0).has("field"))
+                    .as(key + " " + reply)
+                    .isFalse();
+        }
     }
 
     @Test
@@ -94,10 +111,64 @@ public interface FormsContract extends HostContract {
             assertThat(reply.status())
                     .as(route[0] + " " + route[1] + " " + reply)
                     .isIn(401, 403, 404, 405);
+            if (reply.status() == 404 || reply.status() == 405) {
+                assertThat(reply.text())
+                        .as("a route that is off is not Datum's to answer: " + route[0] + " " + route[1])
+                        .doesNotContain("\"errors\"");
+            }
             assertThat(reply.text())
                     .as(route[0] + " " + route[1])
                     .doesNotContain("form.")
                     .doesNotContain("definition.");
         }
+    }
+
+    @Test
+    @Order(1206)
+    default void theTranslationsAreACatalogWithAnETagThatEarnsA304() {
+        String url = target().api("/forms/" + TckFixtures.FORM + "/translations");
+        Reply reply = http().get(url);
+        assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
+        assertThat(reply.json().path("catalog").isObject()).as(reply.toString()).isTrue();
+        String etag = reply.header("ETag")
+                .orElseThrow(
+                        () -> new AssertionError("no ETag: " + reply.headers().map()));
+        assertThat(etag).matches("\"[^\"]+\"");
+        Reply again = http().get(url, HostTarget.Who.VISITOR, Map.of("If-None-Match", etag));
+        assertThat(again.status()).as(again.toString()).isEqualTo(304);
+        assertThat(again.header("ETag")).hasValue(etag);
+        assertThat(again.body()).isEmpty();
+        Reply missing = http().get(target().api("/forms/datum-tck-no-such-form/translations"));
+        assertThat(missing.status()).as(missing.toString()).isEqualTo(404);
+        assertThat(missing.code()).isEqualTo("form.notFound");
+    }
+
+    @Test
+    @Order(1207)
+    default void theHostAddsNoCorsHeaderOfItsOwn() {
+        String otherSite = "https://datum-tck.invalid";
+        Reply reply = http().get(definition(TckFixtures.FORM), HostTarget.Who.VISITOR, Map.of("Origin", otherSite));
+        assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
+        assertThat(reply.header("Access-Control-Allow-Origin").orElse(""))
+                .as("a page of " + otherSite + " is let in")
+                .isNotIn("*", otherSite);
+    }
+
+    @Test
+    @Order(1208)
+    default void aParameterThatIsNotValidIsNamed() {
+        // With the builder on, the application's security may take any copy but the public one for the author's and
+        // answer first, so the request is someone's who may build.
+        boolean builder = target().builderEnabled();
+        Assumptions.assumeTrue(
+                !builder || target().buildForm() != null,
+                "the builder is on: this needs a person who may build (build-form)");
+        Reply reply = http().get(
+                        definition(TckFixtures.FORM) + "?public=banana",
+                        builder ? HostTarget.Who.PERSON : HostTarget.Who.VISITOR,
+                        Map.of());
+        assertThat(reply.status()).as(reply.toString()).isEqualTo(400);
+        assertThat(reply.code()).isEqualTo("bad_request");
+        assertThat(reply.json().path("errors").path(0).path("field").asString()).isEqualTo("public");
     }
 }

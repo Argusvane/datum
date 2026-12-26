@@ -7,6 +7,7 @@ import com.argusvane.datum.starter.test.DatumTck;
 import com.argusvane.datum.submissions.spi.SandboxRulesProvider;
 import com.argusvane.datum.tck.HardeningContract;
 import com.argusvane.datum.tck.HostTarget;
+import com.argusvane.datum.tck.ProblemDetailsContract;
 import com.argusvane.datum.tck.Reply;
 import com.argusvane.datum.tck.TckFixtures;
 import java.util.List;
@@ -31,9 +32,11 @@ import tools.jackson.databind.node.ObjectNode;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             // Room for the 40 MiB answer to be built, so the run's output cap is what stops it (the kit's 1803).
-            "datum.runtime.validation.memory=512MB"
+            "datum.runtime.validation.memory=512MB",
+            // Errors as problem documents: the hardening contract reads the same codes in them.
+            "datum.web.api.problem-details=true"
         })
-class SubmissionsHardeningIT implements HardeningContract {
+class SubmissionsHardeningIT implements HardeningContract, ProblemDetailsContract {
 
     /** The kit's hostile module for the kit's fixture form, as an application registers its own rule modules. */
     @TestConfiguration(proxyBeanMethods = false)

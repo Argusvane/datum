@@ -14,6 +14,7 @@ import com.argusvane.datum.forms.DataSourceNotFoundException;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.datasource.DataSourceProvider;
+import com.argusvane.datum.forms.datasource.DataSourceRequest;
 import com.argusvane.datum.forms.snapshot.InMemoryDefinitionSnapshotStore;
 import com.argusvane.datum.forms.translation.InMemoryTranslationCatalogStore;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
@@ -111,7 +112,7 @@ class SubmissionServiceTest {
     private static DataSourceProvider source(java.util.function.Supplier<List<OptionItem>> items) {
         return new DataSourceProvider() {
             @Override
-            public List<OptionItem> items(String id, String locale, Principal principal) {
+            public List<OptionItem> items(DataSourceRequest request) {
                 return items.get();
             }
 
@@ -727,12 +728,12 @@ class SubmissionServiceTest {
                 }
 
                 @Override
-                public List<OptionItem> items(String id, String locale, Principal principal) {
+                public List<OptionItem> items(DataSourceRequest request) {
                     return List.of();
                 }
 
                 @Override
-                public List<String> allowed(String id, List<String> candidates, String locale, Principal principal) {
+                public List<String> allowed(DataSourceRequest request, List<String> candidates) {
                     return answer("allowed", candidates);
                 }
             };
@@ -773,7 +774,7 @@ class SubmissionServiceTest {
                 }
 
                 @Override
-                public List<OptionItem> items(String id, String locale, Principal principal) {
+                public List<OptionItem> items(DataSourceRequest request) {
                     throw new AssertionError("a free source is not asked for its items");
                 }
             };

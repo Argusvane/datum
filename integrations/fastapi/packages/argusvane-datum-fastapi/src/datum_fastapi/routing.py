@@ -18,8 +18,8 @@ middleware added.
 
 The author's copy and the public copy of a form definition share the contract's GET path
 (`{api}/forms/{key}/definition`); the query decides which route takes a request.
-`claims_author_copy` is the one predicate: a request is the author's when ANY `public` value, percent-decoded and
-case-folded, is `false`. `AuthorCopyRoute` (the builder's) matches only such a request and `PublicCopyRoute` (the forms
+`claims_author_copy` is the one predicate: a request is the author's when its one `public` value, percent-decoded, is
+`false`. `AuthorCopyRoute` (the builder's) matches only such a request and `PublicCopyRoute` (the forms
 router's) yields every one of them, so the two partition every query and the order the routers are included in never
 matters; without the builder the query is the application's own 404. The override is the route class's `matches`, so it
 survives `include_router` (which builds a route of the same class) and adds nothing to the application.
@@ -171,13 +171,13 @@ _AUTHOR_VALUE: Final = "false"
 
 
 def claims_author_copy(scope: Scope) -> bool:
-    """Whether a request asks for the author's copy: any `public` value, percent-decoded and case-folded, is `false`.
+    """Whether a request asks for the author's copy: it has one `public` value and that, percent-decoded, is `false`.
 
-    `public=FALSE`, `public=%66alse`, `public=true&public=false` are claimed; `public=`, `public=no`, `Public=false` and
-    `public=false%20` are not (the public route serves them the public copy, which is never the unredacted one).
+    `public=%66alse` is claimed. `public=FALSE`, `public=`, `public=no` and `public=true&public=false` are not: the
+    public route refuses them (400 `bad_request`), and `Public=false` names no parameter of the contract.
     """
     query = QueryParams(scope.get("query_string", b""))
-    return any(value.casefold() == _AUTHOR_VALUE for value in query.getlist(_PUBLIC_PARAMETER))
+    return query.getlist(_PUBLIC_PARAMETER) == [_AUTHOR_VALUE]
 
 
 class AuthorCopyRoute(DatumRoute):
