@@ -36,7 +36,7 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
     summary:
       "A form delivers its envelope (`{ document }`); validated in the sandbox, stored as a new record, answered with a receipt or the errors. Every delivery is a new record, a repeat of the same document too; a bare envelope, or any other member beside `document`, is a 400; `parseReceiveRequest` reads the body strictly.",
     responds:
-      '200 { id, reference, status, digest, receipt?, warnings? } | 400 | 404 | 409 { code: "form.outdated" } | 413 | 422 { errors: [{ field?, code, message? }] } | 503'
+      '200 { id, reference, status, digest, receipt?, warnings? } | 400 | 404 | 409 { code: "form.outdated" | "signature.stale" } | 413 | 422 { errors: [{ field?, code, message? }] } | 503'
   },
   {
     method: "POST",
@@ -184,9 +184,12 @@ export function statusOf(error: { code: string }): number {
     case "payload_too_large":
       return 413;
     case "version_superseded":
+    case "signature.stale":
       return 409;
     case "not_extractable":
     case "invalid_definition":
+    case "signature.invalid":
+    case "signature.unknown":
       return 422;
     case "pdf_unavailable":
     case "keys_unavailable":

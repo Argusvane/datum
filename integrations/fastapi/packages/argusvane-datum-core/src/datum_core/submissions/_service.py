@@ -408,7 +408,10 @@ class SubmissionService:
             return _unavailable(error)
 
     def _subject(self, subject: object) -> str | Malformed | TooLarge | NotFound | None:
-        """Return the form key an inspect is counted under (`None`: the definition names none), or the refusal."""
+        """Return the form key an inspect is counted under, or the refusal.
+
+        A definition whose own `id` is no plain form key is counted as one that names none (`None`).
+        """
         if isinstance(subject, FormRef):
             parsed = parse_form_key(subject.key) if subject.key is not None else None
             return subject.key if parsed is not None and parsed[1] is None else NotFound(subject.key or "")
@@ -421,7 +424,8 @@ class SubmissionService:
         if not isinstance(subject, Mapping):
             return Malformed("a definition is a JSON object")
         form_id = cast("Mapping[str, JsonValue]", subject).get("id")
-        return form_id if isinstance(form_id, str) else None
+        parsed = parse_form_key(form_id)
+        return parsed[0] if parsed is not None and parsed[1] is None else None
 
     def address_refusal(self, mode: str, address: str | None, channel: str, retry_after: int) -> Throttled:
         """Answer a request the address limit refused, as the per-form throttle answers one.

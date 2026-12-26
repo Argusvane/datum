@@ -1,13 +1,13 @@
 """The submissions wire gate: the conformance kit against `submissions_app.py` and `hardening_app.py` under uvicorn.
 
 Boot A: `datum-host-check --capabilities submissions,submissions-test,inspect,conventions,flood` (SUB-01..16,
-DRY-01..07, INS-01..05, CNV-01..04, FLD-01, FLD-02), the per-form limit at 30 so FLD-01 can exceed it and the address
-limit at the kit's 300 (`KIT_ADDRESS_LIMIT`): above the body posts of the whole run before FLD-02, below FLD-02's 400
-bodies that do not parse. Boot B: `datum-security-check --endpoint` (the receiving profile: REC-01..16, SEC-05, the
-never-5xx rule), the per-form limit raised and the address limit off so nothing is refused for flooding. Boot C:
-`--capabilities hardening` against the hardening application (HRD-01..06: the loop stopped inside the budget, the memory
-bomb, the 40 MiB answer capped, stray bytes refused, a warning kept a note, the next CTL-01 still 200). Each boot is
-fresh: the flood case spends the throttle.
+DRY-01..07, INS-01..05, CNV-01..04, FLD-01, FLD-02, FLD-04), the per-form limit at 30 so FLD-01 can exceed it and the
+address limit at the kit's 300 (`KIT_ADDRESS_LIMIT`): above the body posts of the whole run before FLD-02, below
+FLD-02's 400 bodies that do not parse. Boot B: `datum-security-check --endpoint` (the receiving profile: REC-01..16,
+SEC-05, the never-5xx rule), the per-form limit raised and the address limit off so nothing is refused for flooding.
+Boot C: `--capabilities hardening` against the hardening application (HRD-01..06: the loop stopped inside the budget,
+the memory bomb, the 40 MiB answer capped, stray bytes refused, a warning kept a note, the next CTL-01 still 200). Each
+boot is fresh: the flood case spends the throttle.
 
 Needs node, the built kit, uvicorn and the real engine; skipped with a reason when any is missing. Serial: the boot is a
 subprocess (markers `server` and `runtime`).
@@ -132,6 +132,7 @@ def report_text(done: subprocess.CompletedProcess[str], out: Path) -> str:
 
 
 @needs_kit
+@pytest.mark.timeout(420)  # FLD-04 waits for the address limit's window (a minute) to end
 def test_boot_a_the_submissions_dry_run_inspect_and_flood_cases_pass(fixtures: Path, tmp_path: Path) -> None:
     out = tmp_path / "report"
     env = {"DATUM_WEB__THROTTLE__LIMIT": "30", "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": KIT_ADDRESS_LIMIT}
@@ -151,7 +152,7 @@ def test_boot_a_the_submissions_dry_run_inspect_and_flood_cases_pass(fixtures: P
     dry_runs = (f"DRY-{number:02}" for number in range(1, 8))
     inspections = (f"INS-{number:02}" for number in range(1, 6))
     conventions = (f"CNV-{number:02}" for number in range(1, 5))
-    for case in (*submissions, *dry_runs, *inspections, *conventions, "FLD-01", "FLD-02"):
+    for case in (*submissions, *dry_runs, *inspections, *conventions, "FLD-01", "FLD-02", "FLD-04"):
         assert statuses.get(case) == "PASS", (case, statuses.get(case))
 
 

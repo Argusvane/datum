@@ -282,7 +282,7 @@ class KitTest {
         assertThat(SEEN).containsExactly("zulu", "alpha", "own", "bravoLast");
     }
 
-    /** FLD-02 runs right after FLD-01 and FLD-03 after both, the numbers the Node kit's catalog gives them. */
+    /** FLD-02 runs right after FLD-01, then FLD-03 and FLD-04, the numbers the Node kit's catalog gives them. */
     @Test
     void theAddressLimitCaseRunsRightAfterThePerFormFloodCase() throws Exception {
         Order perForm = FloodContract.class
@@ -294,7 +294,11 @@ class KitTest {
         Order pdf = FloodContract.class
                 .getMethod("thePdfRoutesCountAnAddressBeforeTheyReadABody")
                 .getAnnotation(Order.class);
+        Order inspect = FloodContract.class
+                .getMethod("theInspectRouteCountsAnAddressBeforeItReadsABody")
+                .getAnnotation(Order.class);
         assertThat(perForm.value()).isEqualTo(1073741823 + 9000);
+        assertThat(inspect.value()).isEqualTo(1073741823 + 9003);
         assertThat(pdf.value()).isEqualTo(1073741823 + 9002);
         assertThat(address.value()).isEqualTo(1073741823 + 9001).isEqualTo(Order.DEFAULT + 9001);
     }

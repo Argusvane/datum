@@ -1463,7 +1463,7 @@ jobs:
       # start without HOST_CHECK_TEST_WIRING): the dry run, a header-trusting host context provider for the kit's
       # host context form, the kit's two data sources, the hostile rule module. The Node kit runs the capabilities the example's README lists,
       # flood last (it spends the request budget), against one boot. The address limit is 300 beside the per-form
-      # request limit of 30: the earlier capabilities post about 200 bodies, and the flood case (FLD-02) posts up to
+      # request limit of 30: the earlier capabilities post about 230 bodies, and the flood case (FLD-02) posts up to
       # 400, so it reaches the 429 that is sent before the body is read. runtime-down, which needs the stale program and
       # fail-fast off, and problem-details, which changes every error's format, each get a fresh boot of their own. The reports go to fastapi-reports, outside the tree the check above guards.
       - name: Host check (Node kit), submissions example

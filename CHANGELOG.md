@@ -58,16 +58,30 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - FastAPI: the verify report gives each signature `certification` and `timestamp`.
 - `datum-host-check` and the Java host kit: the new cases SUB-11 to SUB-16, DRY-05 to DRY-07, INS-02 to INS-05, HRD-06 and
   HRD-07 hold a host to the submission and inspect rules of the wire reference; SUB-01, SUB-07,
-  INS-01, DRY-02 to DRY-04, PDF-02, FLD-01 and FLD-02 ask for more. The case set is `2026.12.25-5`. A host of your own may fail
-  them on its first run, and a full run posts about 200 counted requests before the flood cases: set the
+  INS-01, DRY-02 to DRY-04, PDF-02, FLD-01 and FLD-02 ask for more. A host of your own may fail
+  them on its first run, and a full run posts about 230 counted requests before the flood cases: set the
   address limit to 300 (`datum.web.throttle.address-limit`), where the docs said 200.
 - FastAPI: `POST /api/inspect` takes `form`, the key of a form the host serves, in place of `definition`.
 - Spring Boot: `POST /api/inspect` answers the ops `check` and `test` too.
 - `@argusvane/datum-submissions`: the accepted reply carries `reference` and, when a server hook found something it did
   not block on, `warnings` (`ReceiveResult.warnings`).
+- `datum-host-check` and the Java host kit: a new case, FLD-04, checks that the inspect route adds to the address's
+  count before it reads a body, and FLD-01 checks its per-form limit, which the dry runs share. FLD-04 waits for the
+  address limit's window to end, so a flood run takes up to a minute longer and needs a window of two minutes or less.
+  The case set is `2026.12.26-1`. A host of your own may fail them on its first run.
 
 ### Changed
 
+- `@argusvane/datum-submissions` (breaking): with an `envelopeVerifier`, `receive` refuses a signed submission unless
+  every signature on it is valid. It used to keep the submission and note the failed check on the record. The codes are
+  `signature.invalid` and `signature.unknown` (422) and `signature.stale` (409), as on the wire. That covers the
+  `demo-none` stand-in, a passkey you have not registered, and the same signed document sent again once it was accepted.
+  `importPdf` refuses them too. A submission kept as rejected no longer uses its signature up, so the same answers can
+  be sent again. `inspectDocument` still reports on any document.
+- Spring Boot (breaking): `POST /api/inspect` is throttled as on FastAPI. The address limit counts each request before
+  its body is read, and the per-form limit counts it with the dry runs of the same form (kind `test`; a posted
+  definition whose `id` is no form key counts as one that names no form, on FastAPI too). Over either it answers 429
+  `flood` with `Retry-After`. A `SubmissionThrottle` of your own is asked about these requests too.
 - Spring Boot (breaking): a `DataSourceProvider` implements `items(DataSourceRequest)`, and `allowed(DataSourceRequest,
   List)` when it overrides that. The request holds the source, the form it is read for, the locale, the other query
   parameters and who is asking.

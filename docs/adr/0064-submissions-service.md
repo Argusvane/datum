@@ -121,18 +121,25 @@ the same code.
       and where it came from.
     - `importPdf` of a document already kept answers with that record and changes nothing.
 
-12. **Signature verdicts are itemised, never a single boolean.** An envelope's WebAuthn checks
-    (type, challenge, origin, relying party, presence, verification, signature) and a PDF's
-    structural, cryptographic, certificate, trust and timestamp attributes are each reported.
-    A signed delivery to a service with no `envelopeVerifier` is refused, `signing.not_set_up` (503),
-    never judged with its signature unread. `unverifiable` is kept apart from `invalid`: the demo
-    provider, an unknown algorithm, a credential not registered here and a certificate not trusted here are not failures, they are
-    things this verifier cannot vouch for. The same report serves a stored record and a file
-    inspected without being stored. The service keeps a replay guard (`SignatureUseStore`,
-    in memory by default, pluggable as `signatureUses`): each valid WebAuthn signature's (SHA-256
-    of the key's SPKI, signed digest) is recorded with the record that keeps it, and the same pair
-    on another record is `invalid` (`replay`), as is a counter that did not go up when it or the
-    key's last is not 0 (`counter`), matching the Spring Boot host's `PasskeyUseStore`.
+12. **Signature verdicts are itemised, never a single boolean.** An envelope's WebAuthn checks (type,
+    challenge, origin, relying party, presence, verification, signature) and a PDF's structural,
+    cryptographic, certificate, trust and timestamp attributes are each reported. A signed delivery is
+    kept only when every signature on it is `valid`. Any other is refused before its answers are judged,
+    with the wire's code for it: `signature.unknown` (422) for a credential not registered here,
+    `signature.stale` (409) for a signing format no verifier here reads, `signature.invalid` (422) for
+    the rest, `unverifiable` ones and a wrapper with an empty list included. No record is written, so a
+    kept record's envelope signatures read `valid` or `none`. A service with no `envelopeVerifier`
+    refuses every signed delivery, `signing.not_set_up` (503), never judged with its signature unread.
+    `unverifiable` is kept apart from `invalid` in the report: the demo provider, an unknown algorithm,
+    a credential not registered here and a certificate not trusted here are not failures, they are
+    things this verifier cannot vouch for. The same report serves a stored record and a file inspected
+    without being stored. The service keeps a replay guard (`SignatureUseStore`, in memory by default,
+    pluggable as `signatureUses`): each valid WebAuthn signature's (SHA-256 of the key's SPKI, signed
+    digest) is recorded with the accepted record that keeps it (a rejected one claims none, so the same
+    answers can be signed and sent again), and a delivery with the same pair is refused
+    (`signature.invalid`), as is one whose counter did not go up when it or the key's last is not 0,
+    matching the Spring Boot host's `PasskeyUseStore`. The service does not compare a signature with the
+    form's signing mode, scope or statement: the server around it does.
 
 13. **`inspect` may return embedded files.** `attachments: "none" | "digest" | "data"` on the
     request, and `attachments` on the info with each file's name, digest, type and, for `data`, its

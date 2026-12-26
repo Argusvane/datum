@@ -174,7 +174,7 @@ public record DatumProperties(
          *                sixteenth of the live windows, one at a time from the caller (address and principal) holding the most: its window with
          *                the fewest attempts first, the newest among equals
          * @param addressLimit the requests one client address may send per window to every throttled route together (submit, validate,
-         *                test, pdf, register), counted after the Content-Type check and before the body is read, so a body that never parses
+         *                test, inspect, pdf, register), counted after the Content-Type check and before the body is read, so a body that never parses
          *                counts too; at least 1, or 0 to keep no address limit. Ten times the default {@code limit}, so many people behind
          *                one NAT still get through. Binding-level: an application's own throttle bean keeps its own address limit or none
          */

@@ -3,8 +3,9 @@
 ## Status
 
 Accepted. Supersedes ADR 0052 decision 8, ADR 0064 decision 5 and the idempotency bullet of ADR 0152 decision 7.
-Amended: decision 3 (a key was accepted and ignored; the JVM hosts and FastAPI took a bare envelope, and the JVM
-hosts' dry run a `logLevel`) and decision 4 (a second script dropped the table).
+Amended: decision 5 (the TypeScript service stored a replay with its signature invalid), decision 3 (a key was
+accepted and ignored; the JVM hosts and FastAPI took a bare envelope, and the JVM hosts' dry run a `logLevel`) and
+decision 4 (a second script dropped the table).
 
 ## Context
 
@@ -58,8 +59,8 @@ The feature cost more than it gave:
    their numbers. The Spring Boot schema initializer has no submissions tables left to make.
 
 5. **The passkey signature guard stays.** A signature's use is remembered (`SignatureUseStore` on the TypeScript
-   service, the passkey use store on the JVM host), and the same signed document sent again is a replay: the
-   TypeScript service stores it with its signature invalid, the JVM host refuses it (`signature.invalid`). That guard
+   service, the passkey use store on the JVM host), and the same signed document sent again after it was
+   accepted is a replay: both refuse it (`signature.invalid`, 422) and keep no record (ADR 0064 decision 12). That guard
    is about a signature's freshness, not about one submission. Before this change, a retry under the same key was
    answered before the guard ran; now it reaches the guard. (FastAPI has no passkey capability yet.)
 

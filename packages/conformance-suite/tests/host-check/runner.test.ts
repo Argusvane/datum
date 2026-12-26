@@ -44,7 +44,7 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
 const ALL_N1 = "submissions,submissions-test,inspect,conventions,forms,data-sources,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 53 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
+  it("passes the 54 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
     const good = await host({ pdf: "up" });
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
@@ -59,10 +59,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 53 passed, 0 failed, 1 skipped");
+      expect(result.out).toContain("== PASS: 54 passed, 0 failed, 1 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 53, fail: 0, skip: 1 });
+      expect(report.summary).toMatchObject({ pass: 54, fail: 0, skip: 1 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -118,7 +118,8 @@ describe("datum-host-check against a good host", () => {
         "AST-06",
         "FLD-01",
         "FLD-02",
-        "FLD-03"
+        "FLD-03",
+        "FLD-04"
       ]);
       expect(report.capabilities.map((summary) => summary.capability)).toEqual([
         "submissions",
@@ -249,6 +250,24 @@ describe("datum-host-check against a good host", () => {
     expect(skipped.out).toMatch(/SKIP FLD-03[\s\S]*the PDF routes are off/);
   });
 
+  it.each([
+    ["no-form-limit", /FAIL FLD-01[\s\S]*after 62 requests to \/inspect: expected HTTP 429/],
+    ["own-form-count", /FAIL FLD-01[\s\S]*a dry run of the form whose limit the questions spent: expected HTTP 429/],
+    ["no-address-limit", /FAIL FLD-04[\s\S]*after 400 questions that do not parse: expected HTTP 429/],
+    ["address-read-only", /FAIL FLD-04[\s\S]*after 400 questions that do not parse: expected HTTP 429/]
+  ] as const)("fails a host whose inspect route is counted wrongly: %s", async (inspectFlaw, message) => {
+    const flawed = await host({ inspectFlaw });
+    const result = await check(["--endpoint", flawed.url, "--capabilities", "flood"]);
+    expect(result.code).toBe(1);
+    expect(result.out).toMatch(message);
+  });
+
+  it("skips FLD-04 when the inspect route is off", async () => {
+    const off = await check(["--endpoint", (await host({ off: ["inspect"] })).url, "--capabilities", "flood"]);
+    expect(off.code, off.out).toBe(0);
+    expect(off.out).toMatch(/SKIP FLD-04[\s\S]*the inspect route is off/);
+  });
+
   it("leaves the recommended address limit (300) a margin over every body POST before FLD-02, across every capability the mock serves", async () => {
     // The CI boot runs these capabilities against one host (flood last).
     const good = await host({ hostContext: true, fault: stopsAttacks });
@@ -259,13 +278,17 @@ describe("datum-host-check against a good host", () => {
       (entry) =>
         entry.method === "POST" && /^application\/json(; charset="?utf-8|$)/i.test(entry.headers["content-type"] ?? "")
     );
-    // The flood case's bodies (FLD-02) are the lone "{" posts at the end, before its one body over the limit.
+    // The flood case's bodies (FLD-02) are the last run of lone "{" posts to the submit route, but for the one that ends
+    // the run (FLD-04).
+    const isFlood = (entry: (typeof counted)[number]): boolean =>
+      entry.target === "/api/submissions" && entry.body.toString() === "{";
+    const end = counted.map(isFlood).lastIndexOf(true, counted.map(isFlood).lastIndexOf(true) - 1) + 1;
     const flood = counted
-      .slice(0, -1)
+      .slice(0, end)
       .reverse()
-      .findIndex((entry) => entry.body.toString() !== "{");
+      .findIndex((entry) => !isFlood(entry));
     expect(flood).toBeGreaterThan(0);
-    const before = counted.length - 1 - flood;
+    const before = end - flood;
     // The margin is 50: a run of every capability posts well under 300 - 50 bodies, so a new case or capability
     // has to add that many before the recommended limit stops letting a good host through.
     expect(before).toBeLessThan(300 - 50);
@@ -1229,7 +1252,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(109);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(110);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");

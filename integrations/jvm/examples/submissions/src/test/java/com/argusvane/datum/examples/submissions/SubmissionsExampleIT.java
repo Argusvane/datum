@@ -39,7 +39,7 @@ import tools.jackson.databind.node.StringNode;
  */
 @Tag("real-runtime")
 // The flood cases' settings: a per-form limit FLD-01 reaches within 120 posts, and an address limit above the rest of
-// the run (about 200 counted requests) that FLD-02 reaches within 400 bodies that do not parse.
+// the run (about 230 counted requests) that FLD-02 reaches within 400 bodies that do not parse.
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {

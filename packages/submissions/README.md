@@ -188,6 +188,17 @@ const verdict = await service.validate({
 - A signed delivery (a `{ format, payload, signatures }` wrapper, or an envelope whose own `signatures` list
   is not empty) is refused with `signing.not_set_up`, a 503, by `receive` and `validate` when the service
   has no `envelopeVerifier`: nothing here could check it.
+- With an `envelopeVerifier`, `receive` keeps a signed delivery only when every signature on it is valid. Any
+  other is refused before its answers are judged, and nothing is kept: `signature.unknown` (422) when the passkey
+  is not registered here, `signature.stale` (409) when its signing format is none this package reads,
+  `signature.invalid` (422) for the rest: a check that failed, a signature no passkey made (an unknown algorithm, the
+  `demo-none` stand-in), a wrapper with an empty list, the same signed document sent again, a counter that did
+  not go up. `validate` judges the answers alone. `importPdf` goes through `receive`, so a signed document in a PDF
+  is held to the same, and one whose record was deleted here is refused as sent again.
+  A submission kept as rejected uses no signature up: the same answers can be signed, or sent, again.
+- A signature is not compared with the form's signing mode, scope or statement. A server that needs them compares
+  each entry of the kept document's `signatures` (`format.scope`, `statement`) with the form's settings: a signature
+  with the scope `values` covers neither the form nor its version.
 
 On HTTP it is `POST /api/submissions/validate`. The body is `{ document, scope, pageId? }`, which
 `parseValidateRequest(body)` reads strictly and returns as a `ValidateInput` (the service's own `validate`

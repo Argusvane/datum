@@ -177,7 +177,7 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.web.csrf.header-name` / `cookie-name` / `meta-name` | `X-XSRF-TOKEN` / `XSRF-TOKEN` / `_csrf` | the names the glue reads |
 | `datum.web.throttle.enabled` / `limit` / `window` / `by` | `true` / `60` / `1m` / `ip, form` | the default throttle; `limit` is at least 1, `window` longer than zero, `by` takes `ip`, `form`, `principal` (anything else stops the start); `ip` counts an IPv6 client by its /64 and an IPv4-mapped address as its IPv4 address |
 | `datum.web.throttle.address-limit` | `600` | requests per window for one address on every throttled route, counted after the `Content-Type` check and before the body is read (so a body that does not parse still counts), in its own key space with the same window, storage and `max-keys`; `0` turns it off, a negative value stops the start. Binding-level: your own `SubmissionThrottle` bean counts no address unless it implements `checkAddress` and `recordAddress` |
-| `datum.web.throttle.limits.<kind>` | none | the development throttle's own limit for a route kind (`submit`, `validate`, `test`, `pdf`, `register`), at least 1; a kind not listed uses `limit`. Binding-level: your own `SubmissionThrottle` bean ignores it |
+| `datum.web.throttle.limits.<kind>` | none | the development throttle's own limit for a route kind (`submit`, `validate`, `test`, `pdf`, `register`), at least 1; `test` is the dry run and inspect; a kind not listed uses `limit`. Binding-level: your own `SubmissionThrottle` bean ignores it |
 | `datum.web.throttle.max-keys` | `10000` | the most windows the development throttle holds (16 to 10,000,000); when full the expired ones go first, then a sixteenth of the live windows, one at a time from the caller (address and principal) holding the most: its window with the fewest attempts first, the newest among equals |
 | `datum.web.openapi.enabled` / `group-prefix` | `true` / `datum-` | springdoc groups |
 
@@ -1850,7 +1850,7 @@ What each capability needs from the application under test:
 | `passkeys` | `datum.webauthn.enabled=true` with a form that asks for a signature, named by the target (`datum.tck.signing-form` for `HostTck`) |
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form (a `SandboxRulesProvider` answering `TckFixtures.hardeningRules()`); never in a deployment people use |
 | `runtime-down` | a test deployment started with `datum.runtime.programs.sandbox` set to the kit's stale program and `datum.runtime.fail-fast=false` |
-| `flood` | the default throttle with a limit the run can exceed, and an address limit it can exceed (FLD-02 posts up to 400 times; the submissions example uses `datum.web.throttle.limit=30` and `datum.web.throttle.address-limit=300`; FastAPI: `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300`); it runs last because it spends the request budget |
+| `flood` | the default throttle with a limit the run can exceed, and an address limit it can exceed (FLD-02 posts up to 400 times; the submissions example uses `datum.web.throttle.limit=30` and `datum.web.throttle.address-limit=300`; FastAPI: `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300`), and a `datum.web.throttle.window` of two minutes or less, since FLD-04 waits for it to end; it runs last because it spends the request budget |
 
 Against a deployed application, the runner is `HostTck`:
 

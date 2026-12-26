@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.argusvane.datum.sandbox.runtime.TestRuntime;
 import com.argusvane.datum.sandbox.wasi.Termination;
 import com.argusvane.datum.submissions.Fixtures;
+import com.argusvane.datum.submissions.spi.ThrottleKey;
 import java.time.Duration;
 import java.util.List;
 import java.util.Set;
@@ -243,10 +244,10 @@ public abstract class SubmissionsWebContract {
                 .isEqualTo(probe().addressesCounted.get(1));
     }
 
-    /** The routes the address limit counts: submit, validate and, where the operator endpoints are on, the dry run. */
+    /** The routes the address limit counts: submit, validate and, where the operator endpoints are on, the dry run and inspect. */
     private String[] countedRoutes() {
         return operatorEndpoints()
-                ? new String[] {"/submissions", "/submissions/validate", "/submissions/test"}
+                ? new String[] {"/submissions", "/submissions/validate", "/submissions/test", "/inspect"}
                 : new String[] {"/submissions", "/submissions/validate"};
     }
 
@@ -287,6 +288,48 @@ public abstract class SubmissionsWebContract {
                 .as("a refused request is not counted")
                 .isEmpty();
         assertThat(probe().runtime.validations()).isEqualTo(before);
+    }
+
+    @Test
+    void inspectIsCountedByTheAddressLimitAndThenPerFormWithTheDryRuns() {
+        if (!operatorEndpoints()) {
+            return;
+        }
+        assertThat(post("/inspect", Fixtures.bytes("{")).status()).isEqualTo(400);
+        assertThat(probe().addressesCounted)
+                .as("counted though the body never parsed")
+                .hasSize(1);
+        assertThat(probe().formsChecked).isEmpty();
+
+        for (String subject : List.of("\"form\":\"contact\"", "\"definition\":{\"id\":\"contact\"}")) {
+            post("/inspect", Fixtures.bytes("{\"op\":\"inspect\"," + subject + "}"));
+        }
+        assertThat(probe().formsChecked).hasSize(2).allSatisfy(key -> {
+            assertThat(key.kind()).isEqualTo(ThrottleKey.Kind.TEST);
+            assertThat(key.formKey()).isEqualTo("contact");
+        });
+
+        probe().throttled = Duration.ofSeconds(8);
+        Reply refused = post("/inspect", Fixtures.bytes("{\"op\":\"inspect\",\"form\":\"contact\"}"));
+        assertThat(refused.status()).as(refused.text()).isEqualTo(429);
+        assertThat(refused.code()).isEqualTo("flood");
+        assertThat(refused.headers().getFirst("Retry-After")).isEqualTo("8");
+    }
+
+    /** A throttle may keep its keys, so a posted id of any length or shape must not reach it. */
+    @Test
+    void aPostedDefinitionWhoseIdIsNoFormKeyIsCountedUnderNoForm() {
+        if (!operatorEndpoints()) {
+            return;
+        }
+        for (String id : List.of("\"" + "x".repeat(1_000) + "\"", "\"not a key\"", "\"\"", "3")) {
+            post("/inspect", Fixtures.bytes("{\"op\":\"inspect\",\"definition\":{\"id\":" + id + "}}"));
+        }
+        assertThat(probe().formsChecked)
+                .hasSize(4)
+                .allSatisfy(key -> assertThat(key.formKey() == null)
+                        .as("no form key in the throttle's key")
+                        .isTrue());
     }
 
     @Test
@@ -778,7 +821,7 @@ public abstract class SubmissionsWebContract {
         assertThat(refused.status()).as(refused.text()).isEqualTo(503);
         assertThat(refused.code()).isEqualTo("wasm.execution_error");
 
-        // Inspect is not throttled (an operator's route), but a runtime that is down is still a 503.
+        // A runtime that is down is a 503 as well.
         probe().runtime.terminate = Termination.INTERRUPTED;
         Reply down = post("/inspect", Fixtures.bytes("{\"op\":\"inspect\",\"form\":\"contact\"}"));
         assertThat(down.status()).as(down.text()).isEqualTo(503);

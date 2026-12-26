@@ -83,12 +83,13 @@ A signature covers a different text:
 
 ### Signed submissions sent twice
 
-A passkey signs the hash of the document with no server nonce, so a captured signed document could be posted again. `createSubmissionService` from `@argusvane/datum-submissions` keeps a replay guard, as the Spring Boot host does:
+A passkey signs the hash of the document with no server nonce, so a captured signed document could be posted again. `createSubmissionService` from `@argusvane/datum-submissions` keeps a replay guard once it has an `envelopeVerifier`, as the Spring Boot host does (without one it refuses every signed document, 503 `signing.not_set_up`):
 
-- Each valid signature's use is recorded with the record that keeps it: the SHA-256 of the signed text under the SHA-256 of the registered key (its SPKI), never under the credential id, which a copy repeats.
-- The same signed text from the same key again is stored with that signature `invalid`, reason `replay`, and stays so when the record is inspected later.
-- A counter at or below the key's last recorded one is `invalid`, reason `counter` (the passkey may have been copied). An authenticator that keeps no counter, always 0, is not refused.
-- Every delivery is a new record, so the page's own retry of a signed document it already delivered is a replay too: the service stores it with that signature `invalid`, and the Spring Boot host refuses it with 422 `signature.invalid`. A record that is not stored after all gives its uses back.
+- Each signature's use is recorded with the accepted record that keeps it: the SHA-256 of the signed text under the SHA-256 of the registered key (its SPKI), never under the credential id, which a copy repeats.
+- The same signed text from the same key again is refused with 422 `signature.invalid`, reason `replay`, and no record is kept.
+- A counter at or below the key's last recorded one is refused the same way, reason `counter` (the passkey may have been copied). An authenticator that keeps no counter, always 0, is not refused.
+- Every delivery is a new record, so the page's own retry of a signed document that was already accepted is a replay too.
+- A submission refused for its answers uses nothing up, so the person can sign the same answers and send them again. A record that is not stored after all gives its uses back.
 
 The default store is `InMemorySignatureUseStore`: one process, forgotten on restart. A service that runs on more than one process, or keeps records past a restart, passes `signatureUses`, its own `SignatureUseStore` over its database: `find(keySha256, digest)`, `counter(keySha256)`, `record(use)` (claim the digest and move the counter as one atomic step, answering `"recorded"`, `"replay"` or `"counter"`) and `release(use)`. Uses are kept for ever: a replay guard must outlive the key it guards.
 

@@ -1652,7 +1652,7 @@ What each capability needs from the application under test:
 | `tsa` | `datum.tsa.enabled`, a signer, and `datum.tsa.access` / `allow_memory_stores` as the deployment needs; with `access=clients`, `--tsa-client-key` with a key whose hash is in `datum.tsa.clients` (TSA-06 then ends with the kit's address locked out) |
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form through `rules_providers` (`RuleModule("datum-tck-hardening", "1", <the file's text>)`), with `DATUM_RUNTIME__VALIDATION__MEMORY=512MiB`; never in a deployment people use |
 | `runtime-down` | a test deployment started with `DATUM_RUNTIME__PROGRAMS__SANDBOX=<dir>/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false`: the runtime refuses the program with `abi_mismatch` and every submission is 503 |
-| `flood` | both limits set low enough to exceed: the per-form throttle (the kit posts at most 120 times; `DATUM_WEB__THROTTLE__LIMIT=30`) and the address limit (FLD-02 posts up to 400 times; `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300`); it runs last because it spends the request budget |
+| `flood` | both limits set low enough to exceed: the per-form throttle (the kit posts at most 120 times; `DATUM_WEB__THROTTLE__LIMIT=30`) and the address limit (FLD-02 posts up to 400 times; `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300`), and a window of two minutes or less, since FLD-04 waits for it to end; it runs last because it spends the request budget |
 
 `datum-host-check fixtures --out <dir>` writes the fixture form, the hostile rule module and the stale program. The kit
 writes records, so aim it at a test deployment, and boot a fresh application for each run: the flood case spends the

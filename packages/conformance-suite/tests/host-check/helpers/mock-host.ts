@@ -30,6 +30,12 @@ export interface MockHostOptions {
    * read or parsed; default 300, the setting the kit recommends. 0 turns it off.
    */
   addressLimit?: number;
+  /**
+   * What the mock's inspect route gets wrong about the limits: `no-form-limit` (it has no per-form one),
+   * `own-form-count` (one apart from the dry run's), `no-address-limit`, or `address-read-only` (it refuses an
+   * address over its limit and never adds to the count).
+   */
+  inspectFlaw?: "no-form-limit" | "own-form-count" | "no-address-limit" | "address-read-only";
   /** Routes switched off (a router's own 404, not a Datum error): every Datum route is off until an application switches it on. */
   off?: readonly ("submissions" | "validate" | "test" | "inspect" | "definition" | "data-sources" | "assets")[];
   /** The fixture form is installed (default true), and at which version. */
@@ -325,13 +331,40 @@ function unknownJourneyReport(values: Record<string, unknown>): Record<string, u
   };
 }
 
+/** How long the mock's address window goes on after its first refusal. */
+const WINDOW_MS = 2000;
+
 export async function startMockHost(options: MockHostOptions = {}): Promise<MockHost> {
   const seen: SeenRequest[] = [];
   let receipts = 0;
   const limit = options.floodLimit ?? 30;
   let submits = 0;
   const pdfs = { "/api/pdf": 0, "/api/pdf/verify": 0 };
+  let questions = 0;
   let addressed = 0;
+  let windowEnds: number | undefined;
+  /** Starts the count again when its window is over. */
+  const startWindow = (): void => {
+    if (windowEnds !== undefined && Date.now() >= windowEnds) {
+      windowEnds = undefined;
+      addressed = 0;
+    }
+  };
+  /** Whether the address is over its limit; its window ends {@link WINDOW_MS} after the first request refused in it. */
+  const overAddressLimit = (): boolean => {
+    startWindow();
+    if (addressLimit <= 0 || addressed <= addressLimit) return false;
+    windowEnds ??= Date.now() + WINDOW_MS;
+    return true;
+  };
+  /** Counts a request by its address. */
+  const countAddress = (): void => {
+    startWindow();
+    addressed += 1;
+  };
+  /** The refusal of a request over the address limit. */
+  const addressFlood = (response: ServerResponse): void =>
+    error(response, 429, "flood", { "Retry-After": String(WINDOW_MS / 1000) });
   const addressLimit = options.addressLimit ?? 300;
   const version = options.fixtureVersion ?? "1";
   const publicCopy = { ...(stripSecret(fixture) as Record<string, unknown>), version };
@@ -559,8 +592,8 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         error(response, 415, "unsupported_media_type");
         return;
       }
-      addressed += 1;
-      if (addressLimit > 0 && addressed > addressLimit) error(response, 429, "flood", { "Retry-After": "60" });
+      countAddress();
+      if (overAddressLimit()) addressFlood(response);
       // A print that does not parse names no form, so only the address counts it.
       else if (body.toString() !== "{" && (pdfs[path] += 1) > limit)
         error(response, 429, "flood", { "Retry-After": "60" });
@@ -577,9 +610,10 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         return;
       }
       // Every counted request counts by its address before its body is read, whether or not the body parses.
-      addressed += 1;
-      if (addressLimit > 0 && addressed > addressLimit) {
-        error(response, 429, "flood", { "Retry-After": "60" });
+      const flaw = path === "/api/inspect" ? options.inspectFlaw : undefined;
+      if (flaw !== "no-address-limit" && flaw !== "address-read-only") countAddress();
+      if (flaw !== "no-address-limit" && overAddressLimit()) {
+        addressFlood(response);
         return;
       }
       if (body.length > 1024 * 1024) {
@@ -592,6 +626,11 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         return;
       }
       if (path === "/api/inspect") {
+        if (parsed["form"] === FORM && flaw !== "no-form-limit") questions += 1;
+        if (questions > limit) {
+          error(response, 429, "flood", { "Retry-After": "60" });
+          return;
+        }
         inspectAnswer(parsed, response);
         return;
       }
@@ -626,6 +665,14 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       if (path === "/api/submissions") {
         submits += 1;
         if (submits > limit) {
+          error(response, 429, "flood", { "Retry-After": "60" });
+          return;
+        }
+      }
+      if (path === "/api/submissions/test") {
+        // The dry runs of a form and the questions about it are one count.
+        if (options.inspectFlaw !== "own-form-count") questions += 1;
+        if (options.inspectFlaw !== "own-form-count" && questions > limit) {
           error(response, 429, "flood", { "Retry-After": "60" });
           return;
         }

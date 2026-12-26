@@ -7,7 +7,9 @@ import com.argusvane.datum.sandbox.protocol.Sandbox;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.submissions.receiver.ReceiverAnswer;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
+import com.argusvane.datum.submissions.receiver.ThrottledException;
 import com.argusvane.datum.submissions.receiver.UnknownFormException;
+import com.argusvane.datum.submissions.service.SubmissionOutcome;
 import com.argusvane.datum.submissions.spi.SubmissionMode;
 import com.argusvane.datum.submissions.spi.SubmissionRequest;
 import com.argusvane.datum.web.error.BadRequestException;
@@ -36,7 +38,8 @@ import tools.jackson.databind.node.ObjectNode;
  * the route's method after. {@link #inspect} is the operator's kernel inspection (endpoint catalog
  * {@code inspectDefinition}): the body is {@code {op, form}} (a form key; the current full definition is inspected) or
  * {@code {op, definition}} (an object), with {@code op} one of {@code public}, {@code check}, {@code inspect} and
- * {@code test}, and no other member. A refused request is 400 {@code bad_document}, then existence 404, the order datum-forms' read endpoints use. Who may call any of the four is
+ * {@code test}, and no other member. A refused request is 400 {@code bad_document}, then the per-form throttle's 429, then
+ * existence 404. Who may call any of the four is
  * the application's security in front of the route (framework-first: {@code DatumRequestMatchers} on
  * Spring names {@code inspect()} apart, for operators only).
  */
@@ -71,9 +74,9 @@ public final class SubmissionsApi {
     }
 
     /**
-     * What an adapter asks before it reads the body of {@link #submit}, {@link #validate} or {@link #test}: 415, then the
-     * address limit (429 {@code flood}), so a body that never parses is still counted ({@link SubmissionReceiver#admit}).
-     * {@link #inspect} is not counted by the throttle and has none.
+     * What an adapter asks before it reads the body of any of the four routes: 415, then the address limit (429
+     * {@code flood}), so a body that never parses is still counted ({@link SubmissionReceiver#admit}). {@link #inspect}
+     * is counted as a test ({@link SubmissionMode#TEST}).
      */
     public void admit(SubmissionMode mode, SubmissionRequest request) {
         receiver.admit(request, mode);
@@ -99,7 +102,8 @@ public final class SubmissionsApi {
      * true, op, ...}}, or {@code {ok: false, error}} when the program refused the request); for operators (the application's security keeps everyone else off the route). A run that gives no
      * answer is a 503 ({@code wasm.execution_error}, {@code outcome_too_large}, {@code server.busy},
      * {@code server.unavailable}); a posted definition nested too deep is 422 {@code definition.tooDeep}, and a
-     * registered form nested too deep is the same code as a 503.
+     * registered form nested too deep is the same code as a 503. The per-form throttle counts it with the dry runs
+     * ({@link com.argusvane.datum.submissions.service.SubmissionService#admitInspect}): 429 {@code flood}.
      */
     public SubmissionsReply inspect(byte[] body, SubmissionRequest request) {
         JsonBodies.requireJson(request.contentType());
@@ -126,11 +130,21 @@ public final class SubmissionsApi {
         }
         String op = opNode.stringValue();
         String key = form == null ? null : form.stringValue();
+        if (key != null && !FormKeys.isValid(key)) {
+            throw new UnknownFormException();
+        }
+        JsonNode id = key == null ? definition.get("id") : null;
+        // A throttle may keep the key it is given, so a posted id counts only when it is a form key (at most 128
+        // characters); any other counts as a definition that names no form.
+        String counted = key != null
+                ? key
+                : id != null && id.isString() && FormKeys.isValid(id.stringValue()) ? id.stringValue() : null;
+        SubmissionOutcome.Throttled refusal = receiver.service().admitInspect(counted, request.toContext(null));
+        if (refusal != null) {
+            throw new ThrottledException(refusal.retryAfter());
+        }
         ObjectNode subject;
         if (key != null) {
-            if (!FormKeys.isValid(key)) {
-                throw new UnknownFormException();
-            }
             subject = definitions.current(key).definition().deepCopy();
         } else {
             subject = ((ObjectNode) definition).deepCopy();

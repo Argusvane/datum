@@ -23,7 +23,7 @@ a binding is judged by its answers, never by code it shares with the kit.
 | `RuntimeDownContract` | `runtime-down` | a runtime that could not prove its program (an unreadable one, or the kit's `TckFixtures.STALE_PROGRAM` below the ABI floor) answers 503 `server.unavailable` to every submission and check, and to a print and a verify when the PDF routes are on, with no `Retry-After` |
 | `ProblemDetailsContract` | `problem-details` | a refusal is `application/problem+json` (`type`, `title`, `status`, `detail`, `code`) with the same `errors` list, and carries no `correlationId`: only a 500 does |
 | `HostContextContract` | `host-context` | the host judges `host.` rules with a context it works out itself (ADR 0142), over the kit's fixture `datum-host-context` (`name` required; `admin_note` required and shown only when `host.role = "admin"`): HCX-01 header `X-Datum-Test-Role: admin` refuses `{name}` with `{field: "admin_note", code: "required"}` on the check (journey and page scope) and 422 on a delivery; HCX-02 `user` accepts; HCX-03 no header (no context) accepts, the dry run naming `admin_note` in `visibilitySkipped`; HCX-04 `user` with a document that forges `hostContext` (on the envelope and its submission), a `host` answer and an `admin_note` answer is still accepted, and the dry run's `values` hold no `admin_note` |
-| `FloodContract` | `flood` | 429 `flood` with `Retry-After`, from the per-form limit (FLD-01, the refused CTL-02 document at most 120 times, then a print and a verify at most 62 times each when the PDF routes are on) and from the address limit (FLD-02, a body that does not parse at most 400 times: the address limit counts a request before its body is read, never one of the wrong `Content-Type`, and never a read), and on the PDF routes of the same address (FLD-03, skipped when they are off); numbered last because it spends the request budget |
+| `FloodContract` | `flood` | 429 `flood` with `Retry-After`, from the per-form limit (FLD-01, the refused CTL-02 document at most 120 times, then an inspect question, a print and a verify at most 62 times each where those routes are on) and from the address limit (FLD-02, a body that does not parse at most 400 times: the address limit counts a request before its body is read, never one of the wrong `Content-Type`, and never a read), and on the PDF routes of the same address (FLD-03, skipped when they are off) and the inspect route (FLD-04, which waits for the next window and spends it on that route alone; skipped when it is off); numbered last because it spends the request budget |
 
 Every reply meets the same rules before a contract sees it (`WireRules`, the Node kit's `wireProblems`): no 5xx but a typed 503; JSON on
 a JSON route; a Datum error names at least one entry, each with `field`, `code` and `message` only, as text; a write's
@@ -73,8 +73,9 @@ Spring Boot (the Node kit's preflight, `datum-host-check`, names the same proper
 
 The `flood` capability also needs throttle settings it can reach from one address: a per-form limit FLD-01 reaches within 120
 posts and an address limit above the rest of a whole kit run that FLD-02 reaches within 400 bodies that do not parse. On
-Spring Boot: `datum.web.throttle.limit=30` and `datum.web.throttle.address-limit=300` (a full kit run sends about 200 counted
-requests before FLD-02, the PDF contract apart). Boot a fresh deployment for it: the flood cases spend the address's budget.
+Spring Boot: `datum.web.throttle.limit=30` and `datum.web.throttle.address-limit=300` (a full kit run sends about 230 counted
+requests before FLD-02, the PDF contract apart). FLD-04 waits for the window to end (`Retry-After`), so a flood run takes up
+to a minute longer on the default `datum.web.throttle.window`, which may be two minutes at most. Boot a fresh deployment for it: the flood cases spend the address's budget.
 
 The Spring examples under `integrations/jvm/examples` carry the switches they use in their `application.yml`; the CI job
 boots the ui example with them passed explicitly.

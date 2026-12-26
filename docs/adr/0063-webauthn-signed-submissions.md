@@ -134,7 +134,7 @@ canonical string and so the same challenge, so a server that refuses replays by 
 an honest second submission with identical answers (ADR 0064 keys a submission on a per-attempt key
 for that reason). Both shipped hosts refuse replays that way: the Spring Boot host's `PasskeyUseStore`
 and `@argusvane/datum-submissions`' `SignatureUseStore` keep each (SHA-256 of the key's SPKI, signed
-digest) they stored and each key's counter; the same signed text again is invalid (`replay`), and a
+digest) they accepted and each key's counter; the same signed text again is invalid (`replay`), and a
 counter that did not go up, when it or the last one is not 0, is invalid (`counter`).
 
 **13. What a signer says on a PIV signature** (the reason and the CAdES commitment type) is decided with the signing agent: ADR 0062, decision 15, holds it.
