@@ -5,13 +5,13 @@ Boot G (`pdf_app.py`: `routers.forms` and `routers.pdf(dependencies=[])`; the ki
 `DATUM_PDF__SIGNING__PKCS12_FILE`; `DATUM_PDF__SEAL__ENABLED=true` and `..__TIMESTAMP=true` with the in-process
 authority `DATUM_TSA__ENABLED=true`, `..__SIGNER__SELF_SIGNED=true`, `..__ALLOW_MEMORY_STORES=true` and a
 labelled-placeholder `DATUM_TSA__POLICY`): `datum-host-check --capabilities pdf,conventions --pdf-signing --pdf-layouts`
-exits 0 with CNV-01..04 and every PDF case but PDF-06 (test_wire_bindings.py) and PDF-12 (a host with no key).
+exits 0 with CNV-01..04 and every PDF case but PDF-06 (test_wire_bindings.py), PDF-12 and PDF-16 (hosts with no key).
 The same boot answers the checks the kit has no case for: posted answers verify as exactly one intact signature read
 `self_signed`, a sealed `/api/pdf/sign` names the key's subject and reads `site` with a timestamp,
 `/api/server/certificate` is the key's chain, `openssl cms -verify` accepts the signature over its ByteRange bytes and
 pyHanko finds it intact, valid and trusted against the key's root. Boot H (no key, seal off): the same run without
-`--pdf-signing` exits 0 with PDF-03, PDF-05 and PDF-07 SKIPPED, PDF-12 passed and `/api/server/certificate` 404. A host
-with the seal on and no key passes PDF-14 and says in `X-Datum-Seal-Note` that a test certificate sealed the file. Boots
+`--pdf-signing` exits 0 with PDF-03, PDF-05 and PDF-07 SKIPPED, PDF-12 and PDF-16 passed and `/api/server/certificate`
+404. A host with the seal on and no key passes PDF-14 under `--pdf-seal`: every print is 503 `server.unavailable`. Boots
 I and J (`pdf_submissions_app.py`): `--capabilities flood` with FLD-03 and FLD-04 passed, and `--capabilities
 runtime-down` with RDN-03 passed against the kit's stale sandbox program. Program mode:
 `datum-security-check --pdf-program` passes OUT-01..15 against the packaged program (OUT-11 skips exactly when veraPDF
@@ -317,7 +317,12 @@ def test_boot_g_the_kit_passes_every_pdf_case_a_host_with_a_signing_key_can_run(
         )
         assert done.returncode == 0, done.stdout + done.stderr
         statuses = report_statuses(out)
-    assert {case for case, status in statuses.items() if status != "PASS"} == {"CNV-05", "PDF-06", "PDF-12"}, statuses
+    assert {case for case, status in statuses.items() if status != "PASS"} == {
+        "CNV-05",
+        "PDF-06",
+        "PDF-12",
+        "PDF-16",
+    }, statuses
 
 
 @needs_tools
@@ -434,10 +439,10 @@ def test_boot_g_the_refusals_come_in_the_catalogs_words_over_the_wire(
 
 
 @needs_tools
-def test_a_template_that_is_not_in_the_form_is_refused_and_an_incomplete_one_is_only_filled_never_by_another_print(
+def test_a_template_that_is_not_in_the_form_or_not_complete_is_refused_on_every_route(
     tmp_path: Path, fixture_form: Path, pki: DocumentPki
 ) -> None:
-    """The program's own answers: no bytes to print on is `template` everywhere, no usable layout only on a fill."""
+    """A layout asked for by its id that cannot be used is `template`, never a print of the default one."""
     form = json.loads(fixture_form.with_name("fixture-pdf-layouts-form.json").read_text(encoding="utf-8"))
     paper = next(layout for layout in form["pdf"]["layouts"] if layout["id"] == "paper")
     kept = {key: value for key, value in paper["template"].items() if key not in {"data", "storage"}}
@@ -461,11 +466,8 @@ def test_a_template_that_is_not_in_the_form_is_refused_and_an_incomplete_one_is_
     with boot(tmp_path / "uvicorn.log", env) as port:
         for path in ("/api/pdf", "/api/pdf/fill", "/api/pdf/sign"):
             for layout in ("url", "asset", "no-ref", "no-data", "no-template"):
-                status, headers, body = post_json(port, path, {"document": document, "layoutId": layout})
-                if layout in remote or path == "/api/pdf/fill":
-                    assert (status, json.loads(body)["errors"][0]["code"]) == (422, "template"), (path, layout)
-                else:
-                    assert (status, headers["x-datum-layout"]) == (200, "default"), (path, layout)
+                status, _, body = post_json(port, path, {"document": document, "layoutId": layout})
+                assert (status, json.loads(body)["errors"][0]["code"]) == (422, "template"), (path, layout)
 
 
 @needs_tools
@@ -509,7 +511,7 @@ def test_boot_h_without_a_key_the_seal_cases_are_skipped_and_the_certificate_is_
 
 
 @needs_tools
-def test_a_host_that_seals_with_no_key_of_its_own_says_so_in_a_header(tmp_path: Path, fixture_form: Path) -> None:
+def test_a_host_that_seals_and_holds_no_key_prints_nothing(tmp_path: Path, fixture_form: Path) -> None:
     out = tmp_path / "report"
     env = environment_for(fixture_form, DATUM_PDF__SEAL__ENABLED="true")
     with boot(tmp_path / "uvicorn.log", env) as port:
@@ -520,18 +522,18 @@ def test_a_host_that_seals_with_no_key_of_its_own_says_so_in_a_header(tmp_path: 
             endpoint,
             "--capabilities",
             "pdf",
+            "--pdf-layouts",
             "--pdf-seal",
-            "--only",
-            "PDF-14",
             "--out",
             str(out),
         )
         assert done.returncode == 0, done.stdout + done.stderr
-        status, headers, _ = post_json(port, "/api/pdf", control_one())
-    assert report_statuses(out)["PDF-14"] == "PASS"
-    assert status == 200
-    assert "test certificate" in urllib.parse.unquote(headers["x-datum-seal-note"])
-    assert headers["x-timestamped"] == "false"
+        status, headers, body = post_json(port, "/api/pdf", control_one())
+    statuses = report_statuses(out)
+    skipped = {case for case, status in statuses.items() if status != "PASS"}
+    assert skipped == {"PDF-01", "PDF-03", "PDF-05", "PDF-06", "PDF-07", "PDF-10", "PDF-11", "PDF-16"}, statuses
+    assert (status, json.loads(body)["errors"][0]["code"]) == (503, "server.unavailable")
+    assert "retry-after" not in headers
 
 
 # -- boots I and J: the PDF routes of a host over its limits, and of one without a program -----------------------------

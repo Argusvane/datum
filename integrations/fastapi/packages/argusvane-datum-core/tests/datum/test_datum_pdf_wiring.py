@@ -618,10 +618,14 @@ def test_a_datum_with_the_capability_off_needs_no_cryptography() -> None:
 
 
 def test_the_test_seal_is_made_only_when_posted_answers_are_sealed_with_it() -> None:
-    with started_pdf({"pdf": {"seal": {"enabled": True, "timestamp": False}}}) as rig:
+    config = {"pdf": {"seal": {"enabled": True, "timestamp": False}}}
+    with started_pdf(config, signer=build_document_pki().signer) as rig:
         out = rig.render()
         assert isinstance(out, Printed)
         assert common_name(base64.b64decode(signature_request(rig)["certificates"][0])) == "Datum test seal"
+    with started_pdf(config) as rig:
+        assert isinstance(rig.render(), Unavailable)
+        assert rig.runtime.calls == []
     with started_pdf({"pdf": {"seal": {"enabled": False}}}) as rig:
         rig.render()
         assert all("signature" not in call.request for call in rig.runtime.calls)

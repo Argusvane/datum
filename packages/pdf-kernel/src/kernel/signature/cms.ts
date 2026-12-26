@@ -236,7 +236,8 @@ export interface ParsedCms {
   toBeVerified: Uint8Array;
   messageDigest?: Uint8Array;
   signingTime?: string;
-  essCertHash?: Uint8Array;
+  /** The first ESSCertIDv2 of the signing-certificate attribute, absent when there is none or it cannot be read. */
+  essCertId?: { algorithm: string; hash: Uint8Array };
   signatureAlgorithm: string;
   signature: Uint8Array;
   timestampToken?: Uint8Array;
@@ -319,14 +320,7 @@ export function parseSignedData(cms: Uint8Array): ParsedCms {
   const messageDigest = attributes.get(OID.messageDigest);
   const signingTime = attributes.get(OID.signingTime);
   const ess = attributes.get(OID.signingCertificateV2);
-  let essCertHash: Uint8Array | undefined;
-  if (ess) {
-    const certs = children(cms, ess, 7)[0];
-    const first = certs ? children(cms, certs, 8)[0] : undefined;
-    const essFields = first ? children(cms, first, 9) : [];
-    const hash = essFields.find((field) => field.tag === TAG.octetString);
-    essCertHash = hash ? content(cms, hash) : undefined;
-  }
+  const essCertId = ess ? essCertIdOf(cms, ess, true) : undefined;
   const toBeVerified = new Uint8Array(raw(cms, signedAttrs));
   toBeVerified[0] = TAG.set;
   let commitment: ParsedCms["commitment"];
@@ -364,7 +358,7 @@ export function parseSignedData(cms: Uint8Array): ParsedCms {
     toBeVerified,
     ...(messageDigest ? { messageDigest: content(cms, messageDigest) } : {}),
     ...(signingTime ? { signingTime: readTime(cms, signingTime) } : {}),
-    ...(essCertHash ? { essCertHash } : {}),
+    ...(essCertId ? { essCertId } : {}),
     signatureAlgorithm: signatureAlgorithmOid ? readOid(cms, signatureAlgorithmOid) : "",
     signature: content(cms, expect(signatureNode, TAG.octetString, "a signature value")),
     ...(timestampToken ? { timestampToken } : {}),
@@ -440,6 +434,14 @@ export function digestFor(algorithm: string, data: Uint8Array): Uint8Array | und
     default:
       return undefined;
   }
+}
+
+/** The hashes something is judged by, dotted OIDs: never SHA-1. */
+export const SHA2: readonly string[] = [OID.sha256, OID.sha384, OID.sha512];
+
+/** As {@link digestFor}, for a digest something is judged by ({@link SHA2}). */
+export function sha2For(algorithm: string, data: Uint8Array): Uint8Array | undefined {
+  return SHA2.includes(algorithm) ? digestFor(algorithm, data) : undefined;
 }
 
 /** The magnitude of an INTEGER under any tag (an accuracy's `[0] IMPLICIT` millis), as a number. */
@@ -686,7 +688,6 @@ export function parseTimestampToken(bytes: Uint8Array): ParsedTimestamp {
  * SHA-384 or SHA-512. A SHA-1 imprint is not taken as vouching for anything.
  */
 export function timestampCovers(timestamp: ParsedTimestamp, signatureValue: Uint8Array): boolean {
-  const digest =
-    timestamp.imprintAlgorithm === OID.sha1 ? undefined : digestFor(timestamp.imprintAlgorithm, signatureValue);
+  const digest = sha2For(timestamp.imprintAlgorithm, signatureValue);
   return digest !== undefined && bytesEqual(timestamp.imprint, digest);
 }

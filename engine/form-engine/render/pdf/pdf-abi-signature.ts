@@ -135,6 +135,7 @@ export interface PdfSignatureReport {
   byteRange: [number, number, number, number];
   /** The range reaches the end of the file: nothing was added after this signature. */
   coversDocument: boolean;
+  /** The bytes of the range hash to the signed digest, over SHA-256, SHA-384 or SHA-512; `false` for any other hash, with a warning. */
   digestMatches: boolean;
   /** The signing-certificate attribute names the signer's certificate (`true` when the attribute is absent and the certificate was found). */
   certificateMatches: boolean;

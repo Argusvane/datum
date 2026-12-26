@@ -62,7 +62,8 @@ import tools.jackson.databind.node.ObjectNode;
  * {@link #build}, {@link #layout}) never seal: they make parts of a document, not an issued PDF.
  * Answers that were never submitted (a caller's posted answers, judged only by the receiver's dry run) are sealed,
  * when their plan says so, with a throwaway {@link TestSeal} certificate and never the server's key
- * ({@link SealMode#TEST}, the builder's test of a form), unless the application says otherwise.
+ * ({@link SealMode#TEST}, the builder's test of a form), unless the application says otherwise. On a server with no
+ * signing key a PDF whose plan says so is not made: {@link PdfUnavailableException} (503).
  *
  * <p>Before the server's key signs anything, the handoff is tied to the prepared bytes (the sandboxed program's
  * handoff is never signed on its word): the digest is the SHA-256 over the byte range of those bytes, the
@@ -188,8 +189,8 @@ public final class PdfService {
         DatumObservations observations = b.observations == null ? DatumObservations.none() : b.observations;
         if (this.seal.enabled() && signer == null) {
             LOG.warn(
-                    "Datum PDF: datum.pdf.seal.enabled is set and there is no signing key (datum.pdf.signing.*): issued PDFs go out "
-                            + "unsealed, each with a sealing.unavailable warning, and a layout that requires a seal fails to render.");
+                    "Datum PDF: datum.pdf.seal.enabled is set and there is no signing key (datum.pdf.signing.*): every PDF it "
+                            + "would seal answers 503 server.unavailable.");
         }
         this.requests = new PdfRequests(fonts, defaultPack, List.copyOf(b.customizers), b.bindings, clock);
         this.calls = new PdfCalls(runtime, json);
@@ -355,7 +356,8 @@ public final class PdfService {
      *     that id) for the one the answers choose
      * @param options fonts, render options, form key, translations, option snapshot, document id and time
      * @throws PdfException {@code layout.notFound} (404) for a layout the definition does not declare; the kernel's
-     *     codes; {@code signature} when a layout requires a seal the server cannot make
+     *     codes; {@code template} (422) for a layout named that the program cannot use
+     * @throws PdfUnavailableException when the PDF is to be sealed and the server has no signing key
      * @throws com.argusvane.datum.core.DefinitionTooDeepException (422) when the values nest more than
      *     {@link DefinitionDepth#MAX_DOCUMENT_DEPTH} levels deep, before the program is asked
      */
@@ -377,6 +379,7 @@ public final class PdfService {
      *     {@code layout.notTemplate} (400) for one whose kind is not {@code template} (the program would print that
      *     layout and leave the template unused, so a caller's template must not decide how its PDF is sealed),
      *     {@code template} (422) for a template layout or a template the program cannot use
+     * @throws PdfUnavailableException when the PDF is to be sealed and the server has no signing key
      */
     public PdfResult fillSubmission(
             ObjectNode definition,
@@ -457,7 +460,7 @@ public final class PdfService {
     private PdfResult signSubmissionObserved(
             ObjectNode definition, ObjectNode values, String locale, String layoutId, PdfOptions options) {
         if (signer == null) {
-            throw new PdfUnavailableException("This server has no PDF signing key (datum.pdf.signing.*).");
+            throw new PdfUnavailableException(PdfUnavailableException.NO_KEY);
         }
         return renderSubmission(definition, values, locale, layoutId, options, SealMode.FORCE);
     }
@@ -494,7 +497,7 @@ public final class PdfService {
         if (mode.forced() && signer == null) {
             // A forced seal is an explicit sign request: refused before a run on a server that signs no PDFs, as
             // signSubmission, rather than delivered unsealed.
-            throw new PdfUnavailableException("This server has no PDF signing key (datum.pdf.signing.*).");
+            throw new PdfUnavailableException(PdfUnavailableException.NO_KEY);
         }
         ObjectNode prepared = requests.prepareDocument(request, given);
         return sealing.issue(prepared, definition, given, mode);
@@ -744,7 +747,7 @@ public final class PdfService {
     private PdfResult signWithServerKeyObserved(byte[] pdf, ObjectNode settings, PdfOptions options) {
         PdfOptions given = options == null ? PdfOptions.defaults() : options;
         if (signer == null) {
-            throw new PdfUnavailableException("This server has no PDF signing key (datum.pdf.signing.*).");
+            throw new PdfUnavailableException(PdfUnavailableException.NO_KEY);
         }
         SealPlan plan = planner.serverKey(settings);
         PdfResult prepared = sign(pdf, plan.spec(), given);

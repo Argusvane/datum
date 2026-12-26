@@ -23,12 +23,12 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The server PDF routes over the fixture form with the REAL PDF program: posted answers print (and, when the host
- * holds a signing key, are sealed with a throwaway test certificate, never the server's key), refused answers do
+ * holds a signing key, are sealed with a throwaway test certificate, never the server's key; a host that seals and holds none prints nothing), refused answers do
  * not print, nor does a signed document no passkey made, sign seals with the server's own key, the server's chain is public, verify reports every member, checks an
  * RSA signature over each SHA-2 digest and vouches for no signer of a changed file, the reply's headers name the file and say how it was sealed, the body is {@code {document, layoutId, locale, options}} and nothing else, and every
  * refusal has its status and code.
  * The signing tests are assumptions on {@link HostTarget#pdfSigning()}: without a key they report as skipped, never
- * as passed. The per-route test is an assumption on {@link HostTarget#pdfBindings()}, the layouts test on
+ * as passed. The per-route test is an assumption on {@link HostTarget#pdfBindings()}, the layouts tests on
  * {@link HostTarget#pdfLayouts()}.
  */
 public interface PdfContract extends HostContract {
@@ -36,18 +36,142 @@ public interface PdfContract extends HostContract {
     /** Every member a signature carries, null when it has nothing to say. */
     List<String> VERDICT_MEMBERS = List.of(
             "field",
+            "subFilter",
+            "byteRange",
             "value",
+            "valueDetail",
             "digestMatches",
             "certificateMatches",
             "coversDocument",
             "intact",
+            "signer",
+            "signerSource",
             "trust",
+            "signedDocumentId",
+            "reason",
+            "location",
+            "name",
             "signingTime",
+            "details",
+            "changedAfter",
             "trustedAt",
             "certification",
             "timestamp",
             "laterRevisions",
-            "certificationState");
+            "laterSignaturesHold",
+            "certificationState",
+            "commitment");
+
+    /** The one signature of the kit's PDF signed over SHA-256: what the file says, whatever host reads it. */
+    String SIGNED_VERDICT = """
+            {
+              "field": "Signature1",
+              "subFilter": "ETSI.CAdES.detached",
+              "byteRange": [
+                0,
+                498,
+                3800,
+                195
+              ],
+              "value": "valid",
+              "valueDetail": null,
+              "digestMatches": true,
+              "certificateMatches": true,
+              "coversDocument": true,
+              "intact": true,
+              "signer": {
+                "subject": "CN=Datum kit signer",
+                "issuer": "CN=Datum kit signer",
+                "commonName": "Datum kit signer",
+                "serial": "74D4B82A21700CEC48C9E0493A232AF44349A667",
+                "notBefore": 1798263655,
+                "notAfter": 2489463655,
+                "fingerprint": "6d0bf02614171926992ec1df2b164cc0f360ffe93ba9c5e98130f78722bbdc69"
+              },
+              "signerSource": "signature",
+              "trust": "self_signed",
+              "signedDocumentId": null,
+              "reason": null,
+              "location": null,
+              "name": null,
+              "signingTime": null,
+              "details": "signed",
+              "changedAfter": {},
+              "trustedAt": null,
+              "certification": null,
+              "timestamp": null,
+              "laterRevisions": null,
+              "laterSignaturesHold": true,
+              "certificationState": null,
+              "commitment": null
+            }""";
+
+    /** What {@link TckFixtures#SIGNED_DETAILS_PDF_RESOURCE} says otherwise than {@link #SIGNED_VERDICT}. */
+    String DETAILED_VERDICT = """
+            {
+              "field": "Office",
+              "byteRange": [
+                0,
+                594,
+                3796,
+                796
+              ],
+              "signer": {
+                "subject": "CN=Datum kit office, O=Datum, C=CA",
+                "issuer": "CN=Datum kit office, O=Datum, C=CA",
+                "commonName": "Datum kit office",
+                "serial": "0A2B4C6D8E0F1122334455667788990011223344",
+                "notBefore": 1798243200,
+                "notAfter": 2492553600,
+                "fingerprint": "cf9241e7baecee535cb0a8687a60b3f54a7a08444d1108a476d0e4f1d008fbd5"
+              },
+              "signedDocumentId": "00112233445566778899aabbccddeeff",
+              "reason": "Order approved",
+              "location": "Montr\\u00e9al",
+              "name": "Ada Lovelace",
+              "signingTime": "2026-12-26T10:00:00Z",
+              "certification": "formFilling",
+              "certificationState": "kept",
+              "commitment": {
+                "type": "approval",
+                "statement": "I approve this order."
+              }
+            }""";
+
+    /** The file embedded in {@link TckFixtures#SIGNED_DETAILS_PDF_RESOURCE}, in a list. */
+    String DETAILED_ATTACHMENTS = """
+            [
+              {
+                "name": "order.xml",
+                "sha256": "cNTksbjGwUacNh/aKhCAqYeq+dmjKXDNbcwUJ8Nungk=",
+                "size": 41,
+                "relationship": "Data"
+              }
+            ]""";
+
+    /** The members the signed revision gives, whatever an update after it writes. */
+    List<String> SIGNED_MEMBERS = List.of(
+            "byteRange",
+            "signer",
+            "signerSource",
+            "details",
+            "signedDocumentId",
+            "reason",
+            "location",
+            "name",
+            "signingTime",
+            "certification",
+            "commitment");
+
+    /** AlgorithmIdentifiers of one length, DER in hex: rsaEncryption, ecdsa-with-SHA256 and the EC key type's own. */
+    String RSA_ENCRYPTION = "300d06092a864886f70d0101010500";
+
+    String ECDSA_WITH_SHA256 = "300d06082a8648ce3d040302040100";
+    String EC_PUBLIC_KEY = "300d06072a8648ce3d020104020000";
+
+    /** Every reason a signed file has no timestamp, as {@code X-Datum-Seal-Note} says it. */
+    List<String> TIMESTAMP_NOTES = List.of(
+            "timestamp.testSeal", "timestamp.off", "timestamp.notSetUp", "timestamp.unavailable", "timestamp.unusable");
 
     private Reply post(String path, String body) {
         return http().postJson(target().api(path), body);
@@ -97,6 +221,16 @@ public interface PdfContract extends HostContract {
         assertThat(report.path("bytes").asInt(-1)).as("bytes, their length").isEqualTo(pdf.length);
         assertThat(report.path("signatures").isArray()).as(reply.toString()).isTrue();
         assertThat(report.path("warnings").isArray()).as(reply.toString()).isTrue();
+        assertThat(report.path("attachments").isArray()).as(reply.toString()).isTrue();
+        for (JsonNode file : report.path("attachments")) {
+            assertThat(file.path("name").isString()
+                            && file.path("sha256").asString("").matches("[A-Za-z0-9+/]{43}=")
+                            && file.path("size").isIntegralNumber()
+                            && (!file.has("relationship")
+                                    || file.path("relationship").isString()))
+                    .as("an attachment {name, sha256, size, relationship?}: " + file)
+                    .isTrue();
+        }
         assertThat(report.has("documentId")).as(reply.toString()).isTrue();
         if (report.path("documentId").isNull()) {
             assertThat(report.path("documentIdSource").isNull())
@@ -123,16 +257,41 @@ public interface PdfContract extends HostContract {
 
     /** The PDF with an update appended after its last byte: one new object, and a trailer that no longer names {@code /Info}. */
     private static byte[] updated(byte[] pdf) {
+        return updated(
+                pdf, Integer.parseInt(last(new String(pdf, StandardCharsets.ISO_8859_1), "/Size (\\d+)")), "null");
+    }
+
+    /** The PDF with an update appended that writes this object, a new one or one of the file's. */
+    private static byte[] updated(byte[] pdf, int number, String body) {
         String text = new String(pdf, StandardCharsets.ISO_8859_1);
         int size = Integer.parseInt(last(text, "/Size (\\d+)"));
         String root = last(text, "/Root (\\d+ \\d+ R)");
         String previous = last(text, "startxref\\s+(\\d+)");
-        String object = size + " 0 obj\nnull\nendobj\n";
+        String object = number + " 0 obj\n" + body + "\nendobj\n";
         int at = pdf.length + 1;
-        String update = "\n" + object + "xref\n" + size + " 1\n" + String.format("%010d", at) + " 00000 n \n"
-                + "trailer\n<< /Size " + (size + 1) + " /Root " + root + " /Prev " + previous + " >>\nstartxref\n"
+        String update = "\n" + object + "xref\n" + number + " 1\n" + String.format("%010d", at) + " 00000 n \n"
+                + "trailer\n<< /Size " + Math.max(size, number + 1) + " /Root " + root + " /Prev " + previous
+                + " >>\nstartxref\n"
                 + (at + object.length()) + "\n%%EOF\n";
         return appended(pdf, update);
+    }
+
+    /** The update that gives the signature of the kit's detailed PDF another reason and no location. */
+    private static byte[] withItsSignatureRewritten(byte[] pdf) {
+        String dictionary = last(new String(pdf, StandardCharsets.ISO_8859_1), "\n5 0 obj\n(.*)\nendobj\n")
+                .replace("(Order approved)", "(Order refused)")
+                .replaceAll(" /Location <[0-9A-F]+>", "");
+        return updated(pdf, 5, dictionary);
+    }
+
+    /** The kit's PDF signed over SHA-256 with another signature algorithm (hex) named over its RSA signature. */
+    private static byte[] signedAs(String algorithm) {
+        String text = new String(
+                TckFixtures.resource(TckFixtures.SIGNED_PDF_RESOURCES.get("SHA-256")), StandardCharsets.ISO_8859_1);
+        int at = text.lastIndexOf(RSA_ENCRYPTION);
+        assertThat(at).as("the signed PDF names rsaEncryption").isNotNegative();
+        return (text.substring(0, at) + algorithm + text.substring(at + algorithm.length()))
+                .getBytes(StandardCharsets.ISO_8859_1);
     }
 
     private static byte[] appended(byte[] pdf, String text) {
@@ -180,16 +339,77 @@ public interface PdfContract extends HostContract {
         assertThat(reply.header("Content-Disposition")).hasValue("attachment; filename=\"" + name + "\"");
     }
 
-    /** {@code X-Timestamped} says whether the file's signature carries a timestamp, and is there only when the file is signed. */
-    private void assertTimestamped(Reply reply) {
+    /** A host that seals its PDFs and holds no key prints nothing: the print's test holds its refusals. */
+    private boolean printsNothing() {
+        return target().pdfSeal() && !target().pdfSigning();
+    }
+
+    private void assumePrints() {
+        assumeTrue(
+                !printsNothing(),
+                "the host seals its PDFs and holds no key (datum.tck.pdf-seal without datum.tck.pdf-signing)");
+    }
+
+    /** No file at all: 503 server.unavailable, which trying again does not help. */
+    private static void assertNoKey(Reply reply, String what) {
+        assertRefused(reply, 503, "server.unavailable", what);
+        assertThat(reply.header("Retry-After")).as(what + ": Retry-After").isEmpty();
+    }
+
+    /** A signature's token that holds, with its members and the authority that issued it. */
+    private static void assertTimestamp(JsonNode timestamp) {
+        String said = timestamp.toString();
+        assertThat(timestamp.path("coversSignature").asBoolean(false)).as(said).isTrue();
+        assertThat(timestamp.path("verified").asBoolean(false)).as(said).isTrue();
+        assertThat(timestamp.path("trust").asString("")).as(said).isIn("site", "trusted", "unknown");
+        assertThat(timestamp.path("site").isBoolean()).as(said).isTrue();
+        assertThat(timestamp.path("site").asBoolean())
+                .as(said)
+                .isEqualTo(timestamp.path("trust").asString("").equals("site"));
+        assertThat(timestamp.path("problem").isNull()).as(said).isTrue();
+        assertThat(timestamp.path("time").asString("")).as(said).matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d.*");
+        assertThat(timestamp.has("tsa")).as(said).isTrue();
+        assertThat(timestamp.path("signerSource").asString("")).as(said).isIn("token", "known");
+        assertThat(timestamp.path("signer").path("subject").asString(""))
+                .as(said)
+                .isNotEmpty();
+        assertThat(timestamp.path("signer").path("commonName").asString(""))
+                .as(said)
+                .isNotEmpty();
+        assertThat(timestamp.path("signer").path("fingerprint").asString(""))
+                .as(said)
+                .matches("[0-9a-f]{64}");
+    }
+
+    /**
+     * {@code X-Timestamped} says whether the file's signature carries a timestamp, and is there only when the file is
+     * signed. {@code X-Datum-Seal-Note} says why a signed one has none, and is {@code seal.missing} or nothing on a file
+     * that is not signed.
+     */
+    private void assertSealTold(Reply reply) {
+        String note = decoded(reply, "X-Datum-Seal-Note");
         if (reply.header("X-Signed-By").isEmpty()) {
             assertThat(reply.header("X-Timestamped"))
                     .as("X-Timestamped of a file that is not signed")
                     .isEmpty();
+            assertThat(note == null || note.equals("seal.missing"))
+                    .as("X-Datum-Seal-Note of a file that is not signed: " + note)
+                    .isTrue();
             return;
         }
-        boolean stamped = !onlySignature(reply.body()).path("timestamp").isNull();
+        JsonNode timestamp = onlySignature(reply.body()).path("timestamp");
+        boolean stamped = !timestamp.isNull();
         assertThat(reply.header("X-Timestamped")).as("X-Timestamped").hasValue(String.valueOf(stamped));
+        if (stamped) {
+            assertTimestamp(timestamp);
+            assertThat(note)
+                    .as("X-Datum-Seal-Note of a file that has a timestamp")
+                    .isNull();
+        } else {
+            assertThat(note)
+                    .as("X-Datum-Seal-Note says why the file has no timestamp: " + reply)
+                    .isIn(TIMESTAMP_NOTES);
+        }
     }
 
     private static String sha256Hex(byte[] bytes) {
@@ -222,6 +442,7 @@ public interface PdfContract extends HostContract {
     @Test
     @Order(1401)
     default void postedAnswersPrintAsAPdf() {
+        assumePrints();
         Reply reply = post("/pdf", TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
         assertPdf(reply, "the answers");
         assertThat(decoded(reply, "X-Datum-Layout"))
@@ -322,6 +543,8 @@ public interface PdfContract extends HostContract {
         assertThat(decoded(reply, "X-Signed-By")).as("a common name").startsWith("Datum test seal");
         String field = decoded(reply, "X-Signature-Field");
         assertThat(field).isNotBlank();
+        assertThat(reply.header("X-Timestamped")).as("a test seal").hasValue("false");
+        assertThat(decoded(reply, "X-Datum-Seal-Note")).isEqualTo("timestamp.testSeal");
         JsonNode report = reportOn(reply.body());
         assertDocumentId(report, "signed");
         JsonNode verdict = signatureOf(report);
@@ -351,6 +574,7 @@ public interface PdfContract extends HostContract {
                 "the host routes " + TckFixtures.FORM_B + " to a binding whose PDF theme is the kit's "
                         + TckFixtures.PDF_THEME_ID + " and " + TckFixtures.FORM
                         + " to one with another (datum.tck.pdf-bindings)");
+        assumePrints();
         Reply host = http().get(target().baseUrl() + target().assetsPath() + "/host.json");
         assertThat(host.status()).as(host.toString()).isEqualTo(200);
         JsonNode bindings = host.json().path("bindings");
@@ -539,6 +763,7 @@ public interface PdfContract extends HostContract {
     @Test
     @Order(1410)
     default void theDefaultLayoutALocaleAndOptionsAreTaken() {
+        assumePrints();
         for (String more : List.of(
                 "\"layoutId\":\"default\",\"locale\":\"fr-CA\","
                         + "\"options\":{\"fonts\":\"standard\",\"compact\":true,\"tagged\":true,\"pdfa\":false}",
@@ -563,10 +788,8 @@ public interface PdfContract extends HostContract {
         assumeTrue(
                 target().pdfLayouts(),
                 "the host has no fixture form " + TckFixtures.PDF_LAYOUTS_FORM + " (datum.tck.pdf-layouts)");
-        ObjectNode document = TckFixtures.envelope(
-                TckFixtures.PDF_LAYOUTS_FORM,
-                TckFixtures.VERSION,
-                TckFixtures.JSON.createObjectNode().put("name", "Ada Lovelace"));
+        assumePrints();
+        ObjectNode document = layoutsDocument();
         for (String[] good :
                 new String[][] {{"/pdf", TckFixtures.LAYOUT_GENERATED}, {"/pdf/fill", TckFixtures.LAYOUT_TEMPLATE}}) {
             Reply reply = post(good[0], bodyOf(document, "\"layoutId\":\"" + good[1] + "\""));
@@ -583,16 +806,19 @@ public interface PdfContract extends HostContract {
                 400,
                 "layout.notTemplate",
                 "fill with a layout that is not a template");
-        assertRefused(
-                post("/pdf/fill", bodyOf(document, "\"layoutId\":\"" + TckFixtures.LAYOUT_BROKEN + "\"")),
-                422,
-                "template",
-                "a template that cannot be read");
-        assertRefused(
-                post("/pdf/fill", bodyOf(document, "\"layoutId\":\"" + TckFixtures.LAYOUT_UNMAPPED + "\"")),
-                422,
-                "template",
-                "a template layout that cannot be used");
+        for (String route :
+                target().pdfSigning() ? List.of("/pdf/fill", "/pdf", "/pdf/sign") : List.of("/pdf/fill", "/pdf")) {
+            assertRefused(
+                    post(route, bodyOf(document, "\"layoutId\":\"" + TckFixtures.LAYOUT_BROKEN + "\"")),
+                    422,
+                    "template",
+                    "a template that cannot be read to " + route);
+            assertRefused(
+                    post(route, bodyOf(document, "\"layoutId\":\"" + TckFixtures.LAYOUT_UNMAPPED + "\"")),
+                    422,
+                    "template",
+                    "a template layout that cannot be used to " + route);
+        }
     }
 
     @Test
@@ -613,8 +839,7 @@ public interface PdfContract extends HostContract {
                 "required",
                 "sign with refused answers");
         Reply noKey = post("/pdf/sign", TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
-        assertRefused(noKey, 503, "server.unavailable", "sign with no key");
-        assertThat(noKey.header("Retry-After")).isEmpty();
+        assertNoKey(noKey, "sign with no key");
     }
 
     @Test
@@ -628,59 +853,179 @@ public interface PdfContract extends HostContract {
             assertThat(verdict.path("value").asString(""))
                     .as("an RSA signature over " + digest + ": " + verdict)
                     .isEqualTo("valid");
-            if (digest.equals("SHA-256")) {
-                assertThat(verdict.path("intact").asBoolean(false))
-                        .as(verdict.toString())
+            for (String member : List.of("digestMatches", "certificateMatches", "intact")) {
+                assertThat(verdict.path(member).asBoolean(false))
+                        .as(member + " over " + digest + ": " + verdict)
                         .isTrue();
-                assertThat(verdict.path("trust").asString("")).isEqualTo("self_signed");
             }
+            assertThat(verdict.path("trust").asString("")).isEqualTo("self_signed");
         });
+        JsonNode wrongKey = onlySignature(signedAs(ECDSA_WITH_SHA256));
+        assertThat(wrongKey.path("value").asString(""))
+                .as("an algorithm the key is not for: " + wrongKey)
+                .isEqualTo("invalid");
+        assertThat(wrongKey.path("valueDetail").isNull())
+                .as(wrongKey.toString())
+                .isTrue();
+        JsonNode keyType = onlySignature(signedAs(EC_PUBLIC_KEY));
+        assertThat(keyType.path("value").asString(""))
+                .as("a key type's identifier for an algorithm: " + keyType)
+                .isEqualTo("unchecked");
+        assertThat(keyType.path("valueDetail").asString(""))
+                .as(keyType.toString())
+                .isNotBlank();
+        for (JsonNode verdict : List.of(wrongKey, keyType)) {
+            assertThat(verdict.path("intact").asBoolean(true))
+                    .as(verdict.toString())
+                    .isFalse();
+            assertThat(verdict.path("trust").asString(""))
+                    .as(verdict.toString())
+                    .isEqualTo("unknown");
+        }
     }
 
     @Test
     @Order(1414)
     default void aPrintIsNamedAndSaysHowItWasSealed() {
-        Reply certificate = http().get(target().api("/server/certificate"));
         Reply printed = post("/pdf", TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
+        String fill = bodyOf(layoutsDocument(), "\"layoutId\":\"" + TckFixtures.LAYOUT_TEMPLATE + "\"");
+        if (printsNothing()) {
+            assertRefused(
+                    post("/pdf", TckFixtures.wrapped(TckFixtures.envelope("CTL-02"))),
+                    422,
+                    "required",
+                    "refused answers on a host with no key to seal with");
+            assertNoKey(printed, "a print to be sealed with no key");
+            if (target().pdfLayouts()) {
+                assertNoKey(post("/pdf/fill", fill), "a fill to be sealed with no key");
+            }
+            return;
+        }
         assertPdf(printed, "the answers");
         assertFileName(printed, TckFixtures.FORM + "-default.pdf");
-        assertTimestamped(printed);
-        String note = decoded(printed, "X-Datum-Seal-Note");
-        if (note != null) {
-            assertThat(note).as("X-Datum-Seal-Note").isNotBlank();
-        }
-        if (certificate.status() == 200) {
-            assertThat(note).as("X-Datum-Seal-Note of a host that has a key").isNull();
-        } else if (certificate.mediaType().endsWith("json")
-                && certificate.code().equals("certificate.notFound")) {
-            assertThat(note != null || printed.header("X-Signed-By").isEmpty())
-                    .as("a host with no key that sealed a PDF says why: " + printed)
-                    .isTrue();
-            assertThat(note != null || !target().pdfSeal())
-                    .as("a host that seals its PDFs and has no key says so: " + printed)
-                    .isTrue();
-        }
+        assertSealTold(printed);
         if (target().pdfSigning()) {
+            Reply certificate = http().get(target().api("/server/certificate"));
             assertThat(certificate.status()).as(certificate.toString()).isEqualTo(200);
             assertFileName(certificate, "server-certificate.pem");
             Reply signed = post("/pdf/sign", TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
             assertPdf(signed, "sign");
             assertFileName(signed, TckFixtures.FORM + "-default-signed.pdf");
-            assertTimestamped(signed);
-            assertThat(signed.header("X-Datum-Seal-Note"))
-                    .as("X-Datum-Seal-Note of the server's own seal")
-                    .isEmpty();
+            assertSealTold(signed);
+            assertThat(decoded(signed, "X-Datum-Seal-Note"))
+                    .as("the server's own seal")
+                    .isNotEqualTo("timestamp.testSeal");
         }
         if (target().pdfLayouts()) {
-            ObjectNode document = TckFixtures.envelope(
-                    TckFixtures.PDF_LAYOUTS_FORM,
-                    TckFixtures.VERSION,
-                    TckFixtures.JSON.createObjectNode().put("name", "Ada Lovelace"));
-            Reply filled = post("/pdf/fill", bodyOf(document, "\"layoutId\":\"" + TckFixtures.LAYOUT_TEMPLATE + "\""));
+            Reply filled = post("/pdf/fill", fill);
             assertPdf(filled, "fill");
             assertFileName(filled, TckFixtures.PDF_LAYOUTS_FORM + "-" + TckFixtures.LAYOUT_TEMPLATE + "-filled.pdf");
-            assertTimestamped(filled);
+            assertSealTold(filled);
         }
+    }
+
+    @Test
+    @Order(1415)
+    default void verifyTellsEveryMemberOfASignature() {
+        byte[] pdf = TckFixtures.resource(TckFixtures.SIGNED_PDF_RESOURCES.get("SHA-256"));
+        JsonNode expected = TckFixtures.JSON.readTree(SIGNED_VERDICT);
+        JsonNode report = reportOn(pdf);
+        assertThat(report.path("attachments"))
+                .as("attachments of a file with none")
+                .isEmpty();
+        assertVerdict(signatureOf(report), expected);
+        JsonNode followed = onlySignature(updated(pdf));
+        assertFollowed(followed, expected);
+        assertThat(followed.path("changedAfter")).as(followed.toString()).isEmpty();
+        assertThat(followed.path("certificationState").isNull())
+                .as(followed.toString())
+                .isTrue();
+
+        byte[] detailed = TckFixtures.resource(TckFixtures.SIGNED_DETAILS_PDF_RESOURCE);
+        ObjectNode details = ((ObjectNode) expected.deepCopy());
+        details.setAll((ObjectNode) TckFixtures.JSON.readTree(DETAILED_VERDICT));
+        JsonNode told = reportOn(detailed);
+        assertThat(told.path("attachments"))
+                .as("attachments of a file with one")
+                .isEqualTo(TckFixtures.JSON.readTree(DETAILED_ATTACHMENTS));
+        assertThat(told.path("documentId")).isEqualTo(details.path("signedDocumentId"));
+        assertThat(told.path("documentIdSource").asString("")).isEqualTo("signed");
+        assertVerdict(signatureOf(told), details);
+        JsonNode rewritten = onlySignature(withItsSignatureRewritten(detailed));
+        assertFollowed(rewritten, details);
+        assertThat(rewritten.path("changedAfter"))
+                .as(rewritten.toString())
+                .isEqualTo(TckFixtures.JSON.readTree("{\"reason\":\"Order refused\",\"location\":null}"));
+        assertThat(rewritten.path("certificationState").asString(""))
+                .as(rewritten.toString())
+                .isEqualTo("broken");
+    }
+
+    /** The signature's every member has the value expected. */
+    private static void assertVerdict(JsonNode verdict, JsonNode expected) {
+        for (String member : VERDICT_MEMBERS) {
+            assertThat(verdict.path(member)).as(member).isEqualTo(expected.path(member));
+        }
+    }
+
+    /** The signature is told to be followed by an update, and keeps what its own revision gives. */
+    private static void assertFollowed(JsonNode followed, JsonNode expected) {
+        assertThat(followed.path("laterRevisions").isObject())
+                .as(followed.toString())
+                .isTrue();
+        for (String member : SIGNED_MEMBERS) {
+            assertThat(followed.path(member))
+                    .as(member + " of a signature that an update follows")
+                    .isEqualTo(expected.path(member));
+        }
+        assertThat(followed.path("coversDocument").asBoolean(true))
+                .as(followed.toString())
+                .isFalse();
+        for (String member : List.of("digestMatches", "laterSignaturesHold")) {
+            assertThat(followed.path(member).asBoolean(false))
+                    .as(member + " in " + followed)
+                    .isTrue();
+        }
+    }
+
+    @Test
+    @Order(1416)
+    default void aLayoutThatAsksForASignatureIsToldOrRefusedOnAHostWithNoKey() {
+        assumeTrue(
+                target().pdfLayouts(),
+                "the host has no fixture form " + TckFixtures.PDF_LAYOUTS_FORM + " (datum.tck.pdf-layouts)");
+        assumeTrue(!target().pdfSigning() && !target().pdfSeal(), "the host holds a signing key or seals its PDFs");
+        assumeTrue(
+                http().get(target().api("/server/certificate")).status() != 200,
+                "the host holds a signing key, and pdf-signing was not given");
+        Reply unsigned =
+                post("/pdf", bodyOf(layoutsDocument(), "\"layoutId\":\"" + TckFixtures.LAYOUT_SIGNATURE + "\""));
+        assertPdf(unsigned, "a layout that asks for a signature");
+        assertThat(unsigned.header("X-Signed-By")).as("a host with no key").isEmpty();
+        assertThat(decoded(unsigned, "X-Datum-Seal-Note")).isEqualTo("seal.missing");
+        assertNoKey(
+                post(
+                        "/pdf",
+                        bodyOf(layoutsDocument(), "\"layoutId\":\"" + TckFixtures.LAYOUT_SIGNATURE_REQUIRED + "\"")),
+                "a layout that requires a signature");
+        Reply chosen = post("/pdf", bodyOf(layoutsDocument(), ""));
+        assertPdf(chosen, "the layout the answer chose");
+        assertThat(decoded(chosen, "X-Datum-Layout")).isEqualTo(TckFixtures.LAYOUT_GENERATED);
+        assertNoKey(
+                post("/pdf", bodyOf(layoutsDocument("Grace Hopper"), "")),
+                "a default layout that requires a signature");
+    }
+
+    /** The answers of the PDF layouts fixture, the ones that choose its generated layout. */
+    private static ObjectNode layoutsDocument() {
+        return layoutsDocument("Ada Lovelace");
+    }
+
+    private static ObjectNode layoutsDocument(String name) {
+        return TckFixtures.envelope(
+                TckFixtures.PDF_LAYOUTS_FORM,
+                TckFixtures.VERSION,
+                TckFixtures.JSON.createObjectNode().put("name", name));
     }
 
     /** The PDF theme {@code host.json}'s {@code bindings} gives a form route: its binding's catalog entry (else the default's). */

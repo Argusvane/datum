@@ -11,8 +11,8 @@ import com.argusvane.datum.core.DatumException;
  * {@code attachment_budget}) is a 422 with that code, a {@code layout} it cannot find the 404
  * {@link #LAYOUT_NOT_FOUND}, {@code signature} a 500 {@code signature}, and any other a 500 {@code internal}; the
  * kernel's own code stays on {@link #kernelCode()}. The host's own refusals carry their own codes:
- * {@link #LAYOUT_NOT_FOUND} (404), {@link #LAYOUT_NOT_TEMPLATE} (400), {@link #TEMPLATE} (422: a template layout the
- * program could not use), {@link #NOT_A_PDF} (400), {@link #UNREADABLE}
+ * {@link #LAYOUT_NOT_FOUND} (404), {@link #LAYOUT_NOT_TEMPLATE} (400), {@link #TEMPLATE} (422: a layout asked for that
+ * the program could not use), {@link #NOT_A_PDF} (400), {@link #UNREADABLE}
  * (400: the program refused a file posted to verify), {@link #NO_PDF} (500 {@code internal}: the program answered
  * without a PDF or handed out nothing to sign).
  *
@@ -34,7 +34,7 @@ public class PdfException extends DatumException {
     /** A layout asked to be filled that is not a template layout. */
     public static final String LAYOUT_NOT_TEMPLATE = "layout.notTemplate";
 
-    /** A template the program refused, or a template layout it could not use. */
+    /** A template the program refused, or a layout asked for that it could not use. */
     public static final String TEMPLATE = "template";
 
     /** A file posted to verify that is not a PDF ("The file is not a PDF."). */
@@ -77,8 +77,7 @@ public class PdfException extends DatumException {
     }
 
     /**
-     * The host refuses to deliver a PDF for a signing reason of its own (a layout that requires a seal the server
-     * cannot make, a signer that answered with something the kernel would not embed): the wire code is the kernel's
+     * The host refuses to deliver a PDF for a signing reason of its own (a signer that answered with something the kernel would not embed): the wire code is the kernel's
      * {@code signature}, as for the kernel's own signing refusals, so a client reads one code; the words are the host's.
      */
     public static PdfException signature(String message) {
@@ -109,11 +108,11 @@ public class PdfException extends DatumException {
     }
 
     /**
-     * A fill the program answered with a layout of its own making, because it could not use the template layout named:
-     * the 422 {@code template} of a template it refuses, since the file holds none of the template's pages.
+     * A layout asked for by id that the program could not use, so it printed one of its own making: the 422
+     * {@code template} of a template it refuses, since the file is not the layout asked for.
      */
-    public static PdfException templateNotUsed() {
-        return new PdfException(TEMPLATE, 422, "The form's template layout cannot be used.", null, null, null);
+    public static PdfException layoutNotUsed() {
+        return new PdfException(TEMPLATE, 422, "The form's PDF layout cannot be used.", null, null, null);
     }
 
     /**

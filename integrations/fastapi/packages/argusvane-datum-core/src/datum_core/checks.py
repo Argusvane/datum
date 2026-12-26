@@ -255,13 +255,21 @@ def trust_store_acknowledged(capability: str, *, store: str, flag: str) -> Datum
 # ---------------------------------------------------------------------------------------------------------------------
 # The PDF seal's key (W013) and the sources of its timestamps (W011, W012, I002).
 # ---------------------------------------------------------------------------------------------------------------------
-def pdf_seal_without_key() -> DatumCheck:
-    """``datum.W013``: the seal is on and the server has no signing key, so only the test seal can sign."""
+def pdf_seal_without_key(*, test_seal: bool = False) -> DatumCheck:
+    """``datum.W013``: the seal is on and the server has no signing key, so no PDF it would seal is printed.
+
+    `test_seal`: the application gave a `TestSealSigner` as its signer, so posted answers are printed, sealed with it.
+    """
+    refused = (
+        "the pdf_signer given is a test certificate, which seals posted answers only; every other PDF"
+        if test_seal
+        else "every PDF"
+    )
     return DatumCheck(
         CheckLevel.WARNING,
         W013,
-        "datum.pdf.seal is enabled and the server has no signing key: posted answers carry the test seal;"
-        " render_submission answers 500 until a key is configured",
+        f"datum.pdf.seal is enabled and the server has no signing key: {refused} it would seal answers 503"
+        " server.unavailable until a key is configured",
         "name a key in datum.pdf.signing (a PKCS#12 store, or a PEM key and certificate), or pass"
         " Datum(pdf_signer=...)",
     )

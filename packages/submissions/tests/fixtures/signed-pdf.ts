@@ -31,7 +31,12 @@ const { subtle } = globalThis.crypto;
 export type Hash = "SHA-256" | "SHA-384" | "SHA-512";
 export type KeyKind = "P-256" | "P-384" | "P-521" | "RSA";
 
-const DIGEST_OIDS: Record<Hash, string> = { "SHA-256": OID.sha256, "SHA-384": OID.sha384, "SHA-512": OID.sha512 };
+const DIGEST_OIDS: Record<Hash | "SHA-1", string> = {
+  "SHA-1": OID.sha1,
+  "SHA-256": OID.sha256,
+  "SHA-384": OID.sha384,
+  "SHA-512": OID.sha512
+};
 
 export interface TestSigner {
   kind: KeyKind;
@@ -82,7 +87,7 @@ export interface CmsOptions {
   /** The hash of the document, the signed attributes and the signing-certificate attribute. */
   hash?: Hash;
   /** The hash the signing-certificate attribute alone uses. */
-  certificateHash?: Hash;
+  certificateHash?: Hash | "SHA-1";
   /** The document's digest by another hash than `hash`, by its node:crypto name. */
   documentHash?: string;
   /** The signer named by subject key identifier, as `openssl cms -keyid` writes it. */
@@ -99,7 +104,7 @@ export interface CmsOptions {
 
 const attribute = (type: string, value: Uint8Array): Uint8Array => sequence(oid(type), setOf([value]));
 
-async function digest(hash: Hash, data: Uint8Array): Promise<Uint8Array> {
+async function digest(hash: Hash | "SHA-1", data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await subtle.digest(hash, data as BufferSource));
 }
 

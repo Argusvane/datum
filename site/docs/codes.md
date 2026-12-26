@@ -530,7 +530,7 @@ A PDF reply carries `warnings`, each `{ code, message, componentId?, blockId? }`
 | `signature.unlinked` | A signature is in no field of the file's latest revision |
 | `signature.unfinished` | A signature was prepared and never completed |
 | `signature.revision`, `signature.revisions` | A revision the signature covers, or the updates after it, could not be read, or more than the program reads. What changed after is not judged |
-| `signature.digestAlgorithm` | A signature uses a digest other than SHA-256. Only SHA-256 is checked |
+| `signature.digestAlgorithm` | A signature uses a digest other than SHA-256, SHA-384 and SHA-512, which are the ones checked. It never reads as matching |
 | `signature.certificateMismatch` | A carried certificate differs from the known one with the same name. The carried one is reported |
 | `signature.noSigningCertificate` | A signature carries no signing-certificate attribute, so its certificate is not bound to the signed attributes |
 | `signature.signerMissing` | A signature names a signer whose certificate neither it nor the known certificates hold |

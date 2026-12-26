@@ -134,7 +134,7 @@ public final class DatumEndpointCatalog {
      *
      * @param name        the member name
      * @param type        {@code string}, {@code integer}, {@code boolean}, {@code ref:<Schema>} for an object of a shared schema,
-     *                    {@code array:<Schema>} for an array of a shared schema, {@code array:string} or {@code array:integer}
+     *                    {@code array:<Schema>} for an array of a shared schema, {@code array:string}, {@code array:integer}, {@code map:string} for an object of nullable strings
      * @param description the text, or null
      * @param nullable    whether null is allowed
      * @param example     an example value, or null
@@ -573,8 +573,8 @@ public final class DatumEndpointCatalog {
                             new Property("correlationId", "string", "Names the log entry of a 500.", false, null),
                             new Property("errors", "array:ErrorItem", null, false, null)),
                     List.of()),
-            // The verify report (POST /pdf/verify, 200): the members every host sends; a host may send more beside
-            // them.
+            // The verify report (POST /pdf/verify, 200): the members every host sends. One without a value is null,
+            // but for an attachment's relationship, which is left out.
             new SchemaDef(
                     "PdfTrustPolicySummary",
                     "The trust policy a verify report placed its signers and timestamp authorities under.",
@@ -640,8 +640,81 @@ public final class DatumEndpointCatalog {
                                     null)),
                     List.of("revisions", "changes")),
             new SchemaDef(
+                    "PdfCertificateSummary",
+                    "The certificate a signature is checked under.",
+                    List.of(
+                            new Property(
+                                    "subject",
+                                    "string",
+                                    "Its subject, as attribute=value pairs joined by a comma and a space, the most specific first.",
+                                    false,
+                                    "CN=Datum example, O=Datum"),
+                            new Property("issuer", "string", "Its issuer, written the same way.", false, null),
+                            new Property(
+                                    "commonName",
+                                    "string",
+                                    "The subject's common name, or the whole subject without one.",
+                                    false,
+                                    "Datum example"),
+                            new Property(
+                                    "serial",
+                                    "string",
+                                    "Its serial number, upper-case hex of an even length.",
+                                    false,
+                                    null),
+                            new Property(
+                                    "notBefore", "integer", "When it starts to be valid, Unix seconds.", false, null),
+                            new Property(
+                                    "notAfter", "integer", "When it stops being valid, Unix seconds.", false, null),
+                            new Property("fingerprint", "string", "Its SHA-256, lowercase hex.", false, null)),
+                    List.of("subject", "issuer", "commonName", "serial", "notBefore", "notAfter", "fingerprint")),
+            new SchemaDef(
+                    "PdfTimestampSigner",
+                    "The certificate of the timestamp authority that signed a token.",
+                    List.of(
+                            new Property(
+                                    "subject",
+                                    "string",
+                                    "Its subject, as attribute=value pairs joined by a comma and a space, the most specific first.",
+                                    false,
+                                    "CN=Datum example, O=Datum"),
+                            new Property(
+                                    "commonName",
+                                    "string",
+                                    "The subject's common name, or the whole subject without one.",
+                                    false,
+                                    "Datum example"),
+                            new Property("fingerprint", "string", "Its SHA-256, lowercase hex.", false, null)),
+                    List.of("subject", "commonName", "fingerprint")),
+            new SchemaDef(
+                    "PdfCommitment",
+                    "What a signature says it commits its signer to.",
+                    List.of(
+                            new Property(
+                                    "type",
+                                    "string",
+                                    "A known commitment type's name, else its OID.",
+                                    false,
+                                    "approval"),
+                            new Property("statement", "string", "The signer's statement.", true, null)),
+                    List.of("type", "statement")),
+            new SchemaDef(
+                    "PdfAttachmentReport",
+                    "A file embedded in the PDF.",
+                    List.of(
+                            new Property("name", "string", "Its name.", false, "submission.json"),
+                            new Property("sha256", "string", "The SHA-256 of its bytes, base64.", false, null),
+                            new Property("size", "integer", "Its size in bytes.", false, null),
+                            new Property(
+                                    "relationship",
+                                    "string",
+                                    "Its relationship to the document (/AFRelationship); left out when the file names none.",
+                                    false,
+                                    "Data")),
+                    List.of("name", "sha256", "size")),
+            new SchemaDef(
                     "PdfTimestampVerdict",
-                    "A signature's RFC 3161 token, checked; the members named here, among the others the report carries.",
+                    "A signature's RFC 3161 token, checked for itself, whatever the signature it is in.",
                     List.of(
                             new Property(
                                     "time",
@@ -649,16 +722,57 @@ public final class DatumEndpointCatalog {
                                     "The token's time, ISO 8601; empty when it cannot be read.",
                                     false,
                                     null),
+                            new Property("tsa", "string", "The authority the token names, or null.", true, null),
+                            new Property(
+                                    "coversSignature",
+                                    "boolean",
+                                    "Whether the token is over this signature's value.",
+                                    false,
+                                    null),
                             new Property(
                                     "verified",
                                     "boolean",
                                     "Whether the token counts: it is over this signature and its own signature holds.",
                                     false,
+                                    null),
+                            new Property(
+                                    "trust",
+                                    "string",
+                                    "Where its authority stands: site, trusted or unknown; invalid for a token that does not hold.",
+                                    false,
+                                    "trusted"),
+                            new Property("site", "boolean", "Whether the authority is this server's own.", false, null),
+                            new Property(
+                                    "signer",
+                                    "ref:PdfTimestampSigner",
+                                    "The authority's certificate; null when none is found that signed the token.",
+                                    true,
+                                    null),
+                            new Property(
+                                    "signerSource",
+                                    "string",
+                                    "Where that certificate came from: token (the token carries it) or known (this server's).",
+                                    true,
+                                    "token"),
+                            new Property(
+                                    "problem",
+                                    "string",
+                                    "The first thing found wrong: unreadable, imprint (it is over another value), signature, binding (it names another certificate) or time (outside its certificate's validity); null for a token that holds.",
+                                    true,
                                     null)),
-                    List.of("time", "verified")),
+                    List.of(
+                            "time",
+                            "tsa",
+                            "coversSignature",
+                            "verified",
+                            "trust",
+                            "site",
+                            "signer",
+                            "signerSource",
+                            "problem")),
             new SchemaDef(
                     "PdfSignatureVerdict",
-                    "One signature of a verify report, checked and placed; the members named here, among the others the report carries.",
+                    "One signature of a verify report, checked and placed.",
                     List.of(
                             new Property(
                                     "field",
@@ -667,11 +781,24 @@ public final class DatumEndpointCatalog {
                                     false,
                                     null),
                             new Property(
+                                    "subFilter",
+                                    "string",
+                                    "The signature's format (/SubFilter), or empty.",
+                                    false,
+                                    "ETSI.CAdES.detached"),
+                            new Property("byteRange", "array:integer", "The integers of its /ByteRange.", false, null),
+                            new Property(
                                     "value",
                                     "string",
                                     "valid, invalid or unchecked: the signature value under the signer's key.",
                                     false,
                                     "valid"),
+                            new Property(
+                                    "valueDetail",
+                                    "string",
+                                    "Why the value is unchecked, for a person; null for one that was checked.",
+                                    true,
+                                    null),
                             new Property(
                                     "digestMatches",
                                     "boolean",
@@ -694,16 +821,60 @@ public final class DatumEndpointCatalog {
                                     false,
                                     null),
                             new Property(
+                                    "signer",
+                                    "ref:PdfCertificateSummary",
+                                    "The signer's certificate; null when the signature names none that could be read.",
+                                    true,
+                                    null),
+                            new Property(
+                                    "signerSource",
+                                    "string",
+                                    "Where that certificate came from: signature (it carries it) or known (this server's).",
+                                    true,
+                                    "signature"),
+                            new Property(
                                     "trust",
                                     "string",
                                     "site, site_retired, trusted, self_signed or unknown; unknown for a signature that is not intact.",
                                     false,
                                     "site"),
                             new Property(
+                                    "signedDocumentId",
+                                    "string",
+                                    "The document key in the revision it signed.",
+                                    true,
+                                    null),
+                            new Property(
+                                    "reason",
+                                    "string",
+                                    "The signed revision's /Reason: the signer's claim.",
+                                    true,
+                                    null),
+                            new Property(
+                                    "location",
+                                    "string",
+                                    "The signed revision's /Location: the signer's claim.",
+                                    true,
+                                    null),
+                            new Property(
+                                    "name", "string", "The signed revision's /Name: the signer's claim.", true, null),
+                            new Property(
                                     "signingTime",
                                     "string",
                                     "The signed revision's /M, ISO 8601: the signer's claim.",
                                     true,
+                                    null),
+                            new Property(
+                                    "details",
+                                    "string",
+                                    "Where reason, location, name, signingTime and certification were read: signed (the revision this signature covers) or current (that revision could not be read).",
+                                    false,
+                                    "signed"),
+                            new Property(
+                                    "changedAfter",
+                                    "map:string",
+                                    "The entries of the signature that a later update rewrote, each with its value now (null for one it removed); empty when none was.",
+                                    false,
                                     null),
                             new Property(
                                     "trustedAt",
@@ -731,31 +902,56 @@ public final class DatumEndpointCatalog {
                                     true,
                                     null),
                             new Property(
+                                    "laterSignaturesHold",
+                                    "boolean",
+                                    "Whether every later signature that the judgement of the changes rests on holds; true when there is none.",
+                                    false,
+                                    null),
+                            new Property(
                                     "certificationState",
                                     "string",
                                     "Whether a certification still holds: kept (nothing follows it), allowed (it permits what follows), "
                                             + "broken, or changed (what follows could not be judged, never a pass); null for a "
                                             + "signature that certifies nothing.",
                                     true,
-                                    "kept")),
+                                    "kept"),
+                            new Property(
+                                    "commitment",
+                                    "ref:PdfCommitment",
+                                    "The commitment its signed attributes state; null when they state none.",
+                                    true,
+                                    null)),
                     List.of(
                             "field",
+                            "subFilter",
+                            "byteRange",
                             "value",
+                            "valueDetail",
                             "digestMatches",
                             "certificateMatches",
                             "coversDocument",
                             "intact",
+                            "signer",
+                            "signerSource",
                             "trust",
+                            "signedDocumentId",
+                            "reason",
+                            "location",
+                            "name",
                             "signingTime",
+                            "details",
+                            "changedAfter",
                             "trustedAt",
                             "certification",
                             "timestamp",
                             "laterRevisions",
-                            "certificationState")),
+                            "laterSignaturesHold",
+                            "certificationState",
+                            "commitment")),
             new SchemaDef(
                     "PdfVerifyReport",
                     "A verify report (POST /pdf/verify): the file's hash and size, each signature, the document key, the program's "
-                            + "warnings and the trust policy; the members named here, among the others the report carries.",
+                            + "warnings, the embedded files and the trust policy.",
                     List.of(
                             new Property("sha256", "string", "The file's SHA-256, lowercase hex.", false, null),
                             new Property("bytes", "integer", "The file's size.", false, null),
@@ -768,6 +964,12 @@ public final class DatumEndpointCatalog {
                                     null),
                             new Property("documentIdSource", "string", "signed or current.", true, null),
                             new Property("warnings", "array:string", "The program's warning messages.", false, null),
+                            new Property(
+                                    "attachments",
+                                    "array:PdfAttachmentReport",
+                                    "The files embedded in the PDF.",
+                                    false,
+                                    null),
                             new Property("trustPolicy", "ref:PdfTrustPolicySummary", null, false, null)),
                     List.of(
                             "sha256",
@@ -776,10 +978,12 @@ public final class DatumEndpointCatalog {
                             "documentId",
                             "documentIdSource",
                             "warnings",
+                            "attachments",
                             "trustPolicy")));
 
     /** The property types that name no shared schema. */
-    private static final Set<String> SCALARS = Set.of("string", "integer", "boolean", "array:string", "array:integer");
+    private static final Set<String> SCALARS =
+            Set.of("string", "integer", "boolean", "array:string", "array:integer", "map:string");
 
     private static final List<HeaderDef> HEADERS = List.of(
             new HeaderDef(
@@ -891,7 +1095,7 @@ public final class DatumEndpointCatalog {
      * whose retry can succeed ({@link Status#headerCodes()}). (The kernel verdicts
      * {@code pdf_unavailable} and {@code keys_unavailable} and the timestamp client's {@code timestamp.unavailable} and
      * {@code timestamp.key} are 503s of the libraries too, but no route answers them: a seal's timestamp that fails is a
-     * {@code sealing.unavailable} warning, never a failed request.)
+     * {@code sealing.timestamp} warning, never a failed request.)
      */
     private static Status unavailable(String... more) {
         List<String> codes = new ArrayList<>(List.of("server.unavailable", "server.busy"));

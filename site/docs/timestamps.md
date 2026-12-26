@@ -22,7 +22,7 @@ A signature says it wants a token, so that room is reserved for it, and somethin
 | The page, with the person's certificate | `timestamp: true` in `pdfSignature.settings` | The `timestamper` you give `pdfSignature` |
 | Your own server, running the PDF program | `"timestamp": true` in the layout | Your server posts the request the program builds |
 
-A timestamp that cannot be fetched produces a warning, never a failed PDF: the PDF is signed and carries no token. On a built host the sealed PDF carries the `sealing.timestamp` warning.
+A timestamp that cannot be fetched produces a warning, never a failed PDF: the PDF is signed and carries no token. On a built host the reply's `X-Timestamped` is `false` and its [`X-Datum-Seal-Note`](/wire#post-api-pdf-api-pdf-fill-api-pdf-sign) says why; in your own code the result carries the `sealing.timestamp` warning.
 
 ### On a built host
 

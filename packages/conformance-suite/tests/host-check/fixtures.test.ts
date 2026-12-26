@@ -27,6 +27,7 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
     "fixture-pdf-theme.json",
     "host-context-form.json",
     "pdf-layouts-form.json",
+    "signed-details.pdf",
     "signed-rsa-sha256.pdf",
     "signed-rsa-sha384.pdf",
     "signed-rsa-sha512.pdf"
@@ -55,20 +56,40 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
     if (existsSync(java)) expect(Buffer.from(text).equals(readFileSync(java))).toBe(true);
   });
 
-  it("carry the PDF layouts form with the four layouts the case names", () => {
+  it("carry the PDF layouts form with the six layouts the cases name", () => {
     const form = JSON.parse(ownText("fixture-pdf-layouts-form.json")) as {
       id: string;
       version: string;
-      pdf: { layouts: { id: string; kind: string; template?: { data: string; size: number } }[] };
+      pdf: {
+        defaultLayoutId: string;
+        layouts: {
+          id: string;
+          kind: string;
+          when?: string;
+          template?: { data: string; size: number };
+          signature?: object;
+        }[];
+      };
     };
     expect([form.id, form.version]).toEqual([fixtures.LAYOUTS_FORM, fixtures.VERSION]);
     expect(form.pdf.layouts.map((layout) => [layout.id, layout.kind])).toEqual([
       [fixtures.LAYOUT_GENERATED, "generated"],
       [fixtures.LAYOUT_TEMPLATE, "template"],
       [fixtures.LAYOUT_BROKEN, "template"],
-      [fixtures.LAYOUT_UNMAPPED, "template"]
+      [fixtures.LAYOUT_UNMAPPED, "template"],
+      [fixtures.LAYOUT_SIGNATURE, "generated"],
+      [fixtures.LAYOUT_SIGNATURE_REQUIRED, "generated"]
     ]);
-    for (const { template } of form.pdf.layouts.slice(1)) {
+    expect(form.pdf.layouts.map((layout) => layout.signature)).toEqual([
+      ...Array.from({ length: 4 }, () => undefined),
+      {},
+      { required: true }
+    ]);
+    expect(form.pdf.defaultLayoutId).toBe(fixtures.LAYOUT_SIGNATURE_REQUIRED);
+    expect(form.pdf.layouts.flatMap(({ id, when }) => (when === undefined ? [] : [[id, when]]))).toEqual([
+      [fixtures.LAYOUT_GENERATED, 'name = "Ada Lovelace"']
+    ]);
+    for (const { template } of form.pdf.layouts.slice(1, 4)) {
       const bytes = Buffer.from(template?.data ?? "", "base64");
       expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
       expect(bytes.length).toBe(template?.size);

@@ -315,18 +315,18 @@ The seal preset applied to every PDF the application issues.
 
 | Setting | Environment variable | Default | Meaning |
 |---|---|---|---|
-| `datum.pdf.seal.enabled` | `DATUM_PDF__SEAL__ENABLED` | `false` | Boolean. Seal issued PDFs. Without a server signing key the start warns (`datum.W013`). |
+| `datum.pdf.seal.enabled` | `DATUM_PDF__SEAL__ENABLED` | `false` | Boolean. Seal issued PDFs. Without a server signing key every PDF it would seal is 503 `server.unavailable`, and the start warns (`datum.W013`). |
 | `datum.pdf.seal.layouts` | `DATUM_PDF__SEAL__LAYOUTS` | none | List of text. The layout ids that are sealed. Empty means all. |
 | `datum.pdf.seal.certify` | `DATUM_PDF__SEAL__CERTIFY` | `noChanges` | Word: `noChanges`, `formFill`, `annotate` or `none`. The kind of signature. `noChanges` certifies and allows no change afterwards. `formFill` certifies and allows form filling. `annotate` certifies and allows form filling and annotations. `none` is an approval signature, not a certifying one. The program's own words `formFilling` and `annotations`, `false` and `approval` for `none`, and the numbers 0 to 3 are read as well, whatever the case. |
 | `datum.pdf.seal.timestamp` | `DATUM_PDF__SEAL__TIMESTAMP` | `true` | Boolean. Ask a timestamp token for each seal made with the server's key, when a timestamp source is set up (`datum.W011` otherwise). The test seal of posted answers is never timestamped. |
 | `datum.pdf.seal.reason` | `DATUM_PDF__SEAL__REASON` | unset | Text. The signature reason. |
 | `datum.pdf.seal.location` | `DATUM_PDF__SEAL__LOCATION` | unset | Text. The signature location. |
 | `datum.pdf.seal.visible` | `DATUM_PDF__SEAL__VISIBLE` | unset | Boolean. Draw a visible signature. Unset leaves it to the layout. |
-| `datum.pdf.seal.posted_answers` | `DATUM_PDF__SEAL__POSTED_ANSWERS` | `false` | Boolean. With the seal on, seal the PDFs of posted, unstored answers (`POST /api/pdf` and `/api/pdf/fill`) with the server's key. Off, a throwaway test certificate seals them, as it does without a server key. `POST /api/pdf/sign` always seals with the server's key, whatever this says. |
+| `datum.pdf.seal.posted_answers` | `DATUM_PDF__SEAL__POSTED_ANSWERS` | `false` | Boolean. With the seal on, seal the PDFs of posted, unstored answers (`POST /api/pdf` and `/api/pdf/fill`) with the server's key. Off, a throwaway test certificate seals them. `POST /api/pdf/sign` always seals with the server's key, whatever this says. |
 
 ## datum.pdf.signing
 
-The server's signing key, shared by the seal and `POST /api/pdf/sign`. The key rules are under the value forms above. Nothing here is needed when the application passes its own `pdf_signer` to `Datum`.
+The server's signing key, shared by the seal and `POST /api/pdf/sign`. The key rules are under the value forms above. Nothing here is needed when the application passes its own `pdf_signer` to `Datum`. For development without a key, `Datum(pdf_signer=TestSealSigner())` (from `datum_core.pdf`) seals posted answers with a throwaway test certificate; `POST /api/pdf/sign` and `render_submission` still need a real key.
 
 | Setting | Environment variable | Default | Meaning |
 |---|---|---|---|
@@ -447,7 +447,7 @@ The host runs its checks when the lifespan starts and logs each one under `datum
 | `datum.W010` | WARNING | The process time zone could not be read, so `datum.host.time_zone` is `UTC`. | Set `datum.host.time_zone` to an IANA zone name. |
 | `datum.W011` | WARNING | The seal asks for timestamps, a server key is present, and no timestamp source is set up. Sealed PDFs carry the `sealing.timestamp` warning and no token. | Pass `Datum(timestamper=...)`, set `datum.pdf.signing.tsa.url`, enable `datum.tsa.enabled`, or set `datum.pdf.seal.timestamp` to false. |
 | `datum.W012` | WARNING | `datum.pdf.signing.tsa.policy` is set, and the application's own `timestamper` issues the tokens, so the policy is unused. | Unset the policy, or do not pass `Datum(timestamper=...)`. |
-| `datum.W013` | WARNING | `datum.pdf.seal` is on and the server has no signing key, so posted answers carry the test seal and `render_submission` answers 500. | Name a key in `datum.pdf.signing`, or pass `Datum(pdf_signer=...)`. |
+| `datum.W013` | WARNING | `datum.pdf.seal` is on and the server has no signing key, so every PDF it would seal is 503 `server.unavailable`. With a `TestSealSigner` as the `pdf_signer`, posted answers are sealed with it and every other PDF is the 503. | Name a key in `datum.pdf.signing`, or pass `Datum(pdf_signer=...)`. |
 | `datum.E001` | ERROR | The timestamp server would keep its serial allocator or issue log in memory, and that is not acknowledged. | Pass your own `tsa_serial_allocator` and `tsa_log` to `Datum`, or set `datum.tsa.allow_memory_stores` to true for one instance. |
 | `datum.E002` | ERROR | The builder is on with in-memory stores and more than one worker is expected, so a save on one worker is invisible on the others. | Pass `Datum` your own stores, shared by every worker, or set `datum.workers_expected` to 1. |
 | `datum.E003` | ERROR | A runtime memory budget is below what the runtime module needs to start (its initial pages times 64 KiB). The message gives the least value. | Raise `datum.runtime.validation.memory` or `datum.runtime.pdf.memory` to at least that value. |

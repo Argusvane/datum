@@ -42,8 +42,8 @@ import {
 } from "@cantoo/pdf-lib";
 import { PdfKernelError } from "@argusvane/datum-engine/render";
 import { sha256 } from "../util/sha256.js";
-import { parseSignedData, digestFor } from "./cms.js";
-import { OID, bytesEqual, concat, fromHex, toHex } from "./der.js";
+import { parseSignedData, sha2For } from "./cms.js";
+import { bytesEqual, concat, fromHex, toHex } from "./der.js";
 import { guardPdfObjectNesting } from "../util/parse-depth.js";
 
 export type LaterChangeKind =
@@ -1933,17 +1933,13 @@ class Analysis {
     const digestKey = `${numbers.join(" ")}|${hex}`;
     let digestMatches = this.digests.get(digestKey);
     if (digestMatches === undefined) {
-      digestMatches = false;
       try {
         const cms = parseSignedData(fromHex(hex));
-        const algorithm = cms.digestAlgorithm;
-        if ((algorithm === OID.sha256 || algorithm === OID.sha384 || algorithm === OID.sha512) && cms.messageDigest) {
-          const digest = digestFor(
-            algorithm,
-            concat([this.bytes.subarray(0, length0), this.bytes.subarray(start1, end)])
-          );
-          digestMatches = digest !== undefined && bytesEqual(digest, cms.messageDigest);
-        }
+        const digest = sha2For(
+          cms.digestAlgorithm,
+          concat([this.bytes.subarray(0, length0), this.bytes.subarray(start1, end)])
+        );
+        digestMatches = !!digest && !!cms.messageDigest && bytesEqual(digest, cms.messageDigest);
       } catch {
         digestMatches = false;
       }

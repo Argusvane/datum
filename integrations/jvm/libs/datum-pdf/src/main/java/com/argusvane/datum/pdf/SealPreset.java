@@ -47,6 +47,11 @@ public record SealPreset(
         return enabled && (layouts.isEmpty() || layouts.contains(layoutId));
     }
 
+    /** Whether the preset seals every layout. */
+    boolean sealsEveryLayout() {
+        return enabled && layouts.isEmpty();
+    }
+
     public SealPreset withCertify(Certify level) {
         return new SealPreset(enabled, layouts, level, timestamp, reason, location, visible);
     }

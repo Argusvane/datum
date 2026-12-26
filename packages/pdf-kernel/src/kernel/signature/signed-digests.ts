@@ -1,7 +1,7 @@
 /**
  * Which hashes a signature's signed attributes were made with, for a host that judges a report.
- * `verify` checks the document's digest and the signing-certificate attribute with SHA-256 only,
- * so a `digestMatches` or `certificateMatches` of `false` over another hash was not checked. Read
+ * `verify` checks the document's digest and the signing-certificate attribute with SHA-256, SHA-384
+ * and SHA-512, so a `digestMatches` or `certificateMatches` of `false` over another hash was not checked. Read
  * from `toBeVerified`, which the signature covers, never from the SignerInfo's own digest
  * algorithm, which anyone can rewrite.
  */

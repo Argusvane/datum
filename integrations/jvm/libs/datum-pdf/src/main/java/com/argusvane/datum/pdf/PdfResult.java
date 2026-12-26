@@ -2,6 +2,7 @@ package com.argusvane.datum.pdf;
 
 import com.argusvane.datum.core.contracts.pdf.PdfSigningHandoff;
 import java.util.List;
+import java.util.Set;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -32,6 +33,9 @@ public record PdfResult(
         PdfSeal seal,
         ObjectNode answer) {
 
+    /** The warnings of a file left unsigned though its layout (the program's word) or the preset asks for a signature. */
+    private static final Set<String> UNSEALED = Set.of("signature.noCertificates", "sealing.unavailable");
+
     public PdfResult {
         bytes = bytes.clone();
         warnings = List.copyOf(warnings);
@@ -50,6 +54,18 @@ public record PdfResult(
     /** Whether an RFC 3161 token is in the seal. */
     public boolean timestamped() {
         return seal != null && seal.timestamped();
+    }
+
+    /** What the seal lacks, and why, or null when nothing is missing: a file nobody asked to seal lacks nothing. */
+    public SealNote sealNote() {
+        if (seal != null) {
+            return seal.note();
+        }
+        return warnings.stream()
+                        .anyMatch(warning ->
+                                UNSEALED.contains(warning.path("code").asString("")))
+                ? SealNote.SEAL_MISSING
+                : null;
     }
 
     PdfResult withSeal(byte[] sealed, List<ObjectNode> allWarnings, double elapsed, PdfSeal sealedWith) {

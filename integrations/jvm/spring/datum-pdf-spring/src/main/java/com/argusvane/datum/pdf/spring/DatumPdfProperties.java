@@ -136,7 +136,8 @@ public record DatumPdfProperties(
     /**
      * {@code datum.pdf.seal.*}: the seal every issued PDF gets.
      *
-     * @param enabled Whether issued PDFs are sealed with the server's key.
+     * @param enabled Whether issued PDFs are sealed with the server's key. Without a key, every PDF it would seal
+     *     answers 503 server.unavailable.
      * @param layouts The layouts sealed; empty for every layout.
      * @param certify The certification: noChanges, formFill, annotate or none (DocMDP P=1, 2, 3, or an approval
      *     signature).

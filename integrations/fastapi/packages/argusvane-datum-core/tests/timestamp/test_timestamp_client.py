@@ -268,6 +268,9 @@ def test_granted_with_modifications_is_taken(authority: TimestampAuthority) -> N
 def test_a_granted_status_with_no_token_is_unreadable(authority: TimestampAuthority) -> None:
     error = reason_for(authority, lambda seen: Reply(200, {"Content-Type": REPLY}, seq(seq(der_int(0)))))
     assert error.reason == "unreadable"
+    # one whose token cannot be read did send a token
+    empty = reason_for(authority, lambda seen: Reply(200, {"Content-Type": REPLY}, seq(seq(der_int(0)), seq())))
+    assert empty.reason == "token"
 
 
 def test_a_token_over_another_imprint_is_no_token(authority: TimestampAuthority) -> None:

@@ -536,10 +536,12 @@ def test_fill_of_a_generated_layout_is_layout_not_template() -> None:
     assert rig.kinds() == ["PdfRenderedEvent"]
 
 
-def test_a_fill_the_program_could_not_do_with_the_template_is_refused_and_nothing_is_sealed_or_published(
+@pytest.mark.parametrize("op", ["render", "fill", "sign", "render_submission"])
+def test_a_layout_named_that_the_program_cannot_use_is_refused_and_nothing_is_sealed_or_published(
+    op: str,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The program prints the derived layout in place of a template it cannot use: that is not the form asked for."""
+    """The program prints the derived layout in place of one it cannot use: that is not the layout asked for."""
     form = pdf_definition(template_layout("t1"))
     called: list[str] = []
     with (
@@ -554,9 +556,9 @@ def test_a_fill_the_program_could_not_do_with_the_template_is_refused_and_nothin
 
         rig.runtime.on("document", derived)
         with pytest.raises(PdfKernelError) as raised:
-            rig.fill("t1")
+            getattr(rig, op)(layout_id="t1")
         assert raised.value.code == "template"
         assert rig.runtime.requests("complete") == []
         assert (called, rig.kinds()) == ([], [])
-        assert printed(rig.render(layout_id="t1")).layout_id == "default", "a print names the layout it printed instead"
-    assert any("template" in record.getMessage() for record in caplog.records)
+        assert printed(rig.render()).layout_id == "default", "one that names no layout takes the program's choice"
+    assert any("cannot be used" in record.getMessage() for record in caplog.records)

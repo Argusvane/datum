@@ -50,6 +50,7 @@ from datum_core.pdf.outcomes import (
     ResultRejected,
     Unreadable,
 )
+from datum_core.pdf.verify import TimestampVerdict
 from datum_core.submissions import (
     Malformed,
     NotFound,
@@ -493,9 +494,9 @@ def test_a_sealed_print_says_whether_it_is_timestamped_and_an_unsealed_one_says_
     assert "X-Timestamped" not in pdf_answer(printed(), retry_after=5).headers
 
 
-def test_the_seal_note_travels_percent_encoded_and_only_when_there_is_one() -> None:
-    answer = pdf_answer(printed(seal_note="Sealed with a test certificate."), retry_after=5)
-    assert answer.headers["X-Datum-Seal-Note"] == "Sealed%20with%20a%20test%20certificate."
+def test_the_seal_note_travels_as_its_code_and_only_when_there_is_one() -> None:
+    answer = pdf_answer(printed(seal_note="timestamp.notSetUp"), retry_after=5)
+    assert answer.headers["X-Datum-Seal-Note"] == "timestamp.notSetUp"
     assert "X-Datum-Seal-Note" not in pdf_answer(printed(), retry_after=5).headers
 
 
@@ -766,6 +767,39 @@ def test_each_signature_carries_the_required_members_in_the_right_types(pki: Doc
     assert (verdicts[1]["value"], verdicts[1]["intact"], verdicts[1]["trust"]) == ("invalid", False, "unknown")
 
 
+def test_a_signature_carries_every_member_and_null_for_one_with_nothing_to_say(pki: DocumentPki) -> None:
+    said = signature_report(pki.signer, field_name="Signature2")
+    said |= {
+        "reason": "Approved",
+        "location": "Ottawa",
+        "name": "Ada Lovelace",
+        "commitment": {"type": "approval", "statement": "I approve"},
+    }
+    answer, _ = verified_answer(pki, signature_report(pki.signer), said)
+    plain, full = body_of(answer)["signatures"]
+    members = {item["name"]: {prop["name"] for prop in item["properties"]} for item in CATALOG["schemas"]}
+    assert set(plain) == set(full) == members["PdfSignatureVerdict"]
+    assert set(full["signer"]) == members["PdfCertificateSummary"]
+    assert (plain["subFilter"], plain["byteRange"]) == ("ETSI.CAdES.detached", [0, 10, 20, 30])
+    assert (plain["reason"], plain["location"], plain["name"], plain["commitment"]) == (None, None, None, None)
+    assert (plain["details"], plain["changedAfter"], plain["laterSignaturesHold"]) == ("signed", {}, True)
+    assert (full["reason"], full["location"], full["name"]) == ("Approved", "Ottawa", "Ada Lovelace")
+    assert full["commitment"] == {"type": "approval", "statement": "I approve"}
+
+
+def test_the_embedded_files_are_listed_and_one_without_a_relationship_has_no_such_member(pki: DocumentPki) -> None:
+    digest = "47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+    files = [
+        {"name": "submission.json", "sha256": digest, "size": 12, "relationship": "Data"},
+        {"name": "notes.txt", "sha256": digest, "size": 0},
+        {"name": "wrong", "sha256": digest, "size": "12"},
+    ]
+    with started_pdf(pdf_trust_policy=PdfTrustPolicy(anchors=(pki.signer.root_der,))) as rig:
+        rig.runtime.on("verify", lambda _r: {**verify_reply(), "attachments": files})
+        outcome = rig.verify(fake_pdf("signed") + b"x" * 20)
+    assert body_of(verify_answer(outcome, retry_after=5))["attachments"] == files[:2]
+
+
 def test_trusted_at_is_set_only_for_a_trusted_chain_and_is_iso_8601(pki: DocumentPki) -> None:
     answer, _ = verified_answer(
         pki, signature_report(pki.signer), signature_report(pki.stranger, field_name="Signature2")
@@ -797,18 +831,35 @@ def test_trusted_at_is_written_in_utc_with_a_z_and_never_a_numeric_offset(
 
 
 @pytest.mark.parametrize(
-    ("claim", "accepted", "written"),
+    ("token", "told"),
     [
-        (None, False, None),
-        ("2026-10-20T12:00:00Z", True, {"time": "2026-10-20T12:00:00Z", "verified": True}),
-        ("", False, {"time": "", "verified": False}),
+        (
+            TimestampVerdict(
+                time="2026-10-20T12:00:00Z", tsa="CN=TSA", covers_signature=True, verified=True, trust="site"
+            ),
+            {"time": "2026-10-20T12:00:00Z", "tsa": "CN=TSA", "coversSignature": True, "verified": True}
+            | {"trust": "site", "site": True, "problem": None},
+        ),
+        (
+            TimestampVerdict("", None, False, False, "invalid", problem="unreadable"),
+            {"time": "", "tsa": None, "coversSignature": False, "verified": False}
+            | {"trust": "invalid", "site": False, "problem": "unreadable"},
+        ),
     ],
 )
 def test_a_signatures_token_is_told_with_whether_it_counts(
-    pki: DocumentPki, claim: str | None, accepted: bool, written: dict[str, Any] | None
+    pki: DocumentPki, token: TimestampVerdict, told: dict[str, Any]
 ) -> None:
+    written = {**told, "signer": None, "signerSource": None}
+    assert set(written) == {
+        prop["name"]
+        for item in CATALOG["schemas"]
+        if item["name"] == "PdfTimestampVerdict"
+        for prop in item["properties"]
+    }
     _, outcome = verified_answer(pki, signature_report(pki.signer))
-    verdict = dataclasses.replace(outcome.report.signatures[0], timestamp_claim=claim, timestamped=accepted)
+    assert outcome.report.signatures[0].timestamp is None
+    verdict = dataclasses.replace(outcome.report.signatures[0], timestamp=token)
     report = dataclasses.replace(outcome.report, signatures=(verdict,))
     answer = verify_answer(dataclasses.replace(outcome, report=report), retry_after=5)
     (item,) = body_of(answer)["signatures"]

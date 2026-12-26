@@ -31,6 +31,7 @@ from pdf_fakes import (
     PDF_MEDIA,
     Parts,
     Signer,
+    b64,
     build_app,
     config,
     envelope,
@@ -832,10 +833,9 @@ def test_a_program_refusal_is_500_internal_with_no_program_text_and_the_cause_lo
     assert parts.kinds() == []
 
 
-def test_a_layout_that_requires_a_seal_the_server_cannot_make_is_500_signature_and_the_cause_stays_in_the_log(
+def test_a_layout_that_requires_a_seal_a_server_without_a_key_cannot_make_is_503_and_the_cause_stays_in_the_log(
     pki: DocumentPki, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """The program's `signature` refusal is the 500 `signature` the seal's own refusals answer, with no message."""
     required = template_layout("t1")
     required["signature"] = {"required": True}
     for client, parts in serving(
@@ -847,12 +847,37 @@ def test_a_layout_that_requires_a_seal_the_server_cannot_make_is_500_signature_a
         }
         with caplog.at_level(logging.DEBUG):
             reply = client.post("/api/pdf/fill", json={"document": envelope(), "layoutId": "t1"})
-        assert (reply.status_code, reply.json()["errors"][0]["code"]) == (500, "signature")
-        assert all("message" not in item for item in reply.json()["errors"])
+        assert (reply.status_code, reply.json()["errors"][0]["code"]) == (503, "server.unavailable")
+        assert "retry-after" not in reply.headers
         assert "certificate" not in reply.text
         assert any(
             record.name.startswith("datum") and "signature" in record.getMessage().lower() for record in caplog.records
         )
+        assert parts.kinds() == []
+
+
+def test_with_the_seal_on_and_no_key_every_printing_route_is_503_and_nothing_runs(pki: DocumentPki) -> None:
+    for client, parts in serving(pki, signed=False, form=pdf_definition(template_layout("t1"))):
+        for path in ("/api/pdf", "/api/pdf/fill", "/api/pdf/sign"):
+            reply = client.post(path, json={"document": envelope(), "layoutId": "t1"})
+            assert (reply.status_code, reply.json()["errors"][0]["code"]) == (503, "server.unavailable"), path
+            assert "retry-after" not in reply.headers
+        assert parts.program.requests("document") == []
+
+
+def test_a_layout_named_that_the_program_cannot_use_is_422_template_on_every_printing_route(pki: DocumentPki) -> None:
+    for client, parts in serving(pki, form=pdf_definition(template_layout("t1"))):
+        parts.program.answers["document"] = lambda _r: {
+            "bytes": b64(fake_pdf("document")),
+            "pageCount": 1,
+            "pages": [],
+            "warnings": [],
+            "layoutId": "default",
+            "layoutKind": "derived",
+        }
+        for path in ("/api/pdf", "/api/pdf/fill", "/api/pdf/sign"):
+            reply = client.post(path, json={"document": envelope(), "layoutId": "t1"})
+            assert (reply.status_code, reply.json()["errors"][0]["code"]) == (422, "template"), path
         assert parts.kinds() == []
 
 

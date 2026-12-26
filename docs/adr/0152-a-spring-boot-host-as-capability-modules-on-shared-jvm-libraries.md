@@ -163,6 +163,8 @@ prose. The statuses and codes are in docs/spring.md ("Lifecycle and hooks", "Web
   vouches for what the server stored or judged, not for whatever a caller posts. `POST /pdf/sign` is
   the exception, on every host: it is the explicit request for the server's own seal, it always uses
   the server's key, and an application that does not want that leaves the route off or guards it.
+  A server with no signing key makes no PDF it would have sealed (503 `server.unavailable`): it
+  never delivers one unsealed, and never one sealed with a test certificate in the key's place.
 - A capability that cannot work because of a permanent platform fact (a bytecode runner, no
   program) reports UP with `available: false` and the reason, never DOWN: DOWN is for outages, and a
   readiness probe would restart an instance for ever where nothing can fix it

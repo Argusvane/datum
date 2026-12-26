@@ -333,7 +333,8 @@ jobs:
           curl -fsS "http://localhost:18086/datum/assets/host.json" > /dev/null
           node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18086 --capabilities submissions,conventions,forms,assets,pdf,tsa --builder-enabled --pdf-signing --pdf-bindings --pdf-layouts --out jvm-reports/host-check-webflux-pdf
 
-      # The PDF routes of a host over its limits, of one whose sandbox program was refused, and of one with no signing key:
+      # The PDF routes of a host over its limits, of one whose sandbox program was refused, and of two with no signing key
+      # (one that seals its PDFs, so it prints nothing, and one that does not):
       # a fresh boot each, since the ui and submissions examples above serve no PDF routes.
       # The flood run signs in as the form admin, whom the example lets ask the inspect route.
       - name: Host check (Node kit), webflux-pdf over its limits, without a runtime and without a key
@@ -346,13 +347,15 @@ jobs:
           setsid nohup java -jar "$jar" --server.port=18090 "${common[@]}" --datum.web.api.endpoints.inspect=true --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=300 > jvm-reports/webflux-pdf-flood.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18091 "${common[@]}" --datum.runtime.fail-fast=false --datum.runtime.programs.sandbox="file:$kit/stale-program.js" > jvm-reports/webflux-pdf-runtime-down.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18092 "${common[@]}" --datum.pdf.signing.ssl-bundle= --datum.pdf.seal.enabled=true > jvm-reports/webflux-pdf-no-key.log 2>&1 &
-          for port in 18090 18091 18092; do
+          setsid nohup java -jar "$jar" --server.port=18094 "${common[@]}" --datum.pdf.signing.ssl-bundle= --datum.pdf.seal.enabled=false > jvm-reports/webflux-pdf-no-seal.log 2>&1 &
+          for port in 18090 18091 18092 18094; do
             for i in $(seq 1 90); do curl -sS -o /dev/null "http://localhost:$port/" 2> /dev/null && break; sleep 2; done
             curl -sS -o /dev/null "http://localhost:$port/"
           done
           node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18090 --capabilities flood --header "Authorization=Basic $(printf 'author:author' | base64)" --out jvm-reports/host-check-webflux-pdf-flood
           node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18091 --capabilities runtime-down --out jvm-reports/host-check-webflux-pdf-runtime-down
           node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18092 --capabilities pdf --pdf-layouts --pdf-seal --out jvm-reports/host-check-webflux-pdf-no-key
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18094 --capabilities pdf --pdf-layouts --out jvm-reports/host-check-webflux-pdf-no-seal
 
       - name: Host check (Node kit), tsa-server
         run: |

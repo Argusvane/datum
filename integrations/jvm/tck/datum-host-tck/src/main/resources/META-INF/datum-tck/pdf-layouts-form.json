@@ -22,10 +22,12 @@
     }
   },
   "pdf": {
+    "defaultLayoutId": "signature-required",
     "layouts": [
       {
         "id": "summary",
         "kind": "generated",
+        "when": "name = \"Ada Lovelace\"",
         "root": {
           "id": "doc",
           "type": "pdf-document",
@@ -87,6 +89,28 @@
             "pdfField": "Name"
           }
         ]
+      },
+      {
+        "id": "signature",
+        "kind": "generated",
+        "signature": {},
+        "root": {
+          "id": "doc",
+          "type": "pdf-document",
+          "children": {}
+        }
+      },
+      {
+        "id": "signature-required",
+        "kind": "generated",
+        "signature": {
+          "required": true
+        },
+        "root": {
+          "id": "doc",
+          "type": "pdf-document",
+          "children": {}
+        }
       }
     ]
   }

@@ -1569,8 +1569,167 @@
       ]
     },
     {
+      "name": "PdfCertificateSummary",
+      "description": "The certificate a signature is checked under.",
+      "properties": [
+        {
+          "name": "subject",
+          "type": "string",
+          "description": "Its subject, as attribute=value pairs joined by a comma and a space, the most specific first.",
+          "nullable": false,
+          "example": "CN=Datum example, O=Datum"
+        },
+        {
+          "name": "issuer",
+          "type": "string",
+          "description": "Its issuer, written the same way.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "commonName",
+          "type": "string",
+          "description": "The subject's common name, or the whole subject without one.",
+          "nullable": false,
+          "example": "Datum example"
+        },
+        {
+          "name": "serial",
+          "type": "string",
+          "description": "Its serial number, upper-case hex of an even length.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "notBefore",
+          "type": "integer",
+          "description": "When it starts to be valid, Unix seconds.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "notAfter",
+          "type": "integer",
+          "description": "When it stops being valid, Unix seconds.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "fingerprint",
+          "type": "string",
+          "description": "Its SHA-256, lowercase hex.",
+          "nullable": false,
+          "example": null
+        }
+      ],
+      "required": [
+        "subject",
+        "issuer",
+        "commonName",
+        "serial",
+        "notBefore",
+        "notAfter",
+        "fingerprint"
+      ]
+    },
+    {
+      "name": "PdfTimestampSigner",
+      "description": "The certificate of the timestamp authority that signed a token.",
+      "properties": [
+        {
+          "name": "subject",
+          "type": "string",
+          "description": "Its subject, as attribute=value pairs joined by a comma and a space, the most specific first.",
+          "nullable": false,
+          "example": "CN=Datum example, O=Datum"
+        },
+        {
+          "name": "commonName",
+          "type": "string",
+          "description": "The subject's common name, or the whole subject without one.",
+          "nullable": false,
+          "example": "Datum example"
+        },
+        {
+          "name": "fingerprint",
+          "type": "string",
+          "description": "Its SHA-256, lowercase hex.",
+          "nullable": false,
+          "example": null
+        }
+      ],
+      "required": [
+        "subject",
+        "commonName",
+        "fingerprint"
+      ]
+    },
+    {
+      "name": "PdfCommitment",
+      "description": "What a signature says it commits its signer to.",
+      "properties": [
+        {
+          "name": "type",
+          "type": "string",
+          "description": "A known commitment type's name, else its OID.",
+          "nullable": false,
+          "example": "approval"
+        },
+        {
+          "name": "statement",
+          "type": "string",
+          "description": "The signer's statement.",
+          "nullable": true,
+          "example": null
+        }
+      ],
+      "required": [
+        "type",
+        "statement"
+      ]
+    },
+    {
+      "name": "PdfAttachmentReport",
+      "description": "A file embedded in the PDF.",
+      "properties": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Its name.",
+          "nullable": false,
+          "example": "submission.json"
+        },
+        {
+          "name": "sha256",
+          "type": "string",
+          "description": "The SHA-256 of its bytes, base64.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "size",
+          "type": "integer",
+          "description": "Its size in bytes.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "relationship",
+          "type": "string",
+          "description": "Its relationship to the document (/AFRelationship); left out when the file names none.",
+          "nullable": false,
+          "example": "Data"
+        }
+      ],
+      "required": [
+        "name",
+        "sha256",
+        "size"
+      ]
+    },
+    {
       "name": "PdfTimestampVerdict",
-      "description": "A signature's RFC 3161 token, checked; the members named here, among the others the report carries.",
+      "description": "A signature's RFC 3161 token, checked for itself, whatever the signature it is in.",
       "properties": [
         {
           "name": "time",
@@ -1580,21 +1739,77 @@
           "example": null
         },
         {
+          "name": "tsa",
+          "type": "string",
+          "description": "The authority the token names, or null.",
+          "nullable": true,
+          "example": null
+        },
+        {
+          "name": "coversSignature",
+          "type": "boolean",
+          "description": "Whether the token is over this signature's value.",
+          "nullable": false,
+          "example": null
+        },
+        {
           "name": "verified",
           "type": "boolean",
           "description": "Whether the token counts: it is over this signature and its own signature holds.",
           "nullable": false,
           "example": null
+        },
+        {
+          "name": "trust",
+          "type": "string",
+          "description": "Where its authority stands: site, trusted or unknown; invalid for a token that does not hold.",
+          "nullable": false,
+          "example": "trusted"
+        },
+        {
+          "name": "site",
+          "type": "boolean",
+          "description": "Whether the authority is this server's own.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "signer",
+          "type": "ref:PdfTimestampSigner",
+          "description": "The authority's certificate; null when none is found that signed the token.",
+          "nullable": true,
+          "example": null
+        },
+        {
+          "name": "signerSource",
+          "type": "string",
+          "description": "Where that certificate came from: token (the token carries it) or known (this server's).",
+          "nullable": true,
+          "example": "token"
+        },
+        {
+          "name": "problem",
+          "type": "string",
+          "description": "The first thing found wrong: unreadable, imprint (it is over another value), signature, binding (it names another certificate) or time (outside its certificate's validity); null for a token that holds.",
+          "nullable": true,
+          "example": null
         }
       ],
       "required": [
         "time",
-        "verified"
+        "tsa",
+        "coversSignature",
+        "verified",
+        "trust",
+        "site",
+        "signer",
+        "signerSource",
+        "problem"
       ]
     },
     {
       "name": "PdfSignatureVerdict",
-      "description": "One signature of a verify report, checked and placed; the members named here, among the others the report carries.",
+      "description": "One signature of a verify report, checked and placed.",
       "properties": [
         {
           "name": "field",
@@ -1604,11 +1819,32 @@
           "example": null
         },
         {
+          "name": "subFilter",
+          "type": "string",
+          "description": "The signature's format (/SubFilter), or empty.",
+          "nullable": false,
+          "example": "ETSI.CAdES.detached"
+        },
+        {
+          "name": "byteRange",
+          "type": "array:integer",
+          "description": "The integers of its /ByteRange.",
+          "nullable": false,
+          "example": null
+        },
+        {
           "name": "value",
           "type": "string",
           "description": "valid, invalid or unchecked: the signature value under the signer's key.",
           "nullable": false,
           "example": "valid"
+        },
+        {
+          "name": "valueDetail",
+          "type": "string",
+          "description": "Why the value is unchecked, for a person; null for one that was checked.",
+          "nullable": true,
+          "example": null
         },
         {
           "name": "digestMatches",
@@ -1639,6 +1875,20 @@
           "example": null
         },
         {
+          "name": "signer",
+          "type": "ref:PdfCertificateSummary",
+          "description": "The signer's certificate; null when the signature names none that could be read.",
+          "nullable": true,
+          "example": null
+        },
+        {
+          "name": "signerSource",
+          "type": "string",
+          "description": "Where that certificate came from: signature (it carries it) or known (this server's).",
+          "nullable": true,
+          "example": "signature"
+        },
+        {
           "name": "trust",
           "type": "string",
           "description": "site, site_retired, trusted, self_signed or unknown; unknown for a signature that is not intact.",
@@ -1646,10 +1896,52 @@
           "example": "site"
         },
         {
+          "name": "signedDocumentId",
+          "type": "string",
+          "description": "The document key in the revision it signed.",
+          "nullable": true,
+          "example": null
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "description": "The signed revision's /Reason: the signer's claim.",
+          "nullable": true,
+          "example": null
+        },
+        {
+          "name": "location",
+          "type": "string",
+          "description": "The signed revision's /Location: the signer's claim.",
+          "nullable": true,
+          "example": null
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "description": "The signed revision's /Name: the signer's claim.",
+          "nullable": true,
+          "example": null
+        },
+        {
           "name": "signingTime",
           "type": "string",
           "description": "The signed revision's /M, ISO 8601: the signer's claim.",
           "nullable": true,
+          "example": null
+        },
+        {
+          "name": "details",
+          "type": "string",
+          "description": "Where reason, location, name, signingTime and certification were read: signed (the revision this signature covers) or current (that revision could not be read).",
+          "nullable": false,
+          "example": "signed"
+        },
+        {
+          "name": "changedAfter",
+          "type": "map:string",
+          "description": "The entries of the signature that a later update rewrote, each with its value now (null for one it removed); empty when none was.",
+          "nullable": false,
           "example": null
         },
         {
@@ -1681,32 +1973,59 @@
           "example": null
         },
         {
+          "name": "laterSignaturesHold",
+          "type": "boolean",
+          "description": "Whether every later signature that the judgement of the changes rests on holds; true when there is none.",
+          "nullable": false,
+          "example": null
+        },
+        {
           "name": "certificationState",
           "type": "string",
           "description": "Whether a certification still holds: kept (nothing follows it), allowed (it permits what follows), broken, or changed (what follows could not be judged, never a pass); null for a signature that certifies nothing.",
           "nullable": true,
           "example": "kept"
+        },
+        {
+          "name": "commitment",
+          "type": "ref:PdfCommitment",
+          "description": "The commitment its signed attributes state; null when they state none.",
+          "nullable": true,
+          "example": null
         }
       ],
       "required": [
         "field",
+        "subFilter",
+        "byteRange",
         "value",
+        "valueDetail",
         "digestMatches",
         "certificateMatches",
         "coversDocument",
         "intact",
+        "signer",
+        "signerSource",
         "trust",
+        "signedDocumentId",
+        "reason",
+        "location",
+        "name",
         "signingTime",
+        "details",
+        "changedAfter",
         "trustedAt",
         "certification",
         "timestamp",
         "laterRevisions",
-        "certificationState"
+        "laterSignaturesHold",
+        "certificationState",
+        "commitment"
       ]
     },
     {
       "name": "PdfVerifyReport",
-      "description": "A verify report (POST /pdf/verify): the file's hash and size, each signature, the document key, the program's warnings and the trust policy; the members named here, among the others the report carries.",
+      "description": "A verify report (POST /pdf/verify): the file's hash and size, each signature, the document key, the program's warnings, the embedded files and the trust policy.",
       "properties": [
         {
           "name": "sha256",
@@ -1751,6 +2070,13 @@
           "example": null
         },
         {
+          "name": "attachments",
+          "type": "array:PdfAttachmentReport",
+          "description": "The files embedded in the PDF.",
+          "nullable": false,
+          "example": null
+        },
+        {
           "name": "trustPolicy",
           "type": "ref:PdfTrustPolicySummary",
           "description": null,
@@ -1765,6 +2091,7 @@
         "documentId",
         "documentIdSource",
         "warnings",
+        "attachments",
         "trustPolicy"
       ]
     }

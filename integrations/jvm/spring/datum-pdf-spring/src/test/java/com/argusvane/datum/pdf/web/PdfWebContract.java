@@ -440,6 +440,9 @@ abstract class PdfWebContract {
         JsonNode verdict = doc.at("/components/schemas/PdfSignatureVerdict/properties");
         assertThat(verdict.at("/certificationState/type").asString()).isEqualTo("string");
         assertThat(verdict.at("/certification/type").asString()).isEqualTo("string");
+        assertThat(verdict.at("/signer/$ref").asString()).isEqualTo("#/components/schemas/PdfCertificateSummary");
+        assertThat(verdict.at("/changedAfter/additionalProperties/type").asString())
+                .isEqualTo("string");
         assertThat(verdict.at("/timestamp/$ref").asString()).isEqualTo("#/components/schemas/PdfTimestampVerdict");
         assertThat(verdict.at("/laterRevisions/$ref").asString()).isEqualTo("#/components/schemas/PdfLaterRevisions");
         assertThat(doc.at("/components/schemas/PdfReliedOnSignature/properties/byteRange/items/type")

@@ -183,9 +183,10 @@ A server host offers the same through its PDF routes: render, fill, sign and ver
 - The certification level.
 - Any timestamp.
 - What followed it, when something did, and whether its certification still holds (`laterRevisions`, `certificationState`).
+- Who signed (`signer`), and what the signature says of itself (`reason`, `location`, `name`, `signingTime`).
 - Whether the signer's certificate is trusted: `unknown` for a signature that is not intact, and never `trusted` for a certificate that may not sign documents, such as a web server's, unless you list that certificate itself as an anchor.
 
-The host decides trust from the anchors you configure. For a record certified with `noChanges`, `coversDocument: true` is the check that nothing changed. The report's fields are in [Running the PDF program](/pdf-program#verify).
+The host decides trust from the anchors you configure. For a record certified with `noChanges`, `coversDocument: true` is the check that nothing changed. The report's members, the same on Spring Boot and FastAPI, are in [the wire contract](/wire#post-api-pdf-verify); the program's own report is in [Running the PDF program](/pdf-program#verify).
 
 What the program checks, and what you must check:
 

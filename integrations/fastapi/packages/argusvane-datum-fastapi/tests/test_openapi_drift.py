@@ -20,7 +20,7 @@ The binding reads the statuses, codes, headers, methods, paths and tags from the
 (`catalog_support`): they guard how the binding renders the catalog, its words and bodies, and its named additions."""
 
 import json
-from typing import Any
+from typing import Any, get_args
 
 import pdf_fakes
 import pytest
@@ -32,6 +32,7 @@ from tsa_fakes import QUERY_TYPE, REPLY_TYPE, build_app, make_datum, tsa_section
 from tsa_fakes import config as tsa_config
 
 from datum_core import DatumConfig
+from datum_core.pdf.outcomes import SealNote
 from datum_core.testing.tsa_pki import TsaPki
 from datum_fastapi import DATUM_OPENAPI_TAGS, Datum, routers
 
@@ -42,9 +43,9 @@ TSA_OPERATIONS = ("issueTimestamp", "getTimestampCertificate", "getTimestampCert
 PDF_OPERATIONS = ("renderPdf", "fillPdf", "signPdf", "verifyPdf", "serverCertificate")
 PDF_ENDPOINTS = {"pdf": True, "fill": True, "sign": True, "verify": True, "certificate": True}
 PRINTING = ("renderPdf", "fillPdf", "signPdf")
-ENCODED_HEADERS = {"X-Signed-By", "X-Signature-Field", "X-Datum-Layout", "X-Datum-Pdf-Theme", "X-Datum-Seal-Note"}
+ENCODED_HEADERS = {"X-Signed-By", "X-Signature-Field", "X-Datum-Layout", "X-Datum-Pdf-Theme"}
 """The headers of a printed PDF whose value is percent-encoded UTF-8."""
-HEADER_ALLOWANCE = ENCODED_HEADERS | {"Content-Disposition", "X-Timestamped"}
+HEADER_ALLOWANCE = ENCODED_HEADERS | {"Content-Disposition", "X-Timestamped", "X-Datum-Seal-Note"}
 """The headers beyond the catalog's `X-Page-Count` that the three printing routes send, and nothing else."""
 
 
@@ -562,6 +563,7 @@ def test_pdf_the_allowance_headers_are_strings_and_the_encoded_ones_say_so(pdf_d
     for name in HEADER_ALLOWANCE:
         assert headers[name]["schema"]["type"] == "string"
         assert ("percent" in headers[name]["description"].lower()) == (name in ENCODED_HEADERS), name
+    assert headers["X-Datum-Seal-Note"]["schema"]["enum"] == list(get_args(SealNote.__value__))
     assert headers["X-Page-Count"]["schema"]["type"] == "integer"
 
 
@@ -622,6 +624,10 @@ def test_pdf_verify_answers_the_report_schema_of_the_catalog(pdf_doc: dict[str, 
         "PdfRevisionChange",
         "PdfReliedOnSignature",
         "PdfLaterRevisions",
+        "PdfCertificateSummary",
+        "PdfTimestampSigner",
+        "PdfCommitment",
+        "PdfAttachmentReport",
         "PdfTimestampVerdict",
         "PdfSignatureVerdict",
         "PdfVerifyReport",
@@ -629,7 +635,7 @@ def test_pdf_verify_answers_the_report_schema_of_the_catalog(pdf_doc: dict[str, 
     for name, spec in wanted.items():
         assert name in schemas, name
         assert set(schemas[name]["required"]) == set(spec["required"]), name
-        assert {prop["name"] for prop in spec["properties"]} <= set(schemas[name]["properties"]), name
+        assert {prop["name"] for prop in spec["properties"]} == set(schemas[name]["properties"]), name
 
 
 def test_pdf_the_certificate_route_answers_pem_text_and_takes_no_body(pdf_doc: dict[str, Any]) -> None:

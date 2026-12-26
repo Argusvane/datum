@@ -18,6 +18,7 @@ import java.security.Signature;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -219,18 +220,82 @@ class SealingTest {
     }
 
     @Test
-    void withoutAKeyThePresetWarnsAndDeliversUnsealed() {
+    void withoutAKeyEveryPdfThePresetSealsIsRefusedBeforeAnyRender() {
         ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
         PdfService pdf = builder(runtime).seal(SealPreset.on()).build();
-        PdfResult result = pdf.renderSubmission(definition(), values(), "en", "copy", PdfOptions.defaults());
-        assertThat(result.seal()).isNull();
-        assertThat(result.warnings()).anySatisfy(w -> {
-            assertThat(w.path("code").asString()).isEqualTo("sealing.unavailable");
-            assertThat(w.path("message").asString())
-                    .isEqualTo(
-                            "The server seals its PDFs, and the server has no PDF signing key (datum.pdf.signing.*).");
-        });
-        assertThat(runtime.requests("document").get(0).has("signature")).isFalse();
+        for (PdfService.SealMode mode :
+                List.of(PdfService.SealMode.PRESET, PdfService.SealMode.TEST, PdfService.SealMode.FORCE)) {
+            for (String layout : Arrays.asList("copy", null)) {
+                assertThatThrownBy(() ->
+                                pdf.renderSubmission(definition(), values(), "en", layout, PdfOptions.defaults(), mode))
+                        .as("%s %s", mode, layout)
+                        .isInstanceOfSatisfying(PdfUnavailableException.class, e -> {
+                            assertThat(e.httpStatus()).isEqualTo(503);
+                            assertThat(e.code()).isEqualTo("server.unavailable");
+                        });
+            }
+        }
+        assertThat(runtime.count("document")).isZero();
+    }
+
+    /** A layout the answers choose is known only once it is printed: an unlisted one is delivered, a listed one not. */
+    @Test
+    void withoutAKeyTheLayoutTheAnswersChooseDecidesWhetherThePresetRefuses() {
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime().on("document", body -> printed(body, "summary"));
+        SealPreset copies =
+                new SealPreset(true, List.of("copy"), SealPreset.Certify.NO_CHANGES, false, null, null, null);
+        PdfResult unlisted = builder(runtime)
+                .seal(copies)
+                .build()
+                .renderSubmission(definition(), values(), "en", null, PdfOptions.defaults());
+        assertThat(unlisted.seal()).isNull();
+        assertThat(unlisted.sealNote()).isNull();
+        SealPreset summaries =
+                new SealPreset(true, List.of("summary"), SealPreset.Certify.NO_CHANGES, false, null, null, null);
+        PdfService listed = builder(runtime).seal(summaries).build();
+        assertThatThrownBy(() -> listed.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults()))
+                .isInstanceOf(PdfUnavailableException.class);
+    }
+
+    @Test
+    void aLayoutNamedThatTheProgramCannotUseIsRefusedBeforeAKeyOrAnEvent() {
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime().on("document", body -> printed(body, "default"));
+        List<Object> events = new ArrayList<>();
+        PdfService pdf = builder(runtime)
+                .signer(TestAssets.signer("rsa2048"))
+                .seal(SealPreset.on())
+                .events(events::add)
+                .build();
+        for (PdfService.SealMode mode : List.of(PdfService.SealMode.PRESET, PdfService.SealMode.FORCE)) {
+            assertThatThrownBy(() ->
+                            pdf.renderSubmission(definition(), values(), "en", "copy", PdfOptions.defaults(), mode))
+                    .isInstanceOfSatisfying(PdfException.class, e -> {
+                        assertThat(e.httpStatus()).isEqualTo(422);
+                        assertThat(e.code()).isEqualTo(PdfException.TEMPLATE);
+                    });
+        }
+        assertThat(runtime.count("complete")).isZero();
+        assertThat(events).isEmpty();
+    }
+
+    /** Why a seal has no timestamp; the token and server failures are in the tests of each. */
+    @Test
+    void theNoteOfASealWithoutATimestampSaysWhy() {
+        PdfService.Builder keyed = builder(new ScriptedPdfRuntime()).signer(TestAssets.signer("rsa2048"));
+        PdfService stamped =
+                keyed.seal(SealPreset.on()).timestamper(authority(), "site").build();
+        assertThat(note(stamped, PdfService.SealMode.PRESET)).isNull();
+        assertThat(note(stamped, PdfService.SealMode.TEST)).isEqualTo("timestamp.testSeal");
+        PdfService off = keyed.seal(SealPreset.on().withTimestamp(false)).build();
+        assertThat(note(off, PdfService.SealMode.PRESET)).isEqualTo("timestamp.off");
+        PdfService none = keyed.seal(SealPreset.on()).timestamper(null, null).build();
+        assertThat(note(none, PdfService.SealMode.PRESET)).isEqualTo("timestamp.notSetUp");
+    }
+
+    private static String note(PdfService pdf, PdfService.SealMode mode) {
+        PdfResult result = pdf.renderSubmission(definition(), values(), "en", "copy", PdfOptions.defaults(), mode);
+        assertThat(result.sealNote() == null).isEqualTo(result.timestamped());
+        return result.sealNote() == null ? null : result.sealNote().code();
     }
 
     @Test
@@ -238,16 +303,16 @@ class SealingTest {
         ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
         PdfService pdf = builder(runtime).build();
         assertThatThrownBy(() -> pdf.renderSubmission(definition(), values(), "en", "required", PdfOptions.defaults()))
-                .isInstanceOf(PdfException.class)
-                .hasMessage(
-                        "The PDF layout \"required\" requires a sealed PDF, and the server has no PDF signing key (datum.pdf.signing.*).")
-                .satisfies(e -> assertThat(((PdfException) e).code()).isEqualTo("signature"));
+                .isInstanceOf(PdfUnavailableException.class);
         assertThat(runtime.count("document"))
                 .as("asked by id: refused before any render")
                 .isZero();
         // A layout's own non-required block without a key: no host warning (the program warns).
         PdfResult certified = pdf.renderSubmission(definition(), values(), "en", "certified", PdfOptions.defaults());
         assertThat(certified.warnings()).isEmpty();
+        // The program's warning is what the note is read from.
+        PdfResult unsigned = certified.withWarnings(List.of(PdfCalls.warning("signature.noCertificates", "Unsigned.")));
+        assertThat(unsigned.sealNote()).isEqualTo(SealNote.SEAL_MISSING);
     }
 
     @Test
@@ -264,13 +329,28 @@ class SealingTest {
                 .isEqualTo(1);
         assertThat(runtime.requests("document").get(0).has("signature")).isFalse();
 
-        // The answers choose the layout that requires a seal: refused after the probe.
-        ScriptedPdfRuntime chosen = new ScriptedPdfRuntime().on("document", body -> printed(body, "required"));
+        // No answer chooses another: the program refuses the default layout unsealed.
+        ScriptedPdfRuntime chosen = new ScriptedPdfRuntime();
         PdfService refusing = builder(chosen).build();
         assertThatThrownBy(() -> refusing.renderSubmission(definition, values(), "en", null, PdfOptions.defaults()))
-                .isInstanceOf(PdfException.class)
-                .hasMessageContaining("requires a sealed PDF");
+                .isInstanceOf(PdfUnavailableException.class);
         assertThat(chosen.count("document")).isEqualTo(1);
+    }
+
+    /** The guess asks for no seal, so the program is the first to say that the layout the answers chose requires one. */
+    @Test
+    void withoutAKeyALayoutTheAnswersChooseThatRequiresASealIsUnavailable() {
+        for (SealPreset preset : List.of(
+                SealPreset.OFF,
+                new SealPreset(true, List.of("summary"), SealPreset.Certify.NO_CHANGES, false, null, null, null))) {
+            ScriptedPdfRuntime runtime = new ScriptedPdfRuntime().on("document", body -> printed(body, "required"));
+            PdfService pdf = builder(runtime).seal(preset).build();
+            assertThatThrownBy(() -> pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults()))
+                    .isInstanceOfSatisfying(PdfUnavailableException.class, e -> {
+                        assertThat(e.httpStatus()).isEqualTo(503);
+                        assertThat(e.code()).isEqualTo("server.unavailable");
+                    });
+        }
     }
 
     @Test
@@ -374,8 +454,28 @@ class SealingTest {
                     .isEqualTo(
                             "The timestamp server https://tsa.example.com/tsr answered 503. The PDF is sealed without one.");
         });
+        assertThat(result.sealNote()).isEqualTo(SealNote.TIMESTAMP_UNAVAILABLE);
         assertThat(runtime.requests("complete").get(0).path("signing").has("timestamp"))
                 .isFalse();
+    }
+
+    /** A reply that grants and carries no token gives none to judge: nothing came, as when the server refuses. */
+    @Test
+    void aGrantedReplyWithoutATokenIsNoTimestampAtAll() {
+        Timestamper client = new TimestampClient(
+                URI.create("https://tsa.example.com/tsr"),
+                null,
+                null,
+                (url, query, headers, timeout) -> new TsaTransport.Reply(
+                        200, "application/timestamp-reply", new byte[] {0x30, 0x05, 0x30, 0x03, 0x02, 0x01, 0x00}));
+        PdfService pdf = builder(new ScriptedPdfRuntime())
+                .signer(TestAssets.signer("rsa2048"))
+                .seal(SealPreset.on())
+                .timestamper(client, "server")
+                .build();
+        PdfResult result = pdf.renderSubmission(definition(), values(), "en", "copy", PdfOptions.defaults());
+        assertThat(result.seal().timestamped()).isFalse();
+        assertThat(result.sealNote()).isEqualTo(SealNote.TIMESTAMP_UNAVAILABLE);
     }
 
     /** The named server's client checks the token it gets, so the seal claims no timestamp that would not verify. */
@@ -403,6 +503,7 @@ class SealingTest {
                     .isEqualTo("No timestamp from https://tsa.example.com/tsr: its token's signature does not verify. "
                             + "The PDF is sealed without one.");
         });
+        assertThat(result.sealNote()).isEqualTo(SealNote.TIMESTAMP_UNUSABLE);
         assertThat(runtime.requests("complete").get(0).path("signing").has("timestamp"))
                 .isFalse();
     }
@@ -426,6 +527,7 @@ class SealingTest {
         assertThat(runtime.requests("complete").get(1).path("signing").has("timestamp"))
                 .isFalse();
         assertThat(result.seal().timestamped()).isFalse();
+        assertThat(result.sealNote()).isEqualTo(SealNote.TIMESTAMP_UNUSABLE);
         assertThat(result.warnings())
                 .anySatisfy(
                         w -> assertThat(w.path("message").asString())
@@ -1019,24 +1121,5 @@ class SealingTest {
                         .path("certify")
                         .asString())
                 .isEqualTo("noChanges");
-        // A server that signs no PDFs makes no test seal: the layout that requires one fails as a real issue would,
-        // the preset's wish warns, and a forced seal is refused.
-        PdfService keyless =
-                builder(new ScriptedPdfRuntime()).seal(SealPreset.on()).build();
-        assertThatThrownBy(() -> keyless.renderSubmission(
-                        definition(), values(), "en", "required", PdfOptions.defaults(), PdfService.SealMode.TEST))
-                .isInstanceOf(PdfException.class)
-                .hasMessageContaining("requires a sealed PDF, and the server has no PDF signing key");
-        PdfResult note = keyless.renderSubmission(
-                definition(), values(), "en", "copy", PdfOptions.defaults(), PdfService.SealMode.TEST);
-        assertThat(note.seal()).isNull();
-        assertThat(note.warnings())
-                .anySatisfy(
-                        w -> assertThat(w.path("message").asString())
-                                .isEqualTo(
-                                        "The test PDF is not sealed: the server has no PDF signing key (datum.pdf.signing.*)."));
-        assertThatThrownBy(() -> keyless.renderSubmission(
-                        definition(), values(), "en", "copy", PdfOptions.defaults(), PdfService.SealMode.FORCE))
-                .isInstanceOf(PdfUnavailableException.class);
     }
 }

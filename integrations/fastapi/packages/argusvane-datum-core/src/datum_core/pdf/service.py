@@ -3,8 +3,8 @@
 For the operations that answer PDF bytes the order is contract, one step at a time:
 
     size cap > throttle (`pdf`) > PDFs available > the receiver's dry run in PDF mode (`pdf_check`) > the layout >
-    pdf_request_customizers > the program (through `pdf_middleware`) > pdf_result_validators > seal >
-    `PdfRenderedEvent`
+    a key to seal with > pdf_request_customizers > the program (through `pdf_middleware`) > pdf_result_validators >
+    seal > `PdfRenderedEvent`
 
 so a refused PDF costs no signature, no timestamp, no serial and no event: every validator sees the bytes `complete`
 embeds into, before any key is used. `render_submission` prints an accepted submission (no throttle, no dry run: the
@@ -30,8 +30,8 @@ printed as stored; no customizer sees it; of a long list only the options the an
 `env.createdAt` the clock's instant in UTC; the fonts are `datum.pdf.fonts`' faces; a layout named by id must be in
 the definition (`default`, when it declares none by that id, is the program's own choice, as naming none is; not on a
 fill), and a fill's must be a template layout. Whether the program can use the layout is the program's to say: a
-template it cannot read is its refusal `template`, and a fill it answers with a layout of its own making is refused with
-the same word before anything is sealed. A customizer changes the draft's `env`,
+template it cannot read is its refusal `template`, and a layout asked for by id that it answers with one of its own
+making is refused with the same word before anything is sealed. A customizer changes the draft's `env`,
 `options`, `host_context`, `attachments` and `fonts`, never the ABI, the operation or the program: the kernel service
 stamps those. The draft's `host_context` starts as a copy of the context the answers were judged with
 (`Datum(host_context=...)`; the accepted submission's own for `render_submission`), and the request carries
@@ -68,6 +68,7 @@ from datum_core.pdf.outcomes import (
     PdfUnavailableError,
     Printed,
     ResultRejected,
+    SealNote,
     Unreadable,
     Verified,
     VerifyOutcome,
@@ -132,6 +133,8 @@ _PDF_HEADER: Final = b"%PDF-"
 _HEADER_WINDOW: Final = 1024
 _DEFAULT_LAYOUT: Final = "default"
 """The id of the layout the program derives for a form that declares none; asking for it asks the program to choose."""
+_UNSEALED: Final = "signature.noCertificates"
+"""The program's warning on a file it leaves unsigned though its layout asks for a signature."""
 _BUSY: Final = "server.busy"
 _UNAVAILABLE: Final = "server.unavailable"
 _RUN_ANSWERS: Final = frozenset({_BUSY, "wasm.execution_error", "outcome_too_large"})
@@ -522,9 +525,8 @@ class PdfService:
         refused = self._layout_refusal(job)
         if refused is not None:
             return refused
-        if job.op == "sign" and self._seal.server_signer is None:  # never the test seal
-            logger.warning("a PDF was to be signed and the server has no signing key (datum.pdf.signing)")
-            return _unavailable(_UNAVAILABLE)
+        covered = self._seal.covers(job.op, job.layout_id)
+        plan = self._run(lambda: self._seal.plan(job.op)) if covered else None  # a server with no key: 503, no run
         if ask_sources:
             items = self._source_items_of(job.form_key, job.definition, job.locale, job.principal)
             job = replace(job, source_items=items)
@@ -541,8 +543,6 @@ class PdfService:
         )
         for customizer in self._customizers:
             call_hook(customizer, self._awaiter, draft)
-        covered = self._seal.covers(job.op, job.layout_id)
-        plan = self._seal.plan(job.op) if covered else None  # PdfError here costs no run
         two_calls = covered is None  # `sign` is always covered, so its signature rides the document call: one run
         request = _document_request(job, draft, self._host_options)
         suggested = self._bindings.pdf_theme(job.form_key) if self._bindings is not None else None
@@ -550,16 +550,14 @@ class PdfService:
             request["theme"] = dict(suggested)
         if plan is not None and not two_calls:
             request["signature"] = plan.signature()
-        produced: PdfProduced = self._run(lambda: kernel.document(request))
-        if job.op == "fill" and produced.layout_kind != "template":
-            # the program cannot use the layout and derived one from the form, which holds none of the template's pages
-            logger.warning(
-                "the template layout %r of %s cannot be used; nothing is filled", job.layout_id, job.form_key
-            )
-            raise PdfKernelError("template", "The form's template layout cannot be used.")
+        produced = self._produced(kernel, request, sealed=plan is not None)
+        if job.layout_id is not None and _not_used(job.op, produced):
+            # the program cannot use the layout and derived one from the form, which is not what was asked for
+            logger.warning("the PDF layout %r of %s cannot be used; nothing is printed", job.layout_id, job.form_key)
+            raise PdfKernelError("template", "The form's PDF layout cannot be used.")
         printed_layout = produced.layout_id or job.layout_id
         if covered is None:
-            plan = self._seal.plan(job.op) if self._seal.covers(job.op, printed_layout) else None
+            plan = self._run(lambda: self._seal.plan(job.op)) if self._seal.covers(job.op, printed_layout) else None
         pdf, handoff, warnings = produced.pdf, produced.signing, list(produced.warnings)
         if plan is not None and two_calls:
             prepared = self._run(
@@ -592,13 +590,17 @@ class PdfService:
         signed_by: str | None = None
         field_name: str | None = None
         timestamped = False
+        note: SealNote | None = None
+        if plan is None and any(warning.code == _UNSEALED for warning in kernel_warnings):
+            note = "seal.missing"
         if plan is not None:
             sealed = self._sealed(kernel, plan, pdf, handoff)
-            pdf, signed_by, field_name, timestamped = (
+            pdf, signed_by, field_name, timestamped, note = (
                 sealed.pdf,
                 sealed.signed_by,
                 sealed.field_name,
                 sealed.timestamped,
+                sealed.note,
             )
             notes += sealed.warnings
         self._events.publish(
@@ -622,8 +624,18 @@ class PdfService:
             seal=plan.word if plan is not None else "none",
             pdf_theme=self._bindings.pdf_theme_id(job.form_key) if self._bindings is not None else None,
             form_key=job.form_key,
-            seal_note=plan.note if plan is not None else None,
+            seal_note=note,
         )
+
+    def _produced(self, kernel: PdfKernel, request: Mapping[str, JsonValue], *, sealed: bool) -> PdfProduced:
+        """Run the document call; an unsealed one refused for its signature on a server with no key is the 503."""
+        try:
+            return self._run(lambda: kernel.document(request))
+        except PdfKernelError as error:
+            if error.code != "signature" or sealed or self._seal.server_signer is not None:
+                raise
+            logger.warning("a layout requires a signature and the server has no signing key (datum.pdf.signing)")
+            raise _Stop(_unavailable(_UNAVAILABLE, error)) from None
 
     def _sealed(self, kernel: PdfKernel, plan: SealPlan, pdf: bytes, handoff: PdfSigningHandoff | None) -> Sealed:
         if handoff is None:
@@ -708,6 +720,11 @@ class PdfService:
                     seen.add(der)
                     kept.append(der)
         return tuple(kept)
+
+
+def _not_used(op: PdfOperation, produced: PdfProduced) -> bool:
+    """Say whether the program printed a layout of its own making for one named by id."""
+    return produced.layout_kind == "derived" or (op == "fill" and produced.layout_kind != "template")
 
 
 def _form_key_of(form: FormRef, document: object) -> str | None:

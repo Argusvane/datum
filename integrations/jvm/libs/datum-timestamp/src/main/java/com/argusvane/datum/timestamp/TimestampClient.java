@@ -230,9 +230,13 @@ public final class TimestampClient implements Timestamper {
     @Override
     public byte[] stamp(byte[] data, String channel) {
         byte[] reply = request(TimestampQuery.forData(data, TimestampQuery.SHA256, true, null, policy));
+        if (!TimestampToken.isIn(reply)) {
+            throw new TimestampClientException(
+                    200, String.format("No timestamp from %s: it granted a timestamp and sent no token.", url));
+        }
         String problem = problemOf(reply, data);
         if (problem != null) {
-            throw new TimestampClientException(200, String.format("No timestamp from %s: %s.", url, problem));
+            throw TimestampClientException.unusable(String.format("No timestamp from %s: %s.", url, problem));
         }
         return reply;
     }

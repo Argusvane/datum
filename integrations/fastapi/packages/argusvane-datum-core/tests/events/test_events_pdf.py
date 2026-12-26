@@ -445,7 +445,7 @@ def test_the_output_size_histogram_records_a_printed_pdf_only() -> None:
 
 def test_a_start_opens_no_pdf_run_span_because_its_proof_is_not_a_request() -> None:
     probe = telemetry()
-    with started_pdf() as rig:
+    with started_pdf({"pdf": {"seal": {"enabled": False}}}) as rig:
         assert probe.spans("datum.pdf.run") == []
         assert probe.spans("datum.pdf") == []
         rig.render()
