@@ -17,7 +17,7 @@ MIB = 1024 * 1024
 def test_an_inspect_call_is_a_datum_submission_span_with_mode_inspect() -> None:
     otel = telemetry()
     with started() as rig:
-        rig.service.inspect("abi", definition(), http_context())
+        rig.service.inspect("inspect", definition(), http_context())
     (span,) = otel.spans("datum.submission")
     assert attrs(span)["datum.mode"] == "inspect"
     assert attrs(span)["datum.outcome"] == "inspected"

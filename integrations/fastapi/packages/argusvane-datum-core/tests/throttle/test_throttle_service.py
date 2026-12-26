@@ -74,7 +74,7 @@ def test_each_service_call_counts_under_its_own_kind_and_inspect_counts_as_a_tes
         rig.service.submit(form, wrapped(envelope()), http_context())
         rig.service.validate(form, journey_check(envelope()), http_context())
         rig.service.test(form, wrapped(envelope()), http_context())
-        rig.service.inspect("abi", definition(), http_context())
+        rig.service.inspect("inspect", definition(), http_context())
     assert [key.kind for key in rig.throttle.keys] == [
         ThrottleKind.SUBMIT,
         ThrottleKind.VALIDATE,
@@ -99,7 +99,7 @@ def test_the_service_completes_the_callers_key_with_the_form_and_the_channel() -
 def test_a_throttled_inspect_costs_no_run() -> None:
     with started() as rig:
         rig.throttle.deny = 4
-        outcome = rig.service.inspect("abi", definition(), http_context())
+        outcome = rig.service.inspect("inspect", definition(), http_context())
     assert isinstance(outcome, Throttled)
     assert rig.sandbox.inspections == []
     assert rig.events == []

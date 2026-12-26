@@ -78,7 +78,7 @@ describe("the reference @argusvane/datum-submissions server (the real service be
     const result = readOnly.results.find((entry) => entry.id === "REC-06");
     expect(result?.variants?.find((variant) => variant.id === "other-version")?.observed).toMatchObject({
       refusal: "outdated",
-      code: "version_superseded",
+      code: "form.outdated",
       http: 409
     });
   });

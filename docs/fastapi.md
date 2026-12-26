@@ -130,7 +130,7 @@ Datum route answers 503 `server.unavailable` with one ERROR in the log that says
 | Two: the server also serves the form | story one plus `datum.web.assets.enabled`, `datum.web.api.endpoints.data_sources` | the bundles and `datum-host.js` under `/datum/assets`, `GET /api/data-sources/{id}` |
 | Three: this application authors forms | story two plus `datum.builder.enabled`, a writable repository, and a dependency on `routers.builder` | `POST /api/forms`, `PUT /api/forms/{key}`, `PUT /api/forms/{key}/translations`, the builder files |
 | PDF | `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify`, `.certificate` (any subset) | `POST /api/pdf`, `/api/pdf/fill`, `/api/pdf/sign`, `/api/pdf/verify`, `GET /api/server/certificate` |
-| Operators | `datum.web.api.endpoints.test`, `.inspect`, `datum.web.management.recheck` | the dry run `POST /api/submissions/test`, the kernel's `POST /api/inspect`, `POST /recheck` |
+| Operators | `datum.web.api.endpoints.test`, `.inspect`, `datum.web.management.recheck` | the dry run `POST /api/submissions/test`, the kernel's `POST /api/inspect` (`{op, definition}` or `{op, form}`), `POST /recheck` |
 | Timestamp server | `datum.tsa.enabled` | `POST /tsa`, `GET /tsa/certificate`, `/tsa/certificates` |
 
 The definition switch also decides whether the form files are read: `datum.forms.locations` is loaded only when
@@ -679,7 +679,9 @@ and on inspect: 503 with the run's code (`wasm.execution_error`, `outcome_too_la
 registered form) and no `Retry-After`, since the same run fails the same way. Only a busy sandbox, 503 `server.busy`,
 carries `Retry-After`; `server.unavailable`, `validator_unavailable` and `data_source.unavailable` carry none. A submitted
 document too deep or malformed is 400 `bad_document`; a definition posted to inspect that is too deep is the caller's
-422 `definition.tooDeep`, refused before any run.
+422 `definition.tooDeep`, refused before any run. Inspect takes `{op, definition}` or `{op, form}`, `form` the key of a form
+the host serves (404 `form.notFound`), and nothing else: any other body, and an `op` the kernel does not have, is 400
+`bad_document`. The kernel's own refusal (`ok: false`) is its answer, a 200.
 
 | Stage | Hook | Refusal on the wire |
 |---|---|---|
@@ -689,7 +691,7 @@ document too deep or malformed is 400 `bad_document`; a definition posted to ins
 | throttle (not the PDF dry run) | `throttle` | 429 `flood` with `Retry-After` |
 | pre-check (every mode) | `pre_checks`, `pre_check_statuses` | the `Reject`'s own code, with the status the mapping names (403 for every code by default, `access.denied` included); a mapping that throws or answers no refusal: 500 |
 | definition and version | `form_repository`, `snapshot_store` | 404 `form.notFound`, 409 `form.outdated` |
-| journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a page check that names no page of the journey, or that has no journey to be judged by |
+| journey (validate's checks) | | 200 `{accepted: false, errors}` (`journey.required`, `journey.unknown`); 400 `bad_document` for a page check that names no page of the journey, or that has no journey to be judged by. A page check whose journey runs but names no components is 503 `validator_unavailable` |
 | context customize | `host_options_customizers`, `rules_providers`, `context_contributors`, `host_context`, `choice_options_provider` (each takes the `SubmissionContext`) | an ordinary exception: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider, host-context provider, choice options provider, option snapshot); a host context that is not a JSON object within the bounds, or `choice_options` (the caller's or the provider's) that are not a mapping of lists within them: 503 `server.unavailable`; a `HookRefusedError`, a `DatumError` or a configuration error is raised as it is; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (never a quiet default) |
 | sandbox | `sandbox`, `sandbox_middleware` | 422 `submission.rejected` with the kernel's errors (validate: 200 `{accepted: false, errors}`); 503 `server.busy` with `Retry-After`; 503 `server.unavailable`, `wasm.execution_error`, `outcome_too_large`, `definition.tooDeep` with none, on every route |
 | validators | `validators` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |
@@ -1626,10 +1628,10 @@ Datum host runs. It needs only Node 22 and the built kit (`npm run build` in the
 datum-host-check fixtures --out kit/
 export DATUM_FORMS__LOCATIONS='["kit/fixture-form.json"]'
 export DATUM_WEB__API__ENDPOINTS__SUBMISSIONS=true DATUM_WEB__API__ENDPOINTS__VALIDATE=true
-export DATUM_WEB__API__ENDPOINTS__TEST=true DATUM_WEB__API__ENDPOINTS__DEFINITION=true
-export DATUM_WEB__ASSETS__ENABLED=true DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200
+export DATUM_WEB__API__ENDPOINTS__TEST=true DATUM_WEB__API__ENDPOINTS__INSPECT=true DATUM_WEB__API__ENDPOINTS__DEFINITION=true
+export DATUM_WEB__ASSETS__ENABLED=true DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300
 uvicorn app:app --port 8000 &
-datum-host-check --endpoint http://localhost:8000 --capabilities submissions,submissions-test,forms,assets,flood
+datum-host-check --endpoint http://localhost:8000 --capabilities submissions,submissions-test,inspect,forms,assets,flood
 ```
 
 What each capability needs from the application under test:
@@ -1650,7 +1652,7 @@ What each capability needs from the application under test:
 | `tsa` | `datum.tsa.enabled`, a signer, and `datum.tsa.access` / `allow_memory_stores` as the deployment needs; with `access=clients`, `--tsa-client-key` with a key whose hash is in `datum.tsa.clients` (TSA-06 then ends with the kit's address locked out) |
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form through `rules_providers` (`RuleModule("datum-tck-hardening", "1", <the file's text>)`), with `DATUM_RUNTIME__VALIDATION__MEMORY=512MiB`; never in a deployment people use |
 | `runtime-down` | a test deployment started with `DATUM_RUNTIME__PROGRAMS__SANDBOX=<dir>/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false`: the runtime refuses the program with `abi_mismatch` and every submission is 503 |
-| `flood` | both limits set low enough to exceed: the per-form throttle (the kit posts at most 120 times; `DATUM_WEB__THROTTLE__LIMIT=30`) and the address limit (FLD-02 posts up to 400 times; `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200`); it runs last because it spends the request budget |
+| `flood` | both limits set low enough to exceed: the per-form throttle (the kit posts at most 120 times; `DATUM_WEB__THROTTLE__LIMIT=30`) and the address limit (FLD-02 posts up to 400 times; `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300`); it runs last because it spends the request budget |
 
 `datum-host-check fixtures --out <dir>` writes the fixture form, the hostile rule module and the stale program. The kit
 writes records, so aim it at a test deployment, and boot a fresh application for each run: the flood case spends the
@@ -1670,7 +1672,7 @@ datum-host-check fixtures --out kit/
 export HOST_CHECK_TEST_WIRING=yes-this-is-a-test-deployment
 export DATUM_FORMS__LOCATIONS='["kit/fixture-form.json","kit/fixture-host-context-form.json"]'
 export DATUM_WEB__API__ENDPOINTS__SUBMISSIONS=true DATUM_WEB__API__ENDPOINTS__VALIDATE=true DATUM_WEB__API__ENDPOINTS__TEST=true
-export DATUM_WEB__API__ENDPOINTS__DEFINITION=true DATUM_WEB__ASSETS__ENABLED=true DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200 DATUM_RUNTIME__VALIDATION__MEMORY=512MiB
+export DATUM_WEB__API__ENDPOINTS__DEFINITION=true DATUM_WEB__ASSETS__ENABLED=true DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300 DATUM_RUNTIME__VALIDATION__MEMORY=512MiB
 export DATUM_WEB__API__ENDPOINTS__INSPECT=true DATUM_WEB__API__ENDPOINTS__DATA_SOURCES=true
 uv run --frozen --no-sync --package datum-example-submissions uvicorn host_check_app:app --port 8765 &
 datum-host-check --endpoint http://127.0.0.1:8765 --capabilities submissions,submissions-test,inspect,conventions,forms,data-sources,assets,hardening,host-context,flood

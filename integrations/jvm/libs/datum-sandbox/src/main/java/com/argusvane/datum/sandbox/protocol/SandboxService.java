@@ -265,18 +265,7 @@ public final class SandboxService implements Sandbox {
                     new SandboxException(Reason.NO_OUTCOME, "The sandbox printed no inspect answer.", run.stderr()));
         }
         if (!answer.path("ok").booleanValue()) {
-            JsonNode code = answer.path("error").path("code");
-            JsonNode message = answer.path("error").path("message");
-            String programCode = code.isString() ? code.stringValue() : "unknown";
-            throw run.ended(new SandboxException(
-                    Reason.REFUSED,
-                    "The sandbox refused the " + op + " request (" + programCode + ").",
-                    run.stderr(),
-                    false,
-                    null,
-                    programCode,
-                    message.isString() ? message.stringValue() : "",
-                    null));
+            throw run.ended(SandboxException.refused(op, (ObjectNode) answer, run.stderr()));
         }
         if (lastCheck != null) {
             SandboxException refused = lastCheck.apply(answer);

@@ -207,23 +207,23 @@ jobs:
       # with a high request limit for the suite (about 150 requests at 250 ms would trip the default 60
       # a minute), and two with a low one for the flood case of the Java kit and of the Node kit
       # (datum-host-check). A flood case spends the address's request budget, and the kits' submission
-      # cases need the first 20 requests of a minute, so the second kit must never run against the
+      # cases post about 70 requests that count against it, so the second kit must never run against the
       # first kit's boot. The address limit (a count of bodies per address, checked before the body is read)
       # is its own budget: the suite boot sets it to 0 (off) because it runs about 150 requests and no flood
-      # case, and the kit boots set it to 200, which the cases before the flood stay under while the flood
+      # case, and the kit boots set it to 300, which the cases before the flood stay under while the flood
       # case (FLD-02) posts up to 400 and so meets the 429 sent before the body is read. Every boot serves the suite's fixture form and names the switches it needs: every Datum
       # route is off by default, so the boot passes definition, submissions, validate, the opt-in
-      # dry run (test) and the assets rather than lean on the example's yml. See tck/datum-host-tck/README.md.
+      # dry run (test), the opt-in inspect route and the assets rather than lean on the example's yml. See tck/datum-host-tck/README.md.
       - name: Boot the ui example
         run: |
           jar="$(ls integrations/jvm/examples/ui/target/*-exec.jar)"
           fixture="file:$PWD/integrations/jvm/target/datum-assets/datum-host-tck/fixture-form.json"
           mkdir -p jvm-reports
           common=(--datum.web.api.endpoints.definition=true --datum.web.api.endpoints.submissions=true --datum.web.api.endpoints.validate=true
-            --datum.web.api.endpoints.test=true --datum.web.assets.enabled=true "--datum.forms.locations=classpath:/datum/forms/*.json,$fixture")
+            --datum.web.api.endpoints.test=true --datum.web.api.endpoints.inspect=true --datum.web.assets.enabled=true "--datum.forms.locations=classpath:/datum/forms/*.json,$fixture")
           setsid nohup java -jar "$jar" --server.port=18080 --datum.web.throttle.limit=100000 --datum.web.throttle.address-limit=0 "${common[@]}" > jvm-reports/ui-suite.log 2>&1 &
-          setsid nohup java -jar "$jar" --server.port=18081 --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=200 "${common[@]}" > jvm-reports/ui-tck.log 2>&1 &
-          setsid nohup java -jar "$jar" --server.port=18082 --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=200 "${common[@]}" > jvm-reports/ui-host-check.log 2>&1 &
+          setsid nohup java -jar "$jar" --server.port=18081 --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=300 "${common[@]}" > jvm-reports/ui-tck.log 2>&1 &
+          setsid nohup java -jar "$jar" --server.port=18082 --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=300 "${common[@]}" > jvm-reports/ui-host-check.log 2>&1 &
           for port in 18080 18081 18082; do
             for i in $(seq 1 90); do
               if curl -fsS "http://localhost:$port/datum/assets/host.json" > /dev/null; then break; fi
@@ -242,13 +242,13 @@ jobs:
           set -o pipefail
           integrations/jvm/mvnw -B -ntp -q -f integrations/jvm/pom.xml -pl tck/datum-host-tck dependency:build-classpath -Dmdep.outputFile="$RUNNER_TEMP/tck.classpath" -Dmdep.includeScope=runtime
           java -cp "integrations/jvm/tck/datum-host-tck/target/classes:$(cat "$RUNNER_TEMP/tck.classpath")" com.argusvane.datum.tck.HostTck \
-            datum.tck.base-url=http://localhost:18081 datum.tck.capabilities=submissions,submissions-test,conventions,forms,assets,flood | tee jvm-reports/host-tck.txt
+            datum.tck.base-url=http://localhost:18081 datum.tck.capabilities=submissions,submissions-test,inspect,conventions,forms,assets,flood | tee jvm-reports/host-tck.txt
 
       # The Node kit (datum-host-check, the cross-host wire gate) over the same capabilities, on its own
       # fresh boot. Exit 0 passed, 1 a case failed, 2 a usage error or a named capability that asserted
       # nothing, 3 inconclusive (a switch or the fixture form missing), 4 an internal error.
       - name: Host check (Node kit), ui example
-        run: node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18082 --capabilities submissions,submissions-test,conventions,forms,assets,flood --out jvm-reports/host-check-ui
+        run: node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18082 --capabilities submissions,submissions-test,inspect,conventions,forms,assets,flood --out jvm-reports/host-check-ui
 
       # The test-only deployments of the submissions example, each booted fresh: the hostile rule module
       # registered for the fixture form (datum.example.hardening-rules, validation memory raised so the
@@ -342,7 +342,7 @@ jobs:
           jar="$(ls $examples/target/*-exec.jar)"
           common=("--spring.ssl.bundle.jks.pdf-signer.keystore.location=file:$PWD/$examples/local/dev-signer.p12" --datum.web.api.endpoints.definition=true
             "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-pdf-layouts-form.json")
-          setsid nohup java -jar "$jar" --server.port=18090 "${common[@]}" --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=200 > jvm-reports/webflux-pdf-flood.log 2>&1 &
+          setsid nohup java -jar "$jar" --server.port=18090 "${common[@]}" --datum.web.throttle.limit=30 --datum.web.throttle.address-limit=300 > jvm-reports/webflux-pdf-flood.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18091 "${common[@]}" --datum.runtime.fail-fast=false --datum.runtime.programs.sandbox="file:$kit/stale-program.js" > jvm-reports/webflux-pdf-runtime-down.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18092 "${common[@]}" --datum.pdf.signing.ssl-bundle= --datum.pdf.seal.enabled=false > jvm-reports/webflux-pdf-no-key.log 2>&1 &
           for port in 18090 18091 18092; do
@@ -360,15 +360,20 @@ jobs:
           for i in $(seq 1 90); do curl -sS -o /dev/null "http://localhost:18087/tsa/certificates" && break; sleep 2; done
           node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18087 --capabilities tsa --out jvm-reports/host-check-tsa-server
 
-      # The relying party's origin is the boot's own port (a passkey is bound to the origin a browser writes).
+      # The relying party's origin is the boot's own port (a passkey is bound to the origin a browser writes). The fixture
+      # form has no signing settings, so the submissions cases hold a host that verifies passkeys to refusing a signature
+      # on a form that takes none.
       - name: Host check (Node kit), passkeys
         run: |
           jar="$(ls integrations/jvm/examples/passkeys/target/*-exec.jar)"
-          setsid nohup java -jar "$jar" --server.port=18088 --datum.webauthn.origins=http://localhost:18088 > jvm-reports/passkeys.log 2>&1 &
+          kit="$RUNNER_TEMP/host-check-passkeys"
+          node packages/conformance-suite/dist/host-check.mjs fixtures --out "$kit"
+          setsid nohup java -jar "$jar" --server.port=18088 --datum.webauthn.origins=http://localhost:18088 \
+            "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json" > jvm-reports/passkeys.log 2>&1 &
           # The passkeys example serves no assets, so its readiness probe is the public definition of its form.
           for i in $(seq 1 90); do curl -fsS "http://localhost:18088/api/forms/petition/definition" > /dev/null && break; sleep 2; done
           curl -fsS -o /dev/null "http://localhost:18088/api/forms/petition/definition"
-          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18088 --capabilities passkeys --signing-form petition \
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18088 --capabilities submissions,passkeys --signing-form petition \
             --person-header "Authorization=Basic $(printf 'ada:ada' | base64)" --other-person-header "Authorization=Basic $(printf 'grace:grace' | base64)" \
             --csrf cookie:XSRF-TOKEN:X-XSRF-TOKEN --out jvm-reports/host-check-passkeys
 

@@ -215,7 +215,7 @@ A value that cannot work stops the start and names the setting, and an unknown `
 ### The check route
 
 - **Request.** It takes `{ document, scope }` (and `pageId` for a page check). `scope` is required, and a bare envelope is 400 `bad_document`.
-- **Answer.** 200 `{ accepted, errors }`, with `notes` for warnings only when there are any. An error or a note has a `message` when the sandbox or a validator gave one, and none otherwise.
+- **Answer.** 200 `{ accepted, errors }`, with `notes` for warnings and info only when there are any. An error or a note has a `message` when the sandbox or a validator gave one, and none otherwise.
 
 A run that fails gives no verdict. The check route, `POST /api/submissions`, the dry run, the PDF routes and `POST /api/inspect` all answer it 503 with the run's code and no `Retry-After`, because the same run fails the same way. The codes are:
 
@@ -223,7 +223,7 @@ A run that fails gives no verdict. The check route, `POST /api/submissions`, the
 - `outcome_too_large`
 - `definition.tooDeep`, for a registered form nested too deep
 
-A definition posted to inspect that is nested too deep is the caller's: 422. Only a busy sandbox, 503 `server.busy`, carries `Retry-After`. The [wire reference](/wire#post-api-submissions-validate) has the whole contract.
+`POST /api/inspect` takes an `op` and one of `definition` or `form`, and [nothing else](/wire#post-api-inspect). A definition posted to inspect that is nested too deep is the caller's: 422. Only a busy sandbox, 503 `server.busy`, carries `Retry-After`. The [wire reference](/wire#post-api-submissions-validate) has the whole contract.
 
 ### The dry run
 

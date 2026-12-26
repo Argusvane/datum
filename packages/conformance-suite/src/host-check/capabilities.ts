@@ -28,19 +28,20 @@ export type Capability = (typeof CAPABILITY_ORDER)[number];
 export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; needs: string }>> = {
   submissions: {
     holds:
-      "story one over the fixture form: the golden control documents, the journey check, the refusals before the kernel (409, 415, 413, 400, 404), every delivery a new record (the same document twice is two receipts), a bare document and any other member beside the document refused (400)",
+      "story one over the fixture form: the golden control documents, the journey check, the refusals before the kernel (409, 415, 413, 400, 404), on a check as on a delivery, a signed document no passkey made refused (503 signing.not_set_up where the host verifies no passkeys, 422 where it does), every delivery a new record (the same document twice is two receipts), a bare document and any other member beside the document refused (400)",
     needs:
       "the fixture form installed (datum-host-check fixtures); at least 20 submissions a minute from one address. It writes records: run it against a test deployment"
   },
   "submissions-test": {
     holds:
-      "POST /submissions/test reports the golden values; a bare document and any member beside the document refused (400)",
+      "POST /submissions/test reports the golden values in one flat report, refused before any run as a delivery is; a bare document and any member beside the document refused (400)",
     needs: "the dry-run route switched on (Spring Boot: datum.web.api.endpoints.test=true)"
   },
   inspect: {
-    holds: "POST /inspect answers the program's answer about a posted definition",
+    holds:
+      "POST /inspect asks the sandbox program about a posted definition or a form the host serves: each documented op, the program's own refusal relayed in the 200, anything but op and one of definition or form refused (400), 404, 413, 415 and 422 definition.tooDeep",
     needs:
-      "the inspect route switched on (Spring Boot: datum.web.api.endpoints.inspect=true; FastAPI: DATUM_WEB__API__ENDPOINTS__INSPECT=true). It is an author's route: a test deployment only, unless it is restricted"
+      "the fixture form installed and the inspect route switched on (Spring Boot: datum.web.api.endpoints.inspect=true; FastAPI: DATUM_WEB__API__ENDPOINTS__INSPECT=true). It is an author's route: a test deployment only, unless it is restricted"
   },
   conventions: {
     holds:
@@ -89,7 +90,7 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   },
   hardening: {
     holds:
-      "with the kit's hostile rule module registered for the fixture form: a looping validator is cut, memory without bound and a 40 MiB answer are refused, a rule that imports the engine's own module to write a forged outcome refuses the run, which fails on the import nobody handles or at the answer frame (a host on the page's sandbox does neither and does not pass HRD-04, though nothing is forged there); a run that gave no verdict is a 503 with its code (wasm.execution_error, outcome_too_large) and no Retry-After, on a delivery and on a journey check, never a 422 or a 200; only validator.failed is a 422",
+      "with the kit's hostile rule module registered for the fixture form: a looping validator is cut, memory without bound and a 40 MiB answer are refused, a rule that imports the engine's own module to write a forged outcome refuses the run, which fails on the import nobody handles or at the answer frame (a host on the page's sandbox does neither and does not pass HRD-04, though nothing is forged there); a run that gave no verdict is a 503 with its code (wasm.execution_error, outcome_too_large) and no Retry-After, on a delivery and on a journey check, never a 422 or a 200; only validator.failed is a 422; a rule's warning is a check's note, never on a receipt or a refusal",
     needs: "a TEST deployment that registers hardening-rules.js (datum-host-check fixtures) for the fixture form"
   },
   "runtime-down": {
@@ -111,9 +112,9 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   },
   flood: {
     holds:
-      "429 flood with Retry-After in whole seconds, from the per-form limit and from the address limit (which counts a body before it is read, on the PDF routes too, and never one of the wrong Content-Type or a GET); always last because it spends the request budget",
+      "429 flood with Retry-After in whole seconds, from the per-form limit and from the address limit (one count over every route it covers, which counts a body before it is read, on the PDF routes too, and never one of the wrong Content-Type or a GET); always last because it spends the request budget",
     needs:
-      "a low per-form limit (the kit posts at most 120 times) and an address limit above a whole kit run's other traffic and below 400 (Spring Boot: datum.web.throttle.limit=30, datum.web.throttle.address-limit=200; FastAPI: DATUM_WEB__THROTTLE__LIMIT=30, DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200)"
+      "a low per-form limit (the kit posts at most 120 times) and an address limit above a whole kit run's other traffic and below 400 (Spring Boot: datum.web.throttle.limit=30, datum.web.throttle.address-limit=300; FastAPI: DATUM_WEB__THROTTLE__LIMIT=30, DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300)"
   }
 };
 

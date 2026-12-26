@@ -80,6 +80,12 @@ export const FAILING_SOURCE = "datum-tck-fails";
 /** The text of {@link FAILING_SOURCE}'s error, which no reply carries. */
 export const SOURCE_MARKER = "ZZSOURCEZZ";
 
+/** The digest of CTL-01's document as {@link envelope} builds it: the SHA-256 of its canonical text. */
+export const CTL01_DIGEST = "9aab11942b2890acdd7a8b2cc4d3ed27cc093e5b4b5db12d12327c6a49abe9ef";
+
+/** The answer that ends the fixture's journey `main` at its exit page. */
+export const STOP = "STOPZZ";
+
 /** The answer that makes the hostile module loop forever. */
 export const LOOP = "datum-tck-loop";
 /** The answer that makes it take memory without bound. */
@@ -88,6 +94,13 @@ export const MEMORY = "datum-tck-memory";
 export const HUGE = "datum-tck-huge";
 /** The answer that makes it import the engine's `qjs:std` to write a forged outcome to stdout after the run's answer frame. */
 export const STRAY = "datum-tck-stray";
+/** The answer it warns about ({@link RULE_WARNING}) and accepts. */
+export const WARN = "datum-tck-warn";
+/** The answer it warns about and refuses, with {@link RULE_ERROR}. */
+export const WARN_AND_REFUSE = "datum-tck-warn-refuse";
+/** The code of the module's warning, and of the error beside it; each comes with a message of its own. */
+export const RULE_WARNING = "datum.tck.warning";
+export const RULE_ERROR = "datum.tck.error";
 
 /** The files `datum-host-check fixtures --out <dir>` writes, under the names the Java kit's jar uses. */
 export const FIXTURE_FILES: readonly { name: string; text: string; what: string }[] = [
@@ -197,6 +210,23 @@ export function controlValues(control: Control): Record<string, JsonValue> {
   return values;
 }
 
+/** A signature no passkey made, as an entry of a `signatures` list. */
+const FORGED: JsonValue = { algorithm: "webauthn", signature: "forged" };
+
+/** Signed documents no host accepts, CTL-01 each: the wrapper with a signature in its list and with none, and the envelope that carries one. */
+export function signedDocuments(): [string, Record<string, JsonValue>][] {
+  return [
+    ["a signed wrapper", signedWrapper(envelope("CTL-01"), [FORGED])],
+    ["a signed wrapper with an empty list", signedWrapper(envelope("CTL-01"), [])],
+    ["an envelope with a signature", { ...envelope("CTL-01"), signatures: [FORGED] }]
+  ];
+}
+
+/** `{format, payload, signatures}`. */
+export function signedWrapper(payload: Record<string, JsonValue>, signatures: JsonValue[]): Record<string, JsonValue> {
+  return { format: {}, payload, signatures };
+}
+
 /** The envelope a form posts for these values at this version (TckFixtures.envelope(version, values)). */
 export function envelopeOf(version: string, values: Record<string, JsonValue>): Record<string, JsonValue> {
   return envelopeFor(FORM, version, values);
@@ -227,6 +257,23 @@ export function hostContextEnvelope(values: Record<string, JsonValue>): Record<s
 /** The envelope of a control vector at the fixture's version. */
 export function envelope(control: Control): Record<string, JsonValue> {
   return envelopeOf(VERSION, controlValues(control));
+}
+
+/** A control's document given through the fixture's journey `main` (or the journey named). */
+export function journeyEnvelope(
+  values: Record<string, JsonValue>,
+  journey: JsonValue = { id: "main" }
+): Record<string, JsonValue> {
+  const document = envelopeOf(VERSION, values);
+  (document["submission"] as Record<string, JsonValue>)["journey"] = journey;
+  return document;
+}
+
+/** An object holding objects, `levels` of them, the innermost one empty. */
+export function nestedObjects(levels: number): Record<string, JsonValue> {
+  let value: Record<string, JsonValue> = {};
+  for (let level = 1; level < levels; level += 1) value = { d: value };
+  return value;
 }
 
 /** `{document: envelope}`, the suite's body, as compact JSON text (Jackson's ObjectNode.toString()). */

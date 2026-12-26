@@ -7,11 +7,13 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
 import { decide, selectCases, SelectionError, type CapabilitySummary } from "../../src/host-check/runner.js";
+import { controlValues, envelope, wrapped } from "../../src/host-check/fixtures.js";
 import type { HostCheckReport } from "../../src/host-check/report.js";
 import {
   dryRunReport,
   GOLDEN_CTL01_VALUES,
   startMockHost,
+  stopsAttacks,
   type MockHost,
   type Leniency,
   type MockHostOptions,
@@ -42,7 +44,7 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
 const ALL_N1 = "submissions,submissions-test,inspect,conventions,forms,data-sources,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 40 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
+  it("passes the 53 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
     const good = await host({ pdf: "up" });
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
@@ -57,10 +59,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 40 passed, 0 failed, 1 skipped");
+      expect(result.out).toContain("== PASS: 53 passed, 0 failed, 1 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 40, fail: 0, skip: 1 });
+      expect(report.summary).toMatchObject({ pass: 53, fail: 0, skip: 1 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -73,11 +75,24 @@ describe("datum-host-check against a good host", () => {
         "SUB-08",
         "SUB-09",
         "SUB-10",
+        "SUB-11",
+        "SUB-12",
+        "SUB-13",
+        "SUB-14",
+        "SUB-15",
+        "SUB-16",
         "DRY-01",
         "DRY-02",
         "DRY-03",
         "DRY-04",
+        "DRY-05",
+        "DRY-06",
+        "DRY-07",
         "INS-01",
+        "INS-02",
+        "INS-03",
+        "INS-04",
+        "INS-05",
         "CNV-01",
         "CNV-02",
         "CNV-03",
@@ -234,30 +249,8 @@ describe("datum-host-check against a good host", () => {
     expect(skipped.out).toMatch(/SKIP FLD-03[\s\S]*the PDF routes are off/);
   });
 
-  it("leaves the recommended address limit (200) a margin over every body POST before FLD-02, across every capability the mock serves", async () => {
-    // The CI boot runs these capabilities against one host (flood last); hardening needs a host that stops the
-    // hostile rule module's attacks, which the fault below stands in for: a run that gave no answer (503) for the
-    // attacks that crash, a 422 for the two the kernel judges.
-    const stopsAttacks: NonNullable<MockHostOptions["fault"]> = (request, response) => {
-      if (
-        request.method !== "POST" ||
-        (request.target !== "/api/submissions" && request.target !== "/api/submissions/validate")
-      )
-        return false;
-      let name: unknown;
-      try {
-        name = (
-          JSON.parse(request.body.toString("utf8")) as { document?: { submission?: { values?: { name?: unknown } } } }
-        ).document?.submission?.values?.name;
-      } catch {
-        return false;
-      }
-      if (typeof name !== "string" || !name.startsWith("datum-tck-")) return false;
-      const judged = name === "datum-tck-memory" || name === "datum-tck-huge";
-      response.writeHead(judged ? 422 : 503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      response.end(JSON.stringify({ errors: [{ code: judged ? "validator.failed" : "wasm.execution_error" }] }));
-      return true;
-    };
+  it("leaves the recommended address limit (300) a margin over every body POST before FLD-02, across every capability the mock serves", async () => {
+    // The CI boot runs these capabilities against one host (flood last).
     const good = await host({ hostContext: true, fault: stopsAttacks });
     const result = await check(["--endpoint", good.url, "--capabilities", `${ALL_N1},hardening,host-context`]);
     expect(result.code, result.out + result.err).toBe(0);
@@ -273,11 +266,11 @@ describe("datum-host-check against a good host", () => {
       .findIndex((entry) => entry.body.toString() !== "{");
     expect(flood).toBeGreaterThan(0);
     const before = counted.length - 1 - flood;
-    // The margin is 50: a run of every capability posts well under 200 - 50 bodies, so a new case or capability
+    // The margin is 50: a run of every capability posts well under 300 - 50 bodies, so a new case or capability
     // has to add that many before the recommended limit stops letting a good host through.
-    expect(before).toBeLessThan(200 - 50);
-    // FLD-02 stops at the first 429, the 201st counted request, so it never posts more than 201 bodies.
-    expect(flood).toBeLessThanOrEqual(201);
+    expect(before).toBeLessThan(300 - 50);
+    // FLD-02 stops at the first 429, the 301st counted request, so it never posts more than 301 bodies.
+    expect(flood).toBeLessThanOrEqual(301);
   });
 
   it("runs --only cases and asks for --builder-enabled when the host serves the builder", async () => {
@@ -300,24 +293,17 @@ describe("datum-host-check against a good host", () => {
   });
 });
 
-/** The values of a dry-run request's document, or undefined when the body is not `{document}` alone (a probe, DRY-04). */
+/** The values of a dry run of CTL-01 as DRY-01 and DRY-02 send it, or undefined for any other request. */
 function dryRunValues(request: { method: string; target: string; body: Buffer }): Record<string, unknown> | undefined {
   if (request.method !== "POST" || request.target !== "/api/submissions/test") return undefined;
-  try {
-    const parsed = JSON.parse(request.body.toString()) as {
-      document?: { submission?: { values?: Record<string, unknown> } };
-    };
-    return Object.keys(parsed).length === 1 ? parsed.document?.submission?.values : undefined;
-  } catch {
-    return undefined;
-  }
+  return request.body.toString() === wrapped(envelope("CTL-01")) ? controlValues("CTL-01") : undefined;
 }
 
 /** A fault that answers CTL-01's dry run with the good report after `change`; CTL-02 and the probes get the mock's own answer. */
 function dryRunFault(change: (report: Record<string, unknown>) => void): NonNullable<MockHostOptions["fault"]> {
   return (request, response) => {
     const values = dryRunValues(request);
-    if (values === undefined || typeof values["name"] !== "string" || values["name"] === "") return false;
+    if (values === undefined) return false;
     const report = dryRunReport(values, [], { values: GOLDEN_CTL01_VALUES });
     change(report);
     response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -381,6 +367,72 @@ describe("datum-host-check against a host that reads JSON leniently", () => {
   });
 });
 
+/** The body FLD-01 posts until the host refuses. */
+const flooding = wrapped(envelope("CTL-02"));
+
+/** A fault that answers a POST to `target` whose body `matches` with this status and body. */
+function answers(
+  target: string,
+  matches: (body: string) => boolean,
+  status: number,
+  body: unknown
+): NonNullable<MockHostOptions["fault"]> {
+  return (request, response) => {
+    if (request.method !== "POST" || request.target !== target || !matches(request.body.toString())) return false;
+    response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    response.end(JSON.stringify(body));
+    return true;
+  };
+}
+
+describe("datum-host-check against a host that verifies passkeys", () => {
+  /** Signed deliveries answered with `status` and `code`, and a dry run of one with `report`; the passkey routes are on. */
+  const passkeys =
+    (status: number, code: string, report: unknown): NonNullable<MockHostOptions["fault"]> =>
+    (request, response) => {
+      const text = request.body.toString();
+      const signed = text.includes('"payload":{') || forged(text);
+      const answer = (as: number, body: unknown): boolean => {
+        response.writeHead(as, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        response.end(JSON.stringify(body));
+        return true;
+      };
+      if (request.target.startsWith("/api/webauthn/passkeys"))
+        return request.method === "GET" ? answer(200, { passkeys: [] }) : answer(404, coded("passkey.notFound"));
+      // What is out of shape is 400 before anybody asks about its signature.
+      if (request.method !== "POST" || !signed || text.includes('"signatures":{}')) return false;
+      if (request.target === "/api/submissions") return answer(status, coded(code));
+      return request.target === "/api/submissions/test" && answer(200, report);
+    };
+  const run = async (fault: NonNullable<MockHostOptions["fault"]>) =>
+    check([
+      "--endpoint",
+      (await host({ fault })).url,
+      "--capabilities",
+      "submissions,submissions-test,passkeys",
+      "--only",
+      "SUB-14,DRY-07,PKY-04"
+    ]);
+
+  it("passes one that refuses a signature no passkey made", async () => {
+    const result = await run(passkeys(422, "signature.invalid", { outcome: "rejected", stage: "signature" }));
+    expect(result.code, result.out + result.err).toBe(0);
+  });
+
+  it("fails one that accepts it, or refuses it for something else", async () => {
+    const accepted = await run(passkeys(200, "none", { outcome: "accepted", stage: null }));
+    expect(accepted.out).toMatch(/FAIL SUB-14[\s\S]*a signed wrapper: expected HTTP 422/);
+    expect(accepted.out).toMatch(/FAIL DRY-07[\s\S]*a signed wrapper: outcome/);
+    const other = await run(passkeys(422, "required", { outcome: "rejected", stage: "sandbox" }));
+    expect(other.out).toMatch(/FAIL SUB-14[\s\S]*expected a signature code/);
+    expect(other.out).toMatch(/FAIL DRY-07[\s\S]*a signed wrapper: stage/);
+  });
+});
+
+/** A body whose `signatures` list holds the kit's forged signature. */
+const forged = (body: string): boolean => body.includes('"signature":"forged"');
+const coded = (code: string): unknown => ({ errors: [{ code }] });
+
 describe("datum-host-check against a broken host: one fault at a time fails the case that holds it", () => {
   const faults: {
     name: string;
@@ -429,7 +481,11 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       name: "a body that is no object refused as a bad request",
       caseId: "CNV-03",
       capabilities: "submissions,conventions",
-      fault: refusedAs(400, "bad_request", (request) => request.body.toString() === "[]"),
+      fault: refusedAs(
+        400,
+        "bad_request",
+        (request) => request.target === "/api/submissions/validate" && request.body.toString() === "[]"
+      ),
       message: /the body \[\]: expected code bad_document/
     },
     {
@@ -438,13 +494,6 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       capabilities: "submissions,conventions",
       fault: refusedAs(400, "bad_document", (request) => request.headers["transfer-encoding"] === "chunked"),
       message: /over the limit, chunked: expected HTTP 413/
-    },
-    {
-      name: "a program refusal on inspect",
-      caseId: "INS-01",
-      capabilities: "inspect",
-      fault: refusedAs(422, "definition.tooDeep", (request) => request.body.toString().startsWith('{"op":')),
-      message: /expected HTTP 200/
     },
     {
       name: "a parameter that is not valid, not named",
@@ -635,6 +684,198 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       message: /a bare document: expected HTTP 400/
     },
     {
+      name: "a digest that is not the canonical document's",
+      caseId: "SUB-01",
+      capabilities: "submissions",
+      fault: answers("/api/submissions", (body) => body === wrapped(envelope("CTL-01")), 200, {
+        status: "accepted",
+        id: "r1",
+        reference: "x",
+        digest: "d".repeat(64)
+      }),
+      message: /digest/
+    },
+    {
+      name: "a document with no version answered as an outdated form",
+      caseId: "SUB-11",
+      capabilities: "submissions",
+      fault: answers(
+        "/api/submissions",
+        (body) => body.includes('"form":{"id":"datum-security-suite"}'),
+        409,
+        coded("form.outdated")
+      ),
+      message: /no version: expected HTTP 400/
+    },
+    {
+      name: "a null locale taken as none on a check",
+      caseId: "SUB-12",
+      capabilities: "submissions",
+      fault: answers("/api/submissions/validate", (body) => body.includes('"locale":null'), 200, {
+        accepted: true,
+        errors: []
+      }),
+      message: /a check with a null locale: expected HTTP 400/
+    },
+    {
+      name: "a document of 65 levels judged",
+      caseId: "SUB-13",
+      capabilities: "submissions",
+      fault: answers("/api/submissions/validate", (body) => body.split('"d":').length === 63, 200, {
+        accepted: true,
+        errors: []
+      }),
+      message: /a check of 65 levels: expected HTTP 400/
+    },
+    {
+      name: "a signed document taken with its signature unchecked",
+      caseId: "SUB-14",
+      capabilities: "submissions",
+      fault: answers("/api/submissions", (body) => forged(body) && !body.includes('"payload":'), 200, {
+        status: "accepted",
+        id: "r1"
+      }),
+      message: /an envelope with a signature: expected HTTP 503/
+    },
+    {
+      name: "a wrapper with a signature in its list taken with it unchecked, the one with none refused",
+      caseId: "SUB-14",
+      capabilities: "submissions",
+      fault: answers("/api/submissions", (body) => forged(body) && body.includes('"payload":'), 200, {
+        status: "accepted",
+        id: "r1"
+      }),
+      message: /a signed wrapper: expected HTTP 503/
+    },
+    {
+      name: "an unknown journey that names a null field",
+      caseId: "SUB-15",
+      capabilities: "submissions",
+      fault: answers("/api/submissions", (body) => body.includes('"id":"no-such"'), 422, {
+        errors: [{ code: "journey.unknown", field: null }]
+      }),
+      message: /errors\[0\]\.field is null, not text/
+    },
+    {
+      name: "a scope inside the envelope ignored on a check",
+      caseId: "SUB-16",
+      capabilities: "submissions",
+      fault: answers(
+        "/api/submissions/validate",
+        (body) => body.split('"scope":').length === 3 && !body.includes('"payload":'),
+        200,
+        {
+          accepted: true,
+          errors: []
+        }
+      ),
+      message: /a check with a scope in its envelope: expected HTTP 400/
+    },
+    {
+      name: "a scope in a signed payload answered as a signature this host cannot check",
+      caseId: "SUB-16",
+      capabilities: "submissions",
+      fault: answers(
+        "/api/submissions/validate",
+        (body) => body.includes('"payload":') && body.split('"scope":').length === 3,
+        503,
+        coded("signing.not_set_up")
+      ),
+      message: /a check with a scope in a signed payload: expected HTTP 400/
+    },
+    {
+      name: "a dry run of an unknown journey answered as a refusal",
+      caseId: "DRY-05",
+      capabilities: "submissions-test",
+      fault: answers("/api/submissions/test", (body) => body.includes("not_a_field"), 422, coded("journey.unknown")),
+      message: /expected HTTP 200/
+    },
+    {
+      name: "a huge dry run answered 400",
+      caseId: "DRY-06",
+      capabilities: "submissions-test",
+      fault: answers("/api/submissions/test", (body) => body.length > 1024 * 1024, 400, coded("bad_document")),
+      message: /a huge body: expected HTTP 413/
+    },
+    {
+      name: "a signed document dry run with its signature unchecked",
+      caseId: "DRY-07",
+      capabilities: "submissions-test",
+      fault: answers("/api/submissions/test", (body) => forged(body) && body.includes('"payload":'), 200, {
+        outcome: "accepted"
+      }),
+      message: /a signed wrapper: expected HTTP 503/
+    },
+    {
+      name: "an envelope's signatures dropped on a dry run",
+      caseId: "DRY-07",
+      capabilities: "submissions-test",
+      fault: answers("/api/submissions/test", (body) => forged(body) && !body.includes('"payload":'), 200, {
+        outcome: "accepted"
+      }),
+      message: /an envelope with a signature: expected HTTP 503/
+    },
+    {
+      name: "an op the inspect route does not know",
+      caseId: "INS-01",
+      capabilities: "inspect",
+      fault: answers(
+        "/api/inspect",
+        (body) =>
+          body.startsWith('{"op":"check","definition":{"') &&
+          !body.includes('"form":') &&
+          !body.includes('"c39"') &&
+          body.length < 1024 * 1024,
+        400,
+        coded("bad_document")
+      ),
+      message: /check: expected HTTP 200/
+    },
+    {
+      name: "a form key the inspect route does not take",
+      caseId: "INS-02",
+      capabilities: "inspect",
+      fault: answers(
+        "/api/inspect",
+        (body) => body === '{"op":"inspect","form":"datum-security-suite"}',
+        400,
+        coded("bad_document")
+      ),
+      message: /a form the host serves: expected HTTP 200/
+    },
+    {
+      name: "a form asked about by its public copy",
+      caseId: "INS-02",
+      capabilities: "inspect",
+      fault: answers("/api/inspect", (body) => body === '{"op":"inspect","form":"datum-security-suite"}', 200, {
+        ok: true,
+        op: "inspect",
+        rules: []
+      }),
+      message: /the definition asked about has no server-secret rule/
+    },
+    {
+      name: "an op nobody documents answered as a failed run",
+      caseId: "INS-03",
+      capabilities: "inspect",
+      fault: answers("/api/inspect", (body) => body.includes('"op":"format"'), 503, coded("wasm.execution_error")),
+      message: /an op that is none of the four: expected HTTP 400/
+    },
+    {
+      name: "the program's refusal answered as a failed run",
+      caseId: "INS-04",
+      capabilities: "inspect",
+      fault: answers("/api/inspect", (body) => body.endsWith('"definition":{}}'), 503, coded("wasm.execution_error")),
+      message: /a definition the program refuses: expected HTTP 200/
+    },
+    {
+      name: "a definition nested too deep answered 400",
+      caseId: "INS-05",
+      capabilities: "inspect",
+      fault: answers("/api/inspect", (body) => body.includes('"c39"'), 400, coded("bad_document")),
+      message: /a definition nested too deep: expected HTTP 422/
+    },
+    {
       name: "a definition without an ETag",
       caseId: "FRM-02",
       capabilities: "forms",
@@ -708,7 +949,11 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       caseId: "FLD-01",
       capabilities: "flood",
       fault: (request, response) => {
-        if (request.method === "POST" && request.target === "/api/submissions" && request.body.toString() !== "{") {
+        if (
+          request.method === "POST" &&
+          request.target === "/api/submissions" &&
+          request.body.toString() === flooding
+        ) {
           response.writeHead(429, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end('{"errors":[{"code":"flood"}]}');
           return true;
@@ -802,7 +1047,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
 });
 
 describe("--csrf (the cookie-token recipe of the Java example ITs)", () => {
-  it("passes the five capabilities against a host that checks the token, sending only the token cookie", async () => {
+  it("passes the six capabilities against a host that checks the token, sending only the token cookie", async () => {
     const guarded = await host({ csrf: true });
     const result = await check([
       "--endpoint",
@@ -860,6 +1105,7 @@ describe("the exit codes", () => {
     for (const [route, capability, property] of [
       ["submissions", "submissions", "datum.web.api.endpoints.submissions=true"],
       ["validate", "submissions", "datum.web.api.endpoints.validate=true"],
+      ["inspect", "inspect", "datum.web.api.endpoints.inspect=true"],
       ["submissions", "flood", "datum.web.api.endpoints.submissions=true"],
       ["definition", "forms", "datum.web.api.endpoints.definition=true"],
       ["inspect", "inspect", "datum.web.api.endpoints.inspect=true"],
@@ -894,9 +1140,9 @@ describe("the exit codes", () => {
     const on = await host();
     const passed = await check(["--endpoint", on.url, "--capabilities", "submissions-test"]);
     expect(passed.code, passed.out).toBe(0);
-    expect(
-      on.seen.filter((entry) => entry.target === "/api/submissions/test").map((entry) => entry.headers["content-type"])
-    ).toEqual(["text/plain", ...Array.from({ length: 5 }, () => "application/json")]);
+    const asked = on.seen.filter((entry) => entry.target === "/api/submissions/test");
+    expect(asked[0]?.headers["content-type"]).toBe("text/plain");
+    expect(asked[1]?.body.toString()).toBe(wrapped(envelope("CTL-01")));
   });
 
   it("3 when the kit's data sources are not wired; 2 when conventions is named without a write route", async () => {
@@ -983,7 +1229,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(94);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(109);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");

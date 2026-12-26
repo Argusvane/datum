@@ -1,6 +1,7 @@
 package com.argusvane.datum.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.time.Duration;
 import org.junit.jupiter.api.Order;
@@ -20,7 +21,8 @@ import tools.jackson.databind.node.ObjectNode;
  * ({@code abi_mismatch}) is the other half: a host started with {@link TckFixtures#STALE_PROGRAM} as its sandbox
  * program override implements {@link RuntimeDownContract}. The in-process proofs of the same attacks are the engine kit's
  * ({@code SandboxHardeningContract} in datum-sandbox-tck, which datum-sandbox-endive implements); these hold a deployed
- * binding to them. Numbered 1800.
+ * binding to them. The same module warns about two answers, which is how the kit sees what a host does with a finding
+ * that does not block: it is a check's note, and on neither a receipt nor a refusal. Numbered 1800.
  */
 public interface HardeningContract extends HostContract {
 
@@ -148,5 +150,51 @@ public interface HardeningContract extends HostContract {
         assertThat(reply.code()).isEqualTo("wasm.execution_error");
         assertThat(reply.text()).doesNotContain("forged");
         theNextRunAnswers();
+    }
+
+    /**
+     * A finding that does not block is a check's note with its severity. A delivery's {@code warnings} are the host's own
+     * validators', so the sandbox's is not among them, and a refusal lists only what blocks.
+     */
+    @Test
+    @Order(1806)
+    default void aRulesWarningIsACheckNoteAndNeverAnError() {
+        ObjectNode values = TckFixtures.validValues().put("name", TckFixtures.WARN);
+        ObjectNode check = TckFixtures.JSON.createObjectNode();
+        check.set("document", TckFixtures.journeyEnvelope(values, "{\"id\":\"main\"}"));
+        check.put("scope", "journey");
+        Reply note = http().postJson(target().api("/submissions/validate"), check.toString());
+        assertThat(note.status()).as(note.toString()).isEqualTo(200);
+        assertThat(note.json())
+                .isEqualTo(
+                        TckFixtures.JSON.readTree(
+                                "{\"accepted\":true,\"errors\":[],\"notes\":[{\"field\":\"name\",\"code\":\"datum.tck.warning\",\"severity\":\"warning\"}]}"));
+
+        Reply taken = submit(TckFixtures.WARN);
+        assertThat(taken.status()).as(taken.toString()).isEqualTo(200);
+        assertThat(taken.json().has("warnings"))
+                .as("the sandbox's warning is on no receipt: " + taken)
+                .isFalse();
+
+        Reply refused = submit(TckFixtures.WARN_AND_REFUSE);
+        assertThat(refused.status()).as(refused.toString()).isEqualTo(422);
+        assertThat(refused.json().path("errors"))
+                .isEqualTo(TckFixtures.JSON.readTree("[{\"field\":\"name\",\"code\":\"datum.tck.error\"}]"));
+    }
+
+    /** A run that failed is no report on a dry run either, where the host has the route on. */
+    @Test
+    @Order(1807)
+    default void aLoopingValidatorIsA503OnADryRunNotAReport() {
+        assumeTrue(
+                target().capabilities().contains(Capability.SUBMISSIONS_TEST),
+                "the dry-run route is on only where submissions-test is named");
+        ObjectNode values = TckFixtures.validValues().put("name", TckFixtures.LOOP);
+        Reply reply = http().postJson(
+                        target().api("/submissions/test"),
+                        TckFixtures.delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
+        refused(reply);
+        assertThat(reply.code()).isEqualTo("wasm.execution_error");
+        assertThat(reply.json().has("outcome")).as("no report: " + reply).isFalse();
     }
 }

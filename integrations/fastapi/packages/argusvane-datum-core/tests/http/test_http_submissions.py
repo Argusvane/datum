@@ -198,6 +198,19 @@ def test_a_failed_run_is_503_with_the_runs_code_and_no_retry_after_in_both_forma
         assert reply.headers["Content-Type"].startswith("application/problem+json")
 
 
+def test_a_warning_that_names_no_field_has_no_field_member() -> None:
+    warning = HookProblem(None, "form.late", "Late.")
+    reply = answer(Accepted(SubmissionReceipt(id="1", reference="R"), accepted_submission((warning,)), (warning,)))
+    assert body(reply)["warnings"] == [{"code": "form.late", "message": "Late."}]
+
+
+def test_a_registered_form_too_deep_to_inspect_is_the_servers_failure() -> None:
+    reply = inspect_answer(
+        Unavailable(code="definition.tooDeep", reason="r", cause=None), retry_after=5, registered=True
+    )
+    assert (reply.status, codes(reply), reply.headers.get("Retry-After")) == (503, ["definition.tooDeep"], None)
+
+
 @pytest.mark.parametrize("code", ["wasm.execution_error", "outcome_too_large", "definition.tooDeep"])
 def test_an_inspect_run_failure_is_503_with_the_runs_code_and_no_retry_after(code: str) -> None:
     reply = inspect_answer(Unavailable(code=code, reason="r", cause=None), retry_after=5)
@@ -358,7 +371,7 @@ def samples() -> list[SubmissionOutcome]:
                 "server.unavailable",
                 "server.busy",
                 "validator_unavailable",
-                "data_source.unavailable",
+                "signing.not_set_up",
                 "wasm.execution_error",
                 "outcome_too_large",
                 "definition.tooDeep",

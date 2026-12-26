@@ -277,9 +277,9 @@ _JUDGING_503: Final[Mapping[int, Mapping[str, Any]]] = {
     503: {
         "description": (
             "Service Unavailable: no verdict was reached (server.unavailable, server.busy, validator_unavailable, "
-            "data_source.unavailable). Only server.busy carries Retry-After. A run that failed (wasm.execution_error, "
-            "outcome_too_large, definition.tooDeep of the registered form) answers with its own code, because the same "
-            "run fails the same way."
+            "signing.not_set_up for a signed document). Only server.busy carries Retry-After. A run that failed "
+            "(wasm.execution_error, outcome_too_large, definition.tooDeep of the registered form) answers with its "
+            "own code, because the same run fails the same way."
         )
     }
 }
@@ -395,10 +395,13 @@ _VALIDATE_REQUEST: Final = {
 _INSPECT_REQUEST: Final = {
     "type": "object",
     "properties": {
-        "op": {"type": "string", "description": "What to ask: a word of at most 64 letters."},
-        "definition": {"type": "object", "additionalProperties": True},
+        "op": {"type": "string", "enum": ["public", "check", "inspect", "test"], "description": "What to ask."},
+        "definition": {"type": "object", "additionalProperties": True, "description": "The definition to ask about."},
+        "form": {"type": "string", "description": "The key of a registered form, in place of a definition."},
     },
-    "required": ["op", "definition"],
+    "required": ["op"],
+    "oneOf": [{"required": ["definition"]}, {"required": ["form"]}],
+    "additionalProperties": False,
 }
 _ERROR_ITEMS: Final = {"type": "array", "items": {"type": "object", "additionalProperties": True}}
 _RECEIPT_BODY: Final = {
@@ -796,15 +799,16 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
     "inspectDefinition": OperationDoc(
         summary="Inspect a form definition",
         description=(
-            "Asks the program a question about a form definition given in the body (`op` and `definition`) and "
-            "answers the program's answer as it gave it. A definition nested past the depth guard is refused before "
-            "any run: 422 definition.tooDeep. A run that fails is the server's failure: 503 with the run's code. "
+            "Asks the program a question (`op`: public, check, inspect or test) about the `definition` in the body, "
+            "or about the current definition of the registered `form` it names, and answers the program's answer as "
+            "it gave it: a request the program refuses is `{ok: false, error}` in the 200. A posted definition nested "
+            "past the depth guard is refused before any run: 422 definition.tooDeep. A run that fails is the server's "
+            "failure: 503 with the run's code. "
             "For authoring: the application guards this route."
         ),
         replies=_JUDGING_503,
         success=_INSPECT_BODY,
         request=_INSPECT_REQUEST,
-        codes={422: ("definition.tooDeep",)},  # the inspected definition's own depth: the caller's, before any run
     ),
     "createForm": OperationDoc(
         summary="Create a form",

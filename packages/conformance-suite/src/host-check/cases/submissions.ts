@@ -1,36 +1,76 @@
 import { hostCase, type CapabilityModule, type CaseContext } from "../case.js";
-import { check, expectCode, expectEqual, expectMatches, expectSet, expectStatus, textAt } from "../expect.js";
+import {
+  check,
+  expectCode,
+  expectEqual,
+  expectRefusal,
+  expectSet,
+  expectSignatureRefused,
+  expectStatus,
+  textAt
+} from "../expect.js";
 import {
   checked,
   codes,
   controlValues,
+  CTL01_DIGEST,
   delivered,
   envelope,
   envelopeOf,
   golden,
   goldenErrors,
+  journeyEnvelope,
+  nestedObjects,
+  signedDocuments,
+  signedWrapper,
+  STOP,
   VERSION,
-  wrapped,
   type Control
 } from "../fixtures.js";
-import { asBoolean, asString, has, isRecord, path } from "../json.js";
+import { asBoolean, asString, has, isRecord, path, type JsonValue } from "../json.js";
 import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } from "../preflight.js";
 import type { Reply } from "../http.js";
 
 /**
  * SUB: story one, the receiving routes, over the kit's fixture form with the host's real kernel
- * (the Java kit's SubmissionsContract, @Order 1101-1110). The golden control documents (CTL-01
+ * (the Java kit's SubmissionsContract, @Order 1101-1116). The golden control documents (CTL-01
  * accepted, CTL-02 to CTL-04 refused with the kernel's errors), the journey check, the refusals that
  * come before the kernel is asked (409 stale version, 415, 413, 400, 404), and every delivery a new
  * record: the same document twice is two receipts. The body is `{document}`: a bare document, and any other
  * member beside the document, is a 400. A journey check has the one verdict shape (errors blocking only, notes for the
  * rest, no null field) and a strict request (400 for a bare document, a missing scope, a page beside
- * a journey scope, a page check with no page). The fixture's `born` is a type only the definition's `kinds`
+ * a journey scope, a page check with no page). A document out of shape, a locale that is no language tag, a document
+ * nested past 64 levels and a check's members inside the envelope are 400 on every route that reads one; a signed
+ * document is 503 signing.not_set_up on a host with no passkey verification; and a journey is judged by the path its
+ * answers take. The fixture's `born` is a type only the definition's `kinds`
  * map gives a base, so a host that leaves the map out of the run accepts any text there. The host serves the fixture form at version 1 and
  * allows at least 20 submissions a minute from one address.
  */
 const submit = (context: CaseContext, body: string): Promise<Reply> =>
   context.http.postJson(context.api("/submissions"), body);
+
+/** A whole-journey check of `document`. */
+const validate = (context: CaseContext, document: JsonValue): Promise<Reply> =>
+  context.http.postJson(context.api("/submissions/validate"), JSON.stringify({ document, scope: "journey" }));
+
+/** CTL-01's document with `change` applied to it. */
+function changed(change: (document: Record<string, JsonValue>) => void): Record<string, JsonValue> {
+  const document = envelope("CTL-01");
+  change(document);
+  return document;
+}
+
+const formOf = (document: Record<string, JsonValue>): Record<string, JsonValue> =>
+  (document["versionContext"] as Record<string, JsonValue>)["form"] as Record<string, JsonValue>;
+const submissionOf = (document: Record<string, JsonValue>): Record<string, JsonValue> =>
+  document["submission"] as Record<string, JsonValue>;
+
+/** CTL-01's document with this locale; undefined leaves the member out. */
+const inLocale = (locale: JsonValue | undefined): Record<string, JsonValue> =>
+  changed((document) => {
+    delete submissionOf(document)["locale"];
+    if (locale !== undefined) submissionOf(document)["locale"] = locale;
+  });
 
 /** `field` is left out when a finding names none, never `null`. */
 function checkFieldIsLeftOut(entry: Record<string, unknown>): void {
@@ -101,7 +141,7 @@ export const SUBMISSIONS: CapabilityModule = {
       order: 1101,
       oracle: "SubmissionsContract#theGoldenValidDocumentIsAcceptedWithADigestAndAReceipt",
       expects:
-        "POST <api>/submissions {document: CTL-01} -> 200 JSON, status accepted, a 64-hex digest and an id, and no handled member",
+        "POST <api>/submissions {document: CTL-01} -> 200 JSON, status accepted, the SHA-256 of the canonical document as its digest, an id and a reference, receipt and warnings left out or an object and a list, and no handled member",
       async run(context) {
         const reply = await submit(context, delivered(envelope("CTL-01")));
         expectStatus(reply, 200);
@@ -111,10 +151,17 @@ export const SUBMISSIONS: CapabilityModule = {
         );
         const body = reply.json();
         expectEqual(textAt(body, "status"), "accepted", "status");
-        const digest = textAt(body, "digest");
-        expectEqual(digest.length, 64, "the digest's length");
-        expectMatches(digest, /[0-9a-f]{64}/, "digest");
+        expectEqual(textAt(body, "digest"), CTL01_DIGEST, "digest");
         check(textAt(body, "id").trim() !== "", "the receipt's id is blank");
+        check(textAt(body, "reference").trim() !== "", "the receipt's reference is blank");
+        check(
+          !has(body, "receipt") || isRecord(path(body, "receipt")),
+          () => `receipt is left out or an object: ${JSON.stringify(body)}`
+        );
+        check(
+          !has(body, "warnings") || Array.isArray(path(body, "warnings")),
+          () => `warnings is left out or a list: ${JSON.stringify(body)}`
+        );
         check(!has(body, "handled"), () => `the receipt holds handled: ${JSON.stringify(body)}`);
       }
     }),
@@ -224,6 +271,7 @@ export const SUBMISSIONS: CapabilityModule = {
         const again = await submit(context, body);
         expectStatus(again, 200, "the second delivery");
         const firstBody = first.json();
+        check(!has(firstBody, "handled"), () => `the receipt holds handled: ${JSON.stringify(firstBody)}`);
         const againBody = again.json();
         // Judged and handed on again: another record, with the same digest.
         check(
@@ -239,7 +287,7 @@ export const SUBMISSIONS: CapabilityModule = {
       order: 1107,
       oracle: "SubmissionsContract#aCheckIsStrictAboutItsRequest",
       expects:
-        "POST <api>/submissions/validate with the bare CTL-01 document (journey main) -> 400 bad_document; {document} with no scope -> 400; scope all -> 400; scope journey with a pageId -> 400 and no accepted member; scope page with no pageId -> 400. The body is the {document, scope, pageId?} wrapper, answered before the kernel is asked",
+        "POST <api>/submissions/validate with the bare CTL-01 document (journey main) -> 400 bad_document; {document} with no scope -> 400; scope all -> 400; scope journey with a pageId, null included -> 400 and no accepted member; scope page with no pageId, a blank one or one that is no page of the journey -> 400; each with bad_document. The body is the {document, scope, pageId?} wrapper, answered before the kernel is asked",
       async run(context) {
         const document = envelope("CTL-01");
         (document["submission"] as Record<string, unknown>)["journey"] = { id: "main" };
@@ -249,24 +297,19 @@ export const SUBMISSIONS: CapabilityModule = {
         expectStatus(bare, 400, "a bare document");
         expectCode(bare, "bad_document", "a bare document");
 
-        const noScope = await context.http.postJson(url, wrapped(document));
-        expectStatus(noScope, 400, "no scope");
-
-        const unknownScope = await context.http.postJson(url, JSON.stringify({ document, scope: "all" }));
-        expectStatus(unknownScope, 400, "another scope");
-
-        const pageBesideJourney = await context.http.postJson(
-          url,
-          JSON.stringify({ document, scope: "journey", pageId: "p1" })
-        );
-        expectStatus(pageBesideJourney, 400, "pageId with scope journey");
-        check(
-          !has(pageBesideJourney.json(), "accepted"),
-          () => `a refused request is no verdict: ${pageBesideJourney.describe()}`
-        );
-
-        const pageWithoutId = await context.http.postJson(url, checked(document, "page"));
-        expectStatus(pageWithoutId, 400, "scope page with no pageId");
+        for (const [what, members] of [
+          ["no scope", {}],
+          ["another scope", { scope: "all" }],
+          ["pageId with scope journey", { scope: "journey", pageId: "p1" }],
+          ["a null pageId with scope journey", { scope: "journey", pageId: null }],
+          ["scope page with no pageId", { scope: "page" }],
+          ["scope page with a blank pageId", { scope: "page", pageId: "" }],
+          ["a page the journey does not have", { scope: "page", pageId: "no-such-page" }]
+        ] as const) {
+          const refused = await context.http.postJson(url, JSON.stringify({ document, ...members }));
+          expectRefusal(refused, 400, "bad_document", what);
+          check(!has(refused.json(), "accepted"), () => `a refused request is no verdict: ${refused.describe()}`);
+        }
       }
     }),
     hostCase({
@@ -315,6 +358,186 @@ export const SUBMISSIONS: CapabilityModule = {
         const bare = await submit(context, JSON.stringify(envelope("CTL-01")));
         expectStatus(bare, 400, "a bare document");
         expectCode(bare, "bad_document", "a bare document");
+      }
+    }),
+    hostCase({
+      id: "SUB-11",
+      capability: "submissions",
+      order: 1111,
+      oracle: "SubmissionsContract#aDocumentOutOfShapeIsRefusedBeforeItsFormIsLookedUp",
+      expects:
+        "a body that is a list or null, a document that is null or a list, one with no form id, no version, a version that is a number, no values or values that are a list, and one with no values for a form that does not exist -> 400 bad_document on POST <api>/submissions; the missing and the numeric version are 400 on <api>/submissions/validate too, never 409",
+      async run(context) {
+        const noVersion = changed((document) => delete formOf(document)["version"]);
+        const numericVersion = changed((document) => (formOf(document)["version"] = 1));
+        const noValues = changed((document) => delete submissionOf(document)["values"]);
+        const unknownAndEmpty = structuredClone(noValues);
+        formOf(unknownAndEmpty)["id"] = "datum-tck-no-such-form";
+        for (const [what, body] of [
+          ["a list for a body", []],
+          ["null for a body", null],
+          ["a null document", { document: null }],
+          ["a list for a document", { document: [] }],
+          ["no form id", { document: changed((document) => delete formOf(document)["id"]) }],
+          ["no version", { document: noVersion }],
+          ["a number for a version", { document: numericVersion }],
+          ["no values", { document: noValues }],
+          ["a list for values", { document: changed((document) => (submissionOf(document)["values"] = [])) }],
+          ["no values for an unknown form", { document: unknownAndEmpty }]
+        ] as [string, JsonValue][]) {
+          expectRefusal(await submit(context, JSON.stringify(body)), 400, "bad_document", what);
+        }
+        expectRefusal(await validate(context, noVersion), 400, "bad_document", "a check with no version");
+        expectRefusal(await validate(context, numericVersion), 400, "bad_document", "a check with a numeric version");
+      }
+    }),
+    hostCase({
+      id: "SUB-12",
+      capability: "submissions",
+      order: 1112,
+      oracle: "SubmissionsContract#aLocaleIsAShortLanguageTagOnADeliveryAndACheck",
+      expects:
+        "submission.locale en_CA! and null -> 400 bad_document on POST <api>/submissions and <api>/submissions/validate, and 33 letters on the check; a check with no locale, and one of 32 characters, -> 200 accepted",
+      async run(context) {
+        for (const [what, locale] of [
+          ["a locale that is no tag", "en_CA!"],
+          ["a null locale", null]
+        ] as const) {
+          const document = inLocale(locale);
+          expectRefusal(await submit(context, delivered(document)), 400, "bad_document", `a delivery with ${what}`);
+          expectRefusal(await validate(context, document), 400, "bad_document", `a check with ${what}`);
+        }
+        expectRefusal(await validate(context, inLocale("a".repeat(33))), 400, "bad_document", "a locale of 33 letters");
+        for (const [what, locale] of [
+          ["no locale", undefined],
+          ["a locale of 32 characters", `en-${"a".repeat(29)}`]
+        ] as const) {
+          const reply = await validate(context, inLocale(locale));
+          expectStatus(reply, 200, what);
+          check(asBoolean(path(reply.json(), "accepted")), () => `${what}: not accepted: ${reply.describe()}`);
+        }
+      }
+    }),
+    hostCase({
+      id: "SUB-13",
+      capability: "submissions",
+      order: 1113,
+      oracle: "SubmissionsContract#aDocumentNestsAtMostSixtyFourLevels",
+      expects:
+        "CTL-01 with a pad beside versionContext of 62 objects one in the other (64 levels, the empty innermost counting two) -> 200 on <api>/submissions/validate; of 63 -> 400 bad_document there and on POST <api>/submissions",
+      async run(context) {
+        const padded = (levels: number): Record<string, JsonValue> => ({
+          ...envelope("CTL-01"),
+          pad: nestedObjects(levels)
+        });
+        expectStatus(await validate(context, padded(62)), 200, "64 levels");
+        expectRefusal(await validate(context, padded(63)), 400, "bad_document", "a check of 65 levels");
+        expectRefusal(await submit(context, delivered(padded(63))), 400, "bad_document", "a delivery of 65 levels");
+      }
+    }),
+    hostCase({
+      id: "SUB-14",
+      capability: "submissions",
+      order: 1114,
+      oracle: "SubmissionsContract#aSignedDocumentIsNeverTakenUnchecked",
+      expects:
+        "the wrapper {format, payload: CTL-01, signatures} with one entry in its list and with none, and CTL-01 with a signatures list of one entry, none of them made by a passkey -> on a host with no passkey verification 503 signing.not_set_up without Retry-After, on POST <api>/submissions and <api>/submissions/validate; on one that has it (--capabilities names passkeys) 422 with a signature code on POST <api>/submissions; signatures [] on the envelope itself is unsigned (200), and a signatures member that is no list is 400 bad_document, in a wrapper's payload too",
+      async run(context) {
+        const verifies = context.target.capabilities.includes("passkeys");
+        const withSignatures = (signatures: JsonValue): Record<string, JsonValue> => ({
+          ...envelope("CTL-01"),
+          signatures
+        });
+        for (const [what, document] of signedDocuments()) {
+          if (verifies) {
+            expectSignatureRefused(await submit(context, delivered(document)), what);
+            continue;
+          }
+          for (const reply of [await submit(context, delivered(document)), await validate(context, document)]) {
+            expectRefusal(reply, 503, "signing.not_set_up", what);
+            check(
+              reply.header("retry-after") === undefined,
+              () => `${what}: only server.busy carries Retry-After, got ${reply.describe()}`
+            );
+          }
+        }
+        expectStatus(await validate(context, withSignatures([])), 200, "an envelope with no signature in its list");
+        expectRefusal(await validate(context, withSignatures({})), 400, "bad_document", "signatures that are no list");
+        expectRefusal(
+          await validate(context, signedWrapper(withSignatures({}), [])),
+          400,
+          "bad_document",
+          "a payload whose signatures are no list"
+        );
+      }
+    }),
+    hostCase({
+      id: "SUB-15",
+      capability: "submissions",
+      order: 1115,
+      oracle: "SubmissionsContract#aJourneyIsJudgedByThePathItsAnswersTake",
+      expects: `an unknown journey -> 422 journey.unknown with no field on a delivery; a journey id that is no string -> 200 accepted false with journey.unknown on a check; name "${STOP}", which leads journey main to its exit page -> 422 journey.exit on a delivery, accepted false with journey.exit on a journey check, accepted true on a check of page p1; a blank name -> accepted false with required@name on a check of page p1`,
+      async run(context) {
+        const url = context.api("/submissions/validate");
+        const unknown = await submit(context, delivered(journeyEnvelope(controlValues("CTL-01"), { id: "no-such" })));
+        expectRefusal(unknown, 422, "journey.unknown", "an unknown journey");
+        checkFieldIsLeftOut(path(unknown.json(), "errors", 0) as Record<string, unknown>);
+
+        const verdictOf = async (what: string, body: string, accepted: boolean, found: string): Promise<void> => {
+          const reply = await context.http.postJson(url, body);
+          expectStatus(reply, 200, what);
+          checkVerdictShape(reply.json());
+          expectEqual(asBoolean(path(reply.json(), "accepted")), accepted, `${what}: accepted`);
+          if (found !== "") expectSet(codes(path(reply.json(), "errors")), [found], what);
+        };
+        await verdictOf(
+          "a journey id that is no string",
+          checked(journeyEnvelope(controlValues("CTL-01"), { id: 5 }), "journey"),
+          false,
+          "journey.unknown@"
+        );
+        const stopped = journeyEnvelope({ ...controlValues("CTL-01"), name: STOP });
+        expectRefusal(await submit(context, delivered(stopped)), 422, "journey.exit", "a path that ends at an exit");
+        await verdictOf("a journey that ends at an exit", checked(stopped, "journey"), false, "journey.exit@");
+        await verdictOf("the page before the exit", checked(stopped, "page", "p1"), true, "");
+        await verdictOf(
+          "a page with a required answer left blank",
+          checked(journeyEnvelope(controlValues("CTL-02")), "page", "p1"),
+          false,
+          "required@name"
+        );
+      }
+    }),
+    hostCase({
+      id: "SUB-16",
+      capability: "submissions",
+      order: 1116,
+      oracle: "SubmissionsContract#aCheckIsRefusedAsADeliveryIs",
+      expects:
+        "POST <api>/submissions/validate for a form that does not exist -> 404 form.notFound, version 0 -> 409 form.outdated, text/plain -> 415 unsupported_media_type, a body over 1 MiB -> 413 bad_document; a scope or a pageId inside the envelope, a signed wrapper's payload included, -> 400 bad_document there, and a scope inside it -> 400 on POST <api>/submissions",
+      async run(context) {
+        const unknown = changed((document) => (formOf(document)["id"] = "datum-tck-no-such-form"));
+        expectRefusal(await validate(context, unknown), 404, "form.notFound", "a check for an unknown form");
+        const stale = envelopeOf("0", controlValues("CTL-01"));
+        expectRefusal(await validate(context, stale), 409, "form.outdated", "a check of a stale version");
+        const url = context.api("/submissions/validate");
+        const wrongType = await context.http.post(url, "text/plain", "{}");
+        expectRefusal(wrongType, 415, "unsupported_media_type", "a check as text/plain");
+        const huge = await context.http.postJson(url, `{"document":{"pad":"${"x".repeat(1024 * 1024 + 16)}"}}`);
+        expectRefusal(huge, 413, "bad_document", "a huge check");
+
+        const scoped = changed((document) => (document["scope"] = "journey"));
+        expectRefusal(await validate(context, scoped), 400, "bad_document", "a check with a scope in its envelope");
+        const paged = changed((document) => (document["pageId"] = "p1"));
+        expectRefusal(await validate(context, paged), 400, "bad_document", "a check with a pageId in its envelope");
+        const signed = signedWrapper(scoped, []);
+        expectRefusal(await validate(context, signed), 400, "bad_document", "a check with a scope in a signed payload");
+        expectRefusal(
+          await submit(context, delivered(scoped)),
+          400,
+          "bad_document",
+          "a delivery with a scope in its envelope"
+        );
       }
     })
   ]

@@ -18,14 +18,16 @@ import hostContextText from "../../../src/host-check/fixtures/host-context-form.
  * The check route is strict, as the Spring and FastAPI hosts are: the body is `{document, scope, pageId?}`
  * (a bare document, a missing or unknown scope, a page beside `journey`, a `page` with no page are all 400
  * bad_document before the form is looked up), and its verdict is `{accepted, errors}` with blocking errors only.
- * A delivery and a dry run take the `{document}` wrapper: a bare document is 400 bad_document.
+ * A delivery and a dry run take the `{document}` wrapper: a bare document is 400 bad_document. The document's shape is
+ * read before its form is looked up, a signed document is 503 signing.not_set_up (the mock verifies no passkey), and
+ * a journey is judged by the path its answers take. The inspect route answers for the program, refusals included.
  */
 export interface MockHostOptions {
   /** The submissions limit per minute (Spring Boot's datum.web.throttle.limit); default 30. */
   floodLimit?: number;
   /**
    * The requests per minute counted by address (Spring Boot's datum.web.throttle.address-limit), before a body is
-   * read or parsed; default 200, the setting the kit recommends. 0 turns it off.
+   * read or parsed; default 300, the setting the kit recommends. 0 turns it off.
    */
   addressLimit?: number;
   /** Routes switched off (a router's own 404, not a Datum error): every Datum route is off until an application switches it on. */
@@ -151,6 +153,66 @@ function stripSecret(value: unknown): unknown {
   return out;
 }
 
+/** The document's canonical text (keys sorted at every level), which its digest is taken of. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  const members = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1));
+  return `{${members.map(([key, member]) => `${JSON.stringify(key)}:${canonical(member)}`).join(",")}}`;
+}
+
+const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+/** Levels of nesting: a scalar is one, a list or an object one more than its deepest member. */
+function levels(value: unknown): number {
+  if (value === null || typeof value !== "object") return 1;
+  return 1 + Math.max(1, ...Object.values(value).map(levels));
+}
+
+type Envelope = {
+  versionContext: { form: { id: string; version: string } };
+  submission: { locale?: string; values: Record<string, unknown>; journey?: { id?: unknown } };
+};
+
+/** What the document is: an envelope in shape, a signed one, or neither (400). `anyDepth` takes the 256 levels the reader refuses. */
+function readDocument(document: unknown, anyDepth = false): Envelope | "signed" | undefined {
+  const deep = levels(document);
+  if (!isObject(document) || (deep > 64 && !(anyDepth && deep > 256))) return undefined;
+  const wrapper = "format" in document && "payload" in document;
+  const envelope = wrapper ? document["payload"] : document;
+  if (!isObject(envelope) || "scope" in envelope || "pageId" in envelope) return undefined;
+  const signatures = envelope["signatures"] ?? [];
+  if (!Array.isArray(signatures)) return undefined;
+  if (wrapper) return "signed";
+  const context = document["versionContext"];
+  const form = isObject(context) ? context["form"] : undefined;
+  const submission = document["submission"];
+  if (!isObject(form) || typeof form["id"] !== "string" || typeof form["version"] !== "string") return undefined;
+  if (!isObject(submission) || !isObject(submission["values"])) return undefined;
+  if ("locale" in submission) {
+    const locale = submission["locale"];
+    if (typeof locale !== "string" || !/^[A-Za-z0-9-]{1,32}$/.test(locale)) return undefined;
+  }
+  return signatures.length > 0 ? "signed" : (document as Envelope);
+}
+
+/** The depth of a definition's components. */
+function componentDepth(component: unknown): number {
+  if (!isObject(component) || !isObject(component["children"])) return 1;
+  const children = Object.values(component["children"]).flat();
+  return 1 + Math.max(0, ...children.map(componentDepth));
+}
+
+const INSPECT_OPS = ["public", "check", "inspect", "test"];
+
+/** The fixture's one journey and its page; {@link STOP} for a name leads it to its exit page. */
+const JOURNEY = "main";
+const PAGE = "p1";
+const STOP = "STOPZZ";
+
 /** The three rules of the fixture the golden controls exercise, and its mapped date's. */
 function judge(values: Record<string, unknown>): { field: string; code: string }[] {
   const errors: { field: string; code: string }[] = [];
@@ -172,10 +234,10 @@ export const GOLDEN_CTL01_VALUES: unknown = golden.controls["CTL-01"]?.values;
 export function dryRunReport(
   values: Record<string, unknown>,
   errors: { field: string; code: string }[],
-  extra: { values?: unknown; visibilitySkipped?: string[] } = {}
+  extra: { values?: unknown; visibilitySkipped?: string[]; document?: unknown } = {}
 ): Record<string, unknown> {
   const rejected = errors.length > 0;
-  const document = JSON.stringify({ values });
+  const document = canonical(extra.document ?? { values });
   let reportedValues: unknown = rejected ? null : values;
   if ("values" in extra) reportedValues = extra.values;
   return {
@@ -193,13 +255,73 @@ export function dryRunReport(
     values: reportedValues,
     clientDerived: [],
     clockDependent: [],
-    serverRules: [],
+    serverRules: ["secret"],
     visibilitySkipped: extra.visibilitySkipped ?? [],
     document,
-    digest: createHash("sha256").update(document).digest("hex"),
+    digest: sha256(document),
     logs: [],
     sandbox: { elapsedMs: 0.1, rules: [], unknownFields: null, logLevel: null },
     signature: null
+  };
+}
+
+/** The name a submission route was sent, when it is one the kit's hostile rule module acts on. */
+export function hostileName(request: SeenRequest): string | undefined {
+  if (request.method !== "POST" || !request.target.startsWith("/api/submissions")) return undefined;
+  try {
+    const body = JSON.parse(request.body.toString("utf8")) as {
+      document?: { submission?: { values?: { name?: unknown } } };
+    };
+    const name = body.document?.submission?.values?.name;
+    return typeof name === "string" && name.startsWith("datum-tck-") ? name : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The answers of a host that registered the hostile rule module and stops its attacks: a run that gave no answer (503)
+ * for the ones that crash, a 422 for the two the kernel judges, and a finding that does not block as a check's note.
+ */
+export function stopsAttacks(request: SeenRequest, response: ServerResponse): boolean {
+  const name = hostileName(request);
+  if (name === undefined) return false;
+  if (name === "datum-tck-warn") {
+    if (request.target === "/api/submissions/validate") {
+      const note = { field: "name", code: "datum.tck.warning", severity: "warning" };
+      written(response, 200, { accepted: true, errors: [], notes: [note] });
+    } else written(response, 200, { status: "accepted", id: randomUUID(), reference: "SUB-W", digest: sha256(name) });
+    return true;
+  }
+  if (name === "datum-tck-warn-refuse") {
+    json(response, 422, { errors: [{ field: "name", code: "datum.tck.error" }] });
+    return true;
+  }
+  if (name === "datum-tck-memory" || name === "datum-tck-huge") error(response, 422, "validator.failed");
+  else json(response, 503, { errors: [{ code: "wasm.execution_error" }] });
+  return true;
+}
+
+/** The dry-run report of an unknown journey: refused before any run, so nothing a run gives is there. */
+function unknownJourneyReport(values: Record<string, unknown>): Record<string, unknown> {
+  const finding = {
+    field: null,
+    code: "journey.unknown",
+    message: null,
+    severity: "error",
+    stage: "journey",
+    source: null
+  };
+  return {
+    ...dryRunReport(values, []),
+    outcome: "rejected",
+    stage: "journey",
+    errors: [finding],
+    values: null,
+    serverRules: [],
+    document: null,
+    digest: null,
+    sandbox: null
   };
 }
 
@@ -210,7 +332,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
   let submits = 0;
   const pdfs = { "/api/pdf": 0, "/api/pdf/verify": 0 };
   let addressed = 0;
-  const addressLimit = options.addressLimit ?? 200;
+  const addressLimit = options.addressLimit ?? 300;
   const version = options.fixtureVersion ?? "1";
   const publicCopy = { ...(stripSecret(fixture) as Record<string, unknown>), version };
   const publicText = JSON.stringify(publicCopy);
@@ -237,7 +359,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
   function strictCheck(parsed: Record<string, unknown>): boolean {
     const document = parsed["document"];
     if (document === null || typeof document !== "object" || Array.isArray(document)) return false;
-    if (parsed["scope"] === "journey") return parsed["pageId"] === undefined;
+    if (parsed["scope"] === "journey") return !("pageId" in parsed);
     return parsed["scope"] === "page" && typeof parsed["pageId"] === "string" && parsed["pageId"] !== "";
   }
 
@@ -277,7 +399,45 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       status: "accepted",
       id: randomUUID(),
       reference: "HC-1",
-      digest: createHash("sha256").update(JSON.stringify(parsed)).digest("hex")
+      digest: sha256(canonical(parsed["document"]))
+    });
+  }
+
+  /** `{op, definition}` or `{op, form}` and nothing else; the program's answer, its refusal too, is a 200. */
+  function inspectAnswer(parsed: unknown, response: ServerResponse): void {
+    const known = isObject(parsed) && Object.keys(parsed).every((name) => ["op", "definition", "form"].includes(name));
+    const op = known ? parsed["op"] : undefined;
+    if (
+      !known ||
+      typeof op !== "string" ||
+      !INSPECT_OPS.includes(op) ||
+      "definition" in parsed === "form" in parsed ||
+      ("definition" in parsed && !isObject(parsed["definition"])) ||
+      ("form" in parsed && typeof parsed["form"] !== "string")
+    ) {
+      error(response, 400, "bad_document");
+      return;
+    }
+    if ("form" in parsed && (options.fixture === false || parsed["form"] !== FORM)) {
+      error(response, 404, "form.notFound");
+      return;
+    }
+    const definition = "form" in parsed ? fixture : (parsed["definition"] as Record<string, unknown>);
+    if (componentDepth(definition["root"]) > 32) {
+      error(response, 422, "definition.tooDeep");
+      return;
+    }
+    if (!isObject(definition["root"])) {
+      written(response, 200, { ok: false, op, error: { code: "invalid_request" } });
+      return;
+    }
+    written(response, 200, {
+      ok: true,
+      op,
+      ...(op === "public" ? { definition: stripSecret(definition) } : {}),
+      ...(op === "inspect"
+        ? { rules: JSON.stringify(definition).includes('"server-secret"') ? [{ run: "server-secret" }] : [] }
+        : {})
     });
   }
 
@@ -410,10 +570,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
     }
     if (
       method === "POST" &&
-      (path === "/api/inspect" ||
-        path === "/api/submissions" ||
-        path === "/api/submissions/validate" ||
-        path === "/api/submissions/test")
+      ["/api/submissions", "/api/submissions/validate", "/api/submissions/test", "/api/inspect"].includes(path)
     ) {
       if (!isJsonType(headers["content-type"])) {
         error(response, 415, "unsupported_media_type");
@@ -435,30 +592,34 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         return;
       }
       if (path === "/api/inspect") {
-        written(response, 200, { ok: true, op: parsed["op"] });
+        inspectAnswer(parsed, response);
         return;
       }
-      // The check is strict about its request before the form is looked up.
-      if (path === "/api/submissions/validate" && !strictCheck(parsed)) {
-        error(response, 400, "bad_document");
-        return;
-      }
-      // The wrapper holds the document alone, a check's with its scope and page.
+      // The wrapper holds the document alone, a check's with its scope and page, all read before the form is looked up.
       const members = path === "/api/submissions/validate" ? ["document", "scope", "pageId"] : ["document"];
-      if (parsed["document"] === undefined || Object.keys(parsed).some((name) => !members.includes(name))) {
+      if (
+        !isObject(parsed) ||
+        Object.keys(parsed).some((name) => !members.includes(name)) ||
+        (path === "/api/submissions/validate" && !strictCheck(parsed))
+      ) {
         error(response, 400, "bad_document");
         return;
       }
-      const document = parsed["document"] as {
-        versionContext?: { form?: { id?: string; version?: string } };
-        submission?: { values?: Record<string, unknown> };
-      };
-      const form = document.versionContext?.form;
-      if (options.hostContext === true && form?.id === HOST_CONTEXT_FORM) {
-        hostContextAnswer(path, document.submission?.values ?? {}, parsed, headers, response);
+      const document = readDocument(parsed["document"], options.readsLeniently?.includes("depth"));
+      if (document === undefined) {
+        error(response, 400, "bad_document");
         return;
       }
-      if (options.fixture === false || form?.id !== FORM) {
+      if (document === "signed") {
+        error(response, 503, "signing.not_set_up");
+        return;
+      }
+      const form = document.versionContext.form;
+      if (options.hostContext === true && form.id === HOST_CONTEXT_FORM) {
+        hostContextAnswer(path, document.submission.values, parsed, headers, response);
+        return;
+      }
+      if (options.fixture === false || form.id !== FORM) {
         error(response, 404, "form.notFound");
         return;
       }
@@ -473,7 +634,22 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         error(response, 409, "form.outdated");
         return;
       }
-      const errors = judge(document.submission?.values ?? {});
+      const { values, journey } = document.submission;
+      if (parsed["scope"] === "page" && parsed["pageId"] !== PAGE) {
+        error(response, 400, "bad_document");
+        return;
+      }
+      if (journey !== undefined && journey.id !== JOURNEY) {
+        if (path === "/api/submissions/test") written(response, 200, unknownJourneyReport(values));
+        else if (path === "/api/submissions/validate")
+          written(response, 200, { accepted: false, errors: [{ code: "journey.unknown" }] });
+        else error(response, 422, "journey.unknown");
+        return;
+      }
+      const errors: { field?: string; code: string }[] = judge(values);
+      // A page is judged alone; the whole path ends at the exit page and is no delivery.
+      if (journey !== undefined && parsed["scope"] !== "page" && values["name"] === STOP)
+        errors.push({ code: "journey.exit" });
       if (path === "/api/submissions/validate") {
         written(response, 200, { accepted: errors.length === 0, errors });
         return;
@@ -482,7 +658,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         written(
           response,
           200,
-          dryRunReport(document.submission?.values ?? {}, errors, { values: golden.controls["CTL-01"]?.values })
+          dryRunReport(values, judge(values), { values: golden.controls["CTL-01"]?.values, document })
         );
         return;
       }
@@ -491,7 +667,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         json(response, 422, { errors });
         return;
       }
-      const digest = createHash("sha256").update(JSON.stringify(document)).digest("hex");
+      const digest = sha256(canonical(document));
       receipts += 1;
       written(response, 200, { status: "accepted", id: randomUUID(), reference: `SUB-${receipts}`, digest });
       return;

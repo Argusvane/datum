@@ -28,14 +28,17 @@ import org.slf4j.LoggerFactory;
  * The passkey signature seam of the submission receiver: the verdict, its refusals and the replay guard over
  * {@link SubmissionSignatureVerifier}. It is wired as the {@link SubmissionSignatureCheck} bean.
  *
- * <p>Off (the form's mode): nothing is judged, status absent. Otherwise the verifier judges it, and:
+ * <p>Off (the form's mode): an unsigned document is absent, and a signed one is refused (422
+ * {@code signature.invalid}): the form names no scope or statement to verify it against. Otherwise the verifier
+ * judges it, and:
  * <ul>
  *   <li>an anonymous visitor while visitors may not sign: a required form refuses them (422
  *       {@code signature.sign_in}), and so does an optional one they sent a signature to anyway; an optional
  *       one they sent unsigned passes;</li>
  *   <li>a valid signature passes;</li>
- *   <li>while the site's passkeys are not set up, a required form follows its policy for browsers without
- *       passkeys whatever arrives (accepted as unavailable, or 422 {@code signature.unavailable});</li>
+ *   <li>while the site's passkeys are not set up ({@link #isSetUp}), the receiver refuses a signed document (503
+ *       {@code signing.not_set_up}) and a required form follows its policy for browsers without passkeys for an
+ *       unsigned one (accepted as unavailable, or 422 {@code signature.unavailable});</li>
  *   <li>no signature passes an optional form; a required one refuses it (422 {@code signature.required}) unless
  *       the browser said it has no passkeys ({@code X-Datum-Signing: unavailable}) and the form accepts that;</li>
  *   <li>an invalid one refuses: 409 {@code signature.stale} when the page signed with settings the form no
@@ -51,8 +54,7 @@ import org.slf4j.LoggerFactory;
  * <p>The application's {@code SignatureCheckCustomizer}s run inside the verifier with the submission's channel;
  * their {@code HookRefusedException} propagates as the hook's own refusal (403, 409 or 422 with the errors body).
  *
- * <p>Fail closed: datum-submissions' {@link SignatureVerdict} always refuses an INVALID signature, so {@code verify}
- * off only lets an unverifiable one through. A replay is refused whatever the form says.
+ * <p>Fail closed: only a signature found valid is accepted, whatever the form says.
  *
  * <p>{@link #recordUse} claims the digest and moves the counter just before the handler; {@link #releaseUse}
  * gives both back when the handler did not store the submission. The verdict's details carry what that needs,
@@ -88,13 +90,34 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
         this.subjects = Objects.requireNonNull(subjects, "subjects");
     }
 
+    /** Whether the site's passkeys are set up: a relying-party id and its origins. */
+    @Override
+    public boolean isSetUp() {
+        return settings.ready();
+    }
+
     @Override
     public SignatureVerdict check(CandidateSubmission submission) {
         FormSigning form = forms.forForm(submission.formKey());
-        if (form == null || form.mode() == FormSigning.Mode.OFF) {
-            return SignatureVerdict.absent();
-        }
         boolean real = submission.mode() == SubmissionMode.SUBMIT;
+        if (form == null || form.mode() == FormSigning.Mode.OFF) {
+            if (!submission.signed()) {
+                return SignatureVerdict.absent();
+            }
+            if (real) {
+                LOG.atInfo()
+                        .addKeyValue("form", submission.formKey())
+                        .log("signature.invalid form={} detail=the form takes no signature", submission.formKey());
+            }
+            return new SignatureVerdict(
+                    SignatureVerdict.Status.INVALID,
+                    List.of(
+                            SubmissionError.error(
+                                    null,
+                                    "signature.invalid",
+                                    "This form takes no signature. Reload it and send it without signing: your answers are kept.")),
+                    Map.of("status", "invalid"));
+        }
         PasskeySubject subject = subjects.resolve(submission.submissionContext().principal());
         SignatureVerification verification = verifier.verify(
                 submission.formKey(),
@@ -129,7 +152,7 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
                 "unavailable".equals(submission.submissionContext().header(UNAVAILABLE_HEADER));
         if (form.mode() == FormSigning.Mode.REQUIRED && !settings.ready()) {
             // Nothing can be signed or checked here: the form's policy for a browser without passkeys decides.
-            if (form.unavailable().equals("accept")) {
+            if (form.unavailable().equals("accept") && verification.status() == SignatureVerification.Status.NONE) {
                 return verdict(SignatureVerdict.Status.ABSENT, verification, "unavailable", List.of());
             }
             return verdict(
@@ -160,24 +183,16 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
                                     "This form must be signed with a passkey: send it again, and approve the passkey prompt.")));
         }
         String code = verification.code() == null ? "" : verification.code();
-        // A signed document sent again is refused whatever the form says; an invalid one always is (fail closed).
-        boolean refuse =
-                form.verify() || code.equals("replay") || verification.status() == SignatureVerification.Status.INVALID;
         if (real) {
             LOG.atInfo()
                     .addKeyValue("form", submission.formKey())
                     .addKeyValue("key", verification.credentialId())
                     .log(
-                            "signature.{} form={} key={} detail={}{}",
+                            "signature.{} form={} key={} detail={}",
                             verification.status().wire(),
                             submission.formKey(),
                             verification.credentialId(),
-                            verification.reason(),
-                            refuse ? "" : " (accepted unverified: the form does not verify signatures on arrival)");
-        }
-        if (!refuse) {
-            return verdict(
-                    status(verification), verification, verification.status().wire(), List.of());
+                            verification.reason());
         }
         Refusal refusal = refusal(code);
         if (refusal.status() != 422 && !submission.mode().dryRun()) {

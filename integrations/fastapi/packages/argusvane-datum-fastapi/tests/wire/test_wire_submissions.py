@@ -1,12 +1,13 @@
 """The submissions wire gate: the conformance kit against `submissions_app.py` and `hardening_app.py` under uvicorn.
 
-Boot A: `datum-host-check --capabilities submissions,submissions-test,conventions,flood` (SUB-01..10, DRY-01..04,
-CNV-01..04, FLD-01, FLD-02), the per-form limit at 30 so FLD-01 can exceed it and the address limit at the kit's 200
-(`KIT_ADDRESS_LIMIT`): above the body posts of the whole run before FLD-02, below FLD-02's 400 bodies that do not parse.
-Boot B: `datum-security-check --endpoint` (the receiving profile: REC-01..16, SEC-05, the never-5xx rule), the per-form
-limit raised and the address limit off so nothing is refused for flooding. Boot C: `--capabilities hardening` against
-the hardening application (HRD-01..04: the loop stopped inside the budget, the memory bomb, the 40 MiB answer capped,
-stray bytes refused, the next CTL-01 still 200). Each boot is fresh: the flood case spends the throttle.
+Boot A: `datum-host-check --capabilities submissions,submissions-test,inspect,conventions,flood` (SUB-01..16,
+DRY-01..07, INS-01..05, CNV-01..04, FLD-01, FLD-02), the per-form limit at 30 so FLD-01 can exceed it and the address
+limit at the kit's 300 (`KIT_ADDRESS_LIMIT`): above the body posts of the whole run before FLD-02, below FLD-02's 400
+bodies that do not parse. Boot B: `datum-security-check --endpoint` (the receiving profile: REC-01..16, SEC-05, the
+never-5xx rule), the per-form limit raised and the address limit off so nothing is refused for flooding. Boot C:
+`--capabilities hardening` against the hardening application (HRD-01..06: the loop stopped inside the budget, the memory
+bomb, the 40 MiB answer capped, stray bytes refused, a warning kept a note, the next CTL-01 still 200). Each boot is
+fresh: the flood case spends the throttle.
 
 Needs node, the built kit, uvicorn and the real engine; skipped with a reason when any is missing. Serial: the boot is a
 subprocess (markers `server` and `runtime`).
@@ -36,7 +37,7 @@ HOST_CHECK = KIT / "bin" / "datum-host-check.mjs"
 SECURITY_CHECK = KIT / "bin" / "datum-security-check.mjs"
 BUILT = (KIT / "dist" / "host-check.mjs", KIT / "dist" / "cli.mjs")
 FORM = "datum-security-suite"
-KIT_ADDRESS_LIMIT = "200"
+KIT_ADDRESS_LIMIT = "300"
 """The address limit a host running the kit sets (`datum.web.throttle.address_limit`)."""
 FLOOD_OFF = {"DATUM_WEB__THROTTLE__LIMIT": "100000", "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "off"}
 
@@ -92,6 +93,7 @@ def boot(module: str, fixtures: Path, log: Path, **env: str) -> Generator[int]:
         "DATUM_WEB__API__ENDPOINTS__SUBMISSIONS": "true",
         "DATUM_WEB__API__ENDPOINTS__VALIDATE": "true",
         "DATUM_WEB__API__ENDPOINTS__TEST": "true",
+        "DATUM_WEB__API__ENDPOINTS__INSPECT": "true",
         "DATUM_WEB__API__ENDPOINTS__DEFINITION": "true",
         "WIRE_HARDENING_RULES": str(fixtures / "hardening-rules.js"),
         **env,
@@ -130,7 +132,7 @@ def report_text(done: subprocess.CompletedProcess[str], out: Path) -> str:
 
 
 @needs_kit
-def test_boot_a_the_submissions_dry_run_and_flood_cases_pass(fixtures: Path, tmp_path: Path) -> None:
+def test_boot_a_the_submissions_dry_run_inspect_and_flood_cases_pass(fixtures: Path, tmp_path: Path) -> None:
     out = tmp_path / "report"
     env = {"DATUM_WEB__THROTTLE__LIMIT": "30", "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": KIT_ADDRESS_LIMIT}
     with boot("submissions_app", fixtures, tmp_path / "uvicorn.log", **env) as port:
@@ -139,16 +141,17 @@ def test_boot_a_the_submissions_dry_run_and_flood_cases_pass(fixtures: Path, tmp
             "--endpoint",
             f"http://127.0.0.1:{port}",
             "--capabilities",
-            "submissions,submissions-test,conventions,flood",
+            "submissions,submissions-test,inspect,conventions,flood",
             "--out",
             str(out),
         )
         assert done.returncode == 0, done.stdout + done.stderr
         statuses = statuses_of(out)
-    submissions = (f"SUB-{number:02}" for number in range(1, 11))
-    dry_runs = (f"DRY-{number:02}" for number in range(1, 5))
+    submissions = (f"SUB-{number:02}" for number in range(1, 17))
+    dry_runs = (f"DRY-{number:02}" for number in range(1, 8))
+    inspections = (f"INS-{number:02}" for number in range(1, 6))
     conventions = (f"CNV-{number:02}" for number in range(1, 5))
-    for case in (*submissions, *dry_runs, *conventions, "FLD-01", "FLD-02"):
+    for case in (*submissions, *dry_runs, *inspections, *conventions, "FLD-01", "FLD-02"):
         assert statuses.get(case) == "PASS", (case, statuses.get(case))
 
 
@@ -193,7 +196,7 @@ def test_boot_c_the_hardening_cases_pass_against_the_hostile_rules_in_a_test_dep
         )
         assert done.returncode == 0, done.stdout + done.stderr
         text = report_text(done, out)
-    for case in ("HRD-01", "HRD-02", "HRD-03", "HRD-04"):
+    for case in ("HRD-01", "HRD-02", "HRD-03", "HRD-04", "HRD-05", "HRD-06"):
         assert case in text, case
 
 

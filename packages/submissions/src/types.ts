@@ -349,7 +349,9 @@ export type RunFailedCode = "wasm.execution_error" | "outcome_too_large" | "defi
  * could be reached and nothing was kept — a 503, which a journey's check reads as a server it
  * cannot reach. `invalid_definition`: the form has formulas that do not parse and the
  * policy is `"fail"`, so it was not registered — a 422. `version_superseded`: the document names a
- * form version that a later registration replaced and the host did not keep open — a 409.
+ * form version that is not registered, or that a later registration replaced and the host did not
+ * keep open — a 409. `signing.not_set_up`: the delivery is signed and the service has nothing to
+ * check a signature with — a 503.
  */
 export class SubmissionServiceError extends Error {
   constructor(
@@ -365,6 +367,7 @@ export class SubmissionServiceError extends Error {
       | "version_superseded"
       /** The body is larger than the service's `maxBodyBytes`: a 413. */
       | "payload_too_large"
+      | "signing.not_set_up"
       /** A sandbox run that gave no verdict ({@link RunFailedCode}): no verdict and nothing kept, a 503 with the run's own code. */
       | RunFailedCode,
     message: string

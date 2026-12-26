@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
@@ -102,10 +103,16 @@ public class WebTestBeans {
         }
     }
 
+    /** What the program answers about the definition {@code inspect-refuses}: a refusal of its own. */
+    static final String INSPECT_REFUSAL =
+            "{\"ok\":false,\"error\":{\"code\":\"invalid_request\",\"message\":\"No.\",\"where\":\"definition\"}}";
+
     /** Delegates to {@link TestRuntime} except for the inspect ops of the endpoint, which it answers itself. */
     static final class InspectingRuntime implements GuestRuntime {
 
         private final TestRuntime delegate;
+
+        private static final Set<String> INSPECT_OPS = Set.of("public", "check", "inspect", "test");
 
         InspectingRuntime(TestRuntime delegate) {
             this.delegate = delegate;
@@ -126,7 +133,7 @@ public class WebTestBeans {
                     JsonNode body = StrictJson.decode(text.substring(33));
                     String op = body.path("op").asString("");
                     String id = body.path("definition").path("id").asString("");
-                    if (("inspect".equals(op) || "public".equals(op)) && !"datum-abi-probe".equals(id)) {
+                    if (INSPECT_OPS.contains(op) && !"datum-abi-probe".equals(id)) {
                         if (delegate.terminate != null) {
                             // The host cancelled the run: the same cut-short run the delegate gives a validation.
                             String started = Frame.marker(text.substring(0, 32), "started") + "\n";
@@ -141,9 +148,10 @@ public class WebTestBeans {
                         answer.put("ok", true);
                         answer.put("op", op);
                         answer.put("inspected", id);
+                        String printed = "inspect-refuses".equals(id) ? INSPECT_REFUSAL : StrictJson.encode(answer);
                         String nonce = text.substring(0, 32);
                         String framed = Frame.marker(nonce, "started") + "\n" + Frame.marker(nonce, "begin") + "\n"
-                                + StrictJson.encode(answer) + "\n" + Frame.marker(nonce, "end") + "\n";
+                                + printed + "\n" + Frame.marker(nonce, "end") + "\n";
                         return RunOutput.exited(0, framed.getBytes(StandardCharsets.UTF_8), null);
                     }
                 } catch (StrictJson.NotJsonException e) {

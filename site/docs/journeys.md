@@ -381,7 +381,7 @@ A check posts the delivery a Datum host takes, as `application/json`:
 - **`scope`** is `page` or `journey`.
 - **`pageId`** names the page, and is left out for `journey`.
 
-The service answers with a 200 or a 422 and a JSON body with an `errors` list:
+The service answers with a 200 and a JSON body with an `errors` list, as [Datum's hosts do](/wire#post-api-submissions-validate). A service of your own may answer a refusal with a 422 and the same body:
 
 ```json
 { "accepted": false, "errors": [{ "field": "email", "code": "taken" }] }

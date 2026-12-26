@@ -52,7 +52,7 @@ datum-security-check --endpoint https://host.example --form datum-security-suite
 datum-security-check --endpoint http://localhost:3000 --form datum-security-suite
 ```
 
-- Routes: `POST /api/submissions/validate` and `POST /api/submissions` (the `@argusvane/datum-submissions` wire). The submit body is `{ document }`, and every delivery is a new record; the host-check's SUB-06 holds a host to that, its SUB-09 to refusing any other member beside the document, and its SUB-10 to refusing a bare document. REC-12, which held the removed submission key to its contract, is retired (ids are never reused).
+- Routes: `POST /api/submissions/validate` and `POST /api/submissions` (the `@argusvane/datum-submissions` wire). The submit body is `{ document }`, and every delivery is a new record; the host-check's SUB-06 holds a host to that, its SUB-09 to refusing any other member beside the document, its SUB-10 to refusing a bare document, and its SUB-14 to never taking a signed document unchecked. REC-12, which held the removed submission key to its contract, is retired (ids are never reused).
 - Read-only by default: only the validate route (plus a GET of the public definition and, for `submissions`, of the record count). `--allow-writes` also posts to the submit route, and only for a form that carries the fixture marker (`--public-definition-url`) or that you vouch for with `--i-installed-the-suite-fixture`. Never PUT or DELETE, never another form's route, never a followed redirect: `src/runners/endpoint/http.ts` throws on anything else.
 - A preflight (a valid check, a blank name, a pick outside the options) runs first and exits 3 with the setting to fix when the fixture is missing or misconfigured. 429: one wait for a `Retry-After` of at most 60 s, then stop (exit 3, with the vectors not run). `--max-requests 400`, `--delay-ms 250`, `--timeout-ms 30000`, `--body-limit 1048576`.
 - Judged by status and code, not by text. Any 5xx (but a typed 503) and any non-JSON body fail the run whatever the vector expected (the never-500 rule, SEC-05); REC-14 judges a 429 only if the run met one.
@@ -89,7 +89,7 @@ The package's second command holds a host binding to the wire contract every Dat
 npm run build                                                      # also bundles dist/host-check.mjs
 node bin/datum-host-check.mjs fixtures --out fixtures/             # the fixture forms a host installs (and the hardening and host-context files)
 node bin/datum-host-check.mjs --endpoint http://localhost:8080 \
-  --capabilities submissions,submissions-test,forms,assets,flood --out report/
+  --capabilities submissions,submissions-test,inspect,forms,assets,flood --out report/
 node bin/datum-host-check.mjs list                                 # the cases; `explain <id>` for one
 ```
 

@@ -30,7 +30,7 @@ import { checkRequestOf, deliveryRequestOf } from "./contract-wire.js";
 export interface ReferenceServerOptions {
   /** The body cap in bytes (default 1 MiB, the suite's `--body-limit` default). `null`: none. */
   bodyLimit?: number | null;
-  /** Also register an older version ("0") of the fixture first, so the other-version vector meets `version_superseded`. */
+  /** Also register an older version ("0") of the fixture first, so the other-version vector meets `form.outdated`. */
   olderVersion?: boolean;
   /** The validator behind the service (default: the kernel); a negative server passes a broken one. */
   validator?: SubmissionValidator;

@@ -76,6 +76,7 @@ The feature cost more than it gave:
 - The host kits hold every host to decision 3 on a delivery and a check with a case of their own (SUB-09), to the
   wrapper on a delivery with another (SUB-10), and to both on the dry run (DRY-04).
 - How much a run logs is the host's setting (`datum.host.log-level`) or a hook's word for one form, never the body's.
+  The in-process dry run takes no level either: `SubmissionService.test` has no such argument in Java or in Python.
 - A page that retries a delivery after a network failure may make a second record. A host for which that matters
   de-duplicates on its own key.
 - Handlers no longer receive a submission key. A handler that kept one in its own table keys on something the host

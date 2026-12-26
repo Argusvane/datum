@@ -219,7 +219,7 @@ The server checks again what the page checked. The `@argusvane/datum-submissions
 ```
 {"status":200,"body":{"accepted":false,"errors":[{"field":"fullName","code":"required"}]}}
 {"status":422,"body":{"errors":[{"field":"fullName","code":"required"}]}}
-200 [ 'id', 'status', 'digest', 'receipt' ]
+200 [ 'id', 'reference', 'status', 'digest', 'receipt' ]
 ```
 
 A check is a `200` whatever the verdict, and a refused delivery is a `422`. The envelope the runtime above made is accepted here as it is.

@@ -9,9 +9,8 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * How a service answer goes on the wire: {@code statusOf} and {@code errorsBody} of
- * {@code packages/submissions/src/http-mapping.ts}, with the same table, so every Datum server answers the
- * same refusal with the same status.
+ * How a service answer goes on the wire: {@code statusOf} of {@code packages/submissions/src/http-mapping.ts}, with the
+ * same table, so every Datum server answers the same refusal with the same status, and an errors body of codes and fields.
  */
 public final class VerdictMapper {
 
@@ -31,14 +30,17 @@ public final class VerdictMapper {
             // A run that gave no verdict (RUN_FAILED_CODES in types.ts) is the server's failure, never a 422 about the
             // answers.
             case "wasm.execution_error", "outcome_too_large", "definition.tooDeep" -> 503;
-            case "pdf_unavailable", "keys_unavailable", "validator_unavailable", "server.unavailable" -> 503;
+            case "pdf_unavailable",
+                    "keys_unavailable",
+                    "validator_unavailable",
+                    "server.unavailable",
+                    "signing.not_set_up" -> 503;
             default -> 500;
         };
     }
 
     /**
-     * A 422's body from a rejected record's errors: codes and fields, never text, as every server sample
-     * answers. {@code field} is the error's {@code componentId}, null when it has none.
+     * A 422's body from a rejected record's errors: codes and fields, never text. {@code field} is the error's {@code componentId}, null when it has none.
      */
     public static ErrorsBody errorsBody(List<ValidationError> errors) {
         List<FieldError> body = new ArrayList<>();

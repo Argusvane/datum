@@ -73,7 +73,7 @@ export DATUM_WEB__API__ENDPOINTS__SUBMISSIONS=true DATUM_WEB__API__ENDPOINTS__VA
 export DATUM_WEB__API__ENDPOINTS__DEFINITION=true DATUM_WEB__ASSETS__ENABLED=true DATUM_RUNTIME__VALIDATION__MEMORY=512MiB
 export DATUM_WEB__API__ENDPOINTS__INSPECT=true DATUM_WEB__API__ENDPOINTS__DATA_SOURCES=true
 # the flood cases: FLD-01 passes the per-form limit, FLD-02 the address limit (above the rest of the run, below 400)
-export DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200
+export DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300
 # optional: trace every run and keep the failed ones (personal data: an owner-only scratch directory, off after debugging)
 # export DATUM_RUNTIME__DIAGNOSTICS__TRACE=all DATUM_RUNTIME__DIAGNOSTICS__CAPTURE__ENABLED=true
 # export DATUM_RUNTIME__DIAGNOSTICS__CAPTURE__DIRECTORY="$PWD/kit/captures"

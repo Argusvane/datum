@@ -1,5 +1,7 @@
 package com.argusvane.datum.tck;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.net.http.HttpHeaders;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
@@ -42,6 +44,18 @@ public record Reply(int status, HttpHeaders headers, byte[] body) {
     /** The code of the first error of a Datum error body ({@code {errors: [{code, message}]}}). */
     public String code() {
         return json().path("errors").path(0).path("code").asString();
+    }
+
+    /** Asserts a Datum refusal: this status with this code. */
+    void assertRefused(int expected, String code, String what) {
+        assertThat(status).as(what + ": " + this).isEqualTo(expected);
+        assertThat(code()).as(what + ": " + this).isEqualTo(code);
+    }
+
+    /** Asserts what a host that verifies passkeys answers a signature no passkey made: 422 with a signature code. */
+    void assertSignatureRefused(String what) {
+        assertThat(status).as(what + ": " + this).isEqualTo(422);
+        assertThat(code()).as(what + ": " + this).startsWith("signature.");
     }
 
     /** For assertion messages: the status and the start of the body. */

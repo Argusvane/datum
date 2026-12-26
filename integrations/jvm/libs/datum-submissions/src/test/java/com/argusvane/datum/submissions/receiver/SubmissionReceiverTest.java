@@ -46,6 +46,7 @@ import com.argusvane.datum.submissions.spi.ThrottleDecision;
 import com.argusvane.datum.submissions.spi.ThrottleKey;
 import com.argusvane.datum.submissions.spi.ValidatorResult;
 import com.argusvane.datum.web.error.BadRequestException;
+import com.argusvane.datum.web.error.ErrorItem;
 import com.argusvane.datum.web.error.UnsupportedMediaTypeException;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import java.security.Principal;
@@ -57,6 +58,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -262,12 +264,18 @@ class SubmissionReceiverTest {
         }
 
         @Test
-        void aCheckSentToTheSubmitRouteIsRefused() {
-            ObjectNode withScope = contactEnvelope();
-            withScope.put("scope", "journey");
-            assertThatThrownBy(() -> receiver().submit(request(), delivered(withScope)))
-                    .isInstanceOf(BadRequestException.class)
-                    .hasMessage("This is a check, not a submission.");
+        void theMembersOfACheckAreRefusedInsideTheEnvelopeOnEveryRouteAndBesideADelivery() {
+            for (String member : List.of("{\"scope\":\"journey\"}", "{\"pageId\":\"p1\"}", "{\"scope\":null}")) {
+                ObjectNode inside = contactEnvelope();
+                inside.setAll(json(member));
+                assertThatThrownBy(() -> receiver().submit(request(), delivered(inside)))
+                        .as(member)
+                        .isInstanceOf(BadRequestException.class)
+                        .hasMessage("The envelope holds the members of a check.");
+                assertThatThrownBy(() -> receiver().validate(request(), check(inside, "journey", null)))
+                        .as(member)
+                        .isInstanceOf(BadRequestException.class);
+            }
             // REC-05 scope-on-submit / pageid-on-submit: beside the document.
             assertThatThrownBy(() -> receiver().submit(request(), check(contactEnvelope(), "journey", null)))
                     .isInstanceOf(BadRequestException.class);
@@ -300,6 +308,78 @@ class SubmissionReceiverTest {
         }
 
         @Test
+        void nothingSignedIsTakenWhereNoSignatureCanBeChecked() {
+            ObjectNode wrapper = json("{\"format\":{},\"signatures\":[{\"any\":1}]}");
+            wrapper.set("payload", contactEnvelope());
+            ObjectNode emptyWrapper = json("{\"format\":{},\"signatures\":[]}");
+            emptyWrapper.set("payload", contactEnvelope());
+            ObjectNode embedded = contactEnvelope();
+            embedded.putArray("signatures").addObject().put("any", 1);
+            for (boolean notSetUp : List.of(false, true)) {
+                // No check at all, or one that says it is not set up.
+                signatureCheck = notSetUp ? notSetUp() : null;
+                for (ObjectNode signed : List.of(wrapper, emptyWrapper, embedded)) {
+                    for (SubmissionMode mode : SubmissionMode.values()) {
+                        byte[] body =
+                                mode == SubmissionMode.VALIDATE ? check(signed, "journey", null) : delivered(signed);
+                        assertThatThrownBy(() -> receiver().receive(request(), body, mode))
+                                .as("%s %s", mode, signed)
+                                .isInstanceOfSatisfying(DatumException.class, e -> {
+                                    assertThat(e.code()).isEqualTo("signing.not_set_up");
+                                    assertThat(e.httpStatus()).isEqualTo(503);
+                                });
+                    }
+                }
+            }
+            assertThat(throttle.checked).isEmpty();
+            assertThat(runtime.validations()).isZero();
+            assertThat(handled).isEmpty();
+        }
+
+        private SubmissionSignatureCheck notSetUp() {
+            return new SubmissionSignatureCheck() {
+                @Override
+                public SignatureVerdict check(CandidateSubmission submission) {
+                    return SignatureVerdict.absent();
+                }
+
+                @Override
+                public boolean isSetUp() {
+                    return false;
+                }
+            };
+        }
+
+        @Test
+        void anEnvelopeListsItsSignaturesAndAnEmptyListIsUnsigned() {
+            ObjectNode unsigned = contactEnvelope();
+            unsigned.putArray("signatures");
+            assertThat(receiver().submit(request(), delivered(unsigned)).status())
+                    .isEqualTo(200);
+            ObjectNode object = contactEnvelope();
+            object.putObject("signatures");
+            assertThatThrownBy(() -> receiver().submit(request(), delivered(object)))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessage("An envelope lists its signatures.");
+        }
+
+        @Test
+        void aVersionThatIsMissingOrNotAStringIsABadDocumentAndNotAStaleForm() {
+            ObjectNode missing = contactEnvelope();
+            ((ObjectNode) missing.path("versionContext").path("form")).remove("version");
+            ObjectNode number = contactEnvelope();
+            ((ObjectNode) number.path("versionContext").path("form")).put("version", 1);
+            for (ObjectNode document : List.of(missing, number)) {
+                assertThatThrownBy(() -> receiver().submit(request(), delivered(document)))
+                        .isInstanceOf(BadRequestException.class)
+                        .hasMessage("The submission names no version of its form.");
+                assertThatThrownBy(() -> receiver().validate(request(), check(document, "journey", null)))
+                        .isInstanceOf(BadRequestException.class);
+            }
+            assertThat(runtime.validations()).isZero();
+        }
+
+        @Test
         void noValuesOrALocaleThatIsNotATagAreBadDocuments() {
             ObjectNode noValues = contactEnvelope();
             ((ObjectNode) noValues.get("submission")).remove("values");
@@ -311,17 +391,29 @@ class SubmissionReceiverTest {
                 assertThatThrownBy(() -> receiver().submit(request(), delivered(bad)))
                         .isInstanceOf(BadRequestException.class)
                         .hasMessageContaining("locale");
+                assertThatThrownBy(() -> receiver().validate(request(), check(bad, "journey", null)))
+                        .as("a check refuses the locale a delivery does")
+                        .isInstanceOf(BadRequestException.class)
+                        .hasMessageContaining("locale");
             }
+            // Null is not absent.
+            ObjectNode none = contactEnvelope();
+            ((ObjectNode) none.get("submission")).putNull("locale");
+            assertThatThrownBy(() -> receiver().submit(request(), delivered(none)))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessageContaining("locale");
+            assertThat(runtime.validations()).isZero();
         }
 
         @Test
-        void aCheckReadsALocaleThatIsNotATagAsEnglish() {
-            ObjectNode bad = contactEnvelope();
-            ((ObjectNode) bad.get("submission")).put("locale", "en\n");
-            ReceiverAnswer answer = receiver().validate(request(), check(bad, "journey", null));
-            assertThat(answer.body().toString()).isEqualTo("{\"accepted\":true,\"errors\":[]}");
+        void aDocumentWithNoLocaleIsReadAsEnglish() {
+            ObjectNode none = contactEnvelope();
+            ((ObjectNode) none.get("submission")).remove("locale");
+            assertThat(receiver()
+                            .validate(request(), check(none, "journey", null))
+                            .status())
+                    .isEqualTo(200);
             assertThat(runtime.contexts().get(0).path("locale").stringValue()).isEqualTo("en");
-            assertThat(eventsOf(JourneyCheckedEvent.class)).hasSize(1);
         }
 
         @Test
@@ -742,10 +834,6 @@ class SubmissionReceiverTest {
                                             assertThat(item.message()).doesNotContain(outdated.currentSha256()));
                         });
             }
-            ObjectNode noVersion = contactEnvelope();
-            ((ObjectNode) noVersion.path("versionContext").path("form")).remove("version");
-            assertThatThrownBy(() -> receiver().submit(request(), delivered(noVersion)))
-                    .isInstanceOf(SubmissionOutdatedException.class);
             assertThat(runtime.validations()).isZero();
             assertThat(calls).doesNotContain("sandbox");
         }
@@ -788,9 +876,9 @@ class SubmissionReceiverTest {
             assertThat(body.path("status").stringValue()).isEqualTo("accepted");
             assertThat(body.path("digest").stringValue()).isEqualTo(CanonicalJson.digest(document));
             assertThat(body.path("receipt").path("title").stringValue()).isEqualTo("Thanks");
-            assertThat(body.path("warnings")).hasSize(2);
-            assertThat(body.path("warnings").get(1).path("message").stringValue())
-                    .isEqualTo("Checked.");
+            // The validators' own; the sandbox's stay with the submission the handler gets.
+            assertThat(body.path("warnings").toString())
+                    .isEqualTo("[{\"field\":\"name\",\"code\":\"server.note\",\"message\":\"Checked.\"}]");
 
             AcceptedSubmission accepted = handled.get(0);
             assertThat(accepted.formKey()).isEqualTo("contact");
@@ -875,6 +963,10 @@ class SubmissionReceiverTest {
                         assertThat(rejected.errors())
                                 .extracting(SubmissionError::code)
                                 .containsExactly("server.taken", "server.late");
+                        // The wire has no severity, so it lists what blocks.
+                        assertThat(rejected.errorItems())
+                                .extracting(ErrorItem::code)
+                                .containsExactly("server.taken");
                         assertThat(rejected.errors().get(0).stage()).isEqualTo("server");
                         assertThat(rejected.errors().get(0).source()).isEqualTo("server");
                     });
@@ -1411,16 +1503,29 @@ class SubmissionReceiverTest {
                     .isInstanceOf(BadRequestException.class);
             assertThatThrownBy(() -> receiver().validate(request(), Fixtures.bytes(tripEnvelope("{}"))))
                     .isInstanceOf(BadRequestException.class);
+            assertThat(runtime.validations()).isZero();
+        }
+
+        @Test
+        void aJourneyIdThatIsNotAStringIsNoJourneyOfTheForm() {
             ObjectNode numbered = envelope("trip", "2", "{}");
             ((ObjectNode) numbered.get("submission")).set("journey", json("{\"id\":7}"));
-            assertThatThrownBy(() -> receiver().validate(request(), check(numbered, "journey", null)))
-                    .isInstanceOf(BadRequestException.class);
+            assertThat(receiver()
+                            .validate(request(), check(numbered, "journey", null))
+                            .body()
+                            .toString())
+                    .isEqualTo("{\"accepted\":false,\"errors\":[{\"code\":\"journey.unknown\"}]}");
             assertThat(runtime.validations()).isZero();
         }
 
         @Test
         void aPageIdBesideAJourneyScopeIsRefusedNotIgnored() {
             assertThatThrownBy(() -> receiver().validate(request(), check(tripEnvelope("{}"), "journey", "p1")))
+                    .isInstanceOf(BadRequestException.class);
+            // Null is not absent.
+            ObjectNode nothing = json("{\"scope\":\"journey\",\"pageId\":null}");
+            nothing.set("document", tripEnvelope("{}"));
+            assertThatThrownBy(() -> receiver().validate(request(), Fixtures.bytes(nothing)))
                     .isInstanceOf(BadRequestException.class);
             assertThat(runtime.validations()).isZero();
             // A page check still needs its page.
@@ -1688,6 +1793,40 @@ class SubmissionReceiverTest {
             assertThat(report.body().path("stage").stringValue()).isEqualTo("signature");
             assertThat(report.body().path("errors").get(0).path("code").stringValue())
                     .isEqualTo("signature.invalid");
+        }
+
+        /** The application's own check too: what it does not find valid is not accepted, on a delivery or a dry run. */
+        @Test
+        void nothingSignedIsAcceptedWithoutAValidVerdict() {
+            ObjectNode embedded = contactEnvelope();
+            embedded.putArray("signatures").addObject().put("signature", "forged");
+            ObjectNode wrapper = JsonNodeFactory.instance.objectNode();
+            wrapper.putObject("format");
+            wrapper.set("payload", contactEnvelope());
+            wrapper.putArray("signatures");
+            for (SignatureVerdict.Status found :
+                    List.of(SignatureVerdict.Status.ABSENT, SignatureVerdict.Status.UNVERIFIABLE)) {
+                signatureCheck = submission -> new SignatureVerdict(found, List.of(), Map.of());
+                for (ObjectNode document : List.of(embedded, wrapper)) {
+                    assertThatThrownBy(() -> receiver().submit(request(), delivered(document)))
+                            .isInstanceOfSatisfying(SubmissionRejectedException.class, rejected -> {
+                                assertThat(rejected.stage()).isEqualTo("signature");
+                                assertThat(rejected.errorItems())
+                                        .singleElement()
+                                        .satisfies(
+                                                item -> assertThat(item.code()).isEqualTo("signature.invalid"));
+                            });
+                    ReceiverAnswer report = receiver().test(request(), wrapped(document));
+                    assertThat(report.body().path("outcome").stringValue()).isEqualTo("rejected");
+                    assertThat(report.body().path("stage").stringValue()).isEqualTo("signature");
+                }
+                assertThat(receiver()
+                                .submit(request(), delivered(contactEnvelope()))
+                                .status())
+                        .as("an unsigned document is the check's to say")
+                        .isEqualTo(200);
+            }
+            assertThat(handled).hasSize(2);
         }
 
         /** The check's {@code recordUse} and {@code stored} steps, and its {@code releaseUse}, as calls in order. */

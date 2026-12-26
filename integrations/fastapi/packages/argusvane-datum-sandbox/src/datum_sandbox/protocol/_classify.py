@@ -167,5 +167,6 @@ def read_inspect(answer: bytes, op: str, stderr: str = "") -> dict[str, JsonValu
             stderr=stderr,
             program_code=program_code,
             program_message=message if isinstance(message, str) else "",
+            program_answer=reply,
         )
     return reply

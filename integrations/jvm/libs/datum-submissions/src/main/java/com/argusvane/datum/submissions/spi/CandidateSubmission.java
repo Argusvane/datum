@@ -49,4 +49,13 @@ public record CandidateSubmission(
         Objects.requireNonNull(scope, "scope");
         Objects.requireNonNull(submissionContext, "submissionContext");
     }
+
+    /**
+     * Whether the delivered document is signed: a signed wrapper, whatever its list holds, or an envelope whose own
+     * {@code signatures} hold something. False for a journey check, which has no document.
+     */
+    public boolean signed() {
+        return document != null
+                && (document.has("payload") || !document.path("signatures").isEmpty());
+    }
 }

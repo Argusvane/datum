@@ -15,7 +15,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * A TEST-ONLY switch so that an external run of {@code datum-host-check --capabilities hardening} can prove the
- * hardening cases (HRD-01..04) against the booted jar, as {@code SubmissionsHardeningIT} proves them in process.
+ * hardening cases (HRD-01..07) against the booted jar, as {@code SubmissionsHardeningIT} proves them in process.
  * Off unless {@code datum.example.hardening-rules=<file>} names the kit's hostile
  * rule module ({@code datum-host-check fixtures --out <dir>} writes {@code hardening-rules.js}); then the module is
  * registered for the fixture form {@code datum-security-suite} through a {@link SandboxRulesProvider}, exactly as an

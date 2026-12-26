@@ -17,6 +17,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -192,18 +193,7 @@ class PasskeySignatureCheckTest {
         // A stranger's signature on an optional form that verifies: refused.
         assertThat(code(check.check(candidate(site.signed(site.authenticator(), Map.of("fullName", "Di"))))))
                 .isEqualTo("signature.unknown");
-        // Deviation (fail closed): verify off still refuses an invalid signature.
-        form = FormSigning.builder()
-                .mode(FormSigning.Mode.OPTIONAL)
-                .verify(false)
-                .build();
-        SignatureVerdict unverified =
-                check.check(candidate(site.signed(site.authenticator(), Map.of("fullName", "Bo"))));
-        assertThat(unverified.refuses()).isTrue();
-        assertThat(unverified.status()).isEqualTo(SignatureVerdict.Status.INVALID);
-        // With the check's own code and words, not the receiver's generic signature.invalid.
-        assertThat(code(unverified)).isEqualTo("signature.unknown");
-        // And a stale one is still a 409.
+        // A stale one is still a 409.
         DatumException stale = thrown(() -> check.check(
                 candidate(site.signed(authenticator, Map.of("fullName", "Bo"), Map.of("statement", "Old.")))));
         assertThat(List.of(stale.httpStatus(), stale.code())).containsExactly(409, "signature.stale");
@@ -226,10 +216,74 @@ class PasskeySignatureCheckTest {
                 .as("Without the header, still required.")
                 .isEqualTo("signature.required");
 
-        // Signing off: nothing is judged.
+        // Signing off: an unsigned document is absent.
         form = FormSigning.OFF;
-        assertThat(check.check(candidate(site.signed(site.authenticator(), Map.of("fullName", "Gus")))))
+        assertThat(check.check(candidate(site.envelope(Map.of("fullName", "Gus")))))
                 .isEqualTo(SignatureVerdict.absent());
+    }
+
+    /** Signed documents no passkey of this site made: a forged entry, a wrapper with none, and an entry beside a good one. */
+    @Test
+    void nothingSignedPassesUnverified() {
+        PasskeySignatureCheck check = check();
+        var authenticator = site.authenticator();
+        site.register(authenticator);
+        ObjectNode embedded = site.envelope(Map.of("fullName", "Ada"));
+        embedded.putArray("signatures").add(forged());
+        ObjectNode wrapped = wrapper(site.envelope(Map.of("fullName", "Ada")));
+        ((ArrayNode) wrapped.get("signatures")).add(forged());
+        ObjectNode empty = wrapper(site.envelope(Map.of("fullName", "Ada")));
+        Map<String, List<String>> header = Map.of(PasskeySignatureCheck.UNAVAILABLE_HEADER, List.of("unavailable"));
+
+        for (FormSigning settings : List.of(
+                FormSigning.OFF,
+                FormSigning.builder().mode(FormSigning.Mode.OPTIONAL).build(),
+                FormSigning.builder()
+                        .mode(FormSigning.Mode.REQUIRED)
+                        .unavailable("accept")
+                        .build())) {
+            form = settings;
+            for (ObjectNode document : List.of(embedded, wrapped, empty)) {
+                for (SubmissionMode mode : List.of(SubmissionMode.SUBMIT, SubmissionMode.TEST, SubmissionMode.PDF)) {
+                    SignatureVerdict verdict = check.check(candidate(document, mode, header, null));
+                    assertThat(verdict.status())
+                            .as(settings + " " + document)
+                            .isEqualTo(SignatureVerdict.Status.INVALID);
+                    assertThat(code(verdict)).isEqualTo("signature.invalid");
+                    assertThat(verdict.details()).containsEntry("status", "invalid");
+                }
+            }
+        }
+
+        // One the site can verify, on a form that takes none: refused all the same.
+        form = FormSigning.OFF;
+        assertThat(code(check.check(candidate(site.signed(authenticator, Map.of("fullName", "Bo"))))))
+                .isEqualTo("signature.invalid");
+
+        // A second signature nobody checked, beside a valid one and inside a signed wrapper's payload.
+        form = FormSigning.builder().mode(FormSigning.Mode.REQUIRED).build();
+        ObjectNode beside = site.signed(authenticator, Map.of("fullName", "Cy"));
+        ((ArrayNode) beside.get("signatures")).add(forged());
+        assertThat(code(check.check(candidate(beside)))).isEqualTo("signature.invalid");
+        ObjectNode inside = site.signed(authenticator, Map.of("fullName", "Di"), Map.of("placement", "wrapper"));
+        assertThat(check.check(candidate(inside)).status()).isEqualTo(SignatureVerdict.Status.VALID);
+        ((ObjectNode) inside.get("payload")).putArray("signatures").add(forged());
+        assertThat(code(check.check(candidate(inside)))).isEqualTo("signature.invalid");
+    }
+
+    private static ObjectNode wrapper(ObjectNode payload) {
+        ObjectNode wrapper = JsonNodeFactory.instance.objectNode();
+        wrapper.putObject("format");
+        wrapper.set("payload", payload);
+        wrapper.putArray("signatures");
+        return wrapper;
+    }
+
+    private static ObjectNode forged() {
+        return JsonNodeFactory.instance
+                .objectNode()
+                .put("algorithm", "webauthn")
+                .put("signature", "forged");
     }
 
     /** A site with no passkey domain: a required form follows its policy for browsers without passkeys. */
@@ -238,6 +292,7 @@ class PasskeySignatureCheckTest {
         site.configure(new WebAuthnSettings("", "Petition", List.of(), null, true, false, null, null, null, null));
         form = FormSigning.builder().mode(FormSigning.Mode.REQUIRED).build();
         PasskeySignatureCheck check = check();
+        assertThat(check.isSetUp()).isFalse();
         SignatureVerdict refused = check.check(candidate(site.envelope(Map.of("fullName", "Ada"))));
         assertThat(code(refused)).isEqualTo("signature.unavailable");
         assertThat(refused.refusalErrors().get(0).message())
@@ -246,22 +301,18 @@ class PasskeySignatureCheckTest {
                 .mode(FormSigning.Mode.REQUIRED)
                 .unavailable("accept")
                 .build();
-        SignatureVerdict accepted =
-                check.check(candidate(site.signed(site.authenticator(), Map.of("fullName", "Ada"))));
+        SignatureVerdict accepted = check.check(candidate(site.envelope(Map.of("fullName", "Ada"))));
         assertThat(accepted.refuses()).isFalse();
         assertThat(accepted.details()).containsEntry("status", "unavailable");
-        // An optional form with a signature it cannot check: unverifiable; refused when it verifies on arrival.
+        assertThat(code(check.check(candidate(site.signed(site.authenticator(), Map.of("fullName", "Ada"))))))
+                .as("Accepted unsigned only.")
+                .isEqualTo("signature.unavailable");
+        // An optional form with a signature it cannot check: unverifiable, and refused.
         form = FormSigning.builder().mode(FormSigning.Mode.OPTIONAL).build();
         SignatureVerdict unverifiable =
                 check.check(candidate(site.signed(site.authenticator(), Map.of("fullName", "Bo"))));
         assertThat(code(unverifiable)).isEqualTo("signature.unavailable");
-        form = FormSigning.builder()
-                .mode(FormSigning.Mode.OPTIONAL)
-                .verify(false)
-                .build();
-        SignatureVerdict kept = check.check(candidate(site.signed(site.authenticator(), Map.of("fullName", "Bo"))));
-        assertThat(kept.refuses()).isFalse();
-        assertThat(kept.status()).isEqualTo(SignatureVerdict.Status.UNVERIFIABLE);
+        assertThat(unverifiable.status()).isEqualTo(SignatureVerdict.Status.UNVERIFIABLE);
     }
 
     /** Anonymous visitors while visitors may not sign. */

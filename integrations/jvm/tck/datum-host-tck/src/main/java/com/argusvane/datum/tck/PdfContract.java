@@ -24,7 +24,7 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * The server PDF routes over the fixture form with the REAL PDF program: posted answers print (and, when the host
  * holds a signing key, are sealed with a throwaway test certificate, never the server's key), refused answers do
- * not print, sign seals with the server's own key, the server's chain is public, verify reports every member and vouches
+ * not print, nor does a signed document no passkey made, sign seals with the server's own key, the server's chain is public, verify reports every member and vouches
  * for no signer of a changed file, the body is {@code {document, layoutId, locale, options}} and nothing else, and every
  * refusal has its status and code.
  * The signing tests are assumptions on {@link HostTarget#pdfSigning()}: without a key they report as skipped, never
@@ -230,6 +230,15 @@ public interface PdfContract extends HostContract {
         if (target().pdfSigning()) {
             assertRefused(post("/pdf/sign", bodyOf(refused, "")), 422, "required", "sign");
         }
+        boolean verifies = target().capabilities().contains(Capability.PASSKEYS);
+        TckFixtures.signedDocuments().forEach((what, document) -> {
+            Reply signed = post("/pdf", TckFixtures.wrapped(document));
+            if (verifies) {
+                signed.assertSignatureRefused(what);
+            } else {
+                signed.assertRefused(503, "signing.not_set_up", what);
+            }
+        });
     }
 
     @Test

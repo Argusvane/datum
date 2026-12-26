@@ -419,6 +419,8 @@ interface PdfFaults {
   noKey?: boolean;
   /** Answers in place of the host's own when it returns one. */
   answer?: (route: string, type: string, text: string) => Answer | undefined;
+  /** A signed document with a signature in its list prints, its signature unchecked. */
+  signedPrinted?: boolean;
   /** What the verify route says of a PDF in place of the right answer. */
   verdict?: ((pdf: Buffer) => Record<string, unknown>) | undefined;
   /** host.json publishes the bindings table of two routes (the pdf-bindings case); false: it publishes none. */
@@ -537,7 +539,11 @@ function printed(route: string, body: Record<string, unknown>): Buffer {
 }
 
 /** The refusal of a print's body, in the order the hosts judge it, or the layout to print. */
-function judgePrint(route: string, text: string): Answer | { layout: string; form: string; pdf: Buffer } {
+function judgePrint(
+  route: string,
+  text: string,
+  signedPrinted = false
+): Answer | { layout: string; form: string; pdf: Buffer } {
   if (text.length > 1024 * 1024) return err(413, "bad_document");
   let body: unknown;
   try {
@@ -552,7 +558,9 @@ function judgePrint(route: string, text: string): Answer | { layout: string; for
   const layoutId = given.find(([name]) => name === "layoutId")?.[1] as string | undefined;
   if (!read || "a" in document || (route === "/api/pdf/fill" && layoutId === undefined))
     return err(400, "bad_document");
-  const sent = document as unknown as {
+  const wrapper = isObject(document["payload"]);
+  const listed = Array.isArray(document["signatures"]) && document["signatures"].length > 0;
+  const sent = (wrapper ? document["payload"] : document) as unknown as {
     versionContext: { form: { id: string; version: string } };
     submission: { values: { name?: string } };
   };
@@ -560,6 +568,7 @@ function judgePrint(route: string, text: string): Answer | { layout: string; for
   if (!["datum-security-suite", "datum-security-suite-b", "datum-host-check-layouts"].includes(id))
     return err(404, "form.notFound");
   if (version !== "1") return err(409, "form.outdated");
+  if ((wrapper || listed) && !(signedPrinted && wrapper && listed)) return err(503, "signing.not_set_up");
   if ((sent.submission.values.name ?? "") === "") return err(422, "required");
   const kind = id === "datum-host-check-layouts" ? LAYOUTS[layoutId ?? ""] : undefined;
   if (kind === undefined && layoutId !== undefined && layoutId !== "default") return err(404, "layout.notFound");
@@ -623,7 +632,7 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
     if (method !== "POST") return err(404, "form.notFound");
     if (url === "/api/pdf" || url === "/api/pdf/sign" || url === "/api/pdf/fill") {
       if (type !== "application/json") return err(415, "unsupported_media_type");
-      const print = judgePrint(url, body.toString("utf8"));
+      const print = judgePrint(url, body.toString("utf8"), faults.signedPrinted);
       if ("status" in print) return print;
       if (faults.server500) return err(500, "internal");
       if (url === "/api/pdf/sign" && faults.noKey === true) return err(503, "server.unavailable");
@@ -1032,5 +1041,12 @@ describe("PDF", () => {
     ]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(/FAIL PDF-01/);
+  });
+
+  it("fails PDF-02 when a signed document prints with its signature unchecked", async () => {
+    const url = await pdfHost({ signedPrinted: true });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-02"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(/FAIL PDF-02[\s\S]*a signed wrapper: expected HTTP 503/);
   });
 });

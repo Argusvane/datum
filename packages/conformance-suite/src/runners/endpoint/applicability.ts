@@ -26,7 +26,7 @@ const without = (...markers: string[]): Expectation => ({ op: "textExcludes", ma
 const refusal = (...anyOf: Extract<Expectation, { op: "refusal" }>["anyOf"]): Expectation => ({ op: "refusal", anyOf });
 const noFailure: Expectation = { op: "custom", name: "no-server-failure" };
 /** A verdict of either kind, or the typed bad_document: "judged or refused, nothing else". */
-const judgedOrRefused: Expectation = any(accepted(true), accepted(false), refusal("bad_document"));
+const badDocument: Expectation = { op: "refusal", anyOf: ["bad_document"], codes: ["bad_document"] };
 
 const check = (parts: Omit<Extract<RequestSpec, { kind: "check" }>, "kind"> = {}): RequestSpec => ({
   kind: "check",
@@ -324,7 +324,7 @@ export const EARLIER_ENDPOINT_SPECS: Record<string, EndpointSpec> = {
       ["array", ["en"]],
       ["long-text", "x".repeat(36)],
       ["null", null]
-    ].map(([id, locale]) => row(id as string, [check({ locale: locale as Json })], judgedOrRefused))
+    ].map(([id, locale]) => row(id as string, [check({ locale: locale as Json })], badDocument))
   },
   "CTX-07": {
     note: "The fixture form's `kinds` map reads `born` as a date: a host that leaves the map out of the run accepts any text there.",

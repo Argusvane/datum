@@ -235,11 +235,16 @@ class SubmissionSignatureVerifierTest {
         ObjectNode twice = site.signed(authenticator, Map.of("fullName", "Ada"));
         ((ArrayNode) twice.get("signatures")).add(signature(twice).deepCopy());
         assertThat(site.verify(twice, form, VISITOR).code()).isEqualTo("multiple");
-        // A signature from another provider is not a passkey signature.
+        // A signature from another provider is not checked here, so it may not stand beside one that is.
         ObjectNode other = site.signed(authenticator, Map.of("fullName", "Ada"));
         ((ArrayNode) other.get("signatures"))
                 .add(SoftwareAuthenticator.JSON.createObjectNode().put("algorithm", "ed25519"));
-        assertThat(site.verify(other, form, VISITOR).status()).isEqualTo(SignatureVerification.Status.VALID);
+        assertThat(site.verify(other, form, VISITOR).code()).isEqualTo("multiple");
+        // Nor alone.
+        ((ArrayNode) other.get("signatures")).remove(0);
+        assertThat(site.verify(other, form, VISITOR))
+                .extracting(SignatureVerification::status, SignatureVerification::code)
+                .containsExactly(SignatureVerification.Status.INVALID, "unreadable");
 
         FormSigning uv = FormSigning.builder()
                 .mode(FormSigning.Mode.REQUIRED)

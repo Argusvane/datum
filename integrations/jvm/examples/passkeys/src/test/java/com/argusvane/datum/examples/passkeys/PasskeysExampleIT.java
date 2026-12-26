@@ -3,8 +3,10 @@ package com.argusvane.datum.examples.passkeys;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.argusvane.datum.starter.test.DatumTck;
+import com.argusvane.datum.tck.Capability;
 import com.argusvane.datum.tck.HostTarget;
 import com.argusvane.datum.tck.PasskeysContract;
+import com.argusvane.datum.tck.SubmissionsContract;
 import com.argusvane.datum.webauthn.SoftwareAuthenticator;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -13,6 +15,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Tag;
@@ -32,17 +35,22 @@ import tools.jackson.databind.node.ObjectNode;
  * signed submission, refuses the same document again, refuses a changed one, and refuses the signature of a passkey
  * that was removed. The authenticator is a software one; a browser does the same with a real one. The endpoints' wire
  * contract without an authenticator (the signing block, who may ask for a challenge, the register refusals in order)
- * is the host test kit's passkeys contract, run here as ada and grace after the story.
+ * is the host test kit's passkeys contract, run here as ada and grace after the story. Its submissions contract runs too,
+ * over a form that takes no signature: a host that verifies passkeys accepts no signature it did not verify there either.
  */
 @Tag("real-runtime")
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             // The software authenticator is an http://localhost origin; the application's own origin carries its port.
-            "datum.webauthn.origins=http://localhost"
+            "datum.webauthn.origins=http://localhost",
+            // The kit's form beside the petition: no signing settings, so it takes no signature.
+            "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION,
+            "datum.web.throttle.limit=100",
+            "datum.web.throttle.address-limit=0"
         })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class PasskeysExampleIT implements PasskeysContract {
+class PasskeysExampleIT implements PasskeysContract, SubmissionsContract {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String STATEMENT = "I confirm that these answers are mine.";
@@ -107,6 +115,7 @@ class PasskeysExampleIT implements PasskeysContract {
         // Spring Security's cookie CSRF on every request, HTTP Basic for the two people of SecurityConfiguration.
         return DatumTck.localBuilder(port)
                 .signingForm("petition")
+                .capabilities(Set.of(Capability.PASSKEYS, Capability.SUBMISSIONS))
                 .decorator((request, method, who) -> {
                     String csrf;
                     try {

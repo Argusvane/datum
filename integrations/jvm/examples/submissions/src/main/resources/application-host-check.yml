@@ -10,7 +10,7 @@
 # The placeholder has no default on purpose: without the directory the application refuses to start.
 datum:
   example:
-    # HardeningRulesConfiguration reads this one: the kit's hostile rule module for the fixture form (HRD-01..05).
+    # HardeningRulesConfiguration reads this one: the kit's hostile rule module for the fixture form (HRD-01..07).
     hardening-rules: ${datum.example.host-check-fixtures}/hardening-rules.js
   forms:
     # The example's own form (the kit's fixture form) and the kit's host context fixture (HCX-01..04).
@@ -20,12 +20,12 @@ datum:
       endpoints:
         # The dry-run route (DRY-01, and HCX-03/04 read its report).
         test: true
-        # An author's route (INS-01), open here because the example has no security.
+        # An author's route (INS-01..05), open here because the example has no security.
         inspect: true
         # The kit's two data sources (DAT-01..04), which HostCheckConfiguration answers.
         data-sources: true
     # The kit's cases send more than a minute's default budget of one address; the flood case lowers both again on the
-    # command line (limit 30, address-limit 200).
+    # command line (limit 30, address-limit 300).
     throttle:
       limit: 1000
       address-limit: 1000

@@ -59,8 +59,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *     reads both).
  * @param userVerification The form default: the user verification a signature asks for: required or preferred.
  * @param statement The form default: the statement the signer sees and signs; empty for none.
- * @param verify The form default: whether a signature that cannot be verified refuses the submission (an invalid one
- *     always does).
  * @param unavailable The form default: refuse or accept a required form's submission from a browser without passkeys.
  * @param forms Per-form overrides of the defaults above, by form key.
  * @param allowMemoryStores Acknowledge single-instance use: the passkey, replay-guard and challenge stores may live
@@ -97,7 +95,6 @@ public record DatumWebAuthnProperties(
         @DefaultValue("embedded") String placement,
         @DefaultValue("preferred") String userVerification,
         @DefaultValue("") String statement,
-        @DefaultValue("true") boolean verify,
         @DefaultValue("refuse") String unavailable,
         Map<String, FormSettings> forms,
         @DefaultValue("false") boolean allowMemoryStores,
@@ -136,7 +133,6 @@ public record DatumWebAuthnProperties(
                                 form.placement(),
                                 form.userVerification(),
                                 form.statement(),
-                                form.verify(),
                                 form.unavailable())));
         return new PasskeySettings(
                 enabled,
@@ -152,8 +148,7 @@ public record DatumWebAuthnProperties(
                 secret,
                 labelPath,
                 keepYears,
-                new PasskeySettings.FormSettings(
-                        mode, scope, placement, userVerification, statement, verify, unavailable),
+                new PasskeySettings.FormSettings(mode, scope, placement, userVerification, statement, unavailable),
                 perForm,
                 allowMemoryStores,
                 residentKey,
@@ -177,7 +172,6 @@ public record DatumWebAuthnProperties(
      * @param userVerification The user verification a signature asks for: required or preferred; unset keeps the
      *     default.
      * @param statement The statement the signer sees and signs; unset keeps the default.
-     * @param verify Whether a signature that cannot be verified refuses the submission; unset keeps the default.
      * @param unavailable Refuse or accept a required form's submission from a browser without passkeys; unset
      *     keeps the default.
      */
@@ -187,6 +181,5 @@ public record DatumWebAuthnProperties(
             String placement,
             String userVerification,
             String statement,
-            Boolean verify,
             String unavailable) {}
 }

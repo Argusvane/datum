@@ -36,7 +36,6 @@ from opentelemetry import metrics, trace
 from opentelemetry.metrics import CallbackOptions, Observation
 from opentelemetry.trace import Span, Status, StatusCode
 
-from datum_core.config.models import LogLevel
 from datum_core.forms import FormDefinitionRepository, StoredDefinition
 from datum_core.submissions import (
     Accepted,
@@ -506,21 +505,18 @@ class ObservedSubmissionService(SubmissionService):
         document: object,
         context: SubmissionContext,
         *,
-        log_level: LogLevel | str | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
         """See `SubmissionService.test`."""
         return self._observed(
             SubmissionMode.TEST.value,
             context.channel,
-            functools.partial(
-                super().test, form, document, context, log_level=log_level, choice_options=choice_options
-            ),
+            functools.partial(super().test, form, document, context, choice_options=choice_options),
         )
 
-    def inspect(self, op: str, definition: object, context: SubmissionContext) -> InspectOutcome:
+    def inspect(self, op: str, subject: object, context: SubmissionContext) -> InspectOutcome:
         """See `SubmissionService.inspect`."""
-        return self._observed("inspect", context.channel, functools.partial(super().inspect, op, definition, context))
+        return self._observed("inspect", context.channel, functools.partial(super().inspect, op, subject, context))
 
     def address_refusal(self, mode: str, address: str | None, channel: str, retry_after: int) -> Throttled:
         """See `SubmissionService.address_refusal`: the span and the throttled counter of the per-form refusal."""

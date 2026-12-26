@@ -94,10 +94,11 @@ import tools.jackson.databind.node.ObjectNode;
  *       before anything else walks it. A route has refused the bytes past the same cap before, so a body it read never
  *       meets this; a caller with no bytes (a tree built or read elsewhere) is held to the cap here;</li>
  *   <li>the document's rules: what strict JSON refuses (an unpaired UTF-16 surrogate in a string or a key), the nesting
- *       ({@value #DOCUMENT_DEPTH}), a number outside the range of a double, an object, no check members on a delivery, a
- *       signed wrapper of exactly format, payload and signatures, the form it names (a key no form can have is not found,
- *       never echoed; a {@link FormRef} that names another form is malformed), the values object, a check's journey id,
- *       the locale ({@link Malformed}, {@link NotFound});</li>
+ *       ({@value #DOCUMENT_DEPTH}), a number outside the range of a double, an object, no check members in the
+ *       envelope, a signed wrapper of exactly format, payload and signatures, a signed document only where a
+ *       {@link SubmissionSignatureCheck} is set up ({@link Unavailable} {@code signing.not_set_up}), the form and version it
+ *       names (a key no form can have is not found, never echoed; a {@link FormRef} that names another form is
+ *       malformed), the values object, the locale ({@link Malformed}, {@link NotFound});</li>
  *   <li>the per-form throttle, kind by mode, under the context's throttle key ({@link Throttled}; the attempt is recorded
  *       once allowed; a context with no key, and the check behind a PDF, is not counted here). The address limit is not a
  *       step here: a route asks {@link #admitAddress} before it reads the body, so it has counted the request before any
@@ -118,7 +119,8 @@ import tools.jackson.databind.node.ObjectNode;
  *       gives no verdict is {@link Unavailable} with its own code; an
  *       outcome without the canonical document, digest and index, or whose digest is not the host's, is
  *       {@code validator_unavailable}; a blocking error is a refusal at stage {@code sandbox};</li>
- *   <li>the signature check, when a {@link SubmissionSignatureCheck} exists (stage {@code signature});</li>
+ *   <li>the signature check, when a {@link SubmissionSignatureCheck} exists (stage {@code signature}): a signed
+ *       document is accepted only when the check finds its signature valid;</li>
  *   <li>the validators, in order (stage {@code server}; a validator that throws is {@code validator_unavailable};
  *       warnings never block);</li>
  *   <li>for a delivery: the signature's {@code recordUse}, the {@link SubmissionHandler} (a handler that fails after the
@@ -196,7 +198,7 @@ public final class SubmissionService {
         this.events = Objects.requireNonNull(b.events, "events");
         this.observations = Objects.requireNonNull(b.observations, "observations");
         this.maxDocumentBytes = b.maxDocumentBytes;
-        this.reader = new SubmissionReader(maxDocumentBytes);
+        this.reader = new SubmissionReader(maxDocumentBytes, () -> signatureCheck != null && signatureCheck.isSetUp());
         this.contexts = new RunContextBuilder(
                 dataSources,
                 b.catalogs,
@@ -414,7 +416,7 @@ public final class SubmissionService {
             @Nullable Map<String, ?> choiceOptions,
             DatumObservation observation) {
         try {
-            Read read = reader.read(form, document, mode, check);
+            Read read = reader.read(form, document, check);
 
             // The throttle: a refused request costs no run. A PDF request was counted once, under kind pdf, by the
             // facade.
@@ -436,9 +438,7 @@ public final class SubmissionService {
             // Found: the key names a form of this host, so it may be a (high-cardinality) key of the observation.
             observation.highCardinality(DatumObservationNames.FORM, read.formKey());
             String version = versionOf(current.definition());
-            JsonNode posted =
-                    read.envelope().path("versionContext").path("form").path("version");
-            if (!posted.isString() || !posted.stringValue().equals(version)) {
+            if (!read.formVersion().equals(version)) {
                 return new Outdated(version, current.sha256());
             }
 
@@ -575,10 +575,9 @@ public final class SubmissionService {
         // is judged by the form's default journey, or refused when a form with journeys has none: leaving the journey
         // out
         // must not leave out its exit page.
-        JsonNode named = read.envelope().path("submission").get("journey");
-        JsonNode id = named == null ? null : (named.isObject() ? named.get("id") : named);
+        JsonNode id = read.journeyId();
         ObjectNode journey = null;
-        if (id != null && !id.isNull()) {
+        if (id != null) {
             journey = id.isString() ? Journeys.journey(definition, id.stringValue()) : null;
             if (journey == null) {
                 return rejected(
@@ -698,6 +697,16 @@ public final class SubmissionService {
             if (verdict == null) {
                 throw Stop.validatorUnavailable("The signature check gave no verdict.", null);
             }
+            if (candidate.signed() && !verdict.refuses() && verdict.status() != SignatureVerdict.Status.VALID) {
+                // Nothing signed is accepted unverified, whatever the check makes of it.
+                if (real) {
+                    LOG.warn(
+                            "The signature check for {} found a signed document {} and gave no refusal: refused as signature.invalid.",
+                            read.formKey(),
+                            verdict.status().wire());
+                }
+                verdict = new SignatureVerdict(SignatureVerdict.Status.INVALID, List.of(), verdict.details());
+            }
             judged.signature = verdict;
             if (verdict.refuses()) {
                 // An INVALID verdict refuses even when its check gave no errors (fail closed).
@@ -706,8 +715,9 @@ public final class SubmissionService {
         }
 
         // The server stage: every validator, in order, over the values the sandbox judged.
+        List<SubmissionError> server = serverStage.judge(candidate, real, read.formKey());
         List<SubmissionError> all = new ArrayList<>(errors);
-        all.addAll(serverStage.judge(candidate, real, read.formKey()));
+        all.addAll(server);
         if (OutcomeDescriber.blocks(all)) {
             return rejected(mode, read, context, "server", all, judged);
         }
@@ -769,7 +779,7 @@ public final class SubmissionService {
             stored(accepted, receipt);
         }
         publish(new SubmissionValidatedEvent(accepted, receipt));
-        return new Accepted(receipt, accepted, all);
+        return new Accepted(receipt, accepted, server);
     }
 
     /** A verdict that refuses: {@link Rejected} (with its event) for a delivery, the report for a dry run. */
@@ -802,14 +812,14 @@ public final class SubmissionService {
             SubmissionContext context,
             @Nullable Map<String, ?> choiceOptions) {
         ObjectNode definition = current.definition();
-        String named = read.journeyId() == null ? null : read.journeyId().stringValue();
+        JsonNode named = read.journeyId();
 
         // A check that names no journey is judged as a submission is: by the default journey, answered
         // journey.required when a form with journeys has none, or by the whole form when it has no journeys or opens
         // as the form.
         ObjectNode journey = null;
         if (named != null) {
-            journey = Journeys.journey(definition, named);
+            journey = named.isString() ? Journeys.journey(definition, named.stringValue()) : null;
             if (journey == null) {
                 return checked(
                         read.formKey(),

@@ -19,11 +19,12 @@ import org.junit.jupiter.api.Test;
  *   <li>FLD-02 ({@code Order.DEFAULT + 9001}): the address limit. It posts a body that does not parse until the host
  *       refuses, at most 400 times. The per-form limit cannot count such a body (its key names the form, which only the
  *       parsed body gives), so a host without the address limit answers 400 {@code bad_document} every time. A request of
- *       the wrong {@code Content-Type} is not counted, one over the body limit is, and a read is never throttled. The kit
+ *       the wrong {@code Content-Type} is not counted, one over the body limit is, the check counts with the submission, and a read is never throttled. The kit
  *       runs from one address, so a host sets the address limit above the rest of a whole kit run and low enough for 400
- *       tries to reach it: {@code datum.web.throttle.address-limit=200} on Spring Boot. A full kit run posts about 130
+ *       tries to reach it: {@code datum.web.throttle.address-limit=300} on Spring Boot. A full kit run posts about 200
  *       counted requests before FLD-02 with the per-form limit at 30 (the conventions contract 15 for each JSON write
- *       route, FLD-01 at most 31), and about 60 more where the PDF routes are on.</li>
+ *       route, FLD-01 at most 31). FLD-01 posts about 60 more where the PDF routes are on, and the PDF contract its own:
+ *       run the flood contract against a deployment of its own there.</li>
  *   <li>FLD-03 ({@code Order.DEFAULT + 9002}): the PDF routes from the address FLD-02 left over its limit. Skipped when they
  *       are off.</li>
  * </ul>
@@ -43,7 +44,9 @@ public interface FloodContract extends HostContract {
             }
         }
         assertThat(last.status()).as(last.toString()).isEqualTo(429);
-        assertThat(last.header("Retry-After").orElse("")).as("whole seconds").matches("[0-9]+");
+        assertThat(last.header("Retry-After").orElse(""))
+                .as("Retry-After is whole seconds")
+                .matches("[1-9][0-9]*");
         assertThat(last.code()).isEqualTo("flood");
         assertPerFormLimit("/pdf", "application/json", body);
         // A file that is not a PDF is counted too.
@@ -68,7 +71,10 @@ public interface FloodContract extends HostContract {
         assertFlood(reply);
     }
 
-    /** FLD-02: the address limit counts a request before its body is parsed. */
+    /**
+     * FLD-02: the address limit counts a request before its body is parsed, in one count over the routes it covers. Past
+     * it a check and a body over the size cap are 429 as well, and a body of the wrong type is still 415.
+     */
     @Test
     @Order(Order.DEFAULT + 9001)
     default void aBodyThatDoesNotParseIsCountedBeforeTheParse() {
@@ -94,12 +100,19 @@ public interface FloodContract extends HostContract {
                         "after 400 bodies that do not parse (a host without the address limit answers 400 bad_document every time): "
                                 + last)
                 .isEqualTo(429);
-        assertThat(last.header("Retry-After").orElse("")).as("whole seconds").matches("[0-9]+");
+        assertThat(last.header("Retry-After").orElse(""))
+                .as("Retry-After is whole seconds")
+                .matches("[1-9][0-9]*");
         assertThat(last.code()).isEqualTo("flood");
-        Reply huge = http().postJson(target().api("/submissions"), "{" + " ".repeat(1024 * 1024 + 15));
-        assertThat(huge.status())
-                .as("a body over the limit from an address over its own: " + huge)
-                .isEqualTo(429);
+
+        http().postJson(target().api("/submissions/validate"), "{")
+                .assertRefused(429, "flood", "a check from the same address");
+        http().postJson(
+                        target().api("/submissions"),
+                        "{\"document\":{\"pad\":\"" + "x".repeat(1024 * 1024 + 16) + "\"}}")
+                .assertRefused(429, "flood", "a huge body");
+        http().post(target().api("/submissions"), "text/plain", "{}".getBytes(StandardCharsets.UTF_8))
+                .assertRefused(415, "unsupported_media_type", "text/plain past the limit");
         Reply read = http().get(target().api("/forms/" + TckFixtures.FORM + "/definition"));
         assertThat(read.status()).as("only POST routes are throttled: " + read).isNotEqualTo(429);
     }

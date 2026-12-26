@@ -12,12 +12,13 @@ import {
   CaseFailure,
   assume,
   check,
-  expectCode,
   expectContains,
   expectNotContains,
   expectEqual,
   expectHeader,
   expectMatches,
+  expectRefusal,
+  expectSignatureRefused,
   expectStatus
 } from "../expect.js";
 import {
@@ -32,6 +33,7 @@ import {
   controlValues,
   envelope,
   envelopeFor,
+  signedDocuments,
   VERSION,
   wrapped
 } from "../fixtures.js";
@@ -75,11 +77,6 @@ function expectPdf(reply: Reply, what: string): void {
   expectEqual(reply.mediaType(), "application/pdf", `${what}: the media type`);
   expectContains(expectHeader(reply, "Cache-Control", undefined, what), "no-store", `${what}: Cache-Control`);
   check(reply.bytesAsText().startsWith("%PDF-"), () => `${what}: no %PDF- header in ${reply.describe()}`);
-}
-
-function expectRefused(reply: Reply, status: number, code: string, what: string): void {
-  expectStatus(reply, status, what);
-  expectCode(reply, code, what);
 }
 
 /** The verify route's report on these bytes, with the members every report has. */
@@ -261,14 +258,20 @@ export const PDF: CapabilityModule = {
       order: 1402,
       oracle: "PdfContract#answersTheServerRefusesAreNotPrinted",
       expects:
-        "POST {document: CTL-02} to <api>/pdf, to <api>/pdf/fill with an unknown layoutId (the answers are judged first) and, with --pdf-signing, to <api>/pdf/sign -> 422 required",
+        "POST {document: CTL-02} to <api>/pdf, to <api>/pdf/fill with an unknown layoutId (the answers are judged first) and, with --pdf-signing, to <api>/pdf/sign -> 422 required; and on <api>/pdf the wrapper {format, payload: CTL-01, signatures}, one entry in its list and none, and CTL-01 carrying a signatures list of one entry, none of them made by a passkey -> on a host with no passkey verification 503 signing.not_set_up each, on one that has it (--capabilities names passkeys) 422 with a signature code",
       async run(context) {
         const refused = envelope("CTL-02");
-        expectRefused(await post(context, "/pdf", bodyOf(refused)), 422, "required", "render");
+        expectRefusal(await post(context, "/pdf", bodyOf(refused)), 422, "required", "render");
         const fill = await post(context, "/pdf/fill", bodyOf(refused, { layoutId: "datum-tck-no-such-layout" }));
-        expectRefused(fill, 422, "required", "fill");
+        expectRefusal(fill, 422, "required", "fill");
         if (context.target.pdfSigning)
-          expectRefused(await post(context, "/pdf/sign", bodyOf(refused)), 422, "required", "sign");
+          expectRefusal(await post(context, "/pdf/sign", bodyOf(refused)), 422, "required", "sign");
+        const verifies = context.target.capabilities.includes("passkeys");
+        for (const [what, document] of signedDocuments()) {
+          const signed = await post(context, "/pdf", wrapped(document));
+          if (verifies) expectSignatureRefused(signed, what);
+          else expectRefusal(signed, 503, "signing.not_set_up", what);
+        }
       }
     }),
     hostCase({
@@ -302,25 +305,25 @@ export const PDF: CapabilityModule = {
       async run(context) {
         const unknown = bodyOf(envelope("CTL-01"), { layoutId: "datum-tck-no-such-layout" });
         for (const route of ["/pdf/fill", "/pdf"]) {
-          expectRefused(await post(context, route, unknown), 404, "layout.notFound", `an unknown layout to ${route}`);
+          expectRefusal(await post(context, route, unknown), 404, "layout.notFound", `an unknown layout to ${route}`);
         }
         const values = controlValues("CTL-01");
         const noForm = await post(context, "/pdf", bodyOf(envelopeFor("datum-tck-no-such-form", VERSION, values)));
-        expectRefused(noForm, 404, "form.notFound", "an unknown form");
+        expectRefusal(noForm, 404, "form.notFound", "an unknown form");
         const stale = await post(context, "/pdf", bodyOf(envelopeFor(FORM, "0", values)));
-        expectRefused(stale, 409, "form.outdated", "another version of the form");
+        expectRefusal(stale, 409, "form.outdated", "another version of the form");
         for (const [route, type] of [
           ["/pdf", "text/plain"],
           ["/pdf/verify", "application/json"],
           ["/pdf/verify", "application/octet-stream"]
         ] as const) {
           const wrongType = await context.http.post(context.api(route), type, "{}");
-          expectRefused(wrongType, 415, "unsupported_media_type", `${type} to ${route}`);
+          expectRefusal(wrongType, 415, "unsupported_media_type", `${type} to ${route}`);
         }
         const notPdf = await context.http.post(context.api("/pdf/verify"), "application/pdf", "hello");
-        expectRefused(notPdf, 400, "pdf.notAPdf", "bytes that are not a PDF");
+        expectRefusal(notPdf, 400, "pdf.notAPdf", "bytes that are not a PDF");
         const unreadable = await context.http.post(context.api("/pdf/verify"), "application/pdf", "%PDF-1.7\nhello");
-        expectRefused(unreadable, 400, "pdf.unreadable", "a PDF that cannot be read");
+        expectRefusal(unreadable, 400, "pdf.unreadable", "a PDF that cannot be read");
       }
     }),
     hostCase({
@@ -484,7 +487,7 @@ export const PDF: CapabilityModule = {
       async run(context) {
         const document = envelope("CTL-01");
         for (const body of ["[]", "1", "{}", bodyOf([] as never)]) {
-          expectRefused(await post(context, "/pdf", body), 400, "bad_document", body);
+          expectRefusal(await post(context, "/pdf", body), 400, "bad_document", body);
         }
         for (const more of [
           { "datum-tck": 1 },
@@ -503,22 +506,22 @@ export const PDF: CapabilityModule = {
           { options: { tagged: 1 } },
           { options: { pdfa: "9z" } }
         ] as Record<string, JsonValue>[]) {
-          expectRefused(await post(context, "/pdf", bodyOf(document, more)), 400, "bad_document", JSON.stringify(more));
+          expectRefusal(await post(context, "/pdf", bodyOf(document, more)), 400, "bad_document", JSON.stringify(more));
         }
         // The limit counts characters, not UTF-16 units or bytes.
         const wide = await post(context, "/pdf", bodyOf(document, { layoutId: "\u{1F600}".repeat(128) }));
-        expectRefused(wide, 404, "layout.notFound", "a layoutId of 128 characters");
+        expectRefusal(wide, 404, "layout.notFound", "a layoutId of 128 characters");
         const layoutId = "datum-tck-no-such-layout";
         for (const [what, more] of [
           ["fill without a layoutId", {}],
           ["fill with a template", { layoutId, template: { data: "JVBERi0xLjc=" } }],
           ["fill with another member", { layoutId, "datum-tck": 1 }]
         ] as [string, Record<string, JsonValue>][]) {
-          expectRefused(await post(context, "/pdf/fill", bodyOf(document, more)), 400, "bad_document", what);
+          expectRefusal(await post(context, "/pdf/fill", bodyOf(document, more)), 400, "bad_document", what);
         }
         if (context.target.pdfSigning) {
           const sign = await post(context, "/pdf/sign", bodyOf(document, { "datum-tck": 1 }));
-          expectRefused(sign, 400, "bad_document", "sign with another member");
+          expectRefusal(sign, 400, "bad_document", "sign with another member");
         }
       }
     }),
@@ -532,14 +535,14 @@ export const PDF: CapabilityModule = {
       async run(context) {
         const text = "datum-tck-not-json";
         const notJson = await post(context, "/pdf", text);
-        expectRefused(notJson, 400, "bad_document", "text that is not JSON");
+        expectRefusal(notJson, 400, "bad_document", "text that is not JSON");
         expectNotContains(notJson.text(), text, "the refusal of text that is not JSON");
         const deep = `{"document":{"a":${"[".repeat(70)}${"]".repeat(70)}}}`;
-        expectRefused(await post(context, "/pdf", deep), 400, "bad_document", "a document nested too deep");
+        expectRefusal(await post(context, "/pdf", deep), 400, "bad_document", "a document nested too deep");
         const surrogate = '{"document":{"a":"\\ud800"}}';
-        expectRefused(await post(context, "/pdf", surrogate), 400, "bad_document", "a lone surrogate");
+        expectRefusal(await post(context, "/pdf", surrogate), 400, "bad_document", "a lone surrogate");
         const twice = `{"document":${JSON.stringify(envelope("CTL-01"))},"layoutId":"default","layoutId":"default"}`;
-        expectRefused(await post(context, "/pdf", twice), 400, "bad_document", "a member given twice");
+        expectRefusal(await post(context, "/pdf", twice), 400, "bad_document", "a member given twice");
         const huge = `{"document":{"pad":"${"x".repeat(1024 * 1024 + 16)}"}}`;
         for (const chunked of [false, true]) {
           const reply = await context.http.send("POST", context.api("/pdf"), {
@@ -548,11 +551,11 @@ export const PDF: CapabilityModule = {
             chunked,
             jsonRoute: false
           });
-          expectRefused(reply, 413, "bad_document", chunked ? "a huge chunked body" : "a huge body");
+          expectRefusal(reply, 413, "bad_document", chunked ? "a huge chunked body" : "a huge body");
         }
         const pdf = Buffer.alloc(20 * 1024 * 1024 + 16, "%PDF-1.7\n");
         const file = await context.http.post(context.api("/pdf/verify"), "application/pdf", pdf);
-        expectRefused(file, 413, "bad_document", "a huge file to verify");
+        expectRefusal(file, 413, "bad_document", "a huge file to verify");
       }
     }),
     hostCase({
@@ -619,9 +622,9 @@ export const PDF: CapabilityModule = {
           }
         }
         const generated = await send("/pdf/fill", LAYOUT_GENERATED);
-        expectRefused(generated, 400, "layout.notTemplate", "fill with a layout that is not a template");
+        expectRefusal(generated, 400, "layout.notTemplate", "fill with a layout that is not a template");
         const broken = await send("/pdf/fill", LAYOUT_BROKEN);
-        expectRefused(broken, 422, "template", "a template that cannot be read");
+        expectRefusal(broken, 422, "template", "a template that cannot be read");
       }
     }),
     hostCase({
@@ -637,18 +640,18 @@ export const PDF: CapabilityModule = {
         assume(certificate.status !== 200, "the host holds a signing key, and --pdf-signing was not given");
         // A framework's own 404 may be JSON too, but carries no Datum code.
         assume(certificate.isJson() && certificate.code() !== "", "the certificate route is off");
-        expectRefused(certificate, 404, "certificate.notFound", "the certificate of a host with no key");
+        expectRefusal(certificate, 404, "certificate.notFound", "the certificate of a host with no key");
         const probe = await context.http.send("POST", context.api("/pdf/sign"), {
           contentType: "text/plain",
           body: "{}",
           jsonRoute: false
         });
         assume(probe.status === 415, "the sign route is off");
-        expectRefused(await post(context, "/pdf/sign", "{}"), 400, "bad_document", "sign with no document");
+        expectRefusal(await post(context, "/pdf/sign", "{}"), 400, "bad_document", "sign with no document");
         const refused = await post(context, "/pdf/sign", wrapped(envelope("CTL-02")));
-        expectRefused(refused, 422, "required", "sign with refused answers");
+        expectRefusal(refused, 422, "required", "sign with refused answers");
         const noKey = await post(context, "/pdf/sign", wrapped(envelope("CTL-01")));
-        expectRefused(noKey, 503, "server.unavailable", "sign with no key");
+        expectRefusal(noKey, 503, "server.unavailable", "sign with no key");
         expectEqual(noKey.header("Retry-After"), undefined, "Retry-After when there is no key");
       }
     })

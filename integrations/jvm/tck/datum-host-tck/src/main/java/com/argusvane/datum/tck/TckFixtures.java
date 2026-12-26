@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import tools.jackson.databind.JsonNode;
@@ -52,7 +54,8 @@ public final class TckFixtures {
 
     /**
      * The kit's hostile rule module as a class-path resource ({@link HardeningContract}): quiet for every answer but
-     * four values of the fixture's {@code name} field ({@link #LOOP}, {@link #MEMORY}, {@link #HUGE}, {@link #STRAY}).
+     * six values of the fixture's {@code name} field ({@link #LOOP}, {@link #MEMORY}, {@link #HUGE}, {@link #STRAY},
+     * {@link #WARN}, {@link #WARN_AND_REFUSE}).
      */
     public static final String HARDENING_RULES = RESOURCES + "hardening-rules.js";
 
@@ -116,6 +119,12 @@ public final class TckFixtures {
     /** The text of {@link #FAILING_SOURCE}'s error, which no reply carries. */
     public static final String SOURCE_MARKER = "ZZSOURCEZZ";
 
+    /** The digest of CTL-01's document as {@link #envelope(String)} builds it: the SHA-256 of its canonical text. */
+    public static final String CTL01_DIGEST = "9aab11942b2890acdd7a8b2cc4d3ed27cc093e5b4b5db12d12327c6a49abe9ef";
+
+    /** The answer that ends the fixture's journey {@code main} at its exit page. */
+    public static final String STOP = "STOPZZ";
+
     /** The answer that makes the hostile module loop forever. */
     public static final String LOOP = "datum-tck-loop";
 
@@ -127,6 +136,18 @@ public final class TckFixtures {
 
     /** The answer that makes it import {@code qjs:std} to write a forged outcome to stdout after the run's answer frame. */
     public static final String STRAY = "datum-tck-stray";
+
+    /** The answer it warns about ({@link #RULE_WARNING}) and accepts. */
+    public static final String WARN = "datum-tck-warn";
+
+    /** The answer it warns about and refuses, with {@link #RULE_ERROR}. */
+    public static final String WARN_AND_REFUSE = "datum-tck-warn-refuse";
+
+    /** The code of the module's warning. */
+    public static final String RULE_WARNING = "datum.tck.warning";
+
+    /** The code of the error beside it. */
+    public static final String RULE_ERROR = "datum.tck.error";
 
     private static final String GOLDEN_IN_REPO = "packages/conformance-suite/golden/abi-1.0.json";
     private static final String FORM_IN_REPO = "packages/conformance-suite/fixtures/endpoint-fixture.definition.json";
@@ -260,6 +281,54 @@ public final class TckFixtures {
     /** The envelope of a control vector at the fixture's version. */
     public static ObjectNode envelope(String control) {
         return envelope(VERSION, controlValues(control));
+    }
+
+    /** The envelope of these answers given through the journey this JSON names ({@code {"id":"main"}}). */
+    static ObjectNode journeyEnvelope(ObjectNode values, String journey) {
+        ObjectNode envelope = envelope(VERSION, values);
+        ((ObjectNode) envelope.get("submission")).set("journey", JSON.readTree(journey));
+        return envelope;
+    }
+
+    /** An object holding objects, {@code levels} of them, the innermost one empty. */
+    static ObjectNode nestedObjects(int levels) {
+        ObjectNode value = JSON.createObjectNode();
+        for (int level = 1; level < levels; level++) {
+            ObjectNode outer = JSON.createObjectNode();
+            outer.set("d", value);
+            value = outer;
+        }
+        return value;
+    }
+
+    /**
+     * Signed documents no host accepts, CTL-01 each, by what they are: the wrapper with a signature no passkey made in
+     * its list and with none, and the envelope that carries one.
+     */
+    static Map<String, ObjectNode> signedDocuments() {
+        ObjectNode wrapper = signedWrapper(envelope("CTL-01"));
+        forge(wrapper);
+        ObjectNode embedded = envelope("CTL-01");
+        forge(embedded);
+        Map<String, ObjectNode> documents = new LinkedHashMap<>();
+        documents.put("a signed wrapper", wrapper);
+        documents.put("a signed wrapper with an empty list", signedWrapper(envelope("CTL-01")));
+        documents.put("an envelope with a signature", embedded);
+        return documents;
+    }
+
+    /** {@code {format, payload, signatures: []}}. */
+    static ObjectNode signedWrapper(ObjectNode payload) {
+        ObjectNode wrapper = JSON.createObjectNode();
+        wrapper.putObject("format");
+        wrapper.set("payload", payload);
+        wrapper.putArray("signatures");
+        return wrapper;
+    }
+
+    /** Gives the document a list with one signature in it, which no passkey made. */
+    private static void forge(ObjectNode document) {
+        document.putArray("signatures").addObject().put("algorithm", "webauthn").put("signature", "forged");
     }
 
     /** {@code {document: envelope}}, the suite's body. */

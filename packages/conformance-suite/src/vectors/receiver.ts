@@ -65,17 +65,17 @@ export const RECEIVER_VECTORS: Vector[] = [
   receiver({
     id: "REC-05",
     title:
-      "A body for another form, without values, with a bad scope or page, or a check sent as a submission is refused 400 bad_document",
+      "A body without values, with a bad scope or page, or a check sent as a submission is refused 400 bad_document, and one for an unknown form 404 form.notFound",
     tests: [{ path: TESTS.hardening }]
   }),
   receiver({
     id: "REC-06",
-    title: "A document for another or older form version is refused 409 (form.outdated, version_superseded)",
+    title: "A document for another or older form version is refused 409 form.outdated",
     tests: [{ path: TESTS.hardening, name: "judges only the current version" }]
   }),
   receiver({
     id: "REC-07",
-    title: "A locale that is not a short language tag is refused 400 bad_document on submit and never breaks a check",
+    title: "A locale that is not a short language tag is refused 400 bad_document, on a check and on a submission",
     tests: [{ path: TESTS.hardening, name: "holds a locale" }]
   }),
   receiver({
@@ -120,7 +120,7 @@ export const RECEIVER_VECTORS: Vector[] = [
   vector({
     id: "REC-16",
     title:
-      "A 503 carries a JSON body with a typed code (server.busy, server.unavailable, validator_unavailable, data_source.unavailable, or a failed run: wasm.execution_error, outcome_too_large, definition.tooDeep); judged only when the run met one, never provoked",
+      "A 503 carries a JSON body with a typed code (server.busy, server.unavailable, validator_unavailable, data_source.unavailable, signing.not_set_up, or a failed run: wasm.execution_error, outcome_too_large, definition.tooDeep); judged only when the run met one, never provoked",
     class: "receiver",
     severity: "S4",
     attacker: "network",
@@ -135,6 +135,7 @@ export const RECEIVER_VECTORS: Vector[] = [
         "server.unavailable",
         "validator_unavailable",
         "data_source.unavailable",
+        "signing.not_set_up",
         "wasm.execution_error",
         "outcome_too_large",
         "definition.tooDeep"

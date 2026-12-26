@@ -475,6 +475,9 @@ class SignedSubmissionSeamTest {
                     check.check(candidate(WebAuthnTestKit.envelope("petition", Map.of("fullName", "Ada"))));
 
             assertThat(code(refused)).isEqualTo("signature.unavailable");
+            assertThat(check.isSetUp())
+                    .as("a signed document is refused before it is judged")
+                    .isFalse();
         });
         site("datum.webauthn.rp-id=", "datum.webauthn.origins=", "datum.webauthn.forms.petition.unavailable=accept")
                 .run(context -> {

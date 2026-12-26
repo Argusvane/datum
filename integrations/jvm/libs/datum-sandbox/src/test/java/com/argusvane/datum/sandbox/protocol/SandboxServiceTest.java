@@ -560,6 +560,8 @@ class SandboxServiceTest {
         assertThat(refused.reason()).isEqualTo(Reason.REFUSED);
         assertThat(refused.programCode()).isEqualTo("invalid_request");
         assertThat(refused.programMessage()).isEqualTo("guest words");
+        assertThat(String.valueOf(refused.programAnswer()))
+                .isEqualTo("{\"ok\":false,\"error\":{\"code\":\"invalid_request\",\"message\":\"guest words\"}}");
         assertThat(refused.getMessage())
                 .isEqualTo("The sandbox refused the public request (invalid_request).")
                 .doesNotContain("guest words");

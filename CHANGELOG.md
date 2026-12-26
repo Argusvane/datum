@@ -56,6 +56,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - FastAPI: the PDF routes take `locale` and `options` (`fonts`, `compact`, `tagged`, `pdfa`) beside the document, as
   Spring Boot does, and `layoutId: "default"`, the layout made for a form that declares none.
 - FastAPI: the verify report gives each signature `certification` and `timestamp`.
+- `datum-host-check` and the Java host kit: the new cases SUB-11 to SUB-16, DRY-05 to DRY-07, INS-02 to INS-05, HRD-06 and
+  HRD-07 hold a host to the submission and inspect rules of the wire reference; SUB-01, SUB-07,
+  INS-01, DRY-02 to DRY-04, PDF-02, FLD-01 and FLD-02 ask for more. The case set is `2026.12.25-5`. A host of your own may fail
+  them on its first run, and a full run posts about 200 counted requests before the flood cases: set the
+  address limit to 300 (`datum.web.throttle.address-limit`), where the docs said 200.
+- FastAPI: `POST /api/inspect` takes `form`, the key of a form the host serves, in place of `definition`.
+- Spring Boot: `POST /api/inspect` answers the ops `check` and `test` too.
+- `@argusvane/datum-submissions`: the accepted reply carries `reference` and, when a server hook found something it did
+  not block on, `warnings` (`ReceiveResult.warnings`).
 
 ### Changed
 
@@ -228,6 +237,37 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Java: a `PdfException` for a refusal of the PDF program answers from `code()` and `httpStatus()` what the wire says:
   `layout` is now `layout.notFound` (404), a refused form is 422, and a word such as `font` is `internal`.
   `kernelCode()` still gives the program's own word.
+- **`POST /api/inspect` takes `op` and one of `definition` or `form`, and nothing else**, on every host. Any other member,
+  an `op` that is not `public`, `check`, `inspect` or `test`, or a body out of shape is 400 `bad_document` (Spring Boot
+  answered `bad_request`, and took a body with no `op` as `inspect`; FastAPI answered 503 for an unknown `op`). The program's own refusal is a 200 with `ok: false`, where it was
+  a 503.
+- **A submission's `locale: null`, and a `pageId: null` beside `scope: "journey"`, are 400 `bad_document`** on every host;
+  Spring Boot took both and FastAPI the second. Leave the member out instead. Spring Boot's check also refuses a locale that
+  is no language tag, where it judged the answers in English.
+- Spring Boot: a document whose form version is missing or not a string is 400 `bad_document`, not 409 `form.outdated`. A
+  check's `scope` or `pageId` inside the envelope is 400 on every route.
+- FastAPI: a signed wrapper whose payload holds a check's `scope` or `pageId`, or `signatures` that are not a list, is 400
+  `bad_document`, as on every host. It was 503 `signing.not_set_up`.
+- Spring Boot: the `warnings` of an accepted submission list only what the application's validators found. The sandbox's own
+  warnings are no longer among them; a check and a dry run still show them.
+- Spring Boot: a 422 lists only the findings that block, on a submission and on the PDF routes. Warnings and
+  information were among them. `SubmissionRejectedException.errors()` still holds every finding.
+- Spring Boot: `SubmissionSignatureCheck` has `isSetUp()`, true unless you override it. A signed document whose verdict
+  from your own check is neither `VALID` nor a refusal is now refused as `signature.invalid`; `CandidateSubmission.signed()`
+  says whether a document is signed.
+- **Spring Boot: `datum.webauthn.verify` and `datum.webauthn.forms.<key>.verify` are gone**, with `verify` in `FormSigning`
+  and `PasskeySettings.FormSettings`. They let through a signature that could not be verified, which no host does now.
+  Remove them from your configuration: the application does not start with a `datum.webauthn` property it does not know.
+- FastAPI: **`SubmissionService.test` takes no `log_level`**, in its async form too. Set `datum.host.log_level`, or give one
+  form's runs another level with a host options customizer.
+- `@argusvane/datum-submissions`: **the HTTP mapping answers the wire's codes**: `form.notFound` for `unknown_form`,
+  `form.outdated` for `version_superseded`, `bad_document` for `payload_too_large`. The errors the service throws keep
+  their codes. A form the service knows at a version that is not registered is `version_superseded`, not `unknown_form`.
+- `@argusvane/datum-submissions`: a document nests at most 64 levels, as on every host: `MAX_BODY_DEPTH` (256) is replaced by
+  `MAX_DOCUMENT_DEPTH` (64). A check's `scope` or `pageId` inside the envelope is refused. An accepted reply leaves
+  `receipt` out when there is none, and a 422 lists only what blocks, with its message.
+- `@argusvane/datum-submissions`: `SUBMISSION_ROUTES.inspectDocument` is `POST /api/submissions/inspect`, since
+  `POST /api/inspect` asks about a definition.
 
 ### Removed
 
@@ -644,6 +684,20 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   form or an owner, as on Spring Boot, where the last level was refused.
 - Spring Boot: `options.pdfa` of a PDF route takes a level such as `2b`, as the documentation says. It was refused.
 - A PDF template that starts as a PDF and holds none is refused with `template` (422). It was an `internal` error (500).
+- **Spring Boot: a signed submission is no longer accepted with its signature unchecked.** On a host without the passkey
+  module, or without its `rp-id` and `origins`, a signed document was judged as though it were unsigned and stored. It is now
+  503 `signing.not_set_up`, on a submission, a check, a dry run and the PDF routes. Where passkeys are set up, a signed
+  document was still accepted unchecked for a form whose signing mode is `off`, and for an `optional` one when no passkey
+  made its signature. Both are now 422 `signature.invalid`, as is a second signature beside a good one: only a document
+  whose one signature verifies is accepted.
+- `@argusvane/datum-submissions`: a signed submission is refused with `signing.not_set_up` (503) when the service has no
+  `envelopeVerifier`, where it was stored with the signature marked unverifiable.
+- Spring Boot and FastAPI: a journey id that is not a string is answered as a journey the form does not have
+  (`journey.unknown`).
+- FastAPI: a warning that names no field leaves `field` out of the reply, where it was `null`. A page check whose run
+  names no components of the page is 503 `validator_unavailable`, where every finding of the form was answered.
+- The wire reference says what the hosts do: which refusals come before the answers are judged, how a document's levels are
+  counted, when a document counts as signed, and every status of the dry run and of `POST /api/inspect`.
 
 ### Security
 

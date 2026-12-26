@@ -186,13 +186,13 @@ type SubmissionOutcome = (
 
 @dataclass(frozen=True, slots=True)
 class Inspected:
-    """The program's answer to an inspect op, as it gave it."""
+    """The program's answer to an inspect op, as it gave it: a refusal of its own (`{ok: false, error}`) included."""
 
     answer: Mapping[str, JsonValue]
 
 
-type InspectOutcome = Inspected | Malformed | TooLarge | Throttled | Unavailable
-"""Every answer of `SubmissionService.inspect`."""
+type InspectOutcome = Inspected | Malformed | TooLarge | NotFound | Throttled | Unavailable
+"""Every answer of `SubmissionService.inspect` (`NotFound`: a registered form it was asked about by key)."""
 
 
 type PdfCheckOutcome = PdfChecked | Rejected | Refused | NotFound | Outdated | Malformed | TooLarge | Unavailable

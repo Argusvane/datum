@@ -602,7 +602,7 @@ class DatumWebAuthnAutoConfigurationTest {
         assertThat(p.toSettings().forms().get("petition"))
                 .as("a member left unset stays unset, so the site's value applies")
                 .isEqualTo(new com.argusvane.datum.webauthn.PasskeySettings.FormSettings(
-                        "required", null, null, null, null, null, null));
+                        "required", null, null, null, null, null));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> bound(Map.of("datum.webauthn.path", " ")))
                 .rootCause()
                 .hasMessageContaining("datum.webauthn.path must not be empty");
@@ -738,7 +738,6 @@ class DatumWebAuthnAutoConfigurationTest {
                         "datum.webauthn.forms.petition.statement=I confirm.",
                         "datum.webauthn.forms.petition.scope=values",
                         "datum.webauthn.forms.petition.unavailable=accept",
-                        "datum.webauthn.forms.petition.verify=false",
                         "datum.webauthn.forms.petition.user-verification=required",
                         "datum.webauthn.forms.survey.mode=optional",
                         "datum.webauthn.placement=wrapper")
@@ -752,25 +751,14 @@ class DatumWebAuthnAutoConfigurationTest {
                                     FormSigning::scope,
                                     FormSigning::statement,
                                     FormSigning::unavailable,
-                                    FormSigning::verify,
                                     FormSigning::userVerification,
                                     FormSigning::placement)
                             .containsExactly(
-                                    FormSigning.Mode.REQUIRED,
-                                    "values",
-                                    "I confirm.",
-                                    "accept",
-                                    false,
-                                    "required",
-                                    "wrapper");
+                                    FormSigning.Mode.REQUIRED, "values", "I confirm.", "accept", "required", "wrapper");
                     FormSigning survey = source.forForm("survey");
                     assertThat(survey)
-                            .extracting(
-                                    FormSigning::mode,
-                                    FormSigning::scope,
-                                    FormSigning::verify,
-                                    FormSigning::unavailable)
-                            .containsExactly(FormSigning.Mode.OPTIONAL, "envelope", true, "refuse");
+                            .extracting(FormSigning::mode, FormSigning::scope, FormSigning::unavailable)
+                            .containsExactly(FormSigning.Mode.OPTIONAL, "envelope", "refuse");
                 });
         enabled()
                 .withPropertyValues(

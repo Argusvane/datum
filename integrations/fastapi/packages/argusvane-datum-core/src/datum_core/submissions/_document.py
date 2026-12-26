@@ -110,37 +110,43 @@ def _check_of(body: Mapping[str, JsonValue], given: JourneyCheck | None) -> Jour
         return Malformed('a check\'s scope is "journey" or "page"')
     if scope == "page" and (not isinstance(page_id, str) or not page_id):
         return Malformed("a page check names the page it checks")
-    if scope == "journey" and page_id is not None:
+    if scope == "journey" and "pageId" in body:
         return Malformed("a page id goes with a page check only")
     return JourneyCheck("page", cast("str", page_id)) if scope == "page" else JourneyCheck("journey")
 
 
-def _envelope_of(delivered: Mapping[str, JsonValue]) -> Mapping[str, JsonValue] | Malformed | Unavailable:  # noqa: PLR0911 - one return per rule
+def _envelope_of(delivered: Mapping[str, JsonValue]) -> Mapping[str, JsonValue] | Malformed | Unavailable:
     """Return the envelope, or the refusal.
 
     The plain document is its own envelope. A signed wrapper of the right shape, and an envelope that carries
     embedded signatures (a non-empty `signatures` list), are refused as `signing.not_set_up` until the signature check
-    exists: nothing signed is taken unverified. A wrapper out of shape, or an envelope whose `signatures` is not a list,
-    is `Malformed`.
+    exists: nothing signed is taken unverified. A wrapper out of shape, or an envelope (a wrapper's payload
+    included) with check members or a `signatures` that is not a list, is `Malformed`.
     """
     if "payload" not in delivered:
-        if _CHECK_MEMBERS.intersection(delivered):
-            return Malformed("the envelope carries check members")
-        embedded = delivered.get("signatures")
-        if embedded is not None and not isinstance(embedded, list):
-            return Malformed("an envelope lists its signatures")
-        if embedded:
-            return Unavailable("signing.not_set_up", _SIGNING_REASON)
-        return delivered
+        return _shape_of(delivered) or (
+            Unavailable("signing.not_set_up", _SIGNING_REASON) if delivered.get("signatures") else delivered
+        )
     if frozenset(delivered) != _SIGNED:
         return Malformed("a signed document holds exactly format, payload and signatures")
     if not isinstance(delivered["signatures"], list):
         return Malformed("a signed document lists its signatures")
     if _record(delivered["format"]) is None:
         return Malformed("a signed document says its signing format")
-    if _record(delivered["payload"]) is None:
+    payload = _record(delivered["payload"])
+    if payload is None:
         return Malformed("a signed document's payload is an object")
-    return Unavailable("signing.not_set_up", _SIGNING_REASON)
+    return _shape_of(payload) or Unavailable("signing.not_set_up", _SIGNING_REASON)
+
+
+def _shape_of(envelope: Mapping[str, JsonValue]) -> Malformed | None:
+    """Return the refusal of an envelope that holds a check's members, or signatures that are no list."""
+    if _CHECK_MEMBERS.intersection(envelope):
+        return Malformed("the envelope carries check members")
+    embedded = envelope.get("signatures")
+    if embedded is not None and not isinstance(embedded, list):
+        return Malformed("an envelope lists its signatures")
+    return None
 
 
 def _named(

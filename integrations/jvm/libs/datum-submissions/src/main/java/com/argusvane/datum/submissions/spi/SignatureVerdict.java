@@ -9,12 +9,13 @@ import java.util.Objects;
  * A {@link SubmissionSignatureCheck}'s verdict on a delivered document's signature.
  *
  * <p>The receiver refuses the submission (422, stage {@code signature}) when {@link #errors()} is not empty,
- * with those entries as the answer's errors: the check decides the policy (a required signature that is absent,
- * an unverifiable one on a form that verifies on arrival) and carries the wire's codes ({@code signature.required},
+ * with those entries as the answer's errors: the check decides the policy (a required signature that is absent)
+ * and carries the wire's codes ({@code signature.required},
  * {@code signature.invalid}, ...). A status of {@link Status#INVALID} always refuses, with or without errors: a
  * signature found invalid is never accepted because its checker forgot to say why (an invalid or
- * required-but-absent signature is a 422); with no errors the answer carries one {@code signature.invalid}. Any other verdict
- * without errors is kept on the {@link AcceptedSubmission}.
+ * required-but-absent signature is a 422); with no errors the answer carries one {@code signature.invalid}. So does the answer to a signed
+ * document whose verdict is not {@link Status#VALID}. Any other verdict without errors is kept on the
+ * {@link AcceptedSubmission}.
  *
  * @param status what was found
  * @param errors why the submission is refused; empty to accept it

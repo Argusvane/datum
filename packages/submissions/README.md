@@ -184,7 +184,10 @@ const verdict = await service.validate({
 - On HTTP a delivery is `POST /api/submissions` with `{ document }` and nothing else. `parseReceiveRequest(body)`
   reads it strictly: a bare envelope, the in-process form of values or any other member is `bad_document` (400).
 - `receive` refuses (`bad_document`) a body that carries `scope` or `pageId`, so a check sent to
-  the delivery endpoint by mistake writes no record.
+  the delivery endpoint by mistake writes no record. Neither goes inside the envelope, on `validate` either.
+- A signed delivery (a `{ format, payload, signatures }` wrapper, or an envelope whose own `signatures` list
+  is not empty) is refused with `signing.not_set_up`, a 503, by `receive` and `validate` when the service
+  has no `envelopeVerifier`: nothing here could check it.
 
 On HTTP it is `POST /api/submissions/validate`. The body is `{ document, scope, pageId? }`, which
 `parseValidateRequest(body)` reads strictly and returns as a `ValidateInput` (the service's own `validate`
@@ -203,7 +206,11 @@ the submission envelope, `scope` is required (`"journey"`, which names no page, 
 a finding that names no component; `message` goes along when the sandbox or a hook supplied one. A
 finding's parameters never do: a check that stores nothing must not become a way to read what a hook knows.
 A refusal of the answers is a `200` with `accepted: false`, not a 4xx; on a delivery it is `422`
-(`receiveResponse(result)`, with `errorsBody`).
+(`receiveResponse(result)`, with `errorsBody`), whose `errors` hold only what blocks, each `{ field?, code, message? }`.
+
+`receiveResponse` answers an accepted delivery `200 { id, reference, status, digest, receipt?, warnings? }`.
+`reference` is the one the receipt carries in its `data.reference`, else the record's id. `warnings` lists what
+the server's hooks found and did not block on (`result.warnings`), and is left out when there are none.
 
 The service takes bodies already parsed. Parse them with `parseStrictJson(text)`, which is `JSON.parse`
 except that an object naming the same key twice throws (`DuplicateJsonKeyError`, a `SyntaxError`) instead
@@ -212,7 +219,9 @@ own reads of JSON text (`inspectDocument({ kind: "json" })`, the `submission.jso
 a repeated key the same way.
 
 `statusOf(error)` maps a refusal to its status and `errorResponse(error)` to the status and body a route
-answers (`{ errors: [{ code }] }`; `undefined` for anything that is no refusal the service knows). A run that
+answers (`{ errors: [{ code }] }`; `undefined` for anything that is no refusal the service knows). The body
+carries the code every server host uses: `unknown_form` goes out as `form.notFound`, `version_superseded` as
+`form.outdated` and `payload_too_large` as `bad_document`; the other codes go as they are. A run that
 gave no verdict is `503` with the run's own code and no `Retry-After` (the same run fails the same way), on a
 delivery and a check alike; so is an unavailable validator (`validator_unavailable`). A host context the
 host got wrong (`hostContext` that is no plain object) is a programming error and throws a `HostContextError`
@@ -245,8 +254,8 @@ const service = createSubmissionService({
 - A hook that throws — or a sandbox that does — refuses the call with `validator_unavailable`,
   which `statusOf` maps to 503, and nothing is stored. A journey reads a 503 as a server it
   cannot reach, and its `onUnavailable` setting decides what the person sees.
-- What the filler sent is the filler's to fix, never an outage: a body nested deeper than
-  `MAX_BODY_DEPTH` (256) levels is refused as `bad_document` (400) before anything reads it, and
+- What the filler sent is the filler's to fix, never an outage: a document nested deeper than
+  `MAX_DOCUMENT_DEPTH` (64) levels, as every host counts them, is refused as `bad_document` (400) before anything reads it, and
   a sandbox that refuses the request before parsing it (`request_refused`: past its depth or
   length limit) is `bad_document` (400) too; a verdict too large for the sandbox's cap is
   `outcome_too_large`, a 503 like every run that gives no verdict.

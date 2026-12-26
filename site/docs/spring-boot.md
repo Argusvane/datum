@@ -224,7 +224,7 @@ Paths sit under `datum.web.api.path` (default `/api`), except these:
 | `datum.web.api.endpoints.definition` | `GET /forms/{key}/definition`, `GET /forms/{key}/translations` |
 | `datum.web.api.endpoints.data-sources` | `GET /data-sources/{id}` |
 | `datum.web.api.endpoints.test` | `POST /submissions/test`, the dry run |
-| `datum.web.api.endpoints.inspect` | `POST /inspect` |
+| `datum.web.api.endpoints.inspect` | `POST /inspect`, an `op` over a posted definition or a form the host serves |
 | `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify` | `POST /pdf`, `/pdf/fill`, `/pdf/sign`, `/pdf/verify` |
 | `datum.web.api.endpoints.certificate` | `GET /server/certificate` |
 | `datum.web.assets.enabled` | The bundles and `datum-host.js` under `/datum/assets` |
@@ -245,7 +245,7 @@ A run that fails is not a verdict, so it is never a 422. Both routes answer it w
 - `outcome_too_large`
 - `definition.tooDeep`, when the form itself nests too deep
 
-The other 503s are `server.busy`, `server.unavailable` and `validator_unavailable`. Only `server.busy` carries `Retry-After`, because retrying the others does not help. The PDF routes and `POST /inspect` answer a failed run the same way. A 422 always means the answers were judged and refused. The full shapes are on [the wire](/wire).
+The other 503s are `server.busy`, `server.unavailable`, `validator_unavailable` and, for a signed submission on a host without [passkey verification](/passkey-signing), `signing.not_set_up`. Only `server.busy` carries `Retry-After`, because retrying the others does not help. The PDF routes and `POST /inspect` answer a failed run the same way. A 422 means the submission was judged and refused, or names a journey the form does not have. The full shapes are on [the wire](/wire).
 
 ### Error bodies
 
@@ -470,7 +470,7 @@ datum:
         mode: required
 ```
 
-`mode` is `off`, `optional` or `required`; `unavailable` says whether a browser that cannot sign is `refuse`d or `accept`ed unsigned. The other per-form keys (`scope`, `placement`, `user-verification`, `statement`, `verify`) and the site settings are on [Spring Boot properties](/spring-boot-properties#passkeys). The routes are on [the wire](/wire#passkeys), and the whole of it, page and server, is on [Signing a form with a passkey](/passkey-signing).
+`mode` is `off`, `optional` or `required`; `unavailable` says whether a browser that cannot sign is `refuse`d or `accept`ed unsigned. The other per-form keys (`scope`, `placement`, `user-verification`, `statement`) and the site settings are on [Spring Boot properties](/spring-boot-properties#passkeys). The routes are on [the wire](/wire#passkeys), and the whole of it, page and server, is on [Signing a form with a passkey](/passkey-signing).
 
 ## Observability
 

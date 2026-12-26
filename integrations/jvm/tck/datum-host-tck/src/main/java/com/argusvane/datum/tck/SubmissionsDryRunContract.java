@@ -2,7 +2,11 @@ package com.argusvane.datum.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -12,7 +16,9 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * The dry-run route ({@code POST /submissions/test}, off unless {@code datum.web.api.endpoints.test=true}): the report
  * holds the values the kernel kept for the golden valid document, exactly as the golden file has them, and is one flat
- * report of exactly fourteen members, accepted or refused, the same on every host. The body is {@code {document}} and nothing else, as a
+ * report of exactly fourteen members in one order, accepted or refused, the same on every host. What a delivery is
+ * refused for before any run (400, 404, 409, 413, 415, 503 {@code signing.not_set_up}) the dry run is refused for too. The
+ * body is {@code {document}} and nothing else, as a
  * delivery's is.
  */
 public interface SubmissionsDryRunContract extends HostContract {
@@ -29,7 +35,7 @@ public interface SubmissionsDryRunContract extends HostContract {
                 .isEqualTo(TckFixtures.golden().path("controls").path("CTL-01").path("values"));
     }
 
-    /** The report's members, in the order the wire page lists them. No other member is allowed. */
+    /** The report's members, in the order they come and the wire page lists them. No other member is allowed. */
     List<String> DRY_RUN_MEMBERS = List.of(
             "outcome",
             "stage",
@@ -65,7 +71,9 @@ public interface SubmissionsDryRunContract extends HostContract {
         assertThat(report.get("digest").isString())
                 .as("a run happened, so there is a digest: " + report)
                 .isTrue();
-        assertThat(report.get("digest").asString()).matches("^[0-9a-f]{64}$");
+        assertThat(report.get("digest").asString()).isEqualTo(TckFixtures.CTL01_DIGEST);
+        assertThat(report.get("serverRules")).isEqualTo(TckFixtures.JSON.readTree("[\"secret\"]"));
+        assertThat(report.get("errors").size()).as(report.toString()).isZero();
         assertThat(report.get("sandbox").isObject())
                 .as("a run happened, so there is a sandbox: " + report)
                 .isTrue();
@@ -84,6 +92,7 @@ public interface SubmissionsDryRunContract extends HostContract {
         assertThat(report.get("errors").size())
                 .as("a refusal lists its findings: " + report)
                 .isPositive();
+        assertThat(report.path("errors").path(0).path("severity").asString()).isEqualTo("error");
         assertThat(report.get("values").isNull() || report.get("values").isObject())
                 .as("values: " + report)
                 .isTrue();
@@ -97,29 +106,97 @@ public interface SubmissionsDryRunContract extends HostContract {
     @Order(1153)
     default void aDryRunTakesTheDocumentAndNothingElse() {
         ObjectNode document = TckFixtures.envelope("CTL-01");
-        ObjectNode levelled = TckFixtures.JSON.createObjectNode();
-        levelled.set("document", document);
-        levelled.put("logLevel", "debug");
-        Reply beside = http().postJson(target().api("/submissions/test"), levelled.toString());
-        assertThat(beside.status())
-                .as("a member beside the document: " + beside)
-                .isEqualTo(400);
-        assertThat(beside.code()).isEqualTo("bad_document");
+        for (String member : List.of("{\"logLevel\":\"debug\"}", "{\"scope\":\"journey\"}")) {
+            ObjectNode beside = (ObjectNode) TckFixtures.JSON.readTree(member);
+            beside.set("document", document);
+            dryRun(beside.toString()).assertRefused(400, "bad_document", "a member beside the document");
+        }
+        dryRun(document.toString()).assertRefused(400, "bad_document", "a bare document");
+    }
 
-        Reply bare = http().postJson(target().api("/submissions/test"), document.toString());
-        assertThat(bare.status()).as("a bare document: " + bare).isEqualTo(400);
-        assertThat(bare.code()).isEqualTo("bad_document");
+    private Reply dryRun(String body) {
+        return http().postJson(target().api("/submissions/test"), body);
+    }
+
+    /** An unknown journey is found before any run: the report says what was sent and that nothing ran. */
+    @Test
+    @Order(1154)
+    default void aRefusalBeforeAnyRunReportsWhatWasSentAndNoRun() {
+        ObjectNode sent = TckFixtures.controlValues("CTL-01").put("not_a_field", "kept");
+        Reply reply = dryRun(TckFixtures.wrapped(TckFixtures.journeyEnvelope(sent, "{\"id\":\"no-such\"}")));
+        assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
+        JsonNode report = reply.json();
+        assertTheReportShape(report);
+        assertThat(report.path("outcome").asString()).isEqualTo("rejected");
+        assertThat(report.path("stage").asString()).isEqualTo("journey");
+        assertThat(report.path("errors").size()).as(report.toString()).isEqualTo(1);
+        JsonNode finding = report.path("errors").path(0);
+        assertThat(finding.path("code").asString()).isEqualTo("journey.unknown");
+        assertThat(finding.path("field").isNull()).as(report.toString()).isTrue();
+        assertThat(report.get("sent")).isEqualTo(sent);
+        for (String member : List.of("values", "document", "digest", "sandbox", "signature")) {
+            assertThat(report.get(member).isNull())
+                    .as(member + ", no run happened: " + report)
+                    .isTrue();
+        }
+        for (String member : List.of("clientDerived", "clockDependent", "serverRules", "visibilitySkipped", "logs")) {
+            assertThat(report.get(member).size())
+                    .as(member + ", no run happened: " + report)
+                    .isZero();
+        }
+    }
+
+    /** What a delivery is refused for before any run, the dry run is refused for. */
+    @Test
+    @Order(1155)
+    default void aDryRunIsRefusedAsADeliveryIs() {
+        ObjectNode noVersion = TckFixtures.envelope("CTL-01");
+        ((ObjectNode) noVersion.get("versionContext").get("form")).remove("version");
+        dryRun(TckFixtures.wrapped(noVersion)).assertRefused(400, "bad_document", "no version");
+        ObjectNode values = TckFixtures.controlValues("CTL-01");
+        dryRun(TckFixtures.wrapped(TckFixtures.envelope("datum-tck-no-such-form", TckFixtures.VERSION, values)))
+                .assertRefused(404, "form.notFound", "an unknown form");
+        dryRun(TckFixtures.wrapped(TckFixtures.envelope("0", values)))
+                .assertRefused(409, "form.outdated", "a stale version");
+        dryRun("{\"document\":{\"pad\":\"" + "x".repeat(1024 * 1024 + 16) + "\"}}")
+                .assertRefused(413, "bad_document", "a huge body");
+        http().post(target().api("/submissions/test"), "text/plain", "{}".getBytes(StandardCharsets.UTF_8))
+                .assertRefused(415, "unsupported_media_type", "text/plain");
     }
 
     /**
-     * The one shape of a dry-run report: exactly {@link #DRY_RUN_MEMBERS} (no {@code accepted}, no nested {@code report},
-     * no {@code notes}); {@code errors} entries with all six keys (null where unknown, severity never null); the four
+     * Nothing signed is dry run unchecked: a host with no passkey verification refuses it, and one that has it
+     * ({@link Capability#PASSKEYS} named) reports it rejected at its signature.
+     */
+    @Test
+    @Order(1156)
+    default void aSignedDocumentIsNotDryRunUnchecked() {
+        boolean verifies = target().capabilities().contains(Capability.PASSKEYS);
+        TckFixtures.signedDocuments().forEach((what, document) -> {
+            Reply reply = dryRun(TckFixtures.wrapped(document));
+            if (!verifies) {
+                reply.assertRefused(503, "signing.not_set_up", what);
+                return;
+            }
+            assertThat(reply.status()).as(what + ": " + reply).isEqualTo(200);
+            assertThat(reply.json().path("outcome").asString())
+                    .as(what + ": " + reply)
+                    .isEqualTo("rejected");
+            assertThat(reply.json().path("stage").asString())
+                    .as(what + ": " + reply)
+                    .isEqualTo("signature");
+        });
+    }
+
+    /**
+     * The one shape of a dry-run report: exactly {@link #DRY_RUN_MEMBERS}, in that order (no {@code accepted}, no nested
+     * {@code report}, no {@code notes}); {@code errors} entries with all six keys (null where unknown, severity never null); the four
      * lists string arrays; {@code logs} an array; {@code sandbox} and {@code signature} null or an object.
      */
     private static void assertTheReportShape(JsonNode report) {
         List<String> members = new ArrayList<>();
         report.propertyNames().forEach(members::add);
-        assertThat(members).as(report.toString()).containsExactlyInAnyOrderElementsOf(DRY_RUN_MEMBERS);
+        assertThat(members).as(report.toString()).containsExactlyElementsOf(DRY_RUN_MEMBERS);
         assertThat(report.get("outcome").asString()).isIn("accepted", "rejected");
         JsonNode stage = report.get("stage");
         assertThat(stage.isNull() || stage.isString()).as("stage: " + stage).isTrue();
@@ -153,7 +230,9 @@ public interface SubmissionsDryRunContract extends HostContract {
         JsonNode digest = report.get("digest");
         assertThat(digest.isNull() || digest.isString()).as(report.toString()).isTrue();
         if (digest.isString()) {
-            assertThat(digest.asString()).matches("^[0-9a-f]{64}$");
+            assertThat(digest.asString())
+                    .as("digest is the SHA-256 of document")
+                    .isEqualTo(sha256(report.get("document").asString()));
         }
         assertThat(report.get("logs").isArray()).as(report.toString()).isTrue();
         JsonNode sandbox = report.get("sandbox");
@@ -162,6 +241,16 @@ public interface SubmissionsDryRunContract extends HostContract {
             List<String> keys = new ArrayList<>();
             sandbox.propertyNames().forEach(keys::add);
             assertThat(keys).containsExactlyInAnyOrder("elapsedMs", "rules", "unknownFields", "logLevel");
+            assertThat(sandbox.get("elapsedMs").isNumber())
+                    .as(sandbox.toString())
+                    .isTrue();
+            assertThat(sandbox.get("elapsedMs").asDouble())
+                    .as(sandbox.toString())
+                    .isNotNegative();
+            assertThat(sandbox.get("rules").isArray()).as(sandbox.toString()).isTrue();
+            for (JsonNode id : sandbox.get("rules")) {
+                assertThat(id.isString()).as(sandbox.toString()).isTrue();
+            }
         }
         JsonNode signature = report.get("signature");
         assertThat(signature.isNull() || signature.isObject())
@@ -174,6 +263,15 @@ public interface SubmissionsDryRunContract extends HostContract {
             assertThat(signature.get("errors").isArray())
                     .as(signature.toString())
                     .isTrue();
+        }
+    }
+
+    private static String sha256(String text) {
+        try {
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 }

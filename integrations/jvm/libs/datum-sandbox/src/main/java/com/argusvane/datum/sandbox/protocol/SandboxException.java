@@ -5,6 +5,8 @@ import com.argusvane.datum.sandbox.wasi.Budget;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A sandbox or PDF program run that produced no usable answer.
@@ -102,6 +104,7 @@ public class SandboxException extends DatumException {
     private final @Nullable String typedCode;
     private final @Nullable String programCode;
     private final @Nullable String programMessage;
+    private final transient @Nullable ObjectNode programAnswer;
 
     public SandboxException(Reason reason, String message) {
         this(reason, message, "", false, null, null, null, null);
@@ -131,6 +134,19 @@ public class SandboxException extends DatumException {
             @Nullable String programCode,
             @Nullable String programMessage,
             @Nullable Throwable cause) {
+        this(reason, message, stderr, guestStopped, typedCode, programCode, programMessage, null, cause);
+    }
+
+    private SandboxException(
+            Reason reason,
+            String message,
+            String stderr,
+            boolean guestStopped,
+            @Nullable String typedCode,
+            @Nullable String programCode,
+            @Nullable String programMessage,
+            @Nullable ObjectNode programAnswer,
+            @Nullable Throwable cause) {
         super(
                 typedCode != null
                         ? typedCode
@@ -144,6 +160,24 @@ public class SandboxException extends DatumException {
         this.typedCode = typedCode;
         this.programCode = programCode;
         this.programMessage = programMessage;
+        this.programAnswer = programAnswer;
+    }
+
+    /** An inspect request the program refused: {@code {ok: false, error: {code, message, ...}}}, kept as it was given. */
+    static SandboxException refused(String op, ObjectNode answer, String stderr) {
+        JsonNode code = answer.path("error").path("code");
+        JsonNode message = answer.path("error").path("message");
+        String programCode = code.isString() ? code.stringValue() : "unknown";
+        return new SandboxException(
+                Reason.REFUSED,
+                "The sandbox refused the " + op + " request (" + programCode + ").",
+                stderr,
+                false,
+                null,
+                programCode,
+                message.isString() ? message.stringValue() : "",
+                answer,
+                null);
     }
 
     /**
@@ -211,6 +245,14 @@ public class SandboxException extends DatumException {
     /** The program's error message when it refused the request, or null; for the log only. */
     public @Nullable String programMessage() {
         return programMessage;
+    }
+
+    /**
+     * The program's whole answer when it refused an inspect request, or null. It speaks of the definition the caller
+     * asked about, so only the route that asked for the caller relays it.
+     */
+    public @Nullable ObjectNode programAnswer() {
+        return programAnswer;
     }
 
     static String clip(String text) {

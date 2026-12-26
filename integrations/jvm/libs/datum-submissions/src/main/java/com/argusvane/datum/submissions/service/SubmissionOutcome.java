@@ -44,7 +44,7 @@ public sealed interface SubmissionOutcome
      *
      * @param receipt the handler's receipt
      * @param submission what the handler was given (its digest is the document's)
-     * @param warnings the findings that did not block, the sandbox's then the validators'
+     * @param warnings the validators' findings that did not block (the sandbox's are in the submission's own list)
      */
     record Accepted(SubmissionReceipt receipt, AcceptedSubmission submission, List<SubmissionError> warnings)
             implements SubmissionOutcome {
@@ -197,7 +197,8 @@ public sealed interface SubmissionOutcome
      * delivery and on a journey's check alike: a run that failed is no verdict, so a check never answers it as {@link Checked}.
      * Nothing was accepted.
      *
-     * @param code {@code server.unavailable}, {@code server.busy}, {@code validator_unavailable} or the run's own code
+     * @param code {@code server.unavailable}, {@code server.busy}, {@code validator_unavailable}, {@code signing.not_set_up} (a
+     *     signed document on a host that cannot check a signature) or the run's own code
      * @param reason the host's words, for the log (the HTTP routes answer a 5xx without them)
      * @param cause what failed: the run's own exception (which the HTTP mapping answers as it is), or the hook's
      *     exception behind a {@code validator_unavailable}; null when nothing threw (an outcome without its digest)

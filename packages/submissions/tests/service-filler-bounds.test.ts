@@ -3,7 +3,7 @@ import type { FormDefinition } from "@argusvane/datum-engine";
 
 import {
   InMemorySubmissionStore,
-  MAX_BODY_DEPTH,
+  MAX_DOCUMENT_DEPTH,
   createKernelValidator,
   createSubmissionService,
   statusOf,
@@ -94,25 +94,26 @@ describe("the filler's bounds at the submissions service", () => {
       seen.push(`${label} bare ${bare}`);
       // The envelope's own levels (the body, submission, values) and the answer's stay inside the bound.
       const inside = await service.receive({
-        document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 4) }) as never
+        document: env({ name: "a", deep: nested(MAX_DOCUMENT_DEPTH - 5) }) as never
       });
       seen.push(`${label} inside ${inside.record.status}`);
-      // The bound itself: three envelope levels over the answer's, so a body of exactly
-      // MAX_BODY_DEPTH levels is judged and one level more is the filler's 400.
+      // The bound itself: three envelope levels over the answer's, and the level the innermost list
+      // holds (an empty one is two), so a document of exactly
+      // MAX_DOCUMENT_DEPTH levels is judged and one level more is the filler's 400.
       const atBound = await service
         .receive({
-          document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 3) }) as never
+          document: env({ name: "a", deep: nested(MAX_DOCUMENT_DEPTH - 4) }) as never
         })
         .then((result) => result.record.status, refusal);
       const pastBound = await service
         .receive({
-          document: env({ name: "a", deep: nested(MAX_BODY_DEPTH - 2) }) as never
+          document: env({ name: "a", deep: nested(MAX_DOCUMENT_DEPTH - 3) }) as never
         })
         .then((result) => result.record.status, refusal);
       seen.push(`${label} at ${atBound}`, `${label} past ${pastBound}`);
     });
     // The bound sits under the sandbox's 320-level request limit with room for the context's own levels.
-    expect(MAX_BODY_DEPTH).toBe(256);
+    expect(MAX_DOCUMENT_DEPTH).toBe(64);
     for (const label of ["quickjs-worker", "quickjs-inline", "kernel"]) {
       expect(seen.filter((line) => line.startsWith(label))).toEqual([
         `${label} 400 bad_document:400`,

@@ -59,6 +59,18 @@ function describeTest(test: string | RegExp | ((value: string) => boolean)): str
   return test instanceof RegExp ? String(test) : "another value";
 }
 
+/** A Datum refusal: this status with this code. */
+export function expectRefusal(reply: Reply, status: number, code: string, what?: string): void {
+  expectStatus(reply, status, what);
+  expectCode(reply, code, what);
+}
+
+/** What a host that verifies passkeys answers a signature no passkey made: 422 with one of the signature codes. */
+export function expectSignatureRefused(reply: Reply, what: string): void {
+  expectStatus(reply, 422, what);
+  check(reply.code().startsWith("signature."), () => `${what}: expected a signature code, got ${reply.describe()}`);
+}
+
 /**
  * The header is present (and, when `test` is given, its first value equals the string, matches the
  * whole pattern, or passes the function). Returns the value.

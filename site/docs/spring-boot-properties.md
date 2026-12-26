@@ -302,7 +302,6 @@ These apply to every form. `datum.webauthn.forms.<key>.*` overrides each per for
 | `datum.webauthn.placement` | `embedded` | Where signatures land, as the page is told (the verifier reads both). `embedded`: inside the submission. `wrapper`: wrapping the submission. |
 | `datum.webauthn.user-verification` | `preferred` | The user verification a signature asks for. `required`: the authenticator must verify the user. `preferred`: asked for, not demanded. |
 | `datum.webauthn.statement` | empty | The statement the signer sees and signs; empty for none. |
-| `datum.webauthn.verify` | `true` | Whether a signature that cannot be verified refuses the submission. An invalid signature always does. |
 | `datum.webauthn.unavailable` | `refuse` | What a required form does with a submission from a browser without passkeys. `refuse`: refuse it. `accept`: accept it unsigned. |
 
 ### Per-form overrides
@@ -316,7 +315,6 @@ These apply to every form. `datum.webauthn.forms.<key>.*` overrides each per for
 | `datum.webauthn.forms.<key>.placement` | the default `placement` | `embedded` or `wrapper`. |
 | `datum.webauthn.forms.<key>.user-verification` | the default `user-verification` | `required` or `preferred`. |
 | `datum.webauthn.forms.<key>.statement` | the default `statement` | The statement the signer sees and signs. |
-| `datum.webauthn.forms.<key>.verify` | the default `verify` | Whether a signature that cannot be verified refuses the submission. |
 | `datum.webauthn.forms.<key>.unavailable` | the default `unavailable` | `refuse` or `accept`. |
 
 A form key that contains a dot must be written in brackets, `forms[my.form].mode`. Written `forms.my.form.mode` it would be read as a form `my` with a member `form`, and the form meant to require a signature would sign nothing.

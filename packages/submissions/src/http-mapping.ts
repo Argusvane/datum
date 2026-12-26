@@ -36,7 +36,7 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
     summary:
       "A form delivers its envelope (`{ document }`); validated in the sandbox, stored as a new record, answered with a receipt or the errors. Every delivery is a new record, a repeat of the same document too; a bare envelope, or any other member beside `document`, is a 400; `parseReceiveRequest` reads the body strictly.",
     responds:
-      '200 { id, status, digest, receipt } | 400 | 404 | 409 { code: "version_superseded" } | 413 | 422 { errors: [{ field, code }] } | 503'
+      '200 { id, reference, status, digest, receipt?, warnings? } | 400 | 404 | 409 { code: "form.outdated" } | 413 | 422 { errors: [{ field?, code, message? }] } | 503'
   },
   {
     method: "POST",
@@ -45,7 +45,7 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
     summary:
       'The same checks and verdict as a delivery — the sandbox, then the server\'s hooks — with nothing stored: what a journey asks on Continue (`{ document, scope: "page", pageId }`) and before its final Submit (`{ document, scope: "journey" }`). `scope` is required; `parseValidateRequest` reads the body strictly.',
     responds:
-      '200 { accepted, errors: [{ field?, code, message? }], notes?: [{ field?, code, severity, message? }] } | 400 | 404 | 409 { code: "version_superseded" } | 413 | 503'
+      '200 { accepted, errors: [{ field?, code, message? }], notes?: [{ field?, code, severity, message? }] } | 400 | 404 | 409 { code: "form.outdated" } | 413 | 503'
   },
   {
     method: "GET",
@@ -144,7 +144,7 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
   },
   {
     method: "POST",
-    path: "/api/inspect",
+    path: "/api/submissions/inspect",
     operation: "inspectDocument",
     summary: "A submission JSON or a PDF, inspected without being stored.",
     responds: "200 { envelope, pdf? } | 400"
@@ -192,11 +192,22 @@ export function statusOf(error: { code: string }): number {
     case "keys_unavailable":
     case "validator_unavailable":
     case "server.unavailable":
+    case "signing.not_set_up":
       return 503;
     default:
       return 500;
   }
 }
+
+/**
+ * The service's own codes that go by another name on the wire: the codes every server host answers
+ * a form's page with. The rest go as they are.
+ */
+const WIRE_CODES: Readonly<Record<string, string>> = {
+  unknown_form: "form.notFound",
+  version_superseded: "form.outdated",
+  payload_too_large: "bad_document"
+};
 
 /** A status and the JSON body a route answers with. */
 export interface WireResponse {
@@ -206,50 +217,20 @@ export interface WireResponse {
 
 /**
  * What a route answers when the service threw: a {@link SubmissionServiceError} under its status
- * and code (`{ errors: [{ code }] }`, the run's own code for a failed run), and a host context the
+ * and the code the wire has for it (`{ errors: [{ code }] }`: `form.notFound`, `form.outdated`,
+ * the run's own code for a failed run), and a host context the
  * host got wrong ({@link HostContextError}, a programming error the service throws as a `TypeError`)
  * as 503 `server.unavailable`, never a 500. Anything else is no refusal the service knows: a 500 the
  * host should log, and the caller is given `undefined` so it can rethrow or log the cause itself.
  */
 export function errorResponse(error: unknown): WireResponse | undefined {
   if (error instanceof SubmissionServiceError) {
-    return { status: statusOf(error), body: { errors: [{ code: error.code }] } };
+    return { status: statusOf(error), body: { errors: [{ code: WIRE_CODES[error.code] ?? error.code }] } };
   }
   if (error instanceof HostContextError) {
     return { status: statusOf(error), body: { errors: [{ code: error.code }] } };
   }
   return undefined;
-}
-
-/** A 422's body from a rejected record's errors: codes and fields, never text; `field` is left out when the error names no component. */
-export function errorsBody(errors: readonly { code: string; componentId?: string | undefined }[]): {
-  errors: Array<{ field?: string; code: string }>;
-} {
-  return {
-    errors: errors.map((error) =>
-      error.componentId === undefined ? { code: error.code } : { field: error.componentId, code: error.code }
-    )
-  };
-}
-
-/**
- * What a delivery answers: `200 { id, status, digest, receipt }` for an accepted record, else
- * `422` with the record's errors ({@link errorsBody}). A failed sandbox run never gets here: the
- * service refuses it (a {@link SubmissionServiceError}), so {@link errorResponse} answers it 503.
- */
-export function receiveResponse(result: ReceiveResult): WireResponse {
-  if (result.record.status === "accepted") {
-    return {
-      status: 200,
-      body: {
-        id: result.record.id,
-        status: result.record.status,
-        digest: result.record.digest,
-        receipt: result.receipt ?? null
-      }
-    };
-  }
-  return { status: 422, body: errorsBody(result.errors) };
 }
 
 /** One finding on the wire: `field` only when it names a component, `message` only when the sandbox or a hook gave one. */
@@ -262,6 +243,58 @@ export interface WireFinding {
 /** A finding that does not block: a warning or an info, with its severity. */
 export interface WireNote extends WireFinding {
   severity: "warning" | "info";
+}
+
+/** A finding as the service words it, as far as the wire reads one. */
+interface Finding {
+  code: string;
+  componentId?: string | undefined;
+  severity?: string | undefined;
+  message?: string | undefined;
+}
+
+function findingOf(entry: Finding): WireFinding {
+  return {
+    ...(entry.componentId !== undefined && entry.componentId !== "" ? { field: entry.componentId } : {}),
+    code: entry.code,
+    ...(typeof entry.message === "string" && entry.message !== "" ? { message: entry.message } : {})
+  };
+}
+
+/**
+ * A 422's body from a rejected record's errors: only what blocks, each `{ field?, code, message? }`
+ * as a check words it ({@link validationBody}). A warning is left out, since nothing on the wire
+ * would tell it apart from the errors to fix.
+ */
+export function errorsBody(errors: readonly Finding[]): { errors: WireFinding[] } {
+  return { errors: validationBody({ accepted: false, errors }).errors };
+}
+
+/**
+ * What a delivery answers: `200 { id, reference, status, digest, receipt?, warnings? }` for an
+ * accepted record, else `422` with the record's errors ({@link errorsBody}). `reference` is the one
+ * the receipt carries in its `data.reference`, else the record's id. `warnings` are what the
+ * server's hooks found and did not block on, left out when there are none. A failed sandbox run
+ * never gets here: the service refuses it (a {@link SubmissionServiceError}), so
+ * {@link errorResponse} answers it 503.
+ */
+export function receiveResponse(result: ReceiveResult): WireResponse {
+  const { record, receipt, warnings = [] } = result;
+  if (record.status !== "accepted") {
+    return { status: 422, body: errorsBody(result.errors) };
+  }
+  const reference = receipt?.data?.reference;
+  return {
+    status: 200,
+    body: {
+      id: record.id,
+      reference: typeof reference === "string" && reference !== "" ? reference : record.id,
+      status: record.status,
+      digest: record.digest,
+      ...(receipt !== undefined ? { receipt } : {}),
+      ...(warnings.length > 0 ? { warnings: warnings.map(findingOf) } : {})
+    }
+  };
 }
 
 /** A check's 200 body (`validate`): `errors` holds what blocks, `notes` the rest. */
@@ -283,27 +316,14 @@ export interface WireVerdict {
  * A run that failed is no verdict, so there is none to word here: the service refuses it
  * (see {@link statusOf}).
  */
-export function validationBody(verdict: {
-  accepted: boolean;
-  errors: readonly {
-    code: string;
-    componentId?: string | undefined;
-    severity?: string | undefined;
-    message?: string | undefined;
-  }[];
-}): WireVerdict {
+export function validationBody(verdict: { accepted: boolean; errors: readonly Finding[] }): WireVerdict {
   const errors: WireFinding[] = [];
   const notes: WireNote[] = [];
   for (const entry of verdict.errors) {
-    const finding: WireFinding = {
-      ...(entry.componentId !== undefined && entry.componentId !== "" ? { field: entry.componentId } : {}),
-      code: entry.code,
-      ...(typeof entry.message === "string" && entry.message !== "" ? { message: entry.message } : {})
-    };
     if (entry.severity === "warning" || entry.severity === "info") {
-      notes.push({ ...finding, severity: entry.severity });
+      notes.push({ ...findingOf(entry), severity: entry.severity });
     } else {
-      errors.push(finding);
+      errors.push(findingOf(entry));
     }
   }
   return { accepted: verdict.accepted, errors, ...(notes.length > 0 ? { notes } : {}) };
