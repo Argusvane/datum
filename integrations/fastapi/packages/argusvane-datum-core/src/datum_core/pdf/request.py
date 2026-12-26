@@ -9,7 +9,7 @@ host's to supply and that no customizer chooses for it:
   font pack's;
 - the document's identity and time (`env`): a fresh `secrets.token_hex(16)` for posted answers, the
   submission's digest for an accepted one; `createdAt` the clock's instant in UTC;
-- the layouts of a definition and whether a template is inline base64, the only supported source;
+- the layouts of a definition;
 - the option snapshot: the labels of the choices that name a data source, by component id, within a size;
 - the known certificates of a verify request, within the program's caps (at most 64, each at most 16 KiB of DER);
 - the program's warnings as `HookProblem`s.
@@ -52,7 +52,6 @@ __all__ = [
     "new_document_id",
     "option_snapshot",
     "problems_of",
-    "template_problem",
 ]
 
 logger = logging.getLogger(PDF)
@@ -168,23 +167,6 @@ def find_layout(definition: Mapping[str, JsonValue], layout_id: str) -> Mapping[
     for layout in layouts:
         if isinstance(layout, dict) and layout.get("id") == layout_id:
             return layout
-    return None
-
-
-def template_problem(layout: Mapping[str, JsonValue]) -> str | None:
-    """Return why a template layout cannot be printed, or None when its template is inline base64.
-
-    The reason names the storage word only, never a reference or a path (it is logged, not answered).
-    """
-    template = layout.get("template")
-    if not isinstance(template, dict):
-        return "the template layout has no template"
-    storage = template.get("storage", "base64")
-    if storage != "base64":
-        word = storage if isinstance(storage, str) and storage.isascii() and len(storage) <= 32 else "another"  # noqa: PLR2004
-        return f"its template is kept in {word} storage, and only an inline base64 template is read"
-    if not isinstance(template.get("data"), str) or not template.get("data"):
-        return "its template carries no inline base64 data"
     return None
 
 

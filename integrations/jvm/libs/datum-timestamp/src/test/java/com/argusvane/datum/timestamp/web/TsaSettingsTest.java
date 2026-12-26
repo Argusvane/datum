@@ -32,6 +32,24 @@ class TsaSettingsTest {
     }
 
     @Test
+    void theWrongKeyLockoutTakesZeroToTenThousand() {
+        for (int allowed : List.of(0, 1, 10_000)) {
+            assertThat(TsaSettings.defaults().toBuilder()
+                            .failedKeys(allowed)
+                            .build()
+                            .failedKeys())
+                    .isEqualTo(allowed);
+        }
+        for (int refused : List.of(-1, 10_001)) {
+            assertThatThrownBy(() -> TsaSettings.defaults().toBuilder()
+                            .failedKeys(refused)
+                            .build())
+                    .hasMessageContaining("failed-keys")
+                    .hasMessageContaining("from 0 (off) to 10000");
+        }
+    }
+
+    @Test
     void theAcknowledgementLetsItThrough() {
         assertThatCode(() -> with(true).acknowledgeMemoryStore("serial allocator (datum_tsa_log)", "serials repeat"))
                 .doesNotThrowAnyException();

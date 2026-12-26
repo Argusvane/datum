@@ -29,8 +29,9 @@ printed as stored; no customizer sees it; of a long list only the options the an
 `env.documentId` is a fresh `secrets.token_hex(16)` for posted answers and the submission's digest for an accepted one,
 `env.createdAt` the clock's instant in UTC; the fonts are `datum.pdf.fonts`' faces; a layout named by id must be in
 the definition (`default`, when it declares none by that id, is the program's own choice, as naming none is; not on a
-fill), a fill's must be a template layout, and a template must be
-inline base64 (any other source is `LayoutNotFound`, the reason logged). A customizer changes the draft's `env`,
+fill), and a fill's must be a template layout. Whether the program can use the layout is the program's to say: a
+template it cannot read is its refusal `template`, and a fill it answers with a layout of its own making is refused with
+the same word before anything is sealed. A customizer changes the draft's `env`,
 `options`, `host_context`, `attachments` and `fonts`, never the ABI, the operation or the program: the kernel service
 stamps those. The draft's `host_context` starts as a copy of the context the answers were judged with
 (`Datum(host_context=...)`; the accepted submission's own for `render_submission`), and the request carries
@@ -87,7 +88,6 @@ from datum_core.pdf.request import (
     new_document_id,
     option_snapshot,
     problems_of,
-    template_problem,
 )
 from datum_core.pdf.seal import PdfSeal, Sealed, SealPlan, TimestampSource
 from datum_core.pdf.trust import PdfTrustPolicy
@@ -551,6 +551,12 @@ class PdfService:
         if plan is not None and not two_calls:
             request["signature"] = plan.signature()
         produced: PdfProduced = self._run(lambda: kernel.document(request))
+        if job.op == "fill" and produced.layout_kind != "template":
+            # the program cannot use the layout and derived one from the form, which holds none of the template's pages
+            logger.warning(
+                "the template layout %r of %s cannot be used; nothing is filled", job.layout_id, job.form_key
+            )
+            raise PdfKernelError("template", "The form's template layout cannot be used.")
         printed_layout = produced.layout_id or job.layout_id
         if covered is None:
             plan = self._seal.plan(job.op) if self._seal.covers(job.op, printed_layout) else None
@@ -615,6 +621,8 @@ class PdfService:
             warnings=tuple(notes),
             seal=plan.word if plan is not None else "none",
             pdf_theme=self._bindings.pdf_theme_id(job.form_key) if self._bindings is not None else None,
+            form_key=job.form_key,
+            seal_note=plan.note if plan is not None else None,
         )
 
     def _sealed(self, kernel: PdfKernel, plan: SealPlan, pdf: bytes, handoff: PdfSigningHandoff | None) -> Sealed:
@@ -628,14 +636,8 @@ class PdfService:
         layout = find_layout(job.definition, job.layout_id)
         if layout is None:
             return LayoutNotFound(job.layout_id)
-        kind = layout.get("kind")
-        if job.op == "fill" and kind != "template":
+        if job.op == "fill" and layout.get("kind") != "template":
             return LayoutNotTemplate(job.layout_id)
-        if kind == "template":
-            problem = template_problem(layout)
-            if problem is not None:
-                logger.warning("the layout %r of %s is not printed: %s", job.layout_id, job.form_key, problem)
-                return LayoutNotFound(job.layout_id)
         return None
 
     def _validate(self, candidate: PdfResultCandidate) -> HookFindings:

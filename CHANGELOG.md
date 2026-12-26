@@ -61,6 +61,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   INS-01, DRY-02 to DRY-04, PDF-02, FLD-01 and FLD-02 ask for more. A host of your own may fail
   them on its first run, and a full run posts about 230 counted requests before the flood cases: set the
   address limit to 300 (`datum.web.throttle.address-limit`), where the docs said 200.
+- `datum-host-check` and the Java host kit: PDF-13 checks that verify reads an RSA signature over SHA-256, SHA-384 and
+  SHA-512, PDF-14 the headers of a print, and PDF-11 that a fill refuses a template layout that cannot be used. The
+  case set is `2026.12.26-2`. Install `fixture-pdf-layouts-form.json` again: it has a fourth layout. Give
+  `--pdf-seal` (`datum.tck.pdf-seal=true` in Java) for a host with `datum.pdf.seal.enabled` on: PDF-14 then wants
+  `X-Datum-Seal-Note` when the host has no signing key. A host of your own may fail these cases on its first run.
+- FastAPI: a print answers `Content-Disposition` with a file name, `X-Timestamped` when it is sealed, and
+  `X-Datum-Seal-Note` when the seal is on and the server has no signing key; the server's certificate has a file name too.
+  Spring Boot sent them already, and the wire reference lists them now.
+- Spring Boot: `datum.tsa.flood.failed-keys=0` turns the lock-out after too many wrong keys off, as on FastAPI.
 - FastAPI: `POST /api/inspect` takes `form`, the key of a form the host serves, in place of `definition`.
 - Spring Boot: `POST /api/inspect` answers the ops `check` and `test` too.
 - `@argusvane/datum-submissions`: the accepted reply carries `reference` and, when a server hook found something it did
@@ -68,7 +77,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - `datum-host-check` and the Java host kit: a new case, FLD-04, checks that the inspect route adds to the address's
   count before it reads a body, and FLD-01 checks its per-form limit, which the dry runs share. FLD-04 waits for the
   address limit's window to end, so a flood run takes up to a minute longer and needs a window of two minutes or less.
-  The case set is `2026.12.26-1`. A host of your own may fail them on its first run.
+  A host of your own may fail them on its first run.
 
 ### Changed
 
@@ -82,6 +91,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   its body is read, and the per-form limit counts it with the dry runs of the same form (kind `test`; a posted
   definition whose `id` is no form key counts as one that names no form, on FastAPI too). Over either it answers 429
   `flood` with `Retry-After`. A `SubmissionThrottle` of your own is asked about these requests too.
+- **`POST /api/pdf/fill` refuses a template layout that cannot be used**, on both hosts: 422 `template`. The answer was a
+  200 with a plain print of the form in place of its own document, marked only by `X-Datum-Layout: default`. In Java,
+  `PdfService.fillSubmission` throws a `PdfException` with the code `template`, and in Python `PdfService.fill` raises a
+  `PdfKernelError` with it.
+- FastAPI (breaking): `/api/pdf`, `/api/pdf/fill` and `/api/pdf/sign` answer 422 `template` for a layout whose template is
+  not inline in the form, as Spring Boot does. It was a 404 `layout.notFound`.
+- FastAPI (breaking): `/api/pdf` and `/api/pdf/sign` print the default layout for a template layout with no template or
+  no data in it, as Spring Boot does, with `X-Datum-Layout: default`. It was a 404 `layout.notFound`.
+- FastAPI (breaking): `datum.tsa.flood.failed_keys` is at most 10,000, as on Spring Boot. A larger number stops the start.
 - Spring Boot (breaking): a `DataSourceProvider` implements `items(DataSourceRequest)`, and `allowed(DataSourceRequest,
   List)` when it overrides that. The request holds the source, the form it is read for, the locale, the other query
   parameters and who is asking.
@@ -712,6 +730,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   names no components of the page is 503 `validator_unavailable`, where every finding of the form was answered.
 - The wire reference says what the hosts do: which refusals come before the answers are judged, how a document's levels are
   counted, when a document counts as signed, and every status of the dry run and of `POST /api/inspect`.
+- FastAPI: the verify route checks an RSA signature that names no digest (`rsaEncryption`) with SHA-384 and SHA-512 too,
+  as Spring Boot does. A genuine one was reported as `invalid`.
 
 ### Security
 

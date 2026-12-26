@@ -407,7 +407,7 @@ Flood control of the timestamp server.
 |---|---|---|---|
 | `datum.tsa.flood.limit` | `DATUM_TSA__FLOOD__LIMIT` | `1000` | Whole number, 0 or more. Requests per window, counted per client (per address under open access, where an IPv6 client is counted by its /64 prefix). Over it the answer is 429. 0 turns it off. |
 | `datum.tsa.flood.window` | `DATUM_TSA__FLOOD__WINDOW` | `3600` s | Seconds, at least 1. The length of the window. |
-| `datum.tsa.flood.failed_keys` | `DATUM_TSA__FLOOD__FAILED_KEYS` | `10` | Whole number, 0 or more. Wrong keys tolerated per address per `datum.tsa.flood.window` (an IPv6 client is counted by its /64 prefix). Past it every request from that address is 429 until the window ends, whatever key it carries. Read only under `clients` access. 0 turns the lockout off. |
+| `datum.tsa.flood.failed_keys` | `DATUM_TSA__FLOOD__FAILED_KEYS` | `10` | Whole number, 0 to 10000. Wrong keys tolerated per address per `datum.tsa.flood.window` (an IPv6 client is counted by its /64 prefix). Past it every request from that address is 429 until the window ends, whatever key it carries. Read only under `clients` access. 0 turns the lockout off. |
 
 ## datum.tsa.signer
 

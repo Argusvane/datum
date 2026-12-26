@@ -28,7 +28,7 @@ import org.slf4j.LoggerFactory;
  * list of names refuses only requests that carry one of those names, compared without regard to case;
  * then 415 for another content type; then, when the server is for clients only, a client key: past
  * {@link TsaSettings#failedKeys()} wrong keys from one address (an IPv6 client counted by its /64) every request from it
- * is 429 until the flood window ends, whatever key it carries, and a missing or wrong key is 401 with the
+ * is 429 until the flood window ends, whatever key it carries (0 turns that lock-out off), and a missing or wrong key is 401 with the
  * {@code WWW-Authenticate} challenge (an open server reads no key); then the flood limit (per client, or per address for
  * open requests) 429 with {@code Retry-After}; then 413 for a body larger than the limit. What follows is a
  * TimeStampResp: 200 with a token, 400 when the request is refused, 503 with {@code Retry-After} when the server cannot
@@ -136,7 +136,7 @@ public final class TsaEndpoint {
         String address = CountedAddress.of(request.remote());
         TsaClient client = null;
         if (access == TsaSettings.Access.CLIENTS) {
-            if (!flood.isAllowed(FAILED_KEYS, failedKeys, floodWindowSeconds, address)) {
+            if (failedKeys > 0 && !flood.isAllowed(FAILED_KEYS, failedKeys, floodWindowSeconds, address)) {
                 return refuse(TsaHttpReply.plain(
                         429,
                         "Too many requests with a wrong key from this address. Try again later.",
@@ -145,7 +145,7 @@ public final class TsaEndpoint {
             String key = TsaClientKeys.keyOf(request.authorization());
             client = key == null ? null : clients.authenticate(key).orElse(null);
             if (client == null) {
-                if (TsaClientKeys.hasCredentials(request.authorization())) {
+                if (failedKeys > 0 && TsaClientKeys.hasCredentials(request.authorization())) {
                     flood.register(FAILED_KEYS, floodWindowSeconds, address);
                 }
                 return refuse(TsaHttpReply.plain(

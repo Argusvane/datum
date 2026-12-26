@@ -135,6 +135,18 @@ def test_render_submission_with_the_seal_on_and_no_key_is_the_500_and_never_fall
         assert SEAL_CN in (posted.signed_by or "")
 
 
+def test_a_seal_with_no_key_of_the_servers_says_so_and_one_with_a_key_or_no_seal_says_nothing(pki: DocumentPki) -> None:
+    with started_pdf({"pdf": {"seal": {"enabled": True, "timestamp": False}}}) as rig:
+        note = printed(rig.render()).seal_note
+    assert note is not None
+    assert "test certificate" in note
+    assert "datum.pdf.signing" in note
+    with started_pdf(signer=pki.signer) as rig:
+        assert printed(rig.render()).seal_note is None
+    with started_pdf({"pdf": {"seal": {"enabled": False}}}) as rig:
+        assert printed(rig.render()).seal_note is None
+
+
 def test_fill_of_posted_answers_is_sealed_like_render(pki: DocumentPki) -> None:
     form = pdf_definition(template_layout("t1"))
     with started_pdf(signer=pki.signer, form=form) as rig:

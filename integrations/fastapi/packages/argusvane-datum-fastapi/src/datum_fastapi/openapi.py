@@ -22,12 +22,12 @@ catalog's body defaults (400, 413, 415, 422) and a POST its `429`; the builder's
 The PDF routes (`routers.pdf`) document raw bodies: `{document, layoutId?, locale?, options?}` JSON for the three that
 print and a binary `application/pdf` for verify, which still takes the catalog's body defaults. The three that print
 document their 500 as `internal` and `signature` (a seal not made), the one 500 code beyond the catalog's. The printing
-routes answer a binary PDF with the catalog's `X-Page-Count` and the headers the kit reads beyond it (`X-Signed-By`,
-`X-Signature-Field`, `X-Datum-Layout`, `X-Datum-Pdf-Theme`; the drift test names them as an allowance); verify answers
-the catalog's `PdfVerifyReport` with its `PdfSignatureVerdict`, `PdfTimestampVerdict` and `PdfTrustPolicySummary`
-(models here, registered under `components.schemas` by name); the server's certificate answers PEM text. The routes that
-write their own bytes (the PDF, PEM and timestamp answers) have no JSON response class, so their JSON refusals are
-documented under `application/json`, with a note in problem mode.
+routes answer a binary PDF with the catalog's `X-Page-Count` and the headers the kit reads beyond it
+(`_PRINTED_HEADERS`; the drift test names them as an allowance); verify answers the catalog's `PdfVerifyReport` with its
+`PdfSignatureVerdict`, `PdfTimestampVerdict` and `PdfTrustPolicySummary` (models here, registered under
+`components.schemas` by name); the server's certificate answers PEM text. The routes that write their own bytes (the
+PDF, PEM and timestamp answers) have no JSON response class, so their JSON refusals are documented under
+`application/json`, with a note in problem mode.
 """
 
 import copy
@@ -692,7 +692,16 @@ _FILL_REQUEST: Final[dict[str, Any]] = {
     "required": ["document", "layoutId"],
     "additionalProperties": False,
 }
-_PRINTED_HEADERS: Final = ("X-Signed-By", "X-Signature-Field", "X-Datum-Layout", "X-Datum-Pdf-Theme")
+_CONTENT_DISPOSITION: Final = "Content-Disposition"
+_PRINTED_HEADERS: Final = (
+    _CONTENT_DISPOSITION,
+    "X-Signed-By",
+    "X-Signature-Field",
+    "X-Timestamped",
+    "X-Datum-Layout",
+    "X-Datum-Pdf-Theme",
+    "X-Datum-Seal-Note",
+)
 """The headers the kit reads on a printed PDF beyond the catalog's `X-Page-Count` (the drift test's named allowance)."""
 VERIFY_ADMISSION_ALLOWANCE: Final = ("bad_request",)
 """The one code beyond the catalog's on verifyPdf's 400: a `Content-Length` that is not a whole number is the
@@ -731,6 +740,10 @@ _REPORT_CACHE: Final = {
 }
 _PEM_CACHE: Final = {
     "Cache-Control": {"description": "no-cache: the chain may be revalidated.", "schema": {"type": "string"}},
+    _CONTENT_DISPOSITION: {
+        "description": "The download's file name, server-certificate.pem.",
+        "schema": {"type": "string"},
+    },
 }
 
 OPERATIONS: Final[Mapping[str, OperationDoc]] = {
@@ -923,7 +936,7 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
         summary="Fill a template layout with posted answers",
         description=(
             f"{_PRINT_WORDS} Fills the template layout `layoutId` names (a layout of another kind answers 400 "
-            "layout.notTemplate); sealed as the render route's files are."
+            "layout.notTemplate, a template that cannot be used 422 template); sealed as the render route's files are."
         ),
         success=_PDF_BODY,
         request=_FILL_REQUEST,
@@ -1007,12 +1020,30 @@ _OWN_HEADERS: Final = {
         "description": f"The challenge: {BASIC_CHALLENGE}.",
         "schema": {"type": "string"},
     },
+    _CONTENT_DISPOSITION: {
+        "description": (
+            "The download's file name: `<form>-<layout>.pdf`, with `-filled` or `-signed` before the extension on "
+            "those routes; letters, digits, `.`, `_` and `-` only."
+        ),
+        "schema": {"type": "string"},
+    },
     "X-Signed-By": {
         "description": f"The signing certificate's common name (else its subject), when the file is signed. {_PERCENT}",
         "schema": {"type": "string"},
     },
     "X-Signature-Field": {
         "description": f"The signature field the file was signed into, when it is signed. {_PERCENT}",
+        "schema": {"type": "string"},
+    },
+    "X-Timestamped": {
+        "description": "Whether an RFC 3161 timestamp is in the signature, when the file is signed.",
+        "schema": {"type": "string", "enum": ["true", "false"]},
+    },
+    "X-Datum-Seal-Note": {
+        "description": (
+            "Why the seal is not the server's own, when datum.pdf.seal.enabled is on and the server has no signing "
+            f"key. {_PERCENT}"
+        ),
         "schema": {"type": "string"},
     },
     "X-Datum-Layout": {

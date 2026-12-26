@@ -10,8 +10,9 @@ The same boot answers the checks the kit has no case for: posted answers verify 
 `self_signed`, a sealed `/api/pdf/sign` names the key's subject and reads `site` with a timestamp,
 `/api/server/certificate` is the key's chain, `openssl cms -verify` accepts the signature over its ByteRange bytes and
 pyHanko finds it intact, valid and trusted against the key's root. Boot H (no key, seal off): the same run without
-`--pdf-signing` exits 0 with PDF-03, PDF-05 and PDF-07 SKIPPED, PDF-12 passed and `/api/server/certificate` 404. Boots I
-and J (`pdf_submissions_app.py`): `--capabilities flood` with FLD-03 and FLD-04 passed, and `--capabilities
+`--pdf-signing` exits 0 with PDF-03, PDF-05 and PDF-07 SKIPPED, PDF-12 passed and `/api/server/certificate` 404. A host
+with the seal on and no key passes PDF-14 and says in `X-Datum-Seal-Note` that a test certificate sealed the file. Boots
+I and J (`pdf_submissions_app.py`): `--capabilities flood` with FLD-03 and FLD-04 passed, and `--capabilities
 runtime-down` with RDN-03 passed against the kit's stale sandbox program. Program mode:
 `datum-security-check --pdf-program` passes OUT-01..15 against the packaged program (OUT-11 skips exactly when veraPDF
 is absent, OUT-12 without openssl, each with the reason).
@@ -433,6 +434,41 @@ def test_boot_g_the_refusals_come_in_the_catalogs_words_over_the_wire(
 
 
 @needs_tools
+def test_a_template_that_is_not_in_the_form_is_refused_and_an_incomplete_one_is_only_filled_never_by_another_print(
+    tmp_path: Path, fixture_form: Path, pki: DocumentPki
+) -> None:
+    """The program's own answers: no bytes to print on is `template` everywhere, no usable layout only on a fill."""
+    form = json.loads(fixture_form.with_name("fixture-pdf-layouts-form.json").read_text(encoding="utf-8"))
+    paper = next(layout for layout in form["pdf"]["layouts"] if layout["id"] == "paper")
+    kept = {key: value for key, value in paper["template"].items() if key not in {"data", "storage"}}
+    remote = {
+        "url": {**kept, "storage": "url", "ref": "/t.pdf"},
+        "asset": {**kept, "storage": "asset", "ref": "t"},
+        "no-ref": {**kept, "storage": "url"},
+    }
+    layouts = [{**paper, "id": name, "template": template} for name, template in remote.items()]
+    layouts.append({**paper, "id": "no-data", "template": {**kept, "storage": "base64"}})
+    layouts.append({key: value for key, value in {**paper, "id": "no-template"}.items() if key != "template"})
+    form["id"] = "remote-form"
+    form["pdf"]["layouts"] = layouts
+    own = tmp_path / "remote-form.json"
+    own.write_text(json.dumps(form), encoding="utf-8")
+    env = environment_for(fixture_form, **key_environment(tmp_path, pki))
+    env["DATUM_FORMS__LOCATIONS"] = json.dumps([str(own)])
+    document = control_one()["document"]
+    document["versionContext"]["form"] = {"id": form["id"], "version": form["version"]}
+    document["submission"]["values"] = {"name": "Ada Lovelace"}
+    with boot(tmp_path / "uvicorn.log", env) as port:
+        for path in ("/api/pdf", "/api/pdf/fill", "/api/pdf/sign"):
+            for layout in ("url", "asset", "no-ref", "no-data", "no-template"):
+                status, headers, body = post_json(port, path, {"document": document, "layoutId": layout})
+                if layout in remote or path == "/api/pdf/fill":
+                    assert (status, json.loads(body)["errors"][0]["code"]) == (422, "template"), (path, layout)
+                else:
+                    assert (status, headers["x-datum-layout"]) == (200, "default"), (path, layout)
+
+
+@needs_tools
 def test_boot_g_the_password_and_the_key_stay_out_of_the_log_and_the_answers(
     tmp_path: Path, fixture_form: Path, pki: DocumentPki
 ) -> None:
@@ -470,6 +506,32 @@ def test_boot_h_without_a_key_the_seal_cases_are_skipped_and_the_certificate_is_
     skipped = {case for case, status in statuses.items() if status != "PASS"}
     assert skipped == {"PDF-03", "PDF-05", "PDF-06", "PDF-07"}, statuses
     assert pdf.startswith(b"%PDF-")
+
+
+@needs_tools
+def test_a_host_that_seals_with_no_key_of_its_own_says_so_in_a_header(tmp_path: Path, fixture_form: Path) -> None:
+    out = tmp_path / "report"
+    env = environment_for(fixture_form, DATUM_PDF__SEAL__ENABLED="true")
+    with boot(tmp_path / "uvicorn.log", env) as port:
+        endpoint = f"http://127.0.0.1:{port}"
+        done = run_kit(
+            HOST_CHECK,
+            "--endpoint",
+            endpoint,
+            "--capabilities",
+            "pdf",
+            "--pdf-seal",
+            "--only",
+            "PDF-14",
+            "--out",
+            str(out),
+        )
+        assert done.returncode == 0, done.stdout + done.stderr
+        status, headers, _ = post_json(port, "/api/pdf", control_one())
+    assert report_statuses(out)["PDF-14"] == "PASS"
+    assert status == 200
+    assert "test certificate" in urllib.parse.unquote(headers["x-datum-seal-note"])
+    assert headers["x-timestamped"] == "false"
 
 
 # -- boots I and J: the PDF routes of a host over its limits, and of one without a program -----------------------------

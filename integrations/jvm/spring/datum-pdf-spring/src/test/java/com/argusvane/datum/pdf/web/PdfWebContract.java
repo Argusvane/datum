@@ -394,12 +394,22 @@ abstract class PdfWebContract {
         assertThat(pdf.get("description").asString())
                 .as("the PDF reply's headers, on both stacks")
                 .contains(
+                        "Content-Disposition",
                         "X-Page-Count",
                         "X-Datum-Layout",
                         "X-Datum-Pdf-Theme",
                         "X-Signed-By",
                         "X-Signature-Field",
-                        "X-Timestamped");
+                        "X-Timestamped",
+                        "X-Datum-Seal-Note");
+        assertThat(doc.at("/paths/" + api().replace("/", "~1") + "~1pdf~1fill/post/description")
+                        .asString())
+                .contains("422 template");
+        if (!signAndCertificateOff()) {
+            assertThat(doc.at("/paths/" + api().replace("/", "~1") + "~1server~1certificate/get/description")
+                            .asString())
+                    .contains("server-certificate.pem");
+        }
         assertThat(doc.at("/components/schemas").propertyNames()).contains("ErrorsBody");
     }
 

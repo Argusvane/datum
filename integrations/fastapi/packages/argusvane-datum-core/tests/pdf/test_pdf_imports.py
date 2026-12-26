@@ -177,6 +177,9 @@ def test_no_pdf_module_prints_or_names_a_header_or_a_status_line() -> None:
         "X-Signature-Field",
         "X-Datum-Layout",
         "X-Datum-Pdf-Theme",
+        "X-Timestamped",
+        "X-Datum-Seal-Note",
+        "Content-Disposition",
         "Content-Type",
         "Retry-After",
     )
@@ -194,7 +197,16 @@ def test_no_pdf_module_prints_or_names_a_header_or_a_status_line() -> None:
 
 def test_the_http_module_is_where_the_headers_are() -> None:
     text = (ROOT / "http" / "pdf.py").read_text(encoding="utf-8")
-    for word in ("X-Signed-By", "X-Page-Count", "X-Signature-Field", "X-Datum-Layout", "X-Datum-Pdf-Theme"):
+    for word in (
+        "X-Signed-By",
+        "X-Page-Count",
+        "X-Signature-Field",
+        "X-Datum-Layout",
+        "X-Datum-Pdf-Theme",
+        "X-Timestamped",
+        "X-Datum-Seal-Note",
+        "Content-Disposition",
+    ):
         assert word in text
 
 

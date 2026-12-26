@@ -106,8 +106,8 @@ public record DatumTsaProperties(
      * @param window The span both limits count over: tokens per client (or per address for open requests), and wrong
      *     keys per address.
      * @param failedKeys Wrong client keys one address may present per window; past them every request from it is 429
-     *     until the window ends, whatever key it carries. From 1 to 10000; outside that the start stops naming this
-     *     property.
+     *     until the window ends, whatever key it carries. From 0, which turns the lock-out off, to 10000;
+     *     outside that the start stops naming this property.
      */
     public record Flood(
             @DefaultValue("1000") int limit,

@@ -251,7 +251,7 @@ The catalog starts with the `datum` binding the bundles carry, which suggests th
 | `datum.tsa.max-request-size` | `16KB` | The largest request body read. From `1B` to `1MB`. |
 | `datum.tsa.flood.limit` | `1000` | Tokens allowed per window, per client (per address for open requests, an IPv6 client counted by its /64). `0` turns the limit off. |
 | `datum.tsa.flood.window` | `1h` | The span the flood limit counts over; a fixed window. At least `1s`. |
-| `datum.tsa.flood.failed-keys` | `10` | Wrong client keys one address (an IPv6 client by its /64) may present per `datum.tsa.flood.window`. Past it every request from that address is 429 with `Retry-After` until the window ends, whatever key it carries. Read only with `datum.tsa.access=clients`. From `1` to `10000`. |
+| `datum.tsa.flood.failed-keys` | `10` | Wrong client keys one address (an IPv6 client by its /64) may present per `datum.tsa.flood.window`. Past it every request from that address is 429 with `Retry-After` until the window ends, whatever key it carries. Read only with `datum.tsa.access=clients`. From `0`, which turns the lock-out off, to `10000`. |
 | `datum.tsa.signer.ssl-bundle` | none | The SSL bundle whose key store holds the server's timestamp signing key and chain. With neither this nor `self-signed`, every request is answered `systemFailure` and health is DOWN. |
 | `datum.tsa.signer.self-signed` | `false` | Make a throwaway self-signed certificate at start. Development only: tokens verify against no one. Setting it together with `ssl-bundle` stops the start. |
 | `datum.tsa.client-store` | `properties` | Where client keys live. `properties`: the `clients` list. `jdbc`: the `datum_tsa_client` table, which needs a `DataSource`. |

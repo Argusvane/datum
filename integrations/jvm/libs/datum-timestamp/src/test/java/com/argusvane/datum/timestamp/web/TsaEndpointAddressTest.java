@@ -82,6 +82,22 @@ class TsaEndpointAddressTest {
         assertThat(status(endpoint, "Bearer dtsa_wrong3", "2001:db8:1:3::1")).isEqualTo(401);
     }
 
+    @Test
+    void zeroFailedKeysTurnsTheLockoutOffAndCountsNoWrongKey() {
+        Counting flood = new Counting();
+        TsaEndpoint endpoint = endpoint(
+                TsaSettings.defaults().toBuilder()
+                        .access(TsaSettings.Access.CLIENTS)
+                        .failedKeys(0)
+                        .build(),
+                flood);
+        for (int i = 0; i < 30; i++) {
+            assertThat(status(endpoint, "Bearer dtsa_wrong" + i, "198.51.100.9"))
+                    .isEqualTo(401);
+        }
+        assertThat(flood.counts).isEmpty();
+    }
+
     private static TsaEndpoint endpoint(TsaSettings settings, TsaFlood flood) {
         TsaKeyMaterial keys = TsaKeyMaterial.of(SelfSignedTsaCertificate.create("Address TSA"));
         Clock clock = Clock.systemUTC();

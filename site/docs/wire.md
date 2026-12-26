@@ -238,22 +238,37 @@ Request body, `application/json`:
 Every member but `document` may be left out or null. Any other member, in the body or in `options`, is 400 `bad_document`.
 
 - `/pdf` renders.
-- `/pdf/fill` writes the answers into the layout's fillable template. The template comes from the form or the host, never from the request.
+- `/pdf/fill` writes the answers into the layout's fillable template. The template comes from the form or the host, never from the request. A template layout the program cannot use is refused: a fill never answers a print of another layout.
 - `/pdf/sign` renders and always seals with the server's key.
 
 With `datum.pdf.seal.enabled` on, the files of `/pdf` and `/pdf/fill` are sealed too. That seal is made with a throwaway test certificate, because the answers were posted and not stored, unless `datum.pdf.seal.posted-answers` (`posted_answers` on FastAPI) lets the server's key vouch for them.
 
 | Status | Meaning |
 |---|---|
-| 200 | `application/pdf`, `Cache-Control: no-store`. Headers: `X-Page-Count`; `X-Datum-Layout`, the layout that was printed (`default` when the program had to make one, which it also does for a layout it cannot use); `X-Datum-Pdf-Theme` when the form's binding suggests a PDF theme; `X-Signed-By` (the signing certificate's common name) and `X-Signature-Field` when the file is signed. Header values are percent-encoded UTF-8: every byte but a letter, a digit and `-._~`, so a space is `%20`. |
+| 200 | `application/pdf`, `Cache-Control: no-store`, with the headers below. |
 | 400 | `bad_document`; `bad_request` for a `Content-Length` that is not a whole number; `layout.notTemplate` on fill when the layout is not a template. |
 | 403 | `access.denied`, or a hook refusal. |
 | 404 | `form.notFound` or `layout.notFound`. |
 | 409 | `form.outdated`: the document was made for a version of the form the host does not have. A hook may refuse with 409 too. |
 | 413, 415, 429 | As above. |
-| 422 | The answers were refused, with the submission's codes; or the program refused the form: `template`, `render_limit`, `unknown_component`, `conformance`, `attachment_budget`. |
+| 422 | The answers were refused, with the submission's codes; or the program refused the form: `template` (on any of the three routes, a layout whose template cannot be read or is not inline in the form; on fill, also a template layout that cannot be used), `render_limit`, `unknown_component`, `conformance`, `attachment_budget`. |
 | 500 | `signature` when a seal could not be made; `internal`. |
 | 503 | `server.busy` (with `Retry-After`); `server.unavailable`, which `/pdf/sign` also answers when the host holds no signing key; `signing.not_set_up` for a document signed with a passkey on a host that cannot check one. A run that gave no answer is a 503 too, with the run's own code (`wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a form nested too deep) and no `Retry-After`. |
+
+The headers of a print:
+
+| Header | Meaning |
+|---|---|
+| `Content-Disposition` | `attachment; filename="<form>-<layout>.pdf"`, with `-filled` or `-signed` before `.pdf` on fill and sign. Any run of characters other than letters, digits, `.`, `_` and `-` is one `-`. |
+| `X-Page-Count` | The number of pages. |
+| `X-Datum-Layout` | The layout that was printed. It is `default` when the program had to make one, which `/pdf` and `/pdf/sign` also do for a layout whose definition is incomplete, such as a template layout with no template. |
+| `X-Datum-Pdf-Theme` | The PDF theme the form's binding suggests. Left out when it suggests none. |
+| `X-Signed-By` | The signing certificate's common name, when the file is signed. |
+| `X-Signature-Field` | The signature's field, when the file is signed. |
+| `X-Timestamped` | `true` or `false`, when the file is signed: whether the signature carries a timestamp. |
+| `X-Datum-Seal-Note` | Why `/pdf` or `/pdf/fill` did not seal with the server's key, in words: `datum.pdf.seal.enabled` is on and the server has no signing key, or, on Spring Boot, the layout asks for a signature of its own and there is no key. FastAPI then seals with a test certificate, and Spring Boot sends the file unsealed. |
+
+Every value but the file's name is percent-encoded UTF-8: every byte but a letter, a digit and `-._~`, so a space is `%20`.
 
 A program refusal with any other word, such as `font`, is a 500 `internal`; the cause is in the host's log.
 
@@ -281,8 +296,8 @@ Each signature carries every member below; one that has nothing to say is null. 
 | Member | Meaning |
 |---|---|
 | `field` | The signature field, empty when no field links it any more. |
-| `value` | `valid`, `invalid` or `unchecked`: the signature value under the signer's key. |
-| `digestMatches` | The file still hashes to what was signed. |
+| `value` | `valid`, `invalid` or `unchecked`: the signature value under the signer's key. An RSA signature whose algorithm names no digest (`rsaEncryption`, as `openssl cms` writes it) is tried with SHA-256, SHA-384 and SHA-512. |
+| `digestMatches` | The file still hashes to what was signed. Compared for SHA-256 only, as `certificateMatches` is, so a file signed over SHA-384 or SHA-512 is never `intact`. |
 | `certificateMatches` | The signed attributes name the signer's certificate. |
 | `coversDocument` | Nothing was appended after the signature. |
 | `intact` | Digest, binding and value all hold. The hosts differ on a signature that something follows: see below. |
@@ -298,7 +313,7 @@ Spring Boot reads `intact` from the digest, the binding and the value alone, wha
 
 ### GET /api/server/certificate
 
-The server's signing certificate chain, PEM (`application/x-pem-file`), signer first, `Cache-Control: no-cache`. 404 `certificate.notFound` when the host holds no signing key. The page reads it so that a viewer can tell the site's own signature.
+The server's signing certificate chain, PEM (`application/x-pem-file`), signer first, `Cache-Control: no-cache`, named `server-certificate.pem` in `Content-Disposition`. 404 `certificate.notFound` when the host holds no signing key. The page reads it so that a viewer can tell the site's own signature.
 
 ## Builder
 

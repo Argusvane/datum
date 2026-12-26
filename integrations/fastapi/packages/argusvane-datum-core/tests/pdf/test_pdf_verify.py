@@ -201,11 +201,14 @@ def test_ecdsa_values_over_sha384_and_sha512_are_checked_too(pki: DocumentPki, h
     assert (good.value, bad.value) == ("valid", "invalid")
 
 
-def test_an_rsa_value_labelled_rsa_encryption_is_checked_over_sha256(pki: DocumentPki) -> None:
+@pytest.mark.parametrize("hash_name", ["sha256", "sha384", "sha512"])
+def test_an_rsa_value_labelled_rsa_encryption_is_checked_over_each_sha2_digest(
+    pki: DocumentPki, hash_name: str
+) -> None:
     """rsaEncryption names no digest (RFC 3370 section 3.2); it is what `openssl cms` writes."""
     rsa_encryption, tbv = "1.2.840.113549.1.1.1", b"signed attributes of openssl cms"
-    value = rsa_sign(pki.signer.key, tbv, "sha256")
-    other = rsa_sign(pki.signer.key, tbv + b"!", "sha256")
+    value = rsa_sign(pki.signer.key, tbv, hash_name)
+    other = rsa_sign(pki.signer.key, tbv + b"!", hash_name)
     with started_pdf(pdf_trust_policy=policy(pki)) as rig:
         good = first(
             rig, signature_report(pki.signer, to_be_verified=tbv, signature=value, algorithm_oid=rsa_encryption)

@@ -6,6 +6,7 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
+import { SIGNED_PDFS } from "../../src/host-check/fixtures.js";
 
 /**
  * BLD and PDF against small stand-in hosts that answer as the Spring examples do (ui-builder-jpa and
@@ -419,6 +420,8 @@ interface PdfFaults {
   noKey?: boolean;
   /** Answers in place of the host's own when it returns one. */
   answer?: (route: string, type: string, text: string) => Answer | undefined;
+  /** Headers a print carries in place of the host's own. */
+  printHeaders?: Record<string, string>;
   /** A signed document with a signature in its list prints, its signature unchecked. */
   signedPrinted?: boolean;
   /** What the verify route says of a PDF in place of the right answer. */
@@ -489,6 +492,14 @@ function verdictOf(pdf: Buffer): Record<string, unknown> {
   };
 }
 
+/** What a host reports of a signed file of the kit, or undefined: the program compares a SHA-256 digest only. */
+function verdictOfKitFile(text: string): Record<string, unknown> | undefined {
+  const file = SIGNED_PDFS.find((signed) => signed.text === text);
+  if (file === undefined) return undefined;
+  const intact = file.digest === "SHA-256";
+  return { ...verdictOf(PDF), digestMatches: intact, intact, trust: intact ? "self_signed" : "unknown" };
+}
+
 /** The report's own members around these signatures. */
 const reportOf = (pdf: Buffer, signatures: unknown[]): Record<string, unknown> => ({
   sha256: createHash("sha256").update(pdf).digest("hex"),
@@ -522,7 +533,15 @@ const OPTIONS: Record<string, (value: unknown) => boolean> = {
 };
 
 /** The layouts of the kit's layouts form and what printing or filling each answers. */
-const LAYOUTS: Record<string, string | undefined> = { summary: "generated", paper: "template", broken: "broken" };
+const LAYOUTS: Record<string, string | undefined> = {
+  summary: "generated",
+  paper: "template",
+  broken: "unusable",
+  unmapped: "unusable"
+};
+
+/** What a route adds to the name of the file it prints. */
+const SUFFIXES: Record<string, string> = { "/api/pdf/fill": "-filled", "/api/pdf/sign": "-signed" };
 
 /** The PDF of a body the host prints: the answer in a fill, else what its locale and options make the file say. */
 function printed(route: string, body: Record<string, unknown>): Buffer {
@@ -573,7 +592,7 @@ function judgePrint(
   const kind = id === "datum-host-check-layouts" ? LAYOUTS[layoutId ?? ""] : undefined;
   if (kind === undefined && layoutId !== undefined && layoutId !== "default") return err(404, "layout.notFound");
   if (route === "/api/pdf/fill" && kind === "generated") return err(400, "layout.notTemplate");
-  if (kind === "broken") return err(422, "template");
+  if (kind === "unusable") return err(422, "template");
   return { layout: layoutId ?? "default", form: id, pdf: printed(route, Object.fromEntries(given)) };
 }
 
@@ -625,7 +644,11 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
       if (faults.noKey === true) return err(404, "certificate.notFound");
       return {
         status: 200,
-        headers: { "Content-Type": "application/x-pem-file", "Cache-Control": "no-cache" },
+        headers: {
+          "Content-Type": "application/x-pem-file",
+          "Content-Disposition": 'attachment; filename="server-certificate.pem"',
+          "Cache-Control": "no-cache"
+        },
         body: SERVER_CERTIFICATE
       };
     }
@@ -646,15 +669,19 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
         headers: {
           "Content-Type": "application/pdf",
           "Cache-Control": "no-store",
+          "Content-Disposition": `attachment; filename="${form}-${layout}${SUFFIXES[url] ?? ""}.pdf"`,
           "X-Page-Count": "1",
           "X-Datum-Layout": layout,
           ...(named !== undefined ? { "X-Datum-Pdf-Theme": named } : {}),
           ...(sealed
             ? {
                 "X-Signed-By": url === "/api/pdf/sign" ? SERVER_NAME : TEST_NAME,
-                "X-Signature-Field": "Signature1"
+                "X-Signature-Field": "Signature1",
+                "X-Timestamped": "false",
+                ...(faults.noKey === true ? { "X-Datum-Seal-Note": "Sealed%20with%20a%20test%20certificate." } : {})
               }
-            : {})
+            : {}),
+          ...faults.printHeaders
         },
         body: fill !== undefined ? pdfFilling(fill) : print.pdf
       };
@@ -665,8 +692,10 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
       const text = body.toString("latin1");
       if (!text.startsWith("%PDF-")) return err(400, "pdf.notAPdf");
       if (!text.includes("%%EOF")) return err(400, "pdf.unreadable");
-      const site = body.equals(SIGNED) ? { ...verdictOf(PDF), trust: "site" } : verdictOf(body);
-      const signatures = faults.unsealed === true ? [] : [{ ...site, ...faults.verdict?.(body) }];
+      const kitFile = verdictOfKitFile(text);
+      const site = kitFile ?? (body.equals(SIGNED) ? { ...verdictOf(PDF), trust: "site" } : verdictOf(body));
+      const signatures =
+        faults.unsealed === true && kitFile === undefined ? [] : [{ ...site, ...faults.verdict?.(body) }];
       return ok(reportOf(body, signatures), { "Cache-Control": "no-store" });
     }
     return err(404, "form.notFound");
@@ -674,11 +703,11 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
 }
 
 describe("PDF", () => {
-  it("passes ten with --pdf-signing and --pdf-layouts, and skips the per-route and the no-key cases", async () => {
+  it("passes twelve with --pdf-signing and --pdf-layouts, and skips the per-route and the no-key cases", async () => {
     const url = await pdfHost();
     const result = await run(["--endpoint", url, "--capabilities", "pdf", "--pdf-signing", "--pdf-layouts"]);
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== pdf: 10 passed, 0 failed, 2 skipped");
+    expect(result.out).toContain("== pdf: 12 passed, 0 failed, 2 skipped");
     expect(result.out).toMatch(/SKIP PDF-06/);
     expect(result.out).toMatch(/SKIP PDF-12[\s\S]*holds a signing key/);
   });
@@ -819,6 +848,22 @@ describe("PDF", () => {
       "PDF-11",
       on("/api/pdf/fill", '"broken"', err(404, "layout.notFound")),
       /expected HTTP 422/
+    ],
+    [
+      "a default print in place of a template that cannot be used",
+      "PDF-11",
+      on("/api/pdf/fill", '"unmapped"', print(200, { "X-Datum-Layout": "default" })),
+      /cannot be used: expected HTTP 422/
+    ],
+    [
+      "a certificate with no file name",
+      "PDF-14",
+      on("/api/server/certificate", "", {
+        status: 200,
+        headers: { "Content-Type": "application/x-pem-file" },
+        body: SERVER_CERTIFICATE
+      }),
+      /Content-Disposition/
     ]
   ] as const)("fails %s on %s", async (_what, id, answer, message) => {
     const url = await pdfHost({ answer });
@@ -827,6 +872,60 @@ describe("PDF", () => {
     expect(result.code, result.out).toBe(1);
     expect(result.out).toContain(`FAIL ${id}`);
     expect(result.out).toMatch(message);
+  });
+
+  it.each(SIGNED_PDFS.map(({ digest }) => digest))(
+    "fails PDF-13 when an RSA signature over %s is not checked",
+    async (digest) => {
+      const file = SIGNED_PDFS.find((signed) => signed.digest === digest)?.text;
+      const url = await pdfHost({
+        verdict: (pdf) => (pdf.toString("latin1") === file ? { value: "unchecked", intact: false } : {})
+      });
+      const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-13"]);
+      expect(result.code, result.out).toBe(1);
+      expect(result.out).toContain(`an RSA signature over ${digest} is not valid`);
+    }
+  );
+
+  it.each([
+    ["has no name", { "Content-Disposition": "attachment" }, /Content-Disposition/],
+    ["says a timestamp is there that is not", { "X-Timestamped": "true" }, /X-Timestamped/],
+    ["leaves a note though it has a key", { "X-Datum-Seal-Note": "x" }, /X-Datum-Seal-Note of a host that has a key/]
+  ])("fails PDF-14 when a print %s", async (_what, printHeaders, message) => {
+    const url = await pdfHost({ printHeaders });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-14"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(message);
+  });
+
+  it("PDF-14 lets a host with no key deliver unsealed, with or without a note, and never seal without one", async () => {
+    const only14 = async (faults: PdfFaults) =>
+      run(["--endpoint", await pdfHost({ noKey: true, ...faults }), "--capabilities", "pdf", "--only", "PDF-14"]);
+    for (const faults of [
+      { unsealed: true },
+      { unsealed: true, printHeaders: { "X-Datum-Seal-Note": "no%20key" } },
+      {}
+    ]) {
+      const passed = await only14(faults);
+      expect(passed.code, passed.out).toBe(0);
+    }
+    const silent = await only14({ printHeaders: { "X-Datum-Seal-Note": "" } });
+    expect(silent.code, silent.out).toBe(1);
+    expect(silent.out).toMatch(/X-Datum-Seal-Note is blank|does not say why/);
+  });
+
+  it("PDF-14 with --pdf-seal wants the note of a host with no key, sealed or not", async () => {
+    const only14 = async (faults: PdfFaults) => {
+      const url = await pdfHost({ noKey: true, ...faults });
+      return run(["--endpoint", url, "--capabilities", "pdf", "--pdf-seal", "--only", "PDF-14"]);
+    };
+    const silent = await only14({ unsealed: true });
+    expect(silent.code, silent.out).toBe(1);
+    expect(silent.out).toContain("a host that seals its PDFs and has no key does not say so");
+    for (const faults of [{ unsealed: true, printHeaders: { "X-Datum-Seal-Note": "no%20key" } }, {}]) {
+      const passed = await only14(faults);
+      expect(passed.code, passed.out).toBe(0);
+    }
   });
 
   it("fails PDF-12 when a host with no key promises a retry or signs before it judges", async () => {
@@ -844,7 +943,7 @@ describe("PDF", () => {
   it("skips the three seal cases without --pdf-signing, never passes them", async () => {
     const result = await run(["--endpoint", await pdfHost(), "--capabilities", "pdf"]);
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== pdf: 6 passed, 0 failed, 6 skipped");
+    expect(result.out).toContain("== pdf: 8 passed, 0 failed, 6 skipped");
     expect(result.out).toMatch(/SKIP PDF-03/);
     expect(result.out).toMatch(/SKIP PDF-05/);
     expect(result.out).toMatch(/SKIP PDF-07/);

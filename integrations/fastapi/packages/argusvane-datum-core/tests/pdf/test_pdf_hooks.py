@@ -36,7 +36,7 @@ from datum_core.pdf.outcomes import LayoutNotFound, LayoutNotTemplate, Printed, 
 from datum_core.pdf.protocols import PdfRequestDraft, PdfResultCandidate
 from datum_core.submissions import Malformed, NotFound, Outdated, Refused, Rejected, Throttled, TooLarge, Unavailable
 from datum_core.testing.tsa_pki import build_document_pki
-from datum_sandbox.protocol import PDF_ABI_MIN, PdfKernel
+from datum_sandbox.protocol import PDF_ABI_MIN, PdfKernel, PdfKernelError
 
 
 def kernel_request(rig: PdfRig) -> dict[str, Any]:
@@ -536,14 +536,27 @@ def test_fill_of_a_generated_layout_is_layout_not_template() -> None:
     assert rig.kinds() == ["PdfRenderedEvent"]
 
 
-def test_a_template_that_is_not_inline_is_layout_not_found_with_the_reason_logged_and_no_bytes(
+def test_a_fill_the_program_could_not_do_with_the_template_is_refused_and_nothing_is_sealed_or_published(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    form = pdf_definition(template_layout("remote", storage="s3"))
-    with started_pdf(NO_SEAL, form=form) as rig, caplog.at_level(logging.DEBUG, logger=ROOT):
-        outcome = rig.fill("remote")
-        assert isinstance(outcome, LayoutNotFound)
-        assert rig.runtime.ops() == []
-    text = "\n".join(record.getMessage() for record in caplog.records)
-    assert "s3" in text or "inline" in text.lower()
-    assert "templates/t.pdf" not in str(outcome)
+    """The program prints the derived layout in place of a template it cannot use: that is not the form asked for."""
+    form = pdf_definition(template_layout("t1"))
+    called: list[str] = []
+    with (
+        started_pdf(
+            signer=build_document_pki().signer, form=form, pdf_result_validators=[lambda _c: called.append("validator")]
+        ) as rig,
+        caplog.at_level(logging.WARNING, logger=ROOT),
+    ):
+
+        def derived(request: dict[str, Any]) -> dict[str, Any]:
+            return {**rig.runtime.answer_of("document", request), "layoutId": "default", "layoutKind": "derived"}
+
+        rig.runtime.on("document", derived)
+        with pytest.raises(PdfKernelError) as raised:
+            rig.fill("t1")
+        assert raised.value.code == "template"
+        assert rig.runtime.requests("complete") == []
+        assert (called, rig.kinds()) == ([], [])
+        assert printed(rig.render(layout_id="t1")).layout_id == "default", "a print names the layout it printed instead"
+    assert any("template" in record.getMessage() for record in caplog.records)

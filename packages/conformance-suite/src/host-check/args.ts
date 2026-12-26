@@ -50,7 +50,8 @@ const SWITCH_FLAGS: Readonly<Record<string, string>> = {
   "--builder-enabled": "builder-enabled",
   "--pdf-signing": "pdf-signing",
   "--pdf-bindings": "pdf-bindings",
-  "--pdf-layouts": "pdf-layouts"
+  "--pdf-layouts": "pdf-layouts",
+  "--pdf-seal": "pdf-seal"
 };
 const HEADER_FLAGS: Readonly<Record<string, string>> = {
   "--header": "header.",
@@ -84,6 +85,8 @@ Target options (each is a datum.tck.<key> of the Java kit's HostTck; --config <f
                                    datum-host-check-pdf (fixture-pdf-theme.json) and datum-security-suite to one with
                                    another (datum.bindings.*), both installed (else PDF-06 is skipped)
   --pdf-layouts                    the host has fixture-pdf-layouts-form.json installed (else PDF-11 is skipped)
+  --pdf-seal                       the host seals its PDFs (datum.pdf.seal.enabled): PDF-14 then wants a host with no
+                                   signing key to say so in X-Datum-Seal-Note
   --tsa-client-key <key>           a client key of a timestamp server that wants one (datum.tsa.access=clients), sent as a
                                    bearer token by the tsa cases (else TSA-06 is skipped; TSA-06 leaves this machine's
                                    address locked out of the server until datum.tsa.flood.window ends)
