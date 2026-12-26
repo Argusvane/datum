@@ -15,6 +15,7 @@ import com.argusvane.datum.springweb.config.SpringFrameworkErrors;
 import com.argusvane.datum.springweb.mvc.DatumMvcExceptionHandler;
 import com.argusvane.datum.springweb.mvc.MvcAssetResources;
 import com.argusvane.datum.springweb.mvc.MvcAssetRoutes;
+import com.argusvane.datum.springweb.mvc.MvcHeadRefusal;
 import com.argusvane.datum.springweb.webflux.DatumMethodNotAllowedMapping;
 import com.argusvane.datum.springweb.webflux.DatumMethodRules;
 import com.argusvane.datum.springweb.webflux.DatumRouteRegistry;
@@ -39,6 +40,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -51,6 +53,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
@@ -298,6 +301,13 @@ public final class DatumWebAutoConfiguration {
                 return request -> Optional.empty();
             }
             return MvcAssetRoutes.routes(service);
+        }
+
+        /** The 405 for a {@code HEAD} on a {@code @DatumController}'s route (see the class). */
+        @Bean
+        MvcHeadRefusal datumMvcHeadRefusal(
+                @Qualifier("requestMappingHandlerMapping") ObjectProvider<RequestMappingHandlerMapping> mappings) {
+            return new MvcHeadRefusal(mappings::getObject);
         }
 
         /** The versioned files: Spring MVC's resource handler behind the Datum gate. */

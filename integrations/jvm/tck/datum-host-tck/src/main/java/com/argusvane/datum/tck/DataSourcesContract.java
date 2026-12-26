@@ -39,6 +39,8 @@ public interface DataSourcesContract extends HostContract {
         assertThat(told(asked, "locale")).isEqualTo("fr-CA");
         Reply unusable = source(TckFixtures.ECHO_SOURCE + "?locale=%21%21bad", Map.of("Accept-Language", "fr-CA"));
         assertThat(told(unusable, "locale")).isEqualTo("fr-CA");
+        String route = target().api("/data-sources/" + TckFixtures.ECHO_SOURCE);
+        http().head(route).assertHeadRefused(route);
     }
 
     @Test

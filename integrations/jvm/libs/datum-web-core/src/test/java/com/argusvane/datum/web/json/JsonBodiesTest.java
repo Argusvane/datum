@@ -100,6 +100,14 @@ class JsonBodiesTest {
         assertBad("{\"s\":\"\\ud800\"}");
         assertBad("{\"\\udc00\":1}");
         assertBad("\uFEFF{}");
+        assertBad("{\"a\\u0000\":1}");
+        assertBad("[{\"a\":[{\"\\u0000b\":1}]}]");
+        assertBad("{\"a\":\"x\0\"}");
+        assertThat(JsonBodies.parse(json, "{\"s\":\"x\\u0000\"}".getBytes(StandardCharsets.UTF_8))
+                        .get("s")
+                        .asString())
+                .as("a text may hold a NUL")
+                .isEqualTo("x\0");
         JsonBodies.parse(json, "{\"s\":\"\\ud83d\\ude00\",\"n\":1e308}".getBytes(StandardCharsets.UTF_8));
     }
 

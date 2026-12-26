@@ -6,7 +6,7 @@ import {
   type ProbeContext,
   type ProbeOutcome
 } from "../case.js";
-import { assume, check, expectCode, expectEqual, expectStatus } from "../expect.js";
+import { assume, check, expectCode, expectEqual, expectHeadRefused, expectStatus } from "../expect.js";
 import { TransportError, type Reply } from "../http.js";
 import { asBoolean, asString, isRecord, path } from "../json.js";
 import { CSRF_TOKEN, REACHABLE } from "../preflight.js";
@@ -248,7 +248,7 @@ export const PASSKEYS: CapabilityModule = {
       capability: "passkeys",
       order: 1604,
       oracle: "PasskeysContract#aPersonsListIsTheirsAndAnotherPersonsPasskeyIsNotFound",
-      expects: `GET <webauthn-path>/passkeys as a person -> 200 with a passkeys array, as a visitor an empty one; DELETE <webauthn-path>/passkeys/${PASSKEY_ID} and POST .../check-challenge and .../check as the other person, and DELETE as a visitor -> 404 passkey.notFound`,
+      expects: `GET <webauthn-path>/passkeys as a person -> 200 with a passkeys array, as a visitor an empty one, and HEAD -> 405 with an Allow header that names GET and not HEAD; DELETE <webauthn-path>/passkeys/${PASSKEY_ID} and POST .../check-challenge and .../check as the other person, and DELETE as a visitor -> 404 passkey.notFound`,
       async run(context) {
         const mine = await context.http.send("GET", webauthn(context, "/passkeys"), {
           who: "person",
@@ -259,6 +259,7 @@ export const PASSKEYS: CapabilityModule = {
         const none = await context.http.get(webauthn(context, "/passkeys"), "visitor", JSON_ACCEPT);
         expectStatus(none, 200, "a visitor's list");
         check(JSON.stringify(path(none.json(), "passkeys")) === "[]", () => `a visitor has passkeys in ${none.text()}`);
+        expectHeadRefused(await context.http.send("HEAD", webauthn(context, "/passkeys")), "a visitor's list");
         const route = webauthn(context, `/passkeys/${PASSKEY_ID}`);
         const body = { contentType: "application/json", body: "{}", headers: JSON_ACCEPT };
         for (const reply of [

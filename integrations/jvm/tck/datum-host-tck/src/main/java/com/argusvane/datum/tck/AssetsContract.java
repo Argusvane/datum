@@ -34,6 +34,8 @@ public interface AssetsContract extends HostContract {
     @Order(1301)
     default void hostJsonNamesTheBuildTheAssetsAndTheApi() {
         JsonNode host = host();
+        String route = target().assetsPath() + "/host.json";
+        http().head(route).assertHeadOf(http().get(route), "host.json");
         String buildId = host.path("buildId").asString();
         assertThat(buildId).isNotBlank();
         assertThat(host.path("assetsBase").asString()).endsWith("/" + buildId);
@@ -84,6 +86,7 @@ public interface AssetsContract extends HostContract {
                     .isGreaterThanOrEqualTo(86_400);
         });
         assertThat(form.body()).isNotEmpty();
+        http().head(base + "/datum-form.js").assertHeadOf(form, "datum-form.js");
         assertThat(http().get(base + "/datum-wasm.js").status()).isEqualTo(200);
     }
 
@@ -95,6 +98,7 @@ public interface AssetsContract extends HostContract {
         assertThat(glue.mediaType()).isEqualTo("text/javascript");
         assertThat(WireRules.directives(glue)).contains("no-cache");
         assertThat(glue.text()).contains("DatumHost").contains("If-Match");
+        http().head(target().assetsPath() + "/datum-host.js").assertHeadOf(glue, "datum-host.js");
     }
 
     @Test

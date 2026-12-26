@@ -16,9 +16,8 @@ from datum_core.forms import (
     TooDeep,
     carries_server_secret_rule,
 )
-from datum_core.forms.translations import TranslationService
 from datum_core.hooks import HookRefusedError
-from datum_core.stores.memory import MemoryDefinitionSnapshotStore, MemoryTranslationCatalogStore
+from datum_core.stores.memory import MemoryDefinitionSnapshotStore
 from datum_sandbox.checks import DatumConfigurationError
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import ProgramUnavailableError
@@ -336,16 +335,12 @@ def test_an_identity_change_of_json_type_or_presence_is_an_identity_error(field:
     assert sandbox.inputs == []
 
 
-def test_a_versionless_or_boolean_version_form_has_no_catalog_key_with_a_version_in_both_services() -> None:
+def test_a_versionless_or_boolean_version_form_has_no_catalog_key_with_a_version() -> None:
     form = definition("contact", secret=False)
     del form["version"]
-    translations = TranslationService(repository=Repository(form), store=MemoryTranslationCatalogStore())
     assert isinstance(service_for(form, LogSandbox([])).read("contact@None"), NotFound)
-    assert isinstance(translations.read("contact@None"), NotFound)
     form["version"] = True
-    translations = TranslationService(repository=Repository(form), store=MemoryTranslationCatalogStore())
     assert isinstance(service_for(form, LogSandbox([])).read("contact@True"), NotFound)
-    assert isinstance(translations.read("contact@True"), NotFound)
 
 
 def test_with_no_customizer_the_cache_slot_is_by_hash_so_a_changed_form_runs_the_kernel_once_and_never_warns(

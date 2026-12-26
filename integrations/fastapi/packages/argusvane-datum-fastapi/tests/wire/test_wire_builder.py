@@ -177,6 +177,8 @@ def test_boot_d_the_builder_cases_pass_with_the_forms_and_assets_regressions(fix
         "FRM-06",
         "FRM-07",
         "FRM-08",
+        "FRM-09",
+        "FRM-10",
         "AST-01",
         "AST-02",
         "AST-03",

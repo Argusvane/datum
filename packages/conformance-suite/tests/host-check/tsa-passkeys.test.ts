@@ -51,7 +51,8 @@ interface Options {
     | "any-context"
     | "token-of-anyone"
     | "token-of-any-context"
-    | "sign-in-before-set-up";
+    | "sign-in-before-set-up"
+    | "head-answered";
 }
 
 const TLV = (tag: number, ...parts: Buffer[]): Buffer => {
@@ -105,6 +106,8 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
       const who = request.headers["x-person"];
       const body = await read(request);
       if (url.pathname === "/") return void response.end("ok");
+      if (request.method === "HEAD")
+        return void response.writeHead(options.broken === "head-answered" ? 200 : 405, { Allow: "GET" }).end();
       if (url.pathname === "/tsa" && request.method === "POST") {
         if (options.broken === "tsa-off") return void response.writeHead(404).end();
         const refuseText = (code: number, more: Record<string, string> = {}): void => {
@@ -345,6 +348,7 @@ describe("tsa", () => {
     ["failure-unnamed", "TSA-02"],
     ["keys-read-when-open", "TSA-05"],
     ["der-not-a-sequence", "TSA-04"],
+    ["head-answered", "TSA-04"],
     ["status-ok-for-garbage", "TSA-02"],
     ["cookie-not-refused", "TSA-03"]
   ] as const)("fails %s on %s", async (broken, id) => {
@@ -415,6 +419,7 @@ describe("passkeys", () => {
   it.each([
     ["challenge-before-bad-request", "PKY-03"],
     ["visitor-gets-challenge", "PKY-02"],
+    ["head-answered", "PKY-04"],
     ["form-off-is-not-found", "PKY-05"],
     ["any-context", "PKY-06"],
     ["token-of-anyone", "PKY-07"],

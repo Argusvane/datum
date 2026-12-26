@@ -159,6 +159,9 @@ public interface TsaContract extends HostContract {
             assertThat(reply.header("Cache-Control").orElse("")).contains("no-cache");
             assertThat(certificates(reply)).as(reply.toString()).isNotEmpty();
         }
+        for (String route : List.of("/certificates", "/certificate")) {
+            http().head(target().tsaPath() + route).assertHeadRefused(route);
+        }
         List<String> current = certificates(chain);
         assertThat(certificates(all))
                 .as("/certificates starts with the current chain")

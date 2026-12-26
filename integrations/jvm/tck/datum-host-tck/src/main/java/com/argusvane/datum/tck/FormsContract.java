@@ -3,6 +3,7 @@ package com.argusvane.datum.tck;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Order;
@@ -15,12 +16,18 @@ import org.junit.jupiter.api.Test;
  * ({@link HostTarget#builderEnabled()} false) the author's copy, {@code ?public=false}, is not served: 404, never the
  * server-secret rule, and no route writes a form or its translations: a route the host has switched off is the
  * framework's own answer. The translations the form has (an empty catalogue when it has none) are read as the public
- * copy is, another site's page gets no CORS header, and a parameter the host cannot read is named.
+ * copy is, by the form's id alone, another site's page gets no CORS header, and a parameter the host cannot read is
+ * named. A read answers no {@code HEAD}, takes {@code If-None-Match} by its grammar and refuses an {@code If-Match}
+ * that names another copy.
  */
 public interface FormsContract extends HostContract {
 
     private String definition(String key) {
         return target().api("/forms/" + key + "/definition");
+    }
+
+    private String translations(String key) {
+        return target().api("/forms/" + key + "/translations");
     }
 
     @Test
@@ -126,7 +133,7 @@ public interface FormsContract extends HostContract {
     @Test
     @Order(1206)
     default void theTranslationsAreACatalogWithAnETagThatEarnsA304() {
-        String url = target().api("/forms/" + TckFixtures.FORM + "/translations");
+        String url = translations(TckFixtures.FORM);
         Reply reply = http().get(url);
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         assertThat(reply.json().path("catalog").isObject()).as(reply.toString()).isTrue();
@@ -138,9 +145,12 @@ public interface FormsContract extends HostContract {
         assertThat(again.status()).as(again.toString()).isEqualTo(304);
         assertThat(again.header("ETag")).hasValue(etag);
         assertThat(again.body()).isEmpty();
-        Reply missing = http().get(target().api("/forms/datum-tck-no-such-form/translations"));
-        assertThat(missing.status()).as(missing.toString()).isEqualTo(404);
-        assertThat(missing.code()).isEqualTo("form.notFound");
+        // A catalogue belongs to the form, not to a version of it.
+        for (String key : new String[] {"datum-tck-no-such-form", TckFixtures.FORM + "@" + TckFixtures.VERSION}) {
+            Reply missing = http().get(translations(key));
+            assertThat(missing.status()).as(key + " " + missing).isEqualTo(404);
+            assertThat(missing.code()).as(key).isEqualTo("form.notFound");
+        }
     }
 
     @Test
@@ -170,5 +180,41 @@ public interface FormsContract extends HostContract {
         assertThat(reply.status()).as(reply.toString()).isEqualTo(400);
         assertThat(reply.code()).isEqualTo("bad_request");
         assertThat(reply.json().path("errors").path(0).path("field").asString()).isEqualTo("public");
+    }
+
+    @Test
+    @Order(1209)
+    default void aReadDoesNotAnswerHead() {
+        for (String url : List.of(definition(TckFixtures.FORM), translations(TckFixtures.FORM))) {
+            http().head(url).assertHeadRefused(url);
+        }
+    }
+
+    @Test
+    @Order(1210)
+    default void aConditionalReadTakesTagsByTheirGrammar() {
+        String other = "\"" + "0".repeat(64) + "\"";
+        for (String url : List.of(definition(TckFixtures.FORM), translations(TckFixtures.FORM))) {
+            String etag = http().get(url).header("ETag").orElseThrow(() -> new AssertionError("no ETag: " + url));
+            String bare = etag.replace("\"", "");
+            for (String outside : List.of(bare, etag + ", x", "*, " + etag)) {
+                conditional(url, etag, Map.of("If-None-Match", outside), 200);
+            }
+            conditional(url, etag, Map.of("If-None-Match", other + ", W/" + etag), 304);
+            conditional(url, etag, Map.of("If-None-Match", "*"), 304);
+            conditional(url, etag, Map.of("If-Match", etag), 200);
+            conditional(url, etag, Map.of("If-Match", "*"), 200);
+            for (String tag : List.of(other, bare, "W/" + etag)) {
+                Reply refused = conditional(url, etag, Map.of("If-Match", tag, "If-None-Match", etag), 409);
+                assertThat(refused.code()).as(url + " If-Match " + tag).isEqualTo("form.outdated");
+            }
+        }
+    }
+
+    private Reply conditional(String url, String etag, Map<String, String> headers, int status) {
+        Reply reply = http().get(url, HostTarget.Who.VISITOR, headers);
+        assertThat(reply.status()).as(url + " " + headers + " " + reply).isEqualTo(status);
+        assertThat(reply.header("ETag")).as(url + " " + headers).hasValue(etag);
+        return reply;
     }
 }

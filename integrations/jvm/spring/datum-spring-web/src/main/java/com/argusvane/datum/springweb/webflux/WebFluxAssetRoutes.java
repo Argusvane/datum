@@ -20,9 +20,14 @@ public final class WebFluxAssetRoutes {
     public static RouterFunction<ServerResponse> routes(AssetService service) {
         // Context-free: router predicates match the path within the application.
         String root = service.routePath();
+        String hostJson = root + "/host.json";
+        String glue = root + "/datum-host.js";
+        // A router function's GET does not take HEAD; the server leaves the body of a HEAD out.
         return RouterFunctions.route()
-                .GET(root + "/host.json", request -> write(service.hostJsonReply()))
-                .GET(root + "/datum-host.js", request -> write(service.glueReply()))
+                .GET(hostJson, request -> write(service.hostJsonReply()))
+                .HEAD(hostJson, request -> write(service.hostJsonReply()))
+                .GET(glue, request -> write(service.glueReply()))
+                .HEAD(glue, request -> write(service.glueReply()))
                 .build();
     }
 

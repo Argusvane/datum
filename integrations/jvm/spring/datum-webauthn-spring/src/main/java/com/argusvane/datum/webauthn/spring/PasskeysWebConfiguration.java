@@ -102,9 +102,7 @@ final class PasskeysWebConfiguration {
             RouterFunctions.Builder router = RouterFunctions.route()
                     .POST(routes.challengePath(), handlers::challenge)
                     .POST(routes.registerPath(), handlers::register)
-                    // HEAD as GET, as MVC serves it and the Allow header has always named it.
                     .GET(routes.listPath(), handlers::mine)
-                    .HEAD(routes.listPath(), handlers::mine)
                     .DELETE(routes.onePath(), handlers::remove)
                     .POST(routes.checkChallengePath(), handlers::checkChallenge)
                     .POST(routes.checkPath(), handlers::check);
@@ -114,7 +112,7 @@ final class PasskeysWebConfiguration {
             // the 405 itself (forms and the builder work the same way).
             methods.allow(routes.challengePath(), "POST");
             methods.allow(routes.registerPath(), "POST");
-            methods.allow(routes.listPath(), "GET", "HEAD");
+            methods.allow(routes.listPath(), "GET");
             methods.allow(routes.onePath(), "DELETE");
             methods.allow(routes.checkChallengePath(), "POST");
             methods.allow(routes.checkPath(), "POST");

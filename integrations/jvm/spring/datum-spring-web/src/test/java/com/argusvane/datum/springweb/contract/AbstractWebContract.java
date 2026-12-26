@@ -41,6 +41,8 @@ public abstract class AbstractWebContract {
     /** @param headers names and values in turn */
     protected abstract Reply get(String path, String... headers);
 
+    protected abstract Reply head(String path);
+
     protected abstract Reply post(String path, String contentType, byte[] body);
 
     /** The reply of the application's own failing route (its own advice, or the stack's default handling). */
@@ -195,6 +197,22 @@ public abstract class AbstractWebContract {
         assertThat(glue.status()).isEqualTo(200);
         assertThat(glue.headers().getContentType().toString()).startsWith("text/javascript");
         assertThat(glue.text()).contains("DatumHost").contains("host.json");
+    }
+
+    @Test
+    void headOnAnAssetHasTheHeadersOfItsGet() {
+        for (String path : List.of(
+                "/datum/assets/host.json", "/datum/assets/datum-host.js", "/datum/assets/testbuild1/datum-form.js")) {
+            Reply served = get(path);
+            Reply head = head(path);
+            assertThat(head.status()).as(path).isEqualTo(200);
+            for (String name : List.of("Content-Type", "Cache-Control")) {
+                assertThat(head.headers().getFirst(name))
+                        .as(path + " " + name)
+                        .isNotNull()
+                        .isEqualTo(served.headers().getFirst(name));
+            }
+        }
     }
 
     @Test

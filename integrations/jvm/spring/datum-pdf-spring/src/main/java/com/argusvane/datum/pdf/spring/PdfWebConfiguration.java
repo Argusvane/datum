@@ -204,9 +204,7 @@ final class PdfWebConfiguration {
                 router.POST(routes.verifyPath(), handlers::verify);
             }
             if (routes.certificateEnabled()) {
-                // HEAD as GET, as MVC serves it and datum-forms' router maps it.
-                router.GET(routes.certificatePath(), handlers::certificate)
-                        .HEAD(routes.certificatePath(), handlers::certificate);
+                router.GET(routes.certificatePath(), handlers::certificate);
             }
             // A wrong method answers 405 as MVC does, from the shared method rules (DatumMethodNotAllowedMapping in
             // datum-spring-web, asked only when no controller and no router claimed the request): not a path-wide
@@ -214,7 +212,7 @@ final class PdfWebConfiguration {
             // the 405 itself (forms and the builder work the same way).
             for (String path : routes.enabledRoutes()) {
                 if (path.equals(routes.certificatePath())) {
-                    methods.allow(path, "GET", "HEAD");
+                    methods.allow(path, "GET");
                 } else {
                     methods.allow(path, "POST");
                 }

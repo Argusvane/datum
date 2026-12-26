@@ -213,6 +213,7 @@ BAD: list[tuple[str, Any]] = [
     ("constructor segment", {"fr": {"form": {"constructor": "x"}}}),
     ("prototype segment", {"fr": {"components": {"name": {"prototype": "x"}}}}),
     ("segment over 190", {"fr": {"form": {"k" * 191: "x"}}}),
+    ("segment over 190 UTF-16 units", {"fr": {"form": {"\U0001f600" * 96: "x"}}}),
     ("text is a number", {"fr": {"form": {"title": 7}}}),
     ("text is null", {"fr": {"form": {"title": None}}}),
     ("text over 16 KiB", {"fr": {"form": {"title": "x" * 16385}}}),
@@ -238,6 +239,15 @@ def test_a_value_that_is_not_a_catalog_is_refused_catalog_invalid_and_nothing_is
 def test_twelve_branches_below_the_form_or_an_owner_are_not_too_many(deepest: Any) -> None:
     with started_builder() as rig:
         outcome = rig.service.save_translations(FORM, deepest, expected_etag=EMPTY, principal=None)
+        assert isinstance(outcome, CatalogSaved)
+
+
+@pytest.mark.parametrize("segment", ["k" * 190, "\U0001f600" * 95], ids=["letters", "emoji"])
+def test_a_segment_of_190_utf_16_units_is_kept(segment: str) -> None:
+    with started_builder() as rig:
+        outcome = rig.service.save_translations(
+            FORM, {"fr": {"form": {segment: "x"}}}, expected_etag=EMPTY, principal=None
+        )
         assert isinstance(outcome, CatalogSaved)
 
 

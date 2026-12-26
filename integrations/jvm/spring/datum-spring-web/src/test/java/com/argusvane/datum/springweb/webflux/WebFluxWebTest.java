@@ -50,6 +50,15 @@ class WebFluxWebTest extends AbstractWebContract {
     }
 
     @Override
+    protected Reply head(String path) {
+        return reply(client.head()
+                .uri(URI.create("http://localhost:" + port + path))
+                .exchange()
+                .expectBody()
+                .returnResult());
+    }
+
+    @Override
     protected Reply post(String path, String contentType, byte[] body) {
         return reply(client.post()
                 .uri(URI.create("http://localhost:" + port + path))

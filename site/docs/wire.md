@@ -11,13 +11,15 @@ The host pages say which setting switches each route on: [Spring Boot](/spring-b
 | Base paths | `/api` for the form, submission, builder and PDF routes. `/api/webauthn` for passkeys. The [timestamp server](/timestamps#the-routes) has its own base, `/tsa`, and its own page. Each base can be moved by a setting; `host.json` tells the page where they are. |
 | Request bodies | `application/json` (letter case and parameters are ignored, but a `charset` must be UTF-8). Any other type, `application/*+json` included, is 415 `unsupported_media_type`. The two exceptions are the PDF verify route, which takes `application/pdf`, and the [timestamp route](/timestamps#post-tsa), which takes a timestamp query. |
 | Body limits | A JSON body larger than the host's limit is 413 `bad_document`, refused from `Content-Length` before a byte is read and again while counting a chunked body. A `Content-Length` that is not a whole number is 400 (the web server may refuse it before Datum sees the request). The limit is `datum.web.api.max-body-size` (1 MiB by default), `datum.builder.max-definition-size` for the builder, and `datum.runtime.verify-max-bytes` for a PDF upload. |
-| Strict JSON | A body is 400 `bad_document` when it is not exactly one JSON value, is not valid UTF-8 or starts with a byte order mark, names a member twice in one object, is nested deeper than 256 levels, or holds a number JSON cannot carry (`1e999`) or a lone surrogate. The reply never echoes any of it. |
+| Strict JSON | A body is 400 `bad_document` when it is not exactly one JSON value, is not valid UTF-8 or starts with a byte order mark, names a member twice in one object, has a NUL character in a member's name (a text may hold one, written `\u0000`), is nested deeper than 256 levels, or holds a number JSON cannot carry (`1e999`) or a lone surrogate. The reply never echoes any of it. |
 | Error body | `{ "errors": [ { "field": "fullName", "code": "...", "message": "..." } ] }`. `field` is the component id and is absent when the error belongs to no component; on `catalog.invalid` it is a [JSON Pointer](#put-api-forms-key-translations). `message` is text for a person: a hook's own, the form's wording for a broken rule, or a short sentence of the host's. It is absent when there is none, and a client must not depend on it. A 500 carries neither `field` nor `message`, and a run that failed carries no `message`. |
 | Problem details | With `datum.web.api.problem-details` (Spring) or `datum.web.api.problem_details` (FastAPI) on, an error is `application/problem+json` instead: `type` (`about:blank`), `title`, `status`, `detail` and `code` (the first error's), the same `errors` list and, on a 500 only, `correlationId`. |
 | Codes, never sandbox text | A code is stable and meant for a machine. The text of a failure in the sandbox or a rule never reaches a reply; it goes to the host's log. The one exception is a definition the builder is [refused](#what-a-refusal-says): its author is told what the kernel says is wrong. |
 | Retry-After | Whole seconds. 429 carries the throttle's own wait. Of the 503s only `server.busy` carries it, as `datum.web.api.busy-retry-after` (5 seconds by default), and so does the [timestamp route's](/timestamps#post-tsa) own 503. |
 | Correlation | A 500 is named in the host's log by the request id (`X-Request-ID` by default). In problem-details mode the same id is the 500's `correlationId`. The header's name is `datum.web.api.correlation-header` (Spring) or `datum.web.api.correlation_header` (FastAPI); a request without it gets an id of the host's own. |
 | Caching | The reply to a write, an author's copy and every error are `Cache-Control: no-store`. Definition replies carry the host's `forms.cache.definition` (`no-store` by default). |
+| Conditional reads | `If-None-Match` and `If-Match` are honoured on both copies of a definition and on the translations. `If-None-Match` is `*` or a list of tags in quotes, weak (`W/"..."`) or strong: 304 when one is the current `ETag`. Any other value names nothing: a tag without its quotes, or a list that holds anything but tags. `If-Match` is read as [on a save](#put-api-forms-key) and before `If-None-Match`: 409 `form.outdated`, with the current `ETag`, when it names another copy. |
+| HEAD | The `/api` and `/tsa` routes do not answer `HEAD`: 405, with `Allow`. The [asset routes](#assets-and-host-json) do. |
 | Content negotiation | `Accept-Language` picks the locale a hook sees for a definition. |
 | Access | Who may call a route is the application's security. The hosts add no access policy, no CORS headers and no CSRF check of their own. |
 
@@ -60,24 +62,26 @@ The form's definition as the page draws it, with the rules marked `server-secret
 
 | Part | Content |
 |---|---|
-| Request | `If-None-Match` is honoured. |
+| Request | `If-None-Match` and `If-Match`, as a [conditional read](#conventions). |
 | 200 | The definition JSON. Headers: `ETag` (the SHA-256 of the definition's canonical JSON, in quotes) and `Cache-Control`. |
 | 304 | The `ETag` matched. |
 | 400 | `bad_request`, with `field: "public"`. The parameter is neither `true` nor `false`. |
 | 403 | `access.denied`. |
 | 404 | `form.notFound`. No such form or version, or the key is not a form key. |
+| 409 | `form.outdated`, with the current `ETag`: `If-Match` names another copy. |
 | 422 | `definition.tooDeep`. The stored definition is nested too deep to serve. |
 | 503 | `server.unavailable` or `server.busy`. |
 
 ### GET /api/forms/{key}/translations
 
-The host's translation catalogue for the form, in the shape the builder saves it in. Honours `If-None-Match`.
+The host's translation catalogue for the form, in the shape the builder saves it in. `key` is the form's id alone: a catalogue belongs to the form, so `id@version` is 404. Honours `If-None-Match` and `If-Match`, as a [conditional read](#conventions).
 
 | Status | Body |
 |---|---|
 | 200 | `{ "catalog": { ... } }`, with `ETag`. `{ "catalog": {} }` for a form with no translations. |
 | 304 | The `ETag` matched. |
 | 403, 404 | `access.denied`, `form.notFound`. |
+| 409 | `form.outdated`, with the current `ETag`: `If-Match` names another catalogue. |
 
 ### GET /api/data-sources/{id}
 
@@ -327,7 +331,7 @@ How the builder uses them to save is covered on [Embedding the builder](/embeddi
 
 ### GET /api/forms/{key}/definition?public=false
 
-The author's copy, with the server-secret rules in it. It is the version a save builds on. The reply is the definition with its `ETag`. Honours `If-None-Match`: 304, with the `ETag` and no body. 404 `form.notFound` for a form nobody has and for a text that is not a form key.
+The author's copy, with the server-secret rules in it. It is the version a save builds on. The reply is the definition with its `ETag`. Honours `If-None-Match`: 304, with the `ETag` and no body. An `If-Match` that names another copy is 409 `form.outdated` with the current `ETag`. 404 `form.notFound` for a form nobody has and for a text that is not a form key.
 
 ### POST /api/forms
 
@@ -440,7 +444,7 @@ Replaces the form's translation catalogue. The body is `{ "catalog": { ... } }` 
 | 422 | `catalog.invalid`, one error per problem, 200 at most. `field` is the JSON Pointer of what is wrong, such as `/fr/components/name/label`; it is absent when the problem is the whole catalogue. |
 | 400, 413, 415 | `bad_document` and `unsupported_media_type`. |
 
-A catalogue holds at most 64 languages and 10,000 texts. A text is at most 16 KiB, a key at most 190 characters, and keys nest at most 12 levels below the form or the owner of a text.
+A catalogue holds at most 64 languages and 10,000 texts. A text is at most 16 KiB, a key at most 190 UTF-16 units (as JavaScript counts a text: an emoji is two), and keys nest at most 12 levels below the form or the owner of a text.
 
 ## Passkeys
 

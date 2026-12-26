@@ -3,12 +3,15 @@ package com.argusvane.datum.forms.web.mvc;
 import com.argusvane.datum.forms.spring.openapi.FormsOperations;
 import com.argusvane.datum.forms.web.FormsApi;
 import com.argusvane.datum.springweb.mvc.DatumController;
+import com.argusvane.datum.web.Preconditions;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.security.Principal;
+import java.util.Collections;
 import java.util.Locale;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,21 +36,27 @@ public class DefinitionMvcController {
 
     @GetMapping(value = "/forms/{key}/definition")
     @FormsOperations.GetFormDefinition
-    public ResponseEntity<byte[]> definition(
+    public HttpEntity<byte[]> definition(
             @PathVariable String key,
             @RequestParam(name = "public", required = false) String publicParam,
             @RequestParam(name = "sha256", required = false) String sha256,
-            @RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch,
+            HttpServletRequest request,
+            HttpServletResponse response,
             Principal principal,
             Locale locale) {
         // The principal and the locale (Spring's LocaleResolver) reach the application's DefinitionCustomizers.
-        return FormsMvcSupport.entity(api.definition(key, publicParam, sha256, ifNoneMatch, principal, locale));
+        return FormsMvcSupport.write(
+                api.definition(key, publicParam, sha256, conditions(request), principal, locale), response);
     }
 
     @GetMapping(value = "/forms/{key}/translations")
     @FormsOperations.GetFormTranslations
-    public ResponseEntity<byte[]> translations(
-            @PathVariable String key, @RequestHeader(name = "If-None-Match", required = false) String ifNoneMatch) {
-        return FormsMvcSupport.entity(api.translations(key, ifNoneMatch));
+    public HttpEntity<byte[]> translations(
+            @PathVariable String key, HttpServletRequest request, HttpServletResponse response) {
+        return FormsMvcSupport.write(api.translations(key, conditions(request)), response);
+    }
+
+    private static Preconditions conditions(HttpServletRequest request) {
+        return Preconditions.of(name -> Collections.list(request.getHeaders(name)));
     }
 }

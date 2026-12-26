@@ -82,16 +82,14 @@ final class TsaWebConfiguration {
             RouterFunctions.Builder router = RouterFunctions.route()
                     .POST(routes.path(), handlers::issue)
                     .GET(routes.certificatePath(), handlers::certificate)
-                    .HEAD(routes.certificatePath(), handlers::certificate)
-                    .GET(routes.certificatesPath(), handlers::certificates)
-                    .HEAD(routes.certificatesPath(), handlers::certificates);
+                    .GET(routes.certificatesPath(), handlers::certificates);
             // A wrong method answers 405 as MVC does, from the shared method rules (DatumMethodNotAllowedMapping in
             // datum-spring-web, asked only when no controller and no router claimed the request): not a path-wide
             // route here, which would take the path from an application's own controller or router on it and write
             // the 405 itself (forms and the builder work the same way).
             methods.allow(routes.path(), "POST");
-            methods.allow(routes.certificatePath(), "GET", "HEAD");
-            methods.allow(routes.certificatesPath(), "GET", "HEAD");
+            methods.allow(routes.certificatePath(), "GET");
+            methods.allow(routes.certificatesPath(), "GET");
             return router.build();
         }
     }

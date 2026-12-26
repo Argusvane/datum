@@ -42,6 +42,11 @@ public final class HostHttp {
         return send("GET", url, null, (byte[]) null, who, headers);
     }
 
+    /** A HEAD of {@code url} as a visitor. */
+    public Reply head(String url) {
+        return send("HEAD", url, null, (byte[]) null, HostTarget.Who.VISITOR, Map.of());
+    }
+
     /** A POST of a JSON text as a visitor. */
     public Reply postJson(String url, String json) {
         return send(

@@ -58,6 +58,24 @@ public record Reply(int status, HttpHeaders headers, byte[] body) {
         assertThat(code()).as(what + ": " + this).startsWith("signature.");
     }
 
+    /** Asserts what a route that serves {@code GET} and not {@code HEAD} answers a {@code HEAD}: 405, with {@code Allow}. */
+    void assertHeadRefused(String what) {
+        assertThat(status).as("HEAD " + what + ": " + this).isEqualTo(405);
+        assertThat(header("Allow").orElse("").split(",\\s*"))
+                .as("HEAD " + what + ": Allow")
+                .contains("GET")
+                .doesNotContain("HEAD");
+    }
+
+    /** Asserts what a route that serves {@code HEAD} answers it: 200 with the media type and caching of its {@code GET}. */
+    void assertHeadOf(Reply served, String what) {
+        assertThat(status).as("HEAD " + what + ": " + this).isEqualTo(200);
+        assertThat(mediaType()).as("HEAD " + what + ": the media type").isEqualTo(served.mediaType());
+        assertThat(header("Cache-Control"))
+                .as("HEAD " + what + ": Cache-Control")
+                .isEqualTo(served.header("Cache-Control"));
+    }
+
     /** For assertion messages: the status and the start of the body. */
     @Override
     public String toString() {

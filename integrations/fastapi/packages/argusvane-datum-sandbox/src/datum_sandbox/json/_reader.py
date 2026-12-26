@@ -40,7 +40,8 @@ _SURROGATE_ESCAPE = re.compile(r"\\u[dD][89a-fA-F]")
 
 
 _NUL_MESSAGE = "NUL character (U+0000) in an object key"
-# A NUL is refused in object keys only (a string value may hold one). The cheap gate: a document with neither a raw NUL
+# An escaped NUL is refused in object keys only (a string value may hold one); a raw one is a control character, which
+# no JSON string holds unescaped, so the parser refuses it. The cheap gate: a document with neither a raw NUL
 # nor the spelling \u0000 (which may be an escaped backslash followed by "u0000", a false alarm the decode below
 # clears) skips all work.
 _AFTER_KEY = re.compile(r"\s*:")
@@ -63,11 +64,6 @@ def _locate_nul_key(text: str) -> BadDocumentError | None:
         if "\x00" in decoded:
             return BadDocumentError(RefusalReason.NUL_CHARACTER, _NUL_MESSAGE, match.start())
     return None
-
-
-def _escape_raw_nul(text: str) -> str:
-    """Spell each raw NUL inside a string as an escape, so the strict parser keeps it in the value."""
-    return _STRINGS.sub(lambda m: m.group().replace("\x00", "\\u0000"), text)
 
 
 def _infinite(token: str) -> bool:
@@ -155,12 +151,9 @@ def read(body: bytes | bytearray, *, max_depth: int, unique_keys: bool = False) 
         text = body.decode("utf-8")
     except UnicodeDecodeError as error:
         raise BadDocumentError(RefusalReason.NOT_UTF8, "not valid UTF-8", error.start) from None
-    has_raw_nul = "\x00" in text
-    if (has_raw_nul or "\\u0000" in text) and (refusal := _locate_nul_key(text)) is not None:
+    if ("\x00" in text or "\\u0000" in text) and (refusal := _locate_nul_key(text)) is not None:
         raise refusal
     _prescan(text, max_depth)
-    if has_raw_nul:
-        text = _escape_raw_nul(text)
     try:
         value: JsonValue = json.loads(
             text,

@@ -54,6 +54,11 @@ public final class FormsOperations {
                         description = "A version of the form by hash.",
                         schema = @Schema(type = "string")),
                 @Parameter(
+                        name = "If-Match",
+                        in = ParameterIn.HEADER,
+                        description = "The ETag of the copy the client insists on; another current one answers 409.",
+                        schema = @Schema(type = "string")),
+                @Parameter(
                         name = "If-None-Match",
                         in = ParameterIn.HEADER,
                         description = "The ETag of the copy the client holds.",
@@ -78,6 +83,10 @@ public final class FormsOperations {
                         responseCode = "404",
                         description =
                                 "No such form or version (form.notFound); public=false with the builder off (no body).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "409",
+                        description = "If-Match names another copy than the current one (form.outdated).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS)))
             })
     public @interface GetFormDefinition {}
@@ -93,6 +102,11 @@ public final class FormsOperations {
                         in = ParameterIn.PATH,
                         required = true,
                         description = "The form key.",
+                        schema = @Schema(type = "string")),
+                @Parameter(
+                        name = "If-Match",
+                        in = ParameterIn.HEADER,
+                        description = "The ETag of the copy the client insists on; another current one answers 409.",
                         schema = @Schema(type = "string")),
                 @Parameter(
                         name = "If-None-Match",
@@ -117,6 +131,10 @@ public final class FormsOperations {
                 @ApiResponse(
                         responseCode = "404",
                         description = "No such form (form.notFound).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "409",
+                        description = "If-Match names another copy than the current one (form.outdated).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS)))
             })
     public @interface GetFormTranslations {}

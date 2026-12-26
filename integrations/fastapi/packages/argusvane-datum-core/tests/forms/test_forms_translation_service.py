@@ -46,14 +46,9 @@ def test_a_form_with_no_catalog_yet_has_the_empty_one() -> None:
     assert outcome.etag == catalog_etag({})
 
 
-@pytest.mark.parametrize("key", ["missing", "a b", "", "contact@2", "contact@", "x" * 129])
-def test_a_key_that_is_no_form_or_names_another_version_is_not_found(key: str) -> None:
+@pytest.mark.parametrize("key", ["missing", "a b", "", "contact@1", "contact@2", "contact@", "x" * 129])
+def test_a_key_that_is_not_the_id_of_a_form_is_not_found(key: str) -> None:
     service, store = build()
     store.put("missing", CATALOG)  # a catalog without a form is never served
-    assert isinstance(service.read(key), NotFound)
-
-
-def test_the_catalog_key_with_the_current_version_is_served() -> None:
-    service, store = build()
     store.put("contact", CATALOG)
-    assert isinstance(service.read("contact@1"), TranslationsServed)
+    assert isinstance(service.read(key), NotFound)

@@ -23,7 +23,7 @@ import reactor.core.publisher.Mono;
  * {@code authorizeExchange(exchanges -> exchanges.matchers(datum.builderWrites()).hasRole("EDITOR"))}. They are
  * {@link PathPatternParserServerWebExchangeMatcher}s (the path within the application), so a path variable reaches
  * an {@code AuthorizationContext} the standard way. The full definition ({@code ?public=false}) is
- * {@link #builderReads()}, never {@link #formsRead()}; a {@code GET} route also takes {@code HEAD}. A bean of this
+ * {@link #builderReads()}, never {@link #formsRead()}; a {@code GET} route's matcher takes {@code HEAD} too (the route answers it 405). A bean of this
  * type exists when Spring Security is on the classpath of a reactive application; it secures nothing by itself.
  */
 public final class DatumExchangeMatchers {
