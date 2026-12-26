@@ -47,7 +47,6 @@ public final class PropertiesFormSigningSource implements FormSigningSource {
                 .placement(first(set.placement(), site.placement()))
                 .userVerification(first(set.userVerification(), site.userVerification()))
                 .statement(set.statement() != null ? set.statement() : site.statement())
-                .verify(set.verify() != null ? set.verify() : Boolean.TRUE.equals(site.verify()))
                 .unavailable(first(set.unavailable(), site.unavailable()))
                 .build();
     }

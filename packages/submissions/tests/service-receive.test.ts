@@ -7,6 +7,7 @@ import {
   createKernelValidator,
   createProgramHostValidator,
   createSubmissionService,
+  errorResponse,
   submissionDigest
 } from "../src/index.js";
 
@@ -54,6 +55,14 @@ export const GOOD_VALUES = {
   notes: "hello",
   "applicant.firstName": "Ada",
   "applicant.consent": true
+};
+
+/** Checks signatures and knows no credential, so whatever is signed is taken and reported unverifiable. */
+const NO_CREDENTIALS = {
+  credentials: () => undefined,
+  expectedOrigins: [],
+  rpId: "",
+  requireUserVerification: false
 };
 
 function fixedClock(): () => Date {
@@ -259,7 +268,12 @@ describe("SubmissionService: catalog and receive", () => {
 describe("SubmissionService: inspecting documents", () => {
   it("inspects a JSON document without storing it, naming the form, the digest and a matching record", async () => {
     const store = new InMemorySubmissionStore();
-    const service = createSubmissionService({ store, validator: createKernelValidator(), ids: () => "rec-x" });
+    const service = createSubmissionService({
+      store,
+      validator: createKernelValidator(),
+      envelopeVerifier: NO_CREDENTIALS,
+      ids: () => "rec-x"
+    });
     await service.register(INTAKE);
     const document = envelopeOf(GOOD_VALUES);
     await service.receive({ document });
@@ -317,7 +331,8 @@ describe("SubmissionService: signature entries of the wrong shape", () => {
   it("answers bad_document, never a 500, to a delivered or inspected document with a malformed signature entry", async () => {
     const service = createSubmissionService({
       store: new InMemorySubmissionStore(),
-      validator: createKernelValidator()
+      validator: createKernelValidator(),
+      envelopeVerifier: NO_CREDENTIALS
     });
     await service.register(INTAKE);
     const document = envelopeOf(GOOD_VALUES);
@@ -344,5 +359,35 @@ describe("SubmissionService: signature entries of the wrong shape", () => {
     await expect(service.receive({ document: { ...document, signatures: {} } as never })).rejects.toMatchObject({
       code: "bad_document"
     });
+  });
+});
+
+describe("SubmissionService: a signed delivery with nothing to check it", () => {
+  it("is refused 503 signing.not_set_up by receive and validate, and never kept", async () => {
+    const store = new InMemorySubmissionStore();
+    const service = createSubmissionService({ store, validator: createKernelValidator() });
+    await service.register(INTAKE);
+    const envelope = envelopeOf(GOOD_VALUES);
+    const format = { scope: "envelope", placement: "wrapper", digest: "sha-256", canonicalization: "jcs" };
+    const signed: unknown[] = [
+      { format, payload: envelope, signatures: [] },
+      { ...envelope, signatures: [{ participantId: "p", algorithm: "demo-none", signature: "demo", signedAt: 0 }] }
+    ];
+    for (const document of signed) {
+      for (const call of [
+        service.receive({ document: document as never }),
+        service.validate({ document: document as never, scope: "journey" })
+      ]) {
+        const error = await call.then(
+          () => undefined,
+          (thrown: unknown) => thrown
+        );
+        expect(errorResponse(error)).toEqual({ status: 503, body: { errors: [{ code: "signing.not_set_up" }] } });
+      }
+    }
+    expect(await store.countRecords()).toBe(0);
+    // An empty list on the envelope itself signs nothing.
+    const plain = await service.receive({ document: { ...envelope, signatures: [] } as never });
+    expect(plain.record.status).toBe("accepted");
   });
 });

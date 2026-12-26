@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, TypedDict, Unpack
 
 from datum_core.aio._runner import AsyncRunner
 from datum_core.builder import BuilderOutcome, BuilderService, LocaleChanges, Malformed
-from datum_core.config.models import LogLevel, PdfFonts
+from datum_core.config.models import PdfFonts
 from datum_core.forms import (
     DataSourceOutcome,
     DataSourceRequest,
@@ -187,19 +187,16 @@ class AsyncSubmissionService:
         document: object,
         context: SubmissionContext,
         *,
-        log_level: LogLevel | str | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
         """Run every check as a delivery would, with no effect (see `SubmissionService.test`)."""
         return await self._runner.run(
-            functools.partial(
-                self._service.test, form, document, context, log_level=log_level, choice_options=choice_options
-            )
+            functools.partial(self._service.test, form, document, context, choice_options=choice_options)
         )
 
-    async def inspect(self, op: str, definition: object, context: SubmissionContext) -> InspectOutcome:
+    async def inspect(self, op: str, subject: object, context: SubmissionContext) -> InspectOutcome:
         """Ask the program about a definition (see `SubmissionService.inspect`)."""
-        return await self._runner.run(self._service.inspect, op, definition, context)
+        return await self._runner.run(self._service.inspect, op, subject, context)
 
     async def address_refusal(self, mode: str, address: str | None, channel: str, retry_after: int) -> Throttled:
         """Answer a request the address limit refused (see `SubmissionService.address_refusal`).

@@ -104,7 +104,7 @@ a bare application documents no Datum route.
 | Two: the server also serves the form | story one plus `datum.web.assets.enabled`, `datum.web.api.endpoints.data-sources` | the bundles and `datum-host.js` under `/datum/assets`, `GET /api/data-sources/{id}` |
 | Three: this application authors forms | story two plus `datum.builder.enabled` (and secure `DatumRequestMatchers.builderReads()` and `builderWrites()`) | `POST /api/forms`, `PUT /api/forms/{key}`, `PUT /api/forms/{key}/translations`, the author's copy `GET /api/forms/{key}/definition?public=false`, the builder files |
 | PDF | `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify`, `.certificate` (any subset) | `POST /api/pdf`, `/api/pdf/fill`, `/api/pdf/sign`, `/api/pdf/verify`, `GET /api/server/certificate` |
-| Operators | `datum.web.api.endpoints.test`, `.inspect` | the dry run `POST /api/submissions/test`, the kernel's `POST /api/inspect` |
+| Operators | `datum.web.api.endpoints.test`, `.inspect` | the dry run `POST /api/submissions/test`, the kernel's `POST /api/inspect` (`{op, definition}` or `{op, form}`) |
 | Timestamp server | `datum.tsa.enabled` | `POST /tsa`, `GET /tsa/certificate`, `/tsa/certificates` |
 | Passkeys | `datum.webauthn.enabled` (with its relying party) | `/api/webauthn/*` |
 
@@ -267,7 +267,7 @@ stdout, 64 KiB stderr, 8 MiB outcome) are not configurable.
 | `datum.webauthn.anonymous-grace` | `24h` | how long an anonymous passkey that signed nothing is kept before the purge removes it; `1h` to `30d` |
 | `datum.webauthn.passkeys` | `site` | passkeys sign for every form (`site`) or only the one they were made on (`form`) |
 | `datum.webauthn.secret` | made at start | HMAC key of challenges, at least 32 bytes, the same on every instance |
-| `datum.webauthn.mode` / `scope` / `placement` / `user-verification` / `statement` / `verify` / `unavailable` | `off` / `envelope` / `embedded` / `preferred` / empty / `true` / `refuse` | form defaults; `forms.<key>.*` overrides them per form (a key with a dot is written `forms[my.form].mode`) |
+| `datum.webauthn.mode` / `scope` / `placement` / `user-verification` / `statement` / `unavailable` | `off` / `envelope` / `embedded` / `preferred` / empty / `refuse` | form defaults; `forms.<key>.*` overrides them per form (a key with a dot is written `forms[my.form].mode`) |
 | `datum.webauthn.label-path` / `keep-years` | empty / `0` | the answer that names a passkey; years signed submissions are kept at least (0 to 100; outside stops the start) |
 | `datum.webauthn.allow-memory-stores` | `false` | see "Memory-store policy" |
 
@@ -773,9 +773,9 @@ on every route. The test route's 200 report holds four lists of component ids fr
 | context customize | `HostOptionsCustomizer`, `SandboxRulesProvider`, `SandboxContextContributor` (each takes the `SubmissionContext`) | a throw: 503 `validator_unavailable` (customizer, contributor), 503 `server.unavailable` (rules provider); a `DatumException` they throw answers as itself; a customizer that sets a `RunSettings` word the program does not read fails as a throw does (503 `validator_unavailable`, never a quiet default) |
 | host context (after the contributors, which cannot replace it) | `HostContextProvider`; the caller's `choiceOptions` (an argument of `submit`, `validate`, `test` and `pdfCheck`), else the `ChoiceOptionsProvider`'s | a throw, a null answer, or a value outside the ABI's bounds (64 levels, 1,000,000 values, finite numbers, strict strings): 503 `server.unavailable` (no `Retry-After`), no run, the cause in the log at ERROR and never the values; a `DatumException` it throws answers as itself. `choiceOptions` outside the same bounds, or with an entry that is not a list, and a `ChoiceOptionsProvider` that throws or answers null: the same 503 |
 | sandbox | `Sandbox` (`SandboxDecorator`) | 422 `submission.rejected` with the kernel's errors; 503 `server.busy` (with `Retry-After`) / `server.unavailable`; a run that gave no answer, 503 `wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a registered form too deep (no `Retry-After`): never a 422, which a browser shows as "your answers are wrong"; the same on a journey check, which never answers a failed run as a 200 verdict |
-| signature | `SubmissionSignatureCheck` (`-webauthn`; its `SignatureCheckCustomizer`s, see "Passkey signatures") | 422 `submission.rejected` (stage `signature`); a customizer's refusal: its kind |
+| signature | `SubmissionSignatureCheck` (`-webauthn`; its `SignatureCheckCustomizer`s, see "Passkey signatures") | 422 `submission.rejected` (stage `signature`); a customizer's refusal: its kind. With no check bean, or one whose `isSetUp()` is false, a signed document (the wrapper, or an envelope whose `signatures` list is not empty) is 503 `signing.not_set_up` before any run, on every route and in the PDF routes' dry run. With one that is set up, a signed document is accepted only on a `VALID` verdict: any other without errors is 422 `signature.invalid`, your own check's included. The passkey check answers that for a form whose mode is `off` |
 | validators | `SubmissionValidator` | errors: 422 `submission.rejected`; a throw: 503 `validator_unavailable` |
-| the effect | `SubmissionHandler` | 200 `{id, reference, status, digest, ...}` |
+| the effect | `SubmissionHandler` | 200 `{id, reference, status, digest, receipt?, warnings?}` |
 | events | `SubmissionValidatedEvent`, `SubmissionRejectedEvent`, `SubmissionThrottledEvent`, `JourneyCheckedEvent` | |
 
 `HostOptionsCustomizer` and `SandboxRulesProvider` take the same `SubmissionContext` as the other hooks (channel,
@@ -961,7 +961,7 @@ own sentences under 422 `passkey.invalid` and `signature.invalid`).
 ### Passkey signatures: a signed `POST /submissions`
 
 ```
-signature found (one) -> passkeys set up -> format jcs -> statement text -> signing times agree -> scope, statement
+signature found (one, of any kind; the form's mode not off) -> passkeys set up -> format jcs -> statement text -> signing times agree -> scope, statement
   -> the signed text rebuilt -> passkey known, not revoked, this form's, this person's, its user handle
   -> SignatureCheckCustomizer* (a signature this site judges) -> the assertion (webauthn4j, the stored key)
   -> replay -> counter -> window -> validators ... -> recordUse (the digest claimed; a refused claim: SubmissionSignatureVerifiedEvent invalid)
@@ -1086,7 +1086,7 @@ its status with `PreCheckStatuses`. What each record is on the routes:
 
 | Outcome | Route answer |
 |---|---|
-| `Accepted(receipt, submission, warnings)` | 200 `{id, reference, status, digest, receipt?, warnings?}` |
+| `Accepted(receipt, submission, warnings)` | 200 `{id, reference, status, digest, receipt?, warnings?}`; `warnings` are what the validators found and did not block on, `{field?, code, message?}` |
 | `Rejected(errors, stage)` | 422 `{errors}` |
 | `Checked(accepted, errors, notes, journeyId, pageId)` | 200 `{accepted, errors, notes?}` (`validate`): `errors` the blocking findings, `notes` the warnings and info, left out when empty |
 | `DryRun(accepted, stage, errors, values, report)` | 200 with `report` (`test`) |
@@ -1839,6 +1839,7 @@ What each capability needs from the application under test:
 | `forms` | `datum.web.api.endpoints.definition=true` |
 | `assets` | `datum.web.assets.enabled=true` |
 | `submissions-test` | `datum.web.api.endpoints.test=true` (the dry-run route is opt-in) |
+| `inspect` | `datum.web.api.endpoints.inspect=true` |
 | `builder` | `datum.builder.enabled=true`, a security chain that lets the test person build and refuses the others (401 or 403, any body); the target names the form a person may build (`HostTarget`; `datum.tck.build-form` and `datum.tck.builder-enabled=true` for `HostTck`) |
 | `pdf` | the PDF starter; the seal tests also need a signing key (`datum.pdf.signing.*`) and the target's `pdfSigning` (`datum.tck.pdf-signing=true` for `HostTck`); the per-route test (two routes on one host get each route's catalog PDF theme) needs the fixture form and its copy (`DatumTck.FIXTURE_FORM_B_LOCATION`) in `datum.forms.locations`, `datum.bindings.*` routing the copy to a binding whose PDF theme is the kit's `datum-host-check-pdf` (`datum.bindings.pdf-themes.datum-host-check-pdf=` `DatumTck.FIXTURE_PDF_THEME_LOCATION`) and the fixture form to another, and the target's `pdfBindings` (`datum.tck.pdf-bindings=true`); the layouts test needs `DatumTck.PDF_LAYOUTS_FORM_LOCATION` in `datum.forms.locations` and the target's `pdfLayouts` (`datum.tck.pdf-layouts=true`); they are skipped, not passed, without it |
 | `tsa` | `datum.tsa.enabled=true`; with `datum.tsa.access=clients`, the target's `tsaClientKey` (`datum.tck.tsa-client-key`), a key whose hash is in `datum.tsa.clients`. The last test of such a run presents wrong keys until the address is locked out |
@@ -1849,7 +1850,7 @@ What each capability needs from the application under test:
 | `passkeys` | `datum.webauthn.enabled=true` with a form that asks for a signature, named by the target (`datum.tck.signing-form` for `HostTck`) |
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form (a `SandboxRulesProvider` answering `TckFixtures.hardeningRules()`); never in a deployment people use |
 | `runtime-down` | a test deployment started with `datum.runtime.programs.sandbox` set to the kit's stale program and `datum.runtime.fail-fast=false` |
-| `flood` | the default throttle with a limit the run can exceed, and an address limit it can exceed (FLD-02 posts up to 400 times; the submissions example uses `datum.web.throttle.limit=30` and `datum.web.throttle.address-limit=200`; FastAPI: `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200`); it runs last because it spends the request budget |
+| `flood` | the default throttle with a limit the run can exceed, and an address limit it can exceed (FLD-02 posts up to 400 times; the submissions example uses `datum.web.throttle.limit=30` and `datum.web.throttle.address-limit=300`; FastAPI: `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300`); it runs last because it spends the request budget |
 
 Against a deployed application, the runner is `HostTck`:
 
@@ -1872,7 +1873,7 @@ The same contracts exist as a command with no JDK: `datum-host-check` in the con
 port, case for case, and is the gate every other host runs; it works against any Spring deployment:
 
 ```sh
-datum-host-check --endpoint https://forms.example --capabilities submissions,submissions-test,forms,assets,flood
+datum-host-check --endpoint https://forms.example --capabilities submissions,submissions-test,inspect,forms,assets,flood
 ```
 
 It takes the same keys (`--builder-enabled`, `--pdf-signing`, `--pdf-layouts`, `--tsa-client-key`, `--signing-form`, `--build-form`, `--header`,
@@ -1881,7 +1882,7 @@ exits 0 to 4. `datum-host-check fixtures --out <dir>` writes the fixture form, t
 program for the two test deployments (`hardening`, `runtime-down`); the submissions example registers the hostile
 module with `--datum.example.hardening-rules=<dir>/hardening-rules.js --datum.runtime.validation.memory=512MB`. The
 flood case spends the throttle: boot a fresh application for each run (the Java kit and the Node kit never share one),
-with `--datum.web.throttle.limit=30 --datum.web.throttle.address-limit=200`; at the default address limit of 600, FLD-02
+with `--datum.web.throttle.limit=30 --datum.web.throttle.address-limit=300`; at the default address limit of 600, FLD-02
 never reaches 429.
 
 ### Tests on real databases

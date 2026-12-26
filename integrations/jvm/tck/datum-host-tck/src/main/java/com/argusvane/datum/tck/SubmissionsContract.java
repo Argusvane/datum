@@ -7,6 +7,10 @@ import static com.argusvane.datum.tck.TckFixtures.goldenErrors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -20,7 +24,10 @@ import tools.jackson.databind.node.ObjectNode;
  * the document, is a 400.
  * A journey check has the one verdict shape
  * ({@code errors} blocking only, {@code notes} for the rest, no null {@code field}) and a strict request (400 for a bare
- * document, a missing scope, a page beside a journey scope, a page check with no page). The fixture's {@code born} is
+ * document, a missing scope, a page beside a journey scope, a page check with no page). A document out of shape, a
+ * locale that is no language tag, a document nested past 64 levels and a check's members inside the envelope are 400 on
+ * every route that reads one; a signed document is 503 {@code signing.not_set_up} on a host with no passkey
+ * verification; and a journey is judged by the path its answers take. The fixture's {@code born} is
  * a type only the definition's {@code kinds} map gives a base, and an answer that base refuses is refused: a host that
  * serves an older copy of the fixture, without it, fails that test and installs the fixture again. The host serves
  * {@link TckFixtures#FORM} at version {@link TckFixtures#VERSION} and allows at least 20
@@ -32,6 +39,33 @@ public interface SubmissionsContract extends HostContract {
         return http().postJson(target().api("/submissions"), body);
     }
 
+    /** A check's reply to {@code document} with these members beside it. */
+    private Reply check(ObjectNode document, String members) {
+        ObjectNode body = (ObjectNode) TckFixtures.JSON.readTree(members);
+        body.set("document", document);
+        return http().postJson(target().api("/submissions/validate"), body.toString());
+    }
+
+    /** A whole-journey check of {@code document}. */
+    private Reply validate(ObjectNode document) {
+        return check(document, "{\"scope\":\"journey\"}");
+    }
+
+    /** CTL-01's document with {@code change} applied to it. */
+    private static ObjectNode changed(Consumer<ObjectNode> change) {
+        ObjectNode document = envelope("CTL-01");
+        change.accept(document);
+        return document;
+    }
+
+    private static ObjectNode formOf(ObjectNode document) {
+        return (ObjectNode) document.get("versionContext").get("form");
+    }
+
+    private static ObjectNode submissionOf(ObjectNode document) {
+        return (ObjectNode) document.get("submission");
+    }
+
     @Test
     @Order(1101)
     default void theGoldenValidDocumentIsAcceptedWithADigestAndAReceipt() {
@@ -40,8 +74,15 @@ public interface SubmissionsContract extends HostContract {
         assertThat(reply.mediaType()).endsWith("json");
         JsonNode body = reply.json();
         assertThat(body.path("status").asString()).isEqualTo("accepted");
-        assertThat(body.path("digest").asString()).hasSize(64).matches("[0-9a-f]{64}");
+        assertThat(body.path("digest").asString()).as(body.toString()).isEqualTo(TckFixtures.CTL01_DIGEST);
         assertThat(body.path("id").asString()).isNotBlank();
+        assertThat(body.path("reference").asString()).as(body.toString()).isNotBlank();
+        assertThat(!body.has("receipt") || body.get("receipt").isObject())
+                .as("receipt is left out or an object: " + body)
+                .isTrue();
+        assertThat(!body.has("warnings") || body.get("warnings").isArray())
+                .as("warnings is left out or a list: " + body)
+                .isTrue();
         assertThat(body.has("handled")).as(body.toString()).isFalse();
     }
 
@@ -119,7 +160,8 @@ public interface SubmissionsContract extends HostContract {
     /**
      * The request is strict: the body is the {@code {document, ...}} wrapper, {@code scope} is {@code journey} or
      * {@code page}, a page check names its page and a whole-journey check names none ({@code pageId} beside
-     * {@code scope: "journey"} is refused, not ignored). Each is a 400, answered before the kernel is asked.
+     * {@code scope: "journey"} is refused, a null one too, not ignored). Each is a 400, answered before the kernel is
+     * asked.
      */
     @Test
     @Order(1107)
@@ -132,32 +174,21 @@ public interface SubmissionsContract extends HostContract {
         assertThat(bare.status()).as("a bare document: " + bare).isEqualTo(400);
         assertThat(bare.code()).isEqualTo("bad_document");
 
-        Reply noScope = http().postJson(url, TckFixtures.wrapped(document));
-        assertThat(noScope.status()).as("no scope: " + noScope).isEqualTo(400);
-
-        ObjectNode other = TckFixtures.JSON.createObjectNode();
-        other.set("document", document);
-        other.put("scope", "all");
-        Reply unknownScope = http().postJson(url, other.toString());
-        assertThat(unknownScope.status()).as("another scope: " + unknownScope).isEqualTo(400);
-
-        ObjectNode withPage = TckFixtures.JSON.createObjectNode();
-        withPage.set("document", document);
-        withPage.put("scope", "journey");
-        withPage.put("pageId", "p1");
-        Reply pageBesideJourney = http().postJson(url, withPage.toString());
-        assertThat(pageBesideJourney.status())
-                .as("pageId with scope journey: " + pageBesideJourney)
-                .isEqualTo(400);
-        assertThat(pageBesideJourney.json().has("accepted")).isFalse();
-
-        ObjectNode noPage = TckFixtures.JSON.createObjectNode();
-        noPage.set("document", document);
-        noPage.put("scope", "page");
-        Reply pageWithoutId = http().postJson(url, noPage.toString());
-        assertThat(pageWithoutId.status())
-                .as("scope page with no pageId: " + pageWithoutId)
-                .isEqualTo(400);
+        Map<String, String> refused = new LinkedHashMap<>();
+        refused.put("no scope", "{}");
+        refused.put("another scope", "{\"scope\":\"all\"}");
+        refused.put("pageId with scope journey", "{\"scope\":\"journey\",\"pageId\":\"p1\"}");
+        refused.put("a null pageId with scope journey", "{\"scope\":\"journey\",\"pageId\":null}");
+        refused.put("scope page with no pageId", "{\"scope\":\"page\"}");
+        refused.put("scope page with a blank pageId", "{\"scope\":\"page\",\"pageId\":\"\"}");
+        refused.put("a page the journey does not have", "{\"scope\":\"page\",\"pageId\":\"no-such-page\"}");
+        refused.forEach((what, members) -> {
+            Reply reply = check(document, members);
+            reply.assertRefused(400, "bad_document", what);
+            assertThat(reply.json().has("accepted"))
+                    .as("a refused request is no verdict: " + reply)
+                    .isFalse();
+        });
     }
 
     /**
@@ -254,5 +285,159 @@ public interface SubmissionsContract extends HostContract {
         Reply bare = submit(envelope("CTL-01").toString());
         assertThat(bare.status()).as("a bare document: " + bare).isEqualTo(400);
         assertThat(bare.code()).isEqualTo("bad_document");
+    }
+    /**
+     * A document whose members are missing or of the wrong type is the caller's mistake, said before its form is looked
+     * up: a version that is missing or not text is no stale version, on a check as on a delivery.
+     */
+    @Test
+    @Order(1111)
+    default void aDocumentOutOfShapeIsRefusedBeforeItsFormIsLookedUp() {
+        ObjectNode noVersion = changed(document -> formOf(document).remove("version"));
+        ObjectNode numericVersion = changed(document -> formOf(document).put("version", 1));
+        ObjectNode noValues = changed(document -> submissionOf(document).remove("values"));
+        ObjectNode unknownAndEmpty = noValues.deepCopy();
+        formOf(unknownAndEmpty).put("id", "datum-tck-no-such-form");
+        Map<String, String> bodies = new LinkedHashMap<>();
+        bodies.put("a list for a body", "[]");
+        bodies.put("null for a body", "null");
+        bodies.put("a null document", "{\"document\":null}");
+        bodies.put("a list for a document", "{\"document\":[]}");
+        bodies.put("no form id", delivered(changed(document -> formOf(document).remove("id"))));
+        bodies.put("no version", delivered(noVersion));
+        bodies.put("a number for a version", delivered(numericVersion));
+        bodies.put("no values", delivered(noValues));
+        bodies.put(
+                "a list for values",
+                delivered(changed(document -> submissionOf(document).putArray("values"))));
+        bodies.put("no values for an unknown form", delivered(unknownAndEmpty));
+        bodies.forEach((what, body) -> submit(body).assertRefused(400, "bad_document", what));
+        validate(noVersion).assertRefused(400, "bad_document", "a check with no version");
+        validate(numericVersion).assertRefused(400, "bad_document", "a check with a numeric version");
+    }
+
+    /** A locale that is no short language tag, null included, is refused; a check with none is read as one with a tag. */
+    @Test
+    @Order(1112)
+    default void aLocaleIsAShortLanguageTagOnADeliveryAndACheck() {
+        ObjectNode noTag = changed(document -> submissionOf(document).put("locale", "en_CA!"));
+        ObjectNode nullLocale = changed(document -> submissionOf(document).putNull("locale"));
+        for (ObjectNode document : List.of(noTag, nullLocale)) {
+            submit(delivered(document)).assertRefused(400, "bad_document", "a delivery with a locale that is no tag");
+            validate(document).assertRefused(400, "bad_document", "a check with a locale that is no tag");
+        }
+        validate(changed(document -> submissionOf(document).put("locale", "a".repeat(33))))
+                .assertRefused(400, "bad_document", "a locale of 33 letters");
+        for (ObjectNode document : List.of(
+                changed(plain -> submissionOf(plain).remove("locale")),
+                changed(plain -> submissionOf(plain).put("locale", "en-" + "a".repeat(29))))) {
+            Reply reply = validate(document);
+            assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
+            assertThat(reply.json().path("accepted").asBoolean())
+                    .as(reply.toString())
+                    .isTrue();
+        }
+    }
+
+    /** The document is at most 64 levels deep: a scalar is one, an object one more than its deepest member, an empty one two. */
+    @Test
+    @Order(1113)
+    default void aDocumentNestsAtMostSixtyFourLevels() {
+        ObjectNode atTheLimit = changed(document -> document.set("pad", TckFixtures.nestedObjects(62)));
+        ObjectNode pastIt = changed(document -> document.set("pad", TckFixtures.nestedObjects(63)));
+        Reply taken = validate(atTheLimit);
+        assertThat(taken.status()).as("64 levels: " + taken).isEqualTo(200);
+        validate(pastIt).assertRefused(400, "bad_document", "a check of 65 levels");
+        submit(delivered(pastIt)).assertRefused(400, "bad_document", "a delivery of 65 levels");
+    }
+
+    /**
+     * Nothing signed is taken unchecked. On a host with no passkey verification a signed wrapper, whatever its list holds,
+     * and an envelope whose own list is not empty are 503 {@code signing.not_set_up}; an empty list on the envelope
+     * signs nothing. A host that verifies passkeys ({@link Capability#PASSKEYS} named) refuses such a delivery with 422 and a
+     * signature code: no passkey made its signature.
+     */
+    @Test
+    @Order(1114)
+    default void aSignedDocumentIsNeverTakenUnchecked() {
+        boolean verifies = target().capabilities().contains(Capability.PASSKEYS);
+        TckFixtures.signedDocuments().forEach((what, document) -> {
+            if (verifies) {
+                submit(delivered(document)).assertSignatureRefused(what);
+                return;
+            }
+            for (Reply reply : List.of(submit(delivered(document)), validate(document))) {
+                reply.assertRefused(503, "signing.not_set_up", what);
+                assertThat(reply.header("Retry-After"))
+                        .as("only server.busy carries Retry-After: " + reply)
+                        .isEmpty();
+            }
+        });
+        Reply unsigned = validate(changed(document -> document.putArray("signatures")));
+        assertThat(unsigned.status())
+                .as("an envelope with no signature in its list: " + unsigned)
+                .isEqualTo(200);
+        ObjectNode noList = changed(document -> document.putObject("signatures"));
+        validate(noList).assertRefused(400, "bad_document", "signatures that are no list");
+        validate(TckFixtures.signedWrapper(noList))
+                .assertRefused(400, "bad_document", "a payload whose signatures are no list");
+    }
+
+    /**
+     * The path is worked out from the answers: one that ends at the fixture's exit page is refused as a whole and leaves
+     * the page before it clean, and a page's check answers for that page.
+     */
+    @Test
+    @Order(1115)
+    default void aJourneyIsJudgedByThePathItsAnswersTake() {
+        ObjectNode good = TckFixtures.controlValues("CTL-01");
+        Reply unknown = submit(delivered(TckFixtures.journeyEnvelope(good, "{\"id\":\"no-such\"}")));
+        unknown.assertRefused(422, "journey.unknown", "an unknown journey");
+        assertThat(unknown.json().path("errors").path(0).has("field"))
+                .as("field is left out: " + unknown)
+                .isFalse();
+
+        String journey = "{\"scope\":\"journey\"}";
+        String page = "{\"scope\":\"page\",\"pageId\":\"p1\"}";
+        assertTheVerdict(check(TckFixtures.journeyEnvelope(good, "{\"id\":5}"), journey), false, "journey.unknown@");
+        ObjectNode stopping = TckFixtures.controlValues("CTL-01").put("name", TckFixtures.STOP);
+        ObjectNode stopped = TckFixtures.journeyEnvelope(stopping, "{\"id\":\"main\"}");
+        submit(delivered(stopped)).assertRefused(422, "journey.exit", "a path that ends at an exit");
+        assertTheVerdict(check(stopped, journey), false, "journey.exit@");
+        assertTheVerdict(check(stopped, page), true);
+        ObjectNode blank = TckFixtures.journeyEnvelope(TckFixtures.controlValues("CTL-02"), "{\"id\":\"main\"}");
+        assertTheVerdict(check(blank, page), false, "required@name");
+    }
+
+    private static void assertTheVerdict(Reply reply, boolean accepted, String... errors) {
+        assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
+        assertThatTheVerdictHasTheOneWireShape(reply.json());
+        assertThat(reply.json().path("accepted").asBoolean())
+                .as(reply.toString())
+                .isEqualTo(accepted);
+        assertThat(codes(reply.json().path("errors"))).as(reply.toString()).containsExactly(errors);
+    }
+
+    /** A check's refusals are a delivery's, and its own members go beside the document, never inside the envelope. */
+    @Test
+    @Order(1116)
+    default void aCheckIsRefusedAsADeliveryIs() {
+        validate(changed(document -> formOf(document).put("id", "datum-tck-no-such-form")))
+                .assertRefused(404, "form.notFound", "a check for an unknown form");
+        validate(TckFixtures.envelope("0", TckFixtures.controlValues("CTL-01")))
+                .assertRefused(409, "form.outdated", "a check of a stale version");
+        String url = target().api("/submissions/validate");
+        http().post(url, "text/plain", "{}".getBytes(StandardCharsets.UTF_8))
+                .assertRefused(415, "unsupported_media_type", "a check as text/plain");
+        http().postJson(url, "{\"document\":{\"pad\":\"" + "x".repeat(1024 * 1024 + 16) + "\"}}")
+                .assertRefused(413, "bad_document", "a huge check");
+
+        ObjectNode scoped = changed(document -> document.put("scope", "journey"));
+        validate(scoped).assertRefused(400, "bad_document", "a check with a scope in its envelope");
+        validate(changed(document -> document.put("pageId", "p1")))
+                .assertRefused(400, "bad_document", "a check with a pageId in its envelope");
+        validate(TckFixtures.signedWrapper(scoped))
+                .assertRefused(400, "bad_document", "a check with a scope in a signed payload");
+        submit(delivered(scoped)).assertRefused(400, "bad_document", "a delivery with a scope in its envelope");
     }
 }

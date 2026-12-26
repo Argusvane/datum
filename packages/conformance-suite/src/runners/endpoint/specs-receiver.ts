@@ -16,7 +16,8 @@ const any = (...of: Expectation[]): Expectation => ({ op: "any", of });
 const refusal = (...anyOf: Extract<Expectation, { op: "refusal" }>["anyOf"]): Expectation => ({ op: "refusal", anyOf });
 const badDocument: Expectation = { op: "refusal", anyOf: ["bad_document"], codes: ["bad_document"] };
 const noFailure: Expectation = { op: "custom", name: "no-server-failure" };
-const judgedOrRefused: Expectation = any(accepted(true), accepted(false), refusal("bad_document"));
+const outdated: Expectation = { op: "refusal", anyOf: ["outdated"], codes: ["form.outdated"] };
+const notFound: Expectation = { op: "refusal", anyOf: ["not_found"], codes: ["form.notFound"] };
 const without = (...markers: string[]): Expectation => ({ op: "textExcludes", markers });
 
 const check = (parts: Omit<Extract<RequestSpec, { kind: "check" }>, "kind"> = {}): RequestSpec => ({
@@ -57,7 +58,7 @@ const infinite =
   (context: RowContext): string =>
     context.checkBody({ values: withValues({ rows: [{ sku: "s1", n: "ZZNUMZZ" }] }) }).replace('"ZZNUMZZ"', literal);
 
-// Shaped as a delivery ({"document": {...}}) so a service with no host in front of it meets the size before the shape: its own cap (maxBodyBytes, 413 payload_too_large) answers.
+// Shaped as a delivery ({"document": {...}}) so a service with no host in front of it meets the size before the shape: its own cap (maxBodyBytes, 413) answers.
 const bodyOver =
   (extra: number) =>
   (context: RowContext): string => {
@@ -97,34 +98,23 @@ export const RECEIVER_ENDPOINT_SPECS: Record<string, EndpointSpec> = {
         { op: "refusal", anyOf: ["too_large"], codes: ["bad_document"] },
         { profileExpect: { submissions: { op: "custom", name: "body-limit" } } }
       ),
-      // 64 KiB over: past the service's own cap (maxBodyBytes, measured on the document inside the wrapper) as well, so a service with no host in front answers 413 payload_too_large.
-      row(
-        "well-over-the-limit",
-        [raw("validate", bodyOver(65_536))],
-        { op: "refusal", anyOf: ["too_large"], codes: ["bad_document"] },
-        {
-          profileExpect: {
-            submissions: { op: "refusal", anyOf: ["too_large"], codes: ["bad_document", "payload_too_large"] }
-          }
-        }
-      )
+      // 64 KiB over: past the service's own cap (maxBodyBytes, measured on the document inside the wrapper) as well, so a service with no host in front answers 413 too.
+      row("well-over-the-limit", [raw("validate", bodyOver(65_536))], {
+        op: "refusal",
+        anyOf: ["too_large"],
+        codes: ["bad_document"]
+      })
     ]
   },
   "REC-04": {
     rows: [
-      row("70-levels", [check({ values: withValues({ deep: nested(70) }) })], badDocument, {
-        profileExpect: { submissions: noFailure }
-      }),
-      row("65-levels", [check({ values: withValues({ deep: nested(65) }) })], badDocument, {
-        profileExpect: { submissions: noFailure }
-      })
+      row("70-levels", [check({ values: withValues({ deep: nested(70) }) })], badDocument),
+      row("65-levels", [check({ values: withValues({ deep: nested(65) }) })], badDocument)
     ]
   },
   "REC-05": {
     rows: [
-      row("wrong-form-id", [check({ formId: UNKNOWN_FORM_ID })], badDocument, {
-        profileExpect: { submissions: any(badDocument, refusal("not_found")) }
-      }),
+      row("wrong-form-id", [check({ formId: UNKNOWN_FORM_ID })], notFound),
       row("no-values", [check({ omitValues: true })], badDocument),
       row("bad-scope", [check({ scope: "everything" })], badDocument),
       row("unknown-page", [check({ scope: "page", pageId: "no-such-page" })], badDocument),
@@ -135,12 +125,8 @@ export const RECEIVER_ENDPOINT_SPECS: Record<string, EndpointSpec> = {
   },
   "REC-06": {
     rows: [
-      row("other-version", [check({ formVersion: "0" })], refusal("outdated"), {
-        profileExpect: { submissions: any(refusal("outdated"), refusal("not_found")) }
-      }),
-      row("future-version", [check({ formVersion: "999" })], refusal("outdated"), {
-        profileExpect: { submissions: any(refusal("outdated"), refusal("not_found")) }
-      })
+      row("other-version", [check({ formVersion: "0" })], outdated),
+      row("future-version", [check({ formVersion: "999" })], outdated)
     ]
   },
   "REC-07": {
@@ -150,7 +136,7 @@ export const RECEIVER_ENDPOINT_SPECS: Record<string, EndpointSpec> = {
       ["markup-and-path", "<script>alert(1)</script> ../x"],
       ["trailing-newline", "en\n"]
     ].flatMap(([id, locale]) => [
-      row(`check-${id as string}`, [check({ locale: locale as Json })], judgedOrRefused),
+      row(`check-${id as string}`, [check({ locale: locale as Json })], badDocument),
       row(`submit-${id as string}`, [submit({ locale: locale as Json })], badDocument)
     ])
   },
@@ -211,7 +197,7 @@ export const RECEIVER_ENDPOINT_SPECS: Record<string, EndpointSpec> = {
   },
   "REC-10": {
     rows: [
-      row("unknown-form-id", [check({ formId: UNKNOWN_FORM_ID })], refusal("not_found"), { profiles: ["submissions"] }),
+      row("unknown-form-id", [check({ formId: UNKNOWN_FORM_ID })], notFound, { profiles: ["submissions"] }),
       row(
         "get-on-validate",
         [raw("validate", undefined, { method: "GET" })],

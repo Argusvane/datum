@@ -234,7 +234,7 @@ def test_only_deliveries_are_counted_as_received(otel: Telemetry) -> None:
         before = otel.total("datum.submission.received")
         rig.service.validate(FormRef.from_document(), journey_check(envelope()), bus())
         rig.service.test(FormRef.from_document(), wrapped(envelope()), bus())
-        rig.service.inspect("abi", envelope(), http_context())
+        rig.service.inspect("inspect", envelope(), http_context())
     assert otel.total("datum.submission.received") == before
 
 
@@ -295,7 +295,7 @@ def test_every_instrument_and_span_carries_only_its_allowed_keys_and_no_forbidde
         rig.throttle.deny = 0
         rig.service.validate(FormRef.from_document(), journey_check(envelope()), bus())
         rig.service.test(FormRef.from_document(), wrapped(envelope()), bus())
-        rig.service.inspect("abi", envelope(), http_context())
+        rig.service.inspect("inspect", envelope(), http_context())
     forbidden = ("Grace Hopper", "ZZSECRETZZ", "198.51.100.77", "alice@example.org")
     for name, allowed in ALLOWED_METRIC_KEYS.items():
         for point in otel.points(name):

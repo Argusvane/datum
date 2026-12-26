@@ -7,6 +7,8 @@ log only (`stderr`, `program_message`).
 import enum
 from typing import Final
 
+from datum_sandbox.json import JsonValue
+
 #: The most stderr an exception keeps, in bytes: the run's stderr cap.
 STDERR_KEPT: Final = 64 * 1024
 
@@ -86,7 +88,8 @@ class SandboxError(DatumError):
     """A sandbox or PDF run that produced no usable answer.
 
     `guest_stopped` is true only for a time or memory stop the guest ran into after its started marker: the output cap,
-    a host stop or a failure before the guest started prove nothing about the definition.
+    a host stop or a failure before the guest started prove nothing about the definition. `program_answer` is the whole
+    answer of an inspect request the program refused (`{ok: false, error}`), which only the caller who asked is shown.
     """
 
     def __init__(
@@ -98,6 +101,7 @@ class SandboxError(DatumError):
         guest_stopped: bool = False,
         program_code: str | None = None,
         program_message: str | None = None,
+        program_answer: dict[str, JsonValue] | None = None,
     ) -> None:
         """Record the reason and the log-only details; the wire code and status follow the reason."""
         super().__init__(message)
@@ -108,6 +112,7 @@ class SandboxError(DatumError):
         self.guest_stopped = guest_stopped
         self.program_code = program_code
         self.program_message = program_message
+        self.program_answer = program_answer
 
 
 class DefinitionTooCostlyError(SandboxError):

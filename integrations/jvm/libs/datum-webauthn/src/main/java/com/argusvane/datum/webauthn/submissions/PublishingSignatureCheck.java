@@ -41,6 +41,11 @@ public final class PublishingSignatureCheck implements SubmissionSignatureCheck 
     }
 
     @Override
+    public boolean isSetUp() {
+        return delegate.isSetUp();
+    }
+
+    @Override
     public SignatureVerdict check(CandidateSubmission submission) {
         SignatureVerdict verdict;
         try {

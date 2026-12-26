@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * A delivery refused for its content: 422 {@code {errors: [{field, code, message?}]}}, the shape the browser
- * maps with {@code setErrors()} (no severity on the wire, every finding of the verdict listed, warnings included:
- * the endpoint catalog's error entry).
+ * A delivery refused for its content: 422 {@code {errors: [{field?, code, message?}]}}, the shape the browser
+ * maps with {@code setErrors()}. An entry has no severity on the wire, so only the findings that block are listed there;
+ * {@link #errors} keeps every finding of the verdict.
  */
 public class SubmissionRejectedException extends DatumException implements ErrorDetails {
 
@@ -37,7 +37,7 @@ public class SubmissionRejectedException extends DatumException implements Error
         return stage;
     }
 
-    /** The findings. */
+    /** Every finding of the verdict, the ones that do not block included. */
     public List<SubmissionError> errors() {
         return errors;
     }
@@ -45,6 +45,7 @@ public class SubmissionRejectedException extends DatumException implements Error
     @Override
     public List<ErrorItem> errorItems() {
         return errors.stream()
+                .filter(SubmissionError::blocks)
                 .map(error -> new ErrorItem(error.field(), error.code(), error.message()))
                 .toList();
     }

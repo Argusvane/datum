@@ -395,7 +395,8 @@ A submission host answers with the validation codes above and a few of its own. 
 | `form.outdated` | The submission was made for a version of the form the host does not have. 409 |
 | `form.notFound` | No form is registered under that id. 404 |
 | `bad_document` | The document is not usable, or a signature on it is not an entry a verifier can read (a `participantId`, `algorithm` or `signature` that is not text, a `signedAt` that is not a time). 400 |
-| `signing.not_set_up` | The document is signed (a `{ format, payload, signatures }` wrapper, or an envelope with embedded `signatures`) and the host has no passkey verification, so nothing signed is taken unverified. 503, with no `Retry-After` |
+| `signing.not_set_up` | The document is signed (a `{ format, payload, signatures }` wrapper, or an envelope with embedded `signatures`) and the host has no passkey verification, or has it without `rp-id` and `origins`, so nothing signed is taken unverified. 503, with no `Retry-After` |
+| `signature.invalid` | The document is signed and its signature does not verify, was not made by a passkey, stands beside another one, or the form takes no signature (its signing mode is `off`). 422, and the submission is not stored |
 | `journey.unknown`, `journey.required` | The submission names a journey the form lacks, or names none while the form has several and no usable default |
 | `access.denied`, `unauthorized` | A security layer refused. 403 and 401 |
 | `flood` | A throttle refused: the address limit, counted before the body is read, or the per-form limit, counted after it parses. 429 with `Retry-After` |

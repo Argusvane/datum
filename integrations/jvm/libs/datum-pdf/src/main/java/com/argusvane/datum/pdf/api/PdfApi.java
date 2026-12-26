@@ -349,7 +349,7 @@ public final class PdfApi {
         }
         if (!checked.accepted() || checked.values() == null) {
             // Only answers the server accepts are rendered; the browser maps the 422's errors as a delivery's.
-            // Every finding listed, warnings included, as the receiver's own 422 lists them.
+            // What blocks is listed, as the receiver's own 422 lists it.
             throw new SubmissionRejectedException(
                     checked.stage() == null ? "sandbox" : checked.stage(), checked.errors());
         }

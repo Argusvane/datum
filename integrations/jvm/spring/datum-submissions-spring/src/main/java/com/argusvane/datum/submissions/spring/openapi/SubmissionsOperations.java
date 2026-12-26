@@ -34,7 +34,7 @@ public final class SubmissionsOperations {
             operationId = "submitSubmission",
             summary = "Deliver a submission",
             description =
-                    "{document}, and nothing beside it (a bare envelope or another member is 400 bad_document): the envelope is validated by the form's own rules in the sandbox, then handed to the application's SubmissionHandler as a new submission (the same document sent twice is two). 409 form.outdated: the page was built from an older version. A run that failed (wasm.execution_error, outcome_too_large, definition.tooDeep) is 503, never 422: it is no judgement of the answers.",
+                    "{document}, and nothing beside it (a bare envelope or another member is 400 bad_document): the envelope is validated by the form's own rules in the sandbox, then handed to the application's SubmissionHandler as a new submission (the same document sent twice is two). 409 form.outdated: the page was built from an older version. 503 signing.not_set_up: the document is signed and no passkey verification is set up here. A run that failed (wasm.execution_error, outcome_too_large, definition.tooDeep) is 503, never 422: it is no judgement of the answers.",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -107,7 +107,7 @@ public final class SubmissionsOperations {
                 @ApiResponse(
                         responseCode = "200",
                         description =
-                                "The report. Besides the verdict, the errors and the kept values it names four lists of component ids, each always present and empty when none apply: visibilitySkipped (fields whose own visibleWhen the server could not replay, treated as hidden for requiredness), clientDerived (answers worked out in the browser and kept as sent), clockDependent (components and pages whose rules read the clock) and serverRules (components whose server or server-secret rules the run applied).",
+                                "The report. Besides the verdict, the errors and the kept values it names four lists, each always present and empty when none apply: clientDerived (the value paths of answers worked out in the browser and kept as sent), clockDependent (the ids of components and pages whose rules read the clock), serverRules (the ids of components whose server or server-secret rules the run applied) and visibilitySkipped (the ids of fields whose own visibleWhen the server could not replay, treated as hidden for requiredness).",
                         content = @Content(mediaType = "application/json", schema = @Schema(type = "object"))),
                 @ApiResponse(
                         responseCode = "403",
@@ -117,6 +117,10 @@ public final class SubmissionsOperations {
                 @ApiResponse(
                         responseCode = "404",
                         description = "No such form (form.notFound).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
+                        responseCode = "409",
+                        description = "The document names an older version of the form (form.outdated).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS)))
             })
     public @interface TestSubmission {}
@@ -127,7 +131,7 @@ public final class SubmissionsOperations {
             operationId = "inspectDefinition",
             summary = "The kernel's inspection of a definition (for operators)",
             description =
-                    "{form: key} inspects the current full definition, {definition: object} the one given; op is inspect (default) or public. Needs permission to build. Off by default.",
+                    "{op, definition: object} asks about the definition given, {op, form: key} about a registered form's current one; op is public, check, inspect or test, and any other member is 400 bad_document. A request the program refuses is its answer, {ok: false, error}, in the 200. Needs permission to build. Off by default.",
             requestBody =
                     @RequestBody(
                             required = true,

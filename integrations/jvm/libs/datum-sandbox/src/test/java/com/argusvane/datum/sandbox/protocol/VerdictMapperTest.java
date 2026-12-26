@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
-/** statusOf and errorsBody of packages/submissions/src/http-mapping.ts. */
+/** statusOf of packages/submissions/src/http-mapping.ts, and the errors body. */
 class VerdictMapperTest {
 
     static final Map<String, Integer> TABLE = new LinkedHashMap<>();
@@ -29,6 +29,7 @@ class VerdictMapperTest {
         TABLE.put("keys_unavailable", 503);
         TABLE.put("validator_unavailable", 503);
         TABLE.put("server.unavailable", 503);
+        TABLE.put("signing.not_set_up", 503);
     }
 
     @Test

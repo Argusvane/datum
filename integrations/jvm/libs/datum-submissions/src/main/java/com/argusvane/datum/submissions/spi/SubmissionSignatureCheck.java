@@ -1,8 +1,13 @@
 package com.argusvane.datum.submissions.spi;
 
 /**
- * Judges a delivered document's signature. The webauthn module provides it when it is present; with no bean,
- * nothing is judged and every {@link AcceptedSubmission#signature()} is null.
+ * Judges a delivered document's signature. The webauthn module provides it when it is present. With no bean, or
+ * one that is not set up ({@link #isSetUp}), a signed document (a signed wrapper, or an envelope whose own
+ * {@code signatures} hold something) is refused as {@code signing.not_set_up} before anything is judged. With
+ * a check that is set up, a signed document ({@link CandidateSubmission#signed()}) is accepted only on a
+ * {@link SignatureVerdict.Status#VALID} verdict: any other one without errors refuses it as {@code signature.invalid}
+ * (422). The webauthn module's check refuses it so for a form whose signing mode is off, which names nothing to
+ * verify it against. With no bean every {@link AcceptedSubmission#signature()} is null.
  *
  * <p>{@link #check} runs after the sandbox accepted the answers and before the validators, for deliveries and
  * dry runs (never for a journey check); it must not record anything. {@link #recordUse} runs for a delivery
@@ -25,6 +30,14 @@ package com.argusvane.datum.submissions.spi;
 public interface SubmissionSignatureCheck {
 
     SignatureVerdict check(CandidateSubmission submission);
+
+    /**
+     * Whether this check can verify a signature now; true by default. While it is false a signed document is refused as
+     * {@code signing.not_set_up} (503), and {@link #check} still judges the unsigned ones.
+     */
+    default boolean isSetUp() {
+        return true;
+    }
 
     /** Records the use of an accepted submission's signature; nothing by default. */
     default void recordUse(AcceptedSubmission submission) {}

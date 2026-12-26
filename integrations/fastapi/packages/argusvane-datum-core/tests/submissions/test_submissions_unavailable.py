@@ -143,7 +143,7 @@ def test_a_hook_that_answers_the_wrong_type_is_unavailable_never_a_500(
 
 def ask(rig: Any, call: str) -> object:
     if call == "inspect":
-        return rig.service.inspect("abi", definition(), http_context())
+        return rig.service.inspect("inspect", definition(), http_context())
     return rig.submit()
 
 

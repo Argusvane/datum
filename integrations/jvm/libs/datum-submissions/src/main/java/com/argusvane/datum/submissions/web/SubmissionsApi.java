@@ -4,6 +4,7 @@ import com.argusvane.datum.core.DefinitionTooDeepException;
 import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.FormKeys;
 import com.argusvane.datum.sandbox.protocol.Sandbox;
+import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.submissions.receiver.ReceiverAnswer;
 import com.argusvane.datum.submissions.receiver.SubmissionReceiver;
 import com.argusvane.datum.submissions.receiver.UnknownFormException;
@@ -33,15 +34,16 @@ import tools.jackson.databind.node.ObjectNode;
  * limit, cap, parse, per-form throttle, ...: see {@link SubmissionReceiver}); this class adds nothing before them, so the
  * order is the receiver's. An adapter calls {@link #admit} before it reads the body (415, then the address limit) and
  * the route's method after. {@link #inspect} is the operator's kernel inspection (endpoint catalog
- * {@code inspectDefinition}): the body is {@code {form}} (a form key; the current full definition is inspected) or
- * {@code {definition}} (an object), with {@code op} {@code inspect} (default) or {@code public}. A refused request
- * is parameter 400, then existence 404, the order datum-forms' read endpoints use. Who may call any of the four is
+ * {@code inspectDefinition}): the body is {@code {op, form}} (a form key; the current full definition is inspected) or
+ * {@code {op, definition}} (an object), with {@code op} one of {@code public}, {@code check}, {@code inspect} and
+ * {@code test}, and no other member. A refused request is 400 {@code bad_document}, then existence 404, the order datum-forms' read endpoints use. Who may call any of the four is
  * the application's security in front of the route (framework-first: {@code DatumRequestMatchers} on
  * Spring names {@code inspect()} apart, for operators only).
  */
 public final class SubmissionsApi {
 
-    private static final Set<String> INSPECT_OPS = Set.of("inspect", "public");
+    private static final Set<String> INSPECT_OPS = Set.of("public", "check", "inspect", "test");
+    private static final Set<String> INSPECT_MEMBERS = Set.of("op", "definition", "form");
     private static final Map<String, String> JSON_HEADERS = Map.of("Cache-Control", "no-store");
 
     private final SubmissionReceiver receiver;
@@ -93,8 +95,8 @@ public final class SubmissionsApi {
     }
 
     /**
-     * {@code POST /inspect}: the kernel's {@code __datum_inspect} answer for a definition ({@code {ok: true, op,
-     * ...}}); for operators (the application's security keeps everyone else off the route). A run that gives no
+     * {@code POST /inspect}: the kernel's {@code __datum_inspect} answer for a definition as it gave it ({@code {ok:
+     * true, op, ...}}, or {@code {ok: false, error}} when the program refused the request); for operators (the application's security keeps everyone else off the route). A run that gives no
      * answer is a 503 ({@code wasm.execution_error}, {@code outcome_too_large}, {@code server.busy},
      * {@code server.unavailable}); a posted definition nested too deep is 422 {@code definition.tooDeep}, and a
      * registered form nested too deep is the same code as a 503.
@@ -106,7 +108,10 @@ public final class SubmissionsApi {
         }
         JsonNode parsed = JsonBodies.parse(json, body);
         if (!parsed.isObject()) {
-            throw new BadRequestException("The request is an object with a form or a definition.");
+            throw new BadRequestException("The request is an object: {op, definition} or {op, form}.");
+        }
+        if (!INSPECT_MEMBERS.containsAll(parsed.propertyNames())) {
+            throw new BadRequestException("The request holds a member besides op, definition and form.");
         }
         JsonNode form = parsed.get("form");
         JsonNode definition = parsed.get("definition");
@@ -116,10 +121,10 @@ public final class SubmissionsApi {
             throw new BadRequestException("Name one form by key, or give one definition object.");
         }
         JsonNode opNode = parsed.get("op");
-        if (opNode != null && (!opNode.isString() || !INSPECT_OPS.contains(opNode.stringValue()))) {
-            throw new BadRequestException("The op is inspect or public.");
+        if (opNode == null || !opNode.isString() || !INSPECT_OPS.contains(opNode.stringValue())) {
+            throw new BadRequestException("The op is public, check, inspect or test.");
         }
-        String op = opNode == null ? "inspect" : opNode.stringValue();
+        String op = opNode.stringValue();
         String key = form == null ? null : form.stringValue();
         ObjectNode subject;
         if (key != null) {
@@ -138,6 +143,12 @@ public final class SubmissionsApi {
             // the
             // run that cannot start on it is the server's failure and no judgement of the caller's request (503).
             throw key != null ? DefinitionTooDeepException.registered(deep) : deep;
+        } catch (SandboxException refused) {
+            // A request the program read and refused is its answer; any other failure gave none.
+            if (refused.programAnswer() == null) {
+                throw refused;
+            }
+            answer = refused.programAnswer();
         }
         return new SubmissionsReply(200, JSON_HEADERS, json.mapper().writeValueAsBytes(answer));
     }

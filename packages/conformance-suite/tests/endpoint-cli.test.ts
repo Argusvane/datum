@@ -327,6 +327,10 @@ describe("the command line against live test servers", () => {
     expect(await runCli(["explain", "REC-06"], explain.io)).toBe(EXIT.pass);
     expect(explain.out()).toMatch(/runs on: endpoint/);
     expect(explain.out()).toMatch(/endpoint row other-version: refusal outdated/);
-    expect(explain.out()).toMatch(/on submissions: refusal outdated or refusal not_found/);
+    // A row the submissions profile is held to in its own way: the body limit is that of the server in front of it.
+    const limit = capture();
+    expect(await runCli(["explain", "REC-03"], limit.io)).toBe(EXIT.pass);
+    expect(limit.out()).toMatch(/endpoint row over-the-limit: refusal too_large/);
+    expect(limit.out()).toMatch(/on submissions: a body over --body-limit is refused 413/);
   });
 });

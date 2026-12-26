@@ -75,7 +75,7 @@ async def test_validate_test_and_inspect_each_run_on_a_worker_thread_not_the_loo
         rig.sandbox.inspect = inspect  # type: ignore[method-assign]
         await facade.validate(FormRef.from_document(), journey_check(envelope()), bus())
         await facade.test(FormRef.from_document(), wrapped(envelope()), bus())
-        await facade.inspect("abi", definition(), bus())
+        await facade.inspect("inspect", definition(), bus())
     assert len(seen) == 3
     assert threading.get_ident() not in seen
 

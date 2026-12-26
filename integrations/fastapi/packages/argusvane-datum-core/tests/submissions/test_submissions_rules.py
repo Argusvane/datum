@@ -38,6 +38,7 @@ from datum_core.submissions import (
     Inspected,
     JourneyCheck,
     Malformed,
+    NotFound,
     Rejected,
     RunSettings,
     SubmissionContext,
@@ -48,7 +49,13 @@ from datum_core.submissions import (
 )
 from datum_sandbox.checks import DatumConfigurationError
 from datum_sandbox.json import JsonValue
-from datum_sandbox.protocol import DefinitionTooDeepError, ProgramUnavailableError, SandboxResult
+from datum_sandbox.protocol import (
+    DefinitionTooDeepError,
+    ProgramUnavailableError,
+    SandboxError,
+    SandboxFailure,
+    SandboxResult,
+)
 
 
 @dataclass
@@ -149,6 +156,18 @@ SIGNING = {"scope": "envelope", "placement": "wrapper", "digest": "sha-256", "ca
         pytest.param({"format": SIGNING, "payload": envelope()}, id="no signatures"),
         pytest.param({"payload": envelope(), "signatures": []}, id="no format"),
         pytest.param({"format": SIGNING, "payload": "x", "signatures": []}, id="a payload that is no object"),
+        pytest.param(
+            {"format": SIGNING, "payload": {**envelope(), "scope": "journey"}, "signatures": []},
+            id="a scope in the payload",
+        ),
+        pytest.param(
+            {"format": SIGNING, "payload": {**envelope(), "pageId": "p1"}, "signatures": []},
+            id="a page id in the payload",
+        ),
+        pytest.param(
+            {"format": SIGNING, "payload": {**envelope(), "signatures": 5}, "signatures": []},
+            id="signatures in the payload that are no list",
+        ),
     ],
 )
 def test_a_signed_wrapper_out_of_shape_is_malformed(parts: Parts, signed: dict[str, Any]) -> None:
@@ -466,8 +485,9 @@ def test_a_form_with_no_data_sourced_choice_sends_no_snapshot(parts: Parts) -> N
 
 
 # -- the dry run -------------------------------------------------------------------------------------------------------
-def test_a_dry_run_reports_the_values_and_the_run_and_takes_its_own_log_level(parts: Parts) -> None:
-    outcome = parts.service().test(FormRef.from_document(), wrapped(envelope()), http_context(), log_level="debug")
+def test_a_dry_run_reports_the_values_and_the_run_and_logs_as_the_host_is_set_to(parts: Parts) -> None:
+    service = parts.service(log_level=LogLevel.DEBUG)
+    outcome = service.test(FormRef.from_document(), wrapped(envelope()), http_context())
     assert isinstance(outcome, DryRun)
     assert outcome.values == {"name": "Ada Lovelace"}
     assert isinstance(outcome.report["sandbox"], dict)
@@ -501,8 +521,8 @@ def test_inspect_answers_the_programs_answer_as_it_gave_it(parts: Parts) -> None
     assert (parts.throttle.keys[0].kind, parts.throttle.keys[0].form_key) == (ThrottleKind.TEST, FORM)
 
 
-@pytest.mark.parametrize("op", ["", "two words", "x" * 65, "check;", "é"])
-def test_an_inspect_op_that_is_no_word_is_malformed_and_costs_nothing(parts: Parts, op: str) -> None:
+@pytest.mark.parametrize("op", ["", "frob", "Check", "check;", "é"])
+def test_an_inspect_op_the_program_does_not_have_is_malformed_and_costs_nothing(parts: Parts, op: str) -> None:
     assert isinstance(parts.service().inspect(op, definition(), http_context()), Malformed)
     assert parts.trail == []
 
@@ -519,6 +539,29 @@ def test_an_inspect_the_sandbox_refuses_is_unavailable_under_its_own_code(parts:
     outcome = parts.service().inspect("check", definition(), bus())
     assert isinstance(outcome, Unavailable)
     assert outcome.code == "definition.tooDeep"
+
+
+def test_an_inspect_request_the_program_refuses_is_its_answer(parts: Parts) -> None:
+    refusal: dict[str, Any] = {
+        "ok": False,
+        "error": {"code": "invalid_request", "message": "No.", "where": "definition"},
+    }
+    parts.sandbox.error = SandboxError(
+        SandboxFailure.REFUSED, "refused", program_code="invalid_request", program_answer=refusal
+    )
+    assert parts.service().inspect("check", definition(), bus()) == Inspected(refusal)
+
+
+def test_an_inspect_of_a_registered_form_asks_about_its_current_definition(parts: Parts) -> None:
+    outcome = parts.service().inspect("check", FormRef.of(FORM), http_context())
+    assert outcome == Inspected({"ok": True, "op": "check"})
+    assert parts.throttle.keys[0].form_key == FORM
+
+
+@pytest.mark.parametrize("key", ["missing", "not a key!"])
+def test_an_inspect_of_a_form_nobody_registered_is_not_found(parts: Parts, key: str) -> None:
+    assert parts.service().inspect("check", FormRef.of(key), http_context()) == NotFound(key)
+    assert "sandbox.inspect" not in parts.trail
 
 
 # -- the signature slot and the seams ----------------------------------------------------------------------------------

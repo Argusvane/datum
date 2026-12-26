@@ -54,13 +54,17 @@ describe("a check is strict about its request (SUB-07)", () => {
     const result = await only(strict.url, "SUB-07");
     expect(result.code, result.out + result.err).toBe(0);
     const sent = strict.seen.filter(isCheck).map(bodyOf);
-    // Past the probe's: a bare document, no scope, another scope, a page beside journey, a page with no page.
-    expect(sent.slice(-5).map((body) => [body["document"] === undefined, body["scope"], body["pageId"]])).toEqual([
+    // Past the probe's: a bare document, no scope, another scope, a page (null too) beside journey, a page
+    // check with no page, a blank one and one the journey does not have.
+    expect(sent.slice(-8).map((body) => [body["document"] === undefined, body["scope"], body["pageId"]])).toEqual([
       [true, undefined, undefined],
       [false, undefined, undefined],
       [false, "all", undefined],
       [false, "journey", "p1"],
-      [false, "page", undefined]
+      [false, "journey", null],
+      [false, "page", undefined],
+      [false, "page", ""],
+      [false, "page", "no-such-page"]
     ]);
   });
 

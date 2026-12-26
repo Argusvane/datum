@@ -165,7 +165,7 @@ same answers share.
 runtime-down capabilities against this booted jar. Both are test deployments; neither is on by default.
 
 ```
-# HRD-01..04: register the kit's hostile rule module for the fixture form (never on a host that takes real submissions)
+# HRD-01..07: register the kit's hostile rule module for the fixture form (never on a host that takes real submissions)
 datum-host-check fixtures --out /tmp/kit
 java -jar examples/submissions/target/datum-example-submissions-0.1.0-SNAPSHOT-exec.jar \
   --datum.example.hardening-rules=/tmp/kit/hardening-rules.js --datum.runtime.validation.memory=512MB
@@ -200,7 +200,7 @@ datum-host-check --endpoint http://localhost:8080 \
 
 `runtime-down`, `problem-details` and `flood` each need a boot of their own (the stale program with fail-fast off;
 `--datum.web.api.problem-details=true`; a low
-`--datum.web.throttle.limit=30` and `--datum.web.throttle.address-limit=200`, which the other cases would exceed), as
+`--datum.web.throttle.limit=30` and `--datum.web.throttle.address-limit=300`, which the other cases would exceed), as
 described above and in
 docs/conformance-suite.md ("Fresh deployments").
 

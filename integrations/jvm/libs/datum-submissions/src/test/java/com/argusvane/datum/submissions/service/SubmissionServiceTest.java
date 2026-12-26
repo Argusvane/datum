@@ -976,7 +976,7 @@ class SubmissionServiceTest {
 
             ObjectNode check = contact();
             check.put("scope", "page");
-            assertThat(submit(check)).isEqualTo(new Malformed("This is a check, not a submission."));
+            assertThat(submit(check)).isEqualTo(new Malformed("The envelope holds the members of a check."));
 
             ObjectNode wrapper = NODES.objectNode();
             wrapper.set("payload", contact());

@@ -63,7 +63,7 @@ RUN_CODES: Final = frozenset({"wasm.execution_error", "outcome_too_large", "defi
 """A run that gave no verdict: an `Unavailable` with one of these codes answers 503 with the code and NO `Retry-After`
 (no verdict is never a 422 that reads as one, never a 500, and retrying a deterministic failure helps nobody). It is
 the same on the submit, validate, test and PDF routes (the registered form's own `definition.tooDeep` included) and
-on inspect, except that an inspected definition's own `definition.tooDeep` is the caller's: 422, before any run."""
+on inspect, except that a posted definition's own `definition.tooDeep` is the caller's: 422, before any run."""
 _UNAVAILABLE: Final = 503
 _UNPROCESSABLE: Final = 422
 _BUSY: Final = "server.busy"
@@ -128,18 +128,19 @@ def inspect_answer(
     outcome: InspectOutcome,
     *,
     retry_after: int,
+    registered: bool = False,
     problem_details: bool = False,
     correlation_id: str | None = None,
 ) -> HttpAnswer:
     """Return the answer for `SubmissionService.inspect`: the program's answer as it gave it, or the refusal's row.
 
-    The definition an inspect runs is the caller's, never the registered form. A run that gave no answer (the
-    sandbox failed or its outcome was too large) is the server's failure: 503 with the run's code, as on the judging
-    routes. A definition nested past the depth guard is refused before any run and is the caller's to fix: 422.
+    A run that gave no answer (the sandbox failed or its outcome was too large) is the server's failure: 503 with the
+    run's code, as on the judging routes. A definition nested past the depth guard is refused before any run: the
+    caller's to fix when the caller posted it (422), the server's when it is a form it serves (`registered`: 503).
     """
     if isinstance(outcome, Inspected):
         return _ok(dict(outcome.answer))
-    if isinstance(outcome, Unavailable) and outcome.code == _TOO_DEEP:
+    if isinstance(outcome, Unavailable) and outcome.code == _TOO_DEEP and not registered:
         return error_answer(
             _UNPROCESSABLE, outcome.code, problem_details=problem_details, correlation_id=correlation_id
         )
@@ -169,7 +170,8 @@ def _receipt_body(receipt: SubmissionReceipt, digest: str, *, warnings: Sequence
 
 
 def _problem(problem: HookProblem) -> JsonValue:
-    item: dict[str, JsonValue] = {"field": problem.field, "code": problem.code}
+    item: dict[str, JsonValue] = {} if problem.field is None else {"field": problem.field}
+    item["code"] = problem.code
     if problem.message:
         item["message"] = problem.message
     return item

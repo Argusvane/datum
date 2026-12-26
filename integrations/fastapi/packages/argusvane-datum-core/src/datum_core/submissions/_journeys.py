@@ -115,7 +115,7 @@ def in_scope(item: JsonValue, scope: JourneyScope, outcome: Mapping[str, JsonVal
         return True
     listed = outcome.get("pageComponentIds")
     if not isinstance(listed, list):
-        return True  # the program named no scope: every error is shown, never fewer than were found
+        raise TypeError("the outcome of a page check names no components for the page")
     record = _record(item) or {}
     component = record.get("componentId")
     if not isinstance(component, str):

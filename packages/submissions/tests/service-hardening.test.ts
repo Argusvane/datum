@@ -28,8 +28,15 @@ const env = (id = "f", version = "1", values: Record<string, unknown> = { name: 
   versionContext: { form: { id, version }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
   submission: { locale, values }
 });
+/** Checks signatures and knows no credential, so whatever is signed is taken and reported unverifiable. */
+const NO_CREDENTIALS = {
+  credentials: () => undefined,
+  expectedOrigins: [],
+  rpId: "",
+  requireUserVerification: false
+};
 const make = (validator: SubmissionValidator = createKernelValidator()) =>
-  createSubmissionService({ store: new InMemorySubmissionStore(), validator });
+  createSubmissionService({ store: new InMemorySubmissionStore(), validator, envelopeVerifier: NO_CREDENTIALS });
 const refusal = (promise: Promise<unknown>) =>
   promise.then(
     () => undefined,
@@ -78,6 +85,8 @@ describe("submission service hardening", () => {
     expect(await refusal(service.receive({ document: { payload: env(), signatures: [] } as never }))).toMatchObject({
       code: "bad_document"
     });
+    const noList = { payload: { ...env(), signatures: 5 }, signatures: [], format };
+    expect(await refusal(service.receive({ document: noList as never }))).toMatchObject({ code: "bad_document" });
     const ok = await service.receive({
       document: { payload: env(), signatures: [], format } as never
     });

@@ -85,17 +85,16 @@ public record PasskeySettings(
             @Nullable String placement,
             @Nullable String userVerification,
             @Nullable String statement,
-            @Nullable Boolean verify,
             @Nullable String unavailable) {
 
-        /** The site defaults: off, envelope, embedded, preferred, no statement, verify, refuse. */
+        /** The site defaults: off, envelope, embedded, preferred, no statement, refuse. */
         public static FormSettings siteDefaults() {
-            return new FormSettings("off", "envelope", "embedded", "preferred", "", true, "refuse");
+            return new FormSettings("off", "envelope", "embedded", "preferred", "", "refuse");
         }
 
         /** No override at all. */
         public static FormSettings none() {
-            return new FormSettings(null, null, null, null, null, null, null);
+            return new FormSettings(null, null, null, null, null, null);
         }
 
         /** A builder that starts from these settings: what is not set on it is kept. */
@@ -111,7 +110,6 @@ public record PasskeySettings(
             private @Nullable String placement = FormSettings.this.placement;
             private @Nullable String userVerification = FormSettings.this.userVerification;
             private @Nullable String statement = FormSettings.this.statement;
-            private @Nullable Boolean verify = FormSettings.this.verify;
             private @Nullable String unavailable = FormSettings.this.unavailable;
 
             private Builder() {}
@@ -141,18 +139,13 @@ public record PasskeySettings(
                 return this;
             }
 
-            public Builder verify(@Nullable Boolean value) {
-                this.verify = value;
-                return this;
-            }
-
             public Builder unavailable(@Nullable String value) {
                 this.unavailable = value;
                 return this;
             }
 
             public FormSettings build() {
-                return new FormSettings(mode, scope, placement, userVerification, statement, verify, unavailable);
+                return new FormSettings(mode, scope, placement, userVerification, statement, unavailable);
             }
         }
     }

@@ -1,5 +1,5 @@
 import { hostCase, type CapabilityModule, type CaseContext } from "../case.js";
-import { check, expectCode, expectNotContains, expectStatus } from "../expect.js";
+import { assume, check, expectCode, expectJsonEqual, expectNotContains, expectStatus } from "../expect.js";
 import {
   checked,
   envelope,
@@ -7,17 +7,22 @@ import {
   HUGE,
   LOOP,
   MEMORY,
+  RULE_ERROR,
+  RULE_WARNING,
   STRAY,
   validValues,
   VERSION,
-  delivered
+  WARN,
+  WARN_AND_REFUSE,
+  delivered,
+  journeyEnvelope
 } from "../fixtures.js";
 import type { Reply } from "../http.js";
 import { has, path } from "../json.js";
 import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } from "../preflight.js";
 
 /**
- * HRD: the hardening subset over HTTP (the Java kit's HardeningContract, @Order 1801-1805). A packaged
+ * HRD: the hardening subset over HTTP (the Java kit's HardeningContract, @Order 1801-1807). A packaged
  * host that registered the kit's hostile rule module (`datum-host-check fixtures` writes
  * hardening-rules.js) for the fixture form stops each attack inside the sandbox and answers the next
  * submission as usual: a loop is cut at the validation budget, memory without bound and a 40 MiB
@@ -30,7 +35,8 @@ import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } fro
  * refused gave no verdict, so it answers 503 with the run's code (wasm.execution_error,
  * outcome_too_large) and no Retry-After, on a delivery and on a journey's check alike: a 422 would read
  * as a judgement of the answers. Only a verdict the kernel did reach (validator.failed, a rule module
- * that threw inside the guest) is a 422. Run it against a TEST deployment only: the module is hostile
+ * that threw inside the guest) is a 422. The same module warns about two answers, which is how the kit sees what a host
+ * does with a finding that does not block: it is a check's note, and on neither a receipt nor a refusal. Run it against a TEST deployment only: the module is hostile
  * on purpose, and the host should raise its validation memory (the Spring example uses 512 MB) so the
  * 40 MiB caps themselves are proven.
  */
@@ -175,6 +181,56 @@ export const HARDENING: CapabilityModule = {
           () => `the loop was stopped after ${Math.round(took)} ms, not within ${STOPPED_WITHIN_MS} ms`
         );
         await theNextRunAnswers(context);
+      }
+    }),
+    hostCase({
+      id: "HRD-06",
+      capability: "hardening",
+      order: 1806,
+      oracle: "HardeningContract#aRulesWarningIsACheckNoteAndNeverAnError",
+      expects: `name "${WARN}", which the module warns about: a journey check -> 200 accepted true, no errors, notes [{field: name, code: ${RULE_WARNING}, severity: warning}]; a delivery -> 200 with no warnings member (they are the host's validators', not the sandbox's); name "${WARN_AND_REFUSE}", warned about and refused -> 422 whose errors hold ${RULE_ERROR} alone`,
+      async run(context) {
+        const answers = (name: string) => ({ ...validValues(), name });
+        const note = await context.http.postJson(
+          context.api("/submissions/validate"),
+          checked(journeyEnvelope(answers(WARN)), "journey")
+        );
+        expectStatus(note, 200, `a check the module warns about (${HINT})`);
+        expectJsonEqual(
+          note.json(),
+          { accepted: true, errors: [], notes: [{ field: "name", code: RULE_WARNING, severity: "warning" }] },
+          "the verdict"
+        );
+        const taken = await submit(context, WARN);
+        expectStatus(taken, 200, "a delivery the module warns about");
+        check(!has(taken.json(), "warnings"), () => `the sandbox's warning is on the receipt: ${taken.describe()}`);
+
+        const turnedDown = await submit(context, WARN_AND_REFUSE);
+        expectStatus(turnedDown, 422, "a delivery the module warns about and refuses");
+        expectJsonEqual(path(turnedDown.json(), "errors"), [{ field: "name", code: RULE_ERROR }], "errors");
+      }
+    }),
+    hostCase({
+      id: "HRD-07",
+      capability: "hardening",
+      order: 1807,
+      oracle: "HardeningContract#aLoopingValidatorIsA503OnADryRunNotAReport",
+      expects: `where --capabilities names submissions-test: POST <api>/submissions/test with name "${LOOP}" -> 503 wasm.execution_error, no Retry-After, no "outcome" member`,
+      async run(context) {
+        assume(
+          context.target.capabilities.includes("submissions-test"),
+          "the dry-run route is on only where submissions-test is named"
+        );
+        const reply = await context.http.postJson(
+          context.api("/submissions/test"),
+          delivered(envelopeOf(VERSION, { ...validValues(), name: LOOP }))
+        );
+        refused(reply, "a looping validator on a dry run");
+        expectCode(reply, "wasm.execution_error", "a looping validator on a dry run");
+        check(
+          !has(reply.json(), "outcome"),
+          () => `a failed run is no report, but the answer has an outcome: ${reply.describe()}`
+        );
       }
     })
   ]

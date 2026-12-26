@@ -127,7 +127,7 @@ def test_a_handler_that_raises_marks_the_span_and_the_error_still_reaches_the_ca
 def test_the_sandbox_run_span_names_the_op_the_outcome_and_the_engine_mode(otel: Telemetry) -> None:
     with started() as rig:
         rig.submit()
-        rig.service.inspect("abi", definition(), http_context())
+        rig.service.inspect("inspect", definition(), http_context())
     ops = {attrs(s)["datum.op"]: s for s in otel.spans("datum.sandbox.run")}
     assert {"validate", "inspect"} <= set(ops)
     for run in ops.values():

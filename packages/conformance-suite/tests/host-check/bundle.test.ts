@@ -32,7 +32,7 @@ describe("the bundled datum-host-check", () => {
     rmSync(work, { recursive: true, force: true });
   });
 
-  it("runs the five capabilities against a good host: 30 passed, exit 0, the PDF flood case skipped", async () => {
+  it("runs the six capabilities against a good host: 44 passed, exit 0, the PDF flood case skipped", async () => {
     const result = await run(
       process.execPath,
       [
@@ -40,13 +40,13 @@ describe("the bundled datum-host-check", () => {
         "--endpoint",
         good.url,
         "--capabilities",
-        "submissions,submissions-test,forms,assets,flood",
+        "submissions,submissions-test,inspect,forms,assets,flood",
         "--out",
         join(work, "report")
       ],
       { cwd: work }
     );
-    expect(result.stdout).toContain("== PASS: 30 passed, 0 failed, 1 skipped");
+    expect(result.stdout).toContain("== PASS: 44 passed, 0 failed, 1 skipped");
     expect(result.stderr).toBe("");
   }, 120_000);
 

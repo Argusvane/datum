@@ -38,7 +38,7 @@ from datum_core.canonical import canonical_bytes, canonical_digest
 from datum_core.config.models import LockedAnswers, LogLevel, ThrottleKind, UnknownFields
 from datum_core.events import DatumEvent, EventDispatcher
 from datum_core.forms import DataSourceService, DataSourceUnavailable, FormDefinitionRepository, StoredDefinition
-from datum_core.forms.keys import version_matches
+from datum_core.forms.keys import parse_form_key, version_matches
 from datum_core.forms.protocols import TranslationCatalogStore
 from datum_core.forms.sources import OptionSnapshot, sourced_components
 from datum_core.hooks import Awaiter, Hook, HookFindings, HookProblem, HookRefusedError, call_hook, resolve
@@ -101,7 +101,7 @@ from datum_core.submissions._outcomes import (
 from datum_core.throttle import Deny, SubmissionThrottle, ThrottleKey, address_key, counted_address
 from datum_sandbox.checks import DatumConfigurationError
 from datum_sandbox.json import BadDocumentError, JsonValue, json_size
-from datum_sandbox.protocol import DatumError, RuleModule, Sandbox, SandboxResult, StrayBoundError
+from datum_sandbox.protocol import DatumError, RuleModule, Sandbox, SandboxError, SandboxResult, StrayBoundError
 from datum_sandbox.wasi import EngineBusyError, EngineClosedError
 
 __all__ = ["SubmissionService", "log_submission"]
@@ -134,7 +134,8 @@ _STRAYS_REASON: Final = (
 )
 """The reason of the `server.unavailable` a full stray bound answers: a runtime fault, never "try again shortly"."""
 _NOT_BLOCKING: Final = frozenset({"warning", "info"})
-_OP_LENGTH: Final = 64
+_INSPECT_OPS: Final = frozenset({"public", "check", "inspect", "test"})
+"""The questions the program answers about a definition."""
 HOST_CONTEXT_MAX_DEPTH: Final = 64
 """How deep a host context may nest below its keys (a key's value is level 1), the bound the ABI holds it to."""
 HOST_CONTEXT_MAX_VALUES: Final = 1_000_000
@@ -355,14 +356,12 @@ class SubmissionService:
         document: object,
         context: SubmissionContext,
         *,
-        log_level: LogLevel | str | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> SubmissionOutcome:
         """Run every check as a delivery would, with no handler, nothing kept and no event (`DryRun`)."""
-        level = None if log_level is None else LogLevel(log_level)
         return cast(
             "SubmissionOutcome",
-            self._call(SubmissionMode.TEST, form, document, context, log_level=level, choice_options=choice_options),
+            self._call(SubmissionMode.TEST, form, document, context, choice_options=choice_options),
         )
 
     def pdf_check(
@@ -383,28 +382,46 @@ class SubmissionService:
             self._call(SubmissionMode.PDF, form, document, context, choice_options=choice_options),
         )
 
-    def inspect(self, op: str, definition: object, context: SubmissionContext) -> InspectOutcome:  # noqa: PLR0911 - one return per refusal
-        """Ask the program about a definition (`Sandbox.inspect`), counted as the `test` kind; nothing is kept."""
-        if not op or len(op) > _OP_LENGTH or not op.isascii() or not op.isalpha():
-            return Malformed("an inspect op is a word")
+    def inspect(self, op: str, subject: object, context: SubmissionContext) -> InspectOutcome:  # noqa: PLR0911 - one return per refusal
+        """Ask the program about a definition (`Sandbox.inspect`), counted as the `test` kind; nothing is kept.
+
+        `op` is `public`, `check`, `inspect` or `test`. `subject` is the definition, or `FormRef.of(key)` for the
+        current definition of a registered form. A request the program refuses is its answer, `{ok: false, error}`.
+        """
+        if op not in _INSPECT_OPS:
+            return Malformed("an inspect op is public, check, inspect or test")
+        named = self._subject(subject)
+        if isinstance(named, Malformed | TooLarge | NotFound):
+            return named
+        key = self._throttled(context, named, ThrottleKind.TEST, publish=False)
+        if isinstance(key, Throttled):
+            return key
         try:
-            size = json_size(definition)
+            stored = self._stored(cast("str", subject.key)) if isinstance(subject, FormRef) else None
+            definition = stored.definition if stored is not None else cast("Mapping[str, JsonValue]", subject)
+            return Inspected(self._sandbox().inspect(op, definition))
+        except _Stop as stop:
+            return cast("InspectOutcome", stop.outcome)
+        except SandboxError as error:
+            return _unavailable(error) if error.program_answer is None else Inspected(error.program_answer)
+        except (DatumError, EngineBusyError, EngineClosedError) as error:
+            return _unavailable(error)
+
+    def _subject(self, subject: object) -> str | Malformed | TooLarge | NotFound | None:
+        """Return the form key an inspect is counted under (`None`: the definition names none), or the refusal."""
+        if isinstance(subject, FormRef):
+            parsed = parse_form_key(subject.key) if subject.key is not None else None
+            return subject.key if parsed is not None and parsed[1] is None else NotFound(subject.key or "")
+        try:
+            size = json_size(subject)
         except BadDocumentError:
             return Malformed("the definition has no JSON form")
         if size > self._max_bytes:
             return TooLarge(self._max_bytes)
-        if not isinstance(definition, Mapping):
+        if not isinstance(subject, Mapping):
             return Malformed("a definition is a JSON object")
-        given = cast("Mapping[str, JsonValue]", definition)
-        form_id = given.get("id")
-        key = self._throttled(context, form_id if isinstance(form_id, str) else None, ThrottleKind.TEST, publish=False)
-        if isinstance(key, Throttled):
-            return key
-        try:
-            sandbox = self._sandbox()
-            return Inspected(sandbox.inspect(op, given))
-        except (DatumError, EngineBusyError, EngineClosedError) as error:
-            return _unavailable(error)
+        form_id = cast("Mapping[str, JsonValue]", subject).get("id")
+        return form_id if isinstance(form_id, str) else None
 
     def address_refusal(self, mode: str, address: str | None, channel: str, retry_after: int) -> Throttled:
         """Answer a request the address limit refused, as the per-form throttle answers one.
@@ -430,14 +447,13 @@ class SubmissionService:
         context: SubmissionContext,
         *,
         check: JourneyCheck | None = None,
-        log_level: LogLevel | None = None,
         choice_options: ChoiceOptions | None = None,
     ) -> _Answer:
         read = read_delivery(document, mode=mode, form=form, max_bytes=self._max_bytes, check=check)
         if isinstance(read, Malformed | TooLarge | NotFound | Unavailable):
             return read
         try:
-            return self._judge(mode, read, context, log_level, choice_options)
+            return self._judge(mode, read, context, choice_options)
         except _Stop as stop:
             return stop.outcome
 
@@ -446,7 +462,6 @@ class SubmissionService:
         mode: SubmissionMode,
         delivery: Delivery,
         context: SubmissionContext,
-        log_level: LogLevel | None,
         choice_options: ChoiceOptions | None = None,
     ) -> _Answer:
         if mode is not SubmissionMode.PDF:  # the PDF dry run is never counted: the PDF service has its own throttle
@@ -455,7 +470,7 @@ class SubmissionService:
                 return key
         self._pre_check(mode, delivery, context)
         stored = self._definition(delivery)
-        return self._run(mode, delivery, stored, context, log_level, choice_options=choice_options)
+        return self._run(mode, delivery, stored, context, choice_options=choice_options)
 
     def _run(
         self,
@@ -463,7 +478,6 @@ class SubmissionService:
         delivery: Delivery,
         stored: StoredDefinition,
         context: SubmissionContext,
-        log_level: LogLevel | None,
         *,
         choice_options: ChoiceOptions | None,
     ) -> _Answer:
@@ -475,7 +489,7 @@ class SubmissionService:
         host = self._contributed(context)
         host_context = self._host_context_of(delivery.form_key, context)
         drawn = self._drawn_options(delivery.form_key, context, choice_options)
-        settings = self._customized(delivery.form_key, stored, context, log_level)
+        settings = self._customized(delivery.form_key, stored, context)
         source_items = self._source_items(stored, delivery, context)
         rules = self._rules(delivery.form_key, stored, context)
         result = sandbox_run(
@@ -578,16 +592,20 @@ class SubmissionService:
             if not isinstance(decision, Allow):  # pyright: ignore[reportUnnecessaryIsInstance]
                 raise TypeError(f"a pre-check answered {type(decision).__name__}, not Allow or Reject")
 
-    def _definition(self, delivery: Delivery) -> StoredDefinition:
+    def _stored(self, form_key: str) -> StoredDefinition:
         try:
-            stored = self._repository.current(delivery.form_key)
+            stored = self._repository.current(form_key)
         except (HookRefusedError, DatumError, DatumConfigurationError, MemoryError):
             raise
         except Exception as error:
             logger.warning("the form repository failed (%s)", type(error).__name__)
             raise _Stop(_unavailable_code("server.unavailable", error)) from None
         if stored is None:
-            raise _Stop(NotFound(delivery.form_key))
+            raise _Stop(NotFound(form_key))
+        return stored
+
+    def _definition(self, delivery: Delivery) -> StoredDefinition:
+        stored = self._stored(delivery.form_key)
         if not version_matches(stored.definition, delivery.version):
             held = stored.definition.get("version")
             current = str(held) if isinstance(held, str | int) and not isinstance(held, bool) else ""
@@ -661,13 +679,7 @@ class SubmissionService:
             return None
         return _choice_options_of(form_key, answered, source="the choice options provider")
 
-    def _customized(
-        self,
-        form_key: str,
-        stored: StoredDefinition,
-        context: SubmissionContext,
-        log_level: LogLevel | None,
-    ) -> RunSettings:
+    def _customized(self, form_key: str, stored: StoredDefinition, context: SubmissionContext) -> RunSettings:
         settings = RunSettings(self._unknown_fields, self._log_level)
         if self._customizers:
             copied = copy.deepcopy(dict(stored.definition))
@@ -678,8 +690,6 @@ class SubmissionService:
             settings.log_level = LogLevel(settings.log_level)
         except ValueError as error:
             raise _Stop(_unavailable_code("validator_unavailable", error)) from None
-        if log_level is not None:
-            settings.log_level = log_level
         return settings
 
     def _source_items(
@@ -746,6 +756,10 @@ class SubmissionService:
         described = outcome.get("digest")
         if described is not None and described != digest:
             logger.error("the sandbox named another document than the one it was handed; the answers were not judged")
+            raise _Stop(_unavailable_code("validator_unavailable", None))
+        if scope.page_id is not None and not isinstance(outcome.get("pageComponentIds"), list):
+            # A contributor or customizer took the journey or the page out of the run: no scope to judge the page by.
+            logger.error("the sandbox named no components for the page of a check; the answers were not judged")
             raise _Stop(_unavailable_code("validator_unavailable", None))
         raw_values = outcome.get("values")
         kept = dict(raw_values) if isinstance(raw_values, dict) else None

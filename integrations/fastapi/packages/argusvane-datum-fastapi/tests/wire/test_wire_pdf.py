@@ -477,7 +477,7 @@ def test_boot_h_without_a_key_the_seal_cases_are_skipped_and_the_certificate_is_
 @pytest.mark.parametrize(
     ("capability", "more"),
     [
-        ("flood", {"DATUM_WEB__THROTTLE__LIMIT": "30", "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "200"}),
+        ("flood", {"DATUM_WEB__THROTTLE__LIMIT": "30", "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "300"}),
         ("runtime-down", {"DATUM_RUNTIME__FAIL_FAST": "false"}),
     ],
 )

@@ -58,8 +58,8 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>the body around the document: an object that holds {@code document}; a check is
  *       {@code {document, scope, pageId?}} with scope {@code page} or {@code journey}; the document nested at most
  *       {@value #DOCUMENT_DEPTH} deep; no number outside the range of a double anywhere in the body; the document an
- *       object; no check members ({@code scope}, {@code pageId}) on a delivery or a dry run, in the document or beside
- *       it; no other member beside the document: 400 {@code bad_document};</li>
+ *       object; a {@code pageId} with scope {@code page} only; no other member beside the document: 400
+ *       {@code bad_document};</li>
  *   <li>the client facts ({@link SubmissionRequest#toContext}: channel {@code http}, the address, the User-Agent, the
  *       headers, the throttle key from the address and the principal's name, the SHA-256 of the raw body).</li>
  * </ol>
@@ -68,7 +68,8 @@ import tools.jackson.databind.node.ObjectNode;
  * {@link SubmissionService}), so the throttle and the pre-checks still refuse before any run, and the outcome's answer:
  * <ul>
  *   <li>{@code Accepted}: 200 {@code {id, reference, status: "accepted", digest, receipt?, warnings?}};</li>
- *   <li>{@code Rejected}: 422 {@code {errors: [{field, code, message?}]}} ({@link SubmissionRejectedException});</li>
+ *   <li>{@code Rejected}: 422 {@code {errors: [{field?, code, message?}]}} with the findings that block
+ *       ({@link SubmissionRejectedException});</li>
  *   <li>{@code Checked}: 200 {@code {accepted, errors: [{field?, code, message?}], notes?: [{field?, code, severity, message?}]}}:
  *       {@code errors} holds only what blocks, {@code notes} (left out when empty) the warnings and info that ride along,
  *       and {@code field} is left out when a finding names none;</li>
@@ -80,7 +81,7 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>{@code Refused}: the pre-check's own code, with the status {@link PreCheckStatuses} names for it;</li>
  *   <li>{@code Throttled}: 429 {@code flood} with {@code Retry-After} ({@link ThrottledException});</li>
  *   <li>{@code Unavailable}: the run's own exception as it was thrown, every one a 503 ({@code server.busy} with
- *       {@code Retry-After}, {@code server.unavailable}, and a run that failed: {@code wasm.execution_error},
+ *       {@code Retry-After}, {@code server.unavailable}, {@code signing.not_set_up}, and a run that failed: {@code wasm.execution_error},
  *       {@code outcome_too_large}, {@code definition.tooDeep} of the registered form; never a 422, which would read as a
  *       judgement of the answers), or 503
  *       {@code validator_unavailable} ({@link ValidatorUnavailableException}); a journey's check answers a failed run the
@@ -257,7 +258,6 @@ public final class SubmissionReceiver {
         if (!document.isObject()) {
             throw new BadRequestException("The submission is not a JSON object.");
         }
-        ObjectNode doc = (ObjectNode) document;
 
         String scope = null;
         String pageId = null;
@@ -274,14 +274,9 @@ public final class SubmissionReceiver {
             JsonNode page = body.get("pageId");
             pageId = page != null && page.isString() ? page.stringValue() : null;
             // A page names a page check: beside a whole-journey check it would be silently ignored, so it is refused.
-            if (JourneyCheck.JOURNEY.equals(scope) && page != null && !page.isNull()) {
+            if (JourneyCheck.JOURNEY.equals(scope) && page != null) {
                 throw new BadRequestException(
                         "A check of the whole journey names no page: leave pageId out, or ask for scope \"page\".");
-            }
-        } else {
-            // A journey's check sent here by mistake: checks go to /validate, which keeps nothing.
-            if (isSet(doc, "scope") || isSet(doc, "pageId") || isSet(body, "scope") || isSet(body, "pageId")) {
-                throw new BadRequestException("This is a check, not a submission.");
             }
         }
         Set<String> members = mode == SubmissionMode.VALIDATE ? CHECK_MEMBERS : DELIVERY_MEMBERS;
@@ -289,12 +284,6 @@ public final class SubmissionReceiver {
             throw new BadRequestException("The body holds a member that does not go beside the document.");
         }
         return new Body(document, scope, pageId);
-    }
-
-    /** Present and not null. */
-    private static boolean isSet(ObjectNode node, String name) {
-        JsonNode value = node.get(name);
-        return value != null && !value.isNull();
     }
 
     /**

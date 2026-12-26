@@ -14,19 +14,10 @@ import java.util.Locale;
  * @param placement where signatures land: embedded or wrapper (what the page is told; the verifier reads both)
  * @param userVerification required or preferred
  * @param statement the signing statement ("" for none)
- * @param verify whether a signature that is not valid refuses the submission. An INVALID verdict always refuses
- *     (datum-submissions' SignatureVerdict fails closed), so this only decides for an
- *     unverifiable one
  * @param unavailable refuse or accept a required form's submission from a browser without passkeys
  */
 public record FormSigning(
-        Mode mode,
-        String scope,
-        String placement,
-        String userVerification,
-        String statement,
-        boolean verify,
-        String unavailable) {
+        Mode mode, String scope, String placement, String userVerification, String statement, String unavailable) {
 
     /** The form's signing mode. */
     public enum Mode {
@@ -82,14 +73,13 @@ public record FormSigning(
         return new Builder();
     }
 
-    /** A builder over the defaults: off, envelope, embedded, preferred, no statement, verify, refuse. */
+    /** A builder over the defaults: off, envelope, embedded, preferred, no statement, refuse. */
     public static final class Builder {
         private Mode mode = Mode.OFF;
         private String scope = "envelope";
         private String placement = "embedded";
         private String userVerification = "preferred";
         private String statement = "";
-        private boolean verify = true;
         private String unavailable = "refuse";
 
         private Builder() {}
@@ -119,18 +109,13 @@ public record FormSigning(
             return this;
         }
 
-        public Builder verify(boolean value) {
-            verify = value;
-            return this;
-        }
-
         public Builder unavailable(String value) {
             unavailable = value;
             return this;
         }
 
         public FormSigning build() {
-            return new FormSigning(mode, scope, placement, userVerification, statement, verify, unavailable);
+            return new FormSigning(mode, scope, placement, userVerification, statement, unavailable);
         }
     }
 }

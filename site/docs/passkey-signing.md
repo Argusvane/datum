@@ -39,14 +39,13 @@ datum:
 |---|---|
 | `datum.webauthn.rp-id`, `origins` | The registrable domain passkeys are bound to, and the exact origins a page may sign from. Until both are set the routes answer 503 `signing.not_set_up` |
 | `datum.webauthn.secret` | The key of registration challenges: at least 32 bytes, and the same on every instance |
-| `mode` | `off`, `optional` (a person may sign) or `required` (a person must) |
+| `mode` | `off` (the form takes no signature, and a signed submission is refused), `optional` (a person may sign) or `required` (a person must) |
 | `unavailable` | What a required form does with a browser that has no passkeys: `refuse` it, or `accept` it unsigned. With `accept` the browser's own request says it has no passkeys, and the server cannot verify that claim: anyone can send it, so a form that must always be signed uses `refuse` |
 | `scope`, `placement`, `user-verification`, `statement` | What is signed and how, as in [the form's settings](#on-your-own-page) below |
-| `verify` | Whether a signature that cannot be verified refuses the submission. An invalid one always does |
 | `datum.webauthn.anonymous` | Let people who are not signed in make passkeys and sign |
 | `datum.webauthn.passkeys` | `site`: a passkey signs for every form. `form`: only for the form it was made on |
 
-The rows from `mode` to `verify` are set for every form under `datum.webauthn.*` and per form under `datum.webauthn.forms.<key>.*`. Every property is on [Spring Boot properties](/spring-boot-properties#passkeys).
+The rows from `mode` to `scope` are set for every form under `datum.webauthn.*` and per form under `datum.webauthn.forms.<key>.*`. Every property is on [Spring Boot properties](/spring-boot-properties#passkeys).
 
 In the page, one call wires the form to the host:
 
@@ -74,6 +73,8 @@ Beyond that:
 - **The routes** a page can call itself, to register, list, remove and test passkeys, are on [the wire](/wire#passkeys).
 - **More than one instance** needs shared stores for the passkeys, the replay guard and the challenges. Without them the start is refused unless `datum.webauthn.allow-memory-stores` says there is one instance. See [Server hosts](/server-hosts#running-more-than-one-instance).
 - **Hooks**: `RegistrationCustomizer`, `RegistrationValidator` and `SignatureCheckCustomizer`, which can only tighten a form's signature check. See [Spring Boot](/spring-boot).
+
+A Spring Boot host without this module, or without its `rp-id` and `origins`, refuses a signed submission with 503 `signing.not_set_up`. With both set, it accepts a signed submission only when its one signature verifies. A signature no passkey made, a second one beside a good one, and a signed submission to a form whose `mode` is `off` are refused with 422 `signature.invalid`.
 
 The FastAPI host serves no passkey routes and does not verify submission signatures, so a form cannot require a passkey there: it answers a signed submission, a wrapper or an envelope with embedded signatures, with 503 `signing.not_set_up` rather than take it unverified. Use the functions below with your own storage.
 

@@ -170,6 +170,6 @@ def respond(datum: "Datum", request: Request, outcome: SubmissionOutcome) -> Res
     return write(submission_answer(outcome, pre_check_statuses=datum.pre_check_statuses, **_modes(datum, request)))
 
 
-def respond_inspect(datum: "Datum", request: Request, outcome: InspectOutcome) -> Response:
+def respond_inspect(datum: "Datum", request: Request, outcome: InspectOutcome, *, registered: bool) -> Response:
     """Write the answer for an inspect outcome: the program's answer as it gave it, or the refusal's row."""
-    return write(inspect_answer(outcome, **_modes(datum, request)))
+    return write(inspect_answer(outcome, registered=registered, **_modes(datum, request)))

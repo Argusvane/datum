@@ -25,6 +25,7 @@ from datum_core.submissions import (
     Rejected,
     SubmissionContext,
     SubmissionReceipt,
+    Unavailable,
     ValidatedSubmission,
     ValidationScope,
 )
@@ -125,6 +126,17 @@ def test_a_run_with_no_answers_skips_the_validators_and_says_so() -> None:
     assert registry.seen == []
     assert outcome.accepted
     assert outcome.notes == ((None, "server.skipped", "info", None),)
+
+
+def test_a_page_check_whose_run_named_no_components_is_no_verdict() -> None:
+    registry = Registry()
+    with started(form_repository=Repository(), validators=[registry]) as rig:
+        rig.sandbox.verdict = SandboxResult({"errors": [], "values": {"reg": "R1"}}, 0.01)
+        body = journey_check(envelope(form=FORM_ID, values={"reg": "R1"}), "page", pageId="p1")
+        outcome = rig.service.validate(FormRef.from_document(), body, bus())
+    assert isinstance(outcome, Unavailable)
+    assert outcome.code == "validator_unavailable"
+    assert registry.seen == []
 
 
 def test_a_check_of_the_whole_journey_keeps_every_finding() -> None:

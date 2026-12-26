@@ -21,10 +21,10 @@ from trace_log import TRACE
 from datum_core.config.models import ThrottleKind
 from datum_fastapi import routers
 from datum_fastapi.lifespan import StartedGuard
-from datum_sandbox.protocol import ProgramUnavailableError
+from datum_sandbox.protocol import DefinitionTooDeepError, ProgramUnavailableError
 
 JSON = {"Content-Type": "application/json"}
-INSPECT_BODY = json.dumps({"op": "abi", "definition": definition("contact")}).encode()
+INSPECT_BODY = json.dumps({"op": "inspect", "definition": definition("contact")}).encode()
 
 
 def code(reply: Any) -> str:
@@ -246,8 +246,26 @@ def test_the_authoring_answers_follow_the_problem_details_mode(problem: bool) ->
 def test_inspect_answers_the_kernels_answer_as_it_is(client: TestClient, parts: Parts) -> None:
     reply = client.post("/api/inspect", content=INSPECT_BODY, headers=JSON)
     assert reply.status_code == 200
-    assert reply.json() == {"ok": True, "op": "abi"}
-    assert parts.sandbox.inspections == ["abi"]
+    assert reply.json() == {"ok": True, "op": "inspect"}
+    assert parts.sandbox.inspections == ["inspect"]
+
+
+def test_inspect_takes_a_registered_form_by_its_key(client: TestClient, parts: Parts) -> None:
+    found = client.post("/api/inspect", content=b'{"op":"check","form":"contact"}', headers=JSON)
+    assert (found.status_code, found.json()) == (200, {"ok": True, "op": "check"})
+    missing = client.post("/api/inspect", content=b'{"op":"check","form":"missing"}', headers=JSON)
+    assert (missing.status_code, code(missing)) == (404, "form.notFound")
+    assert parts.sandbox.inspections == ["check"]
+
+
+@pytest.mark.parametrize(("subject", "status"), [('"definition":{"id":"d"}', 422), ('"form":"contact"', 503)])
+def test_a_definition_too_deep_is_the_callers_when_posted_and_the_servers_when_registered(
+    subject: str, status: int, client: TestClient, parts: Parts
+) -> None:
+    parts.sandbox.error = DefinitionTooDeepError(32, "deep")
+    reply = client.post("/api/inspect", content=f'{{"op":"check",{subject}}}'.encode(), headers=JSON)
+    assert (reply.status_code, code(reply)) == (status, "definition.tooDeep")
+    assert "retry-after" not in reply.headers
 
 
 def test_inspect_counts_as_a_test_throttle_kind(client: TestClient, parts: Parts) -> None:
@@ -295,8 +313,21 @@ def test_every_route_of_both_factories_carries_the_shared_tag() -> None:
 
 
 @pytest.mark.parametrize("problem", [False, True], ids=["errors body", "problem details"])
-@pytest.mark.parametrize("content", [b"[]", b'{"definition":{}}', b'{"op":3}'])
-def test_an_inspect_body_that_is_not_an_object_with_an_op_is_400_bad_document_and_costs_nothing(
+@pytest.mark.parametrize(
+    "content",
+    [
+        b"[]",
+        b'{"definition":{}}',
+        b'{"op":3,"definition":{}}',
+        b'{"op":"frob","definition":{}}',
+        b'{"op":"check"}',
+        b'{"op":"check","definition":[]}',
+        b'{"op":"check","form":3}',
+        b'{"op":"check","form":"contact","definition":{}}',
+        b'{"op":"test","definition":{},"tests":""}',
+    ],
+)
+def test_an_inspect_body_that_is_not_one_question_about_one_form_is_400_bad_document_and_costs_nothing(
     content: bytes, problem: bool
 ) -> None:
     parts = Parts()

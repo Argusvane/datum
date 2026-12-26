@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from starlette.types import Scope
 
 JSON = {"Content-Type": "application/json"}
-INSPECT = json.dumps({"op": "abi", "definition": definition("contact")}).encode()
+INSPECT = json.dumps({"op": "inspect", "definition": definition("contact")}).encode()
 ROUTES = [
     pytest.param("/api/submissions", body_of(), id="submit"),
     pytest.param("/api/submissions/validate", check_body_of(), id="validate"),

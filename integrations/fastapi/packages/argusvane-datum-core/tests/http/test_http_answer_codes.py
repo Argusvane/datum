@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from datum_core.hooks import HookProblem, HookRefusedError, HookRefusedKind
-from datum_core.http import ANSWER_ROWS, HttpAnswer, datum_error_answer, hook_refusal_answer, submission_answer
+from datum_core.http import HttpAnswer, datum_error_answer, hook_refusal_answer, submission_answer
 from datum_core.loggers import ROOT
 from datum_core.submissions import (
     Accepted,
@@ -119,13 +119,6 @@ def test_a_pre_check_code_registered_through_by_suffix_uses_the_open_row(code: s
 
 
 # -- the catalog, per operation -----------------------------------------------------------------------------------
-# The one documented deviation: a dry run's version check is never skipped, so a stale dry run answers 409
-# `form.outdated`, a row the catalog's `testSubmission` lacks. The deviation goes when the catalog and the kit gain
-# the row.
-DEVIATIONS: dict[str, set[tuple[int, str]]] = {"testSubmission": {(409, "form.outdated")}}
-# A failed run is 503 with the run's own code on all three routes (by design); the catalog lists the three
-# codes on submit and validate, and the dry run's row gains them when the catalog does.
-RUN_CODES = {(503, "wasm.execution_error"), (503, "outcome_too_large"), (503, "definition.tooDeep")}
 
 
 def accepted_submission() -> AcceptedSubmission:
@@ -154,7 +147,7 @@ def outcomes_of(operation: str) -> list[SubmissionOutcome]:
                 "server.unavailable",
                 "server.busy",
                 "validator_unavailable",
-                "data_source.unavailable",
+                "signing.not_set_up",
                 "wasm.execution_error",
                 "outcome_too_large",
                 "definition.tooDeep",
@@ -177,7 +170,7 @@ def pairs_of(operation: str) -> set[tuple[int, str]]:
     components = {item["component"]: item for item in CATALOG["responses"]}
     for default in CATALOG["defaultResponses"]:
         found |= {(default["status"], code) for code in components[default["component"]]["codes"]}
-    return found | RUN_CODES | DEVIATIONS.get(operation, set())
+    return found
 
 
 @pytest.mark.parametrize("operation", ["submitSubmission", "validateSubmission", "testSubmission"])
@@ -188,19 +181,6 @@ def test_every_answer_of_an_operation_is_a_row_the_catalog_gives_that_operation(
         if reply.status == 200:
             continue
         assert (reply.status, codes(reply)[0]) in allowed, (operation, type(outcome).__name__, reply.status)
-
-
-def test_the_one_deviation_is_the_dry_runs_409_and_nothing_else() -> None:
-    assert {"testSubmission": {(409, "form.outdated")}} == DEVIATIONS
-    listed = {
-        (row["status"], code)
-        for endpoint in CATALOG["endpoints"]
-        if endpoint["operationId"] == "testSubmission"
-        for row in endpoint["statuses"]
-        for code in row["codes"]
-    }
-    assert (409, "form.outdated") not in listed
-    assert any(row.status == 409 and "form.outdated" in row.codes for row in ANSWER_ROWS)
 
 
 def test_every_listed_row_of_an_operation_is_answered_by_one_of_its_outcomes() -> None:

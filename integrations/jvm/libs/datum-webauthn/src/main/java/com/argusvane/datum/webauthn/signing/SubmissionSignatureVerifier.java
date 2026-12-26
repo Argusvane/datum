@@ -13,7 +13,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HexFormat;
@@ -30,8 +29,10 @@ import tools.jackson.databind.node.ObjectNode;
  * The verdict on a delivered submission's passkey signature, step by step in the order below.
  *
  * <ol>
- *   <li>The passkey signatures are found where the format put them (embedded in the envelope's signatures, or
- *       beside the payload of a wrapper): none is status none; more than one is invalid ({@code multiple}).</li>
+ *   <li>The signature is found where the format put it (embedded in the envelope's signatures, or beside the
+ *       payload of a wrapper). An envelope with none is status none. More than one, of any kind, is invalid
+ *       ({@code multiple}), and so is one that is not a passkey's or a wrapper that holds none
+ *       ({@code unreadable}): nothing signed passes unverified.</li>
  *   <li>Passkeys not set up on this site: unverifiable ({@code not_set_up}).</li>
  *   <li>A format read strictly, as the engine's {@code readSigningFormat} reads it: a known scope and placement,
  *       digest "sha-256" and canonicalization "jcs". Any other format (a missing or unknown member, or no format at
@@ -103,7 +104,7 @@ public final class SubmissionSignatureVerifier {
         reasons.put(
                 "not_set_up",
                 "passkeys are not set up on this site (no passkey domain), so no signature can be checked");
-        reasons.put("multiple", "a submission carries one passkey signature, and this one carries more");
+        reasons.put("multiple", "a submission carries one signature, and this one carries more");
         reasons.put("unreadable", "the passkey signature could not be read");
         reasons.put(
                 "format",
@@ -175,28 +176,24 @@ public final class SubmissionSignatureVerifier {
             PasskeySubject submitter,
             String channel) {
         Known known = new Known();
-        // Wrapped when the document is not the envelope itself (the receiver hands copies, so by content).
-        boolean wrapped = document != null && !document.equals(envelope);
+        // Any payload member makes a document a wrapper, as the receiver reads it.
+        boolean wrapped = document != null && document.has("payload");
         JsonNode signatures = wrapped ? member(document, "signatures") : member(envelope, "signatures");
-        List<JsonNode> passkeySignatures = new ArrayList<>();
-        if (signatures != null && signatures.isArray()) {
-            for (JsonNode signature : signatures) {
-                if (signature.isObject()
-                        && member(signature, "webauthn") != null
-                        && member(signature, "webauthn").isObject()) {
-                    passkeySignatures.add(signature);
-                }
-            }
-        }
-        if (passkeySignatures.isEmpty()) {
+        // Every entry counts, whoever made it, a wrapped envelope's own list too (the signed text leaves it out):
+        // one that is not checked here would stand in the stored document beside the one that is.
+        int count = entries(signatures) + (wrapped ? entries(member(envelope, "signatures")) : 0);
+        if (count == 0 && !wrapped) {
             return new SignatureVerification(
                     SignatureVerification.Status.NONE, null, null, null, null, null, null, null, null, 0, Map.of());
         }
-        if (passkeySignatures.size() > 1) {
+        if (count > 1) {
             return known.fail(SignatureVerification.Status.INVALID, "multiple", null);
         }
-        JsonNode signature = passkeySignatures.get(0);
+        JsonNode signature = entries(signatures) == 1 ? signatures.get(0) : null;
         JsonNode assertion = member(signature, "webauthn");
+        if (assertion == null || !assertion.isObject()) {
+            return known.fail(SignatureVerification.Status.INVALID, "unreadable", null);
+        }
         JsonNode format = member(signature, "format") != null
                         && member(signature, "format").isObject()
                 ? member(signature, "format")
@@ -475,6 +472,11 @@ public final class SubmissionSignatureVerifier {
     private static String word(JsonNode node, String name, List<String> words) {
         JsonNode value = member(node, name);
         return value != null && value.isString() && words.contains(value.asString()) ? value.asString() : null;
+    }
+
+    /** How many entries a signature list holds; none when it is no list. */
+    private static int entries(JsonNode signatures) {
+        return signatures != null && signatures.isArray() ? signatures.size() : 0;
     }
 
     private static JsonNode member(JsonNode node, String name) {

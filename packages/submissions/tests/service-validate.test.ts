@@ -700,13 +700,82 @@ describe("the validate route", () => {
     const accepted = await service.receive({
       ...bare({ resident: "yes", business_name: "Shop", email: "a@b.ca" })
     });
-    expect(receiveResponse(accepted)).toMatchObject({ status: 200, body: { status: "accepted" } });
+    const { id, digest } = accepted.record;
+    expect(receiveResponse(accepted)).toEqual({
+      status: 200,
+      body: { id, reference: id, status: "accepted", digest, receipt: accepted.receipt }
+    });
+    // The handler's own reference, when the receipt carries one; no receipt is no member, never null.
+    const own = { ...accepted, receipt: { ...accepted.receipt, data: { reference: "GC-48213" } } };
+    expect(receiveResponse(own).body).toMatchObject({ id, reference: "GC-48213" });
+    expect(Object.keys(receiveResponse({ record: accepted.record, errors: [] }).body as object)).toEqual([
+      "id",
+      "reference",
+      "status",
+      "digest"
+    ]);
     const rejected = await service.receive({ ...bare({}) });
     expect(receiveResponse(rejected).status).toBe(422);
     expect(errorsBody([{ code: "form.custom" }, { code: "required", componentId: "name" }])).toEqual({
       errors: [{ code: "form.custom" }, { field: "name", code: "required" }]
     });
     expect(JSON.stringify(errorsBody([{ code: "form.custom" }]))).toBe('{"errors":[{"code":"form.custom"}]}');
+  });
+
+  it("lists on a 200 what a hook found and did not block on, and on a 422 only what blocks, each with its own words", async () => {
+    const found = (code: string, severity: "warning" | "error") =>
+      ({
+        code,
+        componentId: "business_name",
+        stage: "hook",
+        source: "server",
+        severity,
+        message: `${code} said`
+      }) as never;
+    const answers = bare({ resident: "yes", business_name: "Shop", email: "a@b.ca" });
+    const warned = await make({ respond: () => [found("custom.similar", "warning")] });
+    expect(receiveResponse(await warned.service.receive({ ...answers })).body).toMatchObject({
+      status: "accepted",
+      warnings: [{ field: "business_name", code: "custom.similar", message: "custom.similar said" }]
+    });
+    const refused = await make({
+      respond: () => [found("custom.similar", "warning"), found("custom.nameTaken", "error")]
+    });
+    expect(receiveResponse(await refused.service.receive({ ...answers }))).toEqual({
+      status: 422,
+      body: { errors: [{ field: "business_name", code: "custom.nameTaken", message: "custom.nameTaken said" }] }
+    });
+  });
+
+  it("answers an unknown form, a version not served and an oversized body with the codes every host uses", async () => {
+    const { service } = await make({});
+    const document = envelopeOf({ resident: "yes" });
+    const named = (id: string, version: string) => ({
+      document: { ...document, versionContext: { ...document.versionContext, form: { id, version } } }
+    });
+    const { id } = document.versionContext.form;
+    for (const [input, status, code] of [
+      [named("no-such-form", "1"), 404, "form.notFound"],
+      [named(id, "no-such-version"), 409, "form.outdated"],
+      [{ document: { ...document, pad: "x".repeat(1024 * 1024) } as CanonicalSubmission }, 413, "bad_document"]
+    ] as const) {
+      for (const call of [service.receive(input), service.validate({ ...input, scope: "journey" })]) {
+        const error = await call.then(
+          () => undefined,
+          (reason: unknown) => reason
+        );
+        expect(errorResponse(error), code).toEqual({ status, body: { errors: [{ code }] } });
+      }
+    }
+  });
+
+  it("refuses a check's scope or pageId inside the envelope as bad_document, on receive and validate", async () => {
+    const { service } = await make({});
+    for (const member of [{ scope: "journey" }, { pageId: "self" }]) {
+      const document = { ...envelopeOf({ resident: "yes" }), ...member };
+      await expect(service.receive({ document })).rejects.toMatchObject({ code: "bad_document" });
+      await expect(service.validate({ document, scope: "journey" })).rejects.toMatchObject({ code: "bad_document" });
+    }
   });
 });
 

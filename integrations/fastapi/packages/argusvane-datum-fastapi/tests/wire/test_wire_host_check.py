@@ -80,7 +80,7 @@ def boot(fixture_form: Path, *, builder: bool, log: Path) -> Generator[int]:
         "DATUM_FORMS__LOCATIONS": json.dumps([str(fixture_form)]),
         "DATUM_BUILDER__ENABLED": "true" if builder else "false",
         # the kit's address limit, as every host running the kit sets it (FLD-02 is in test_wire_submissions.py)
-        "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "200",
+        "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "300",
     }
     command = [sys.executable, "-m", "uvicorn", "app:app", "--port", str(port), "--log-level", "warning"]
     with log.open("w", encoding="utf-8") as sink:

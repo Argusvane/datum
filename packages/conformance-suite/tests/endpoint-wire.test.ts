@@ -50,7 +50,6 @@ describe("the status and code table", () => {
     expect(kind(413, { errors: [{ field: null, code: "bad_document" }] })).toBe("too_large/bad_document");
     expect(kind(413, undefined, "<html>too big</html>")).toBe("too_large/bad_document");
     expect(kind(409, { errors: [{ field: null, code: "form.outdated" }] })).toBe("outdated/form.outdated");
-    expect(kind(409, { errors: [{ field: null, code: "version_superseded" }] })).toBe("outdated/version_superseded");
     expect(kind(422, { errors: [{ field: null, code: "definition.tooDeep" }] })).toBe(
       "definition_too_deep/definition.tooDeep"
     );

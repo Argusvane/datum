@@ -33,7 +33,7 @@ class NullabilityTest {
                 .containsExactlyInAnyOrder("failed", "reason", "credential");
         assertThat(nullableComponents(PasskeySettings.FormSettings.class))
                 .containsExactlyInAnyOrder(
-                        "mode", "scope", "placement", "userVerification", "statement", "verify", "unavailable");
+                        "mode", "scope", "placement", "userVerification", "statement", "unavailable");
         assertThat(nullableComponents(PasskeyRecord.class))
                 .containsExactlyInAnyOrder("id", "lastUsed", "revoked", "revokedBy", "removed");
     }

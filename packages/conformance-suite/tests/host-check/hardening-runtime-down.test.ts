@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
-import { startMockHost, type MockHost, type MockHostOptions, type SeenRequest } from "./helpers/mock-host.js";
+import { hostileName, startMockHost, stopsAttacks, type MockHost, type MockHostOptions } from "./helpers/mock-host.js";
 
 /**
- * HRD-01..05 and RDN-01..03 against the mock host, which stands in for a deployment that registered the
- * hostile rule module (`fault` answers the four attack names) or one whose runtime is down. One fault at a
+ * HRD-01..07 and RDN-01..03 against the mock host, which stands in for a deployment that registered the
+ * hostile rule module (`fault` answers the names it acts on) or one whose runtime is down. One fault at a
  * time proves each case fails for the right reason. A run that failed (wasm.execution_error, outcome_too_large)
  * is a 503 without Retry-After; a verdict the kernel reached (validator.failed) is a 422.
  */
@@ -30,23 +30,6 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
   return { code, out, err };
 }
 
-function attackName(request: SeenRequest): string | undefined {
-  if (
-    request.method !== "POST" ||
-    (request.target !== "/api/submissions" && request.target !== "/api/submissions/validate")
-  )
-    return undefined;
-  try {
-    const body = JSON.parse(request.body.toString("utf8")) as {
-      document?: { submission?: { values?: { name?: string } } };
-    };
-    const name = body.document?.submission?.values?.name;
-    return typeof name === "string" && name.startsWith("datum-tck-") ? name : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 type Responder = (
   name: string
 ) =>
@@ -57,9 +40,9 @@ type Fault = NonNullable<MockHostOptions["fault"]>;
 
 function hardened(respond: Responder): Fault {
   return (request, response) => {
-    const name = attackName(request);
+    const name = hostileName(request);
     const answer = name === undefined ? undefined : respond(name);
-    if (answer === undefined) return false;
+    if (answer === undefined) return stopsAttacks(request, response);
     response.writeHead(answer.status, {
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
@@ -78,16 +61,60 @@ function hardened(respond: Responder): Fault {
 /** A run that failed: the server's 503 with the run's code and no Retry-After. */
 const FAILED = { status: 503, code: "wasm.execution_error" } as const;
 
-const GOOD: Responder = (name) =>
-  name === "datum-tck-memory" || name === "datum-tck-huge" ? { status: 422, code: "validator.failed" } : FAILED;
+/** Every answer the mock's own. */
+const GOOD: Responder = () => undefined;
 
-describe("hardening (HRD-01..05)", () => {
+describe("hardening (HRD-01..07)", () => {
   it("passes against a host that stops each attack and answers the next run", async () => {
     const good = await host({ fault: hardened(GOOD) });
-    const result = await check(["--endpoint", good.url, "--capabilities", "hardening"]);
+    const result = await check(["--endpoint", good.url, "--capabilities", "hardening,submissions-test"]);
     expect(result.code, result.out + result.err).toBe(0);
-    expect(result.out).toContain("5 passed, 0 failed");
-    for (const id of ["HRD-01", "HRD-02", "HRD-03", "HRD-04", "HRD-05"]) expect(result.out).toContain(id);
+    expect(result.out).toContain("== hardening: 7 passed, 0 failed, 0 skipped");
+    // Without the dry-run route the seventh case has nothing to ask.
+    const noDryRun = await check(["--endpoint", good.url, "--capabilities", "hardening"]);
+    expect(noDryRun.code, noDryRun.out).toBe(0);
+    expect(noDryRun.out).toContain("== hardening: 6 passed, 0 failed, 1 skipped");
+  });
+
+  it("fails HRD-06 when the module's warning is on the receipt, or beside the error that refuses", async () => {
+    const answered =
+      (target: string, hostile: string, status: number, body: unknown): Fault =>
+      (request, response) => {
+        if (request.target !== target || hostileName(request) !== hostile) return stopsAttacks(request, response);
+        response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        response.end(JSON.stringify(body));
+        return true;
+      };
+    const warning = { field: "name", code: "datum.tck.warning" };
+    const onReceipt = await host({
+      fault: answered("/api/submissions", "datum-tck-warn", 200, {
+        status: "accepted",
+        id: "r1",
+        warnings: [warning]
+      })
+    });
+    const receipt = await check(["--endpoint", onReceipt.url, "--capabilities", "hardening", "--only", "HRD-06"]);
+    expect(receipt.code).toBe(1);
+    expect(receipt.out).toMatch(/the sandbox's warning is on the receipt/);
+
+    const onRefusal = await host({
+      fault: answered("/api/submissions", "datum-tck-warn-refuse", 422, {
+        errors: [warning, { field: "name", code: "datum.tck.error" }]
+      })
+    });
+    const refusal = await check(["--endpoint", onRefusal.url, "--capabilities", "hardening", "--only", "HRD-06"]);
+    expect(refusal.code).toBe(1);
+    expect(refusal.out).toMatch(/FAIL HRD-06/);
+  });
+
+  it("fails HRD-07 when a dry run whose run was stopped answers a report", async () => {
+    const reported = await host({
+      fault: (request, response) =>
+        request.target === "/api/submissions/test" ? false : stopsAttacks(request, response)
+    });
+    const result = await check(["--endpoint", reported.url, "--capabilities", "hardening,submissions-test"]);
+    expect(result.code).toBe(1);
+    expect(result.out).toMatch(/FAIL HRD-07[\s\S]*got POST \/api\/submissions\/test -> 200/);
   });
 
   it("passes a host whose memory and 40 MiB refusals are a failed run (503) as well as one whose guest threw (422)", async () => {
@@ -226,7 +253,7 @@ describe("hardening (HRD-01..05)", () => {
     let attacked = false;
     const broken = await host({
       fault: (request, response) => {
-        const name = attackName(request);
+        const name = hostileName(request);
         if (name !== undefined) {
           attacked = true;
           return hardened(GOOD)(request, response);

@@ -135,7 +135,7 @@ describe("negative servers: each is the reference server with one thing wrong, a
     expect(statusOf(run.results, "OPT-01")).toBe("PASS");
   }, 30_000);
 
-  it("has no host body cap: RES-05 WARNs that the limit differs, REC-03 is answered by the service's own cap (413 payload_too_large)", async () => {
+  it("has no host body cap: RES-05 WARNs that the limit differs, REC-03 is answered by the service's own cap", async () => {
     const { run } = await against({ bodyLimit: null });
     expect(statusOf(run.results, "RES-05")).toBe("WARN");
     // The exact-limit row is the host's (the service measures the document inside the wrapper): WARN. The row 64 KiB over meets the service's own cap.
@@ -143,7 +143,7 @@ describe("negative servers: each is the reference server with one thing wrong, a
     expect(rec03?.variants?.find((variant) => variant.id === "over-the-limit")?.status).toBe("WARN");
     expect(rec03?.variants?.find((variant) => variant.id === "well-over-the-limit")).toMatchObject({
       status: "PASS",
-      observed: { kind: "refusal", refusal: "too_large", http: 413, code: "payload_too_large" }
+      observed: { kind: "refusal", refusal: "too_large", http: 413, code: "bad_document" }
     });
     expect(run.results.find((entry) => entry.id === "RES-05")?.notes).toMatch(/limit differs/);
     expect(decideVerdict(run.results, { failOn: "fail" }).verdict).toBe("PASS");

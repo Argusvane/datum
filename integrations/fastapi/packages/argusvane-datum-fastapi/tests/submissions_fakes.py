@@ -89,7 +89,10 @@ class RecordingSandbox:
             return self.verdict
         raw = context.get("values")
         values: dict[str, JsonValue] = dict(raw) if isinstance(raw, dict) else {}
-        return SandboxResult({"errors": [], "values": values}, 0.01)
+        outcome: dict[str, JsonValue] = {"errors": [], "values": values}
+        if "page" in context:
+            outcome["pageComponentIds"] = list(values)
+        return SandboxResult(outcome, 0.01)
 
     def inspect(
         self,

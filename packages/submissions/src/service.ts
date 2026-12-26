@@ -111,7 +111,11 @@ export interface SubmissionServiceDeps {
   pdf?: SubmissionPdfRenderer;
   /** The server's signing identity; without one, `pdf.sign` produces an unsigned PDF with a warning. */
   keys?: ServerKeys;
-  /** The relying-party context signatures on an envelope are checked against; without it, signatures are reported unverifiable. */
+  /**
+   * The relying-party context signatures on an envelope are checked against. Without it `receive`
+   * and `validate` refuse a signed delivery (`signing.not_set_up`, a 503), since nothing here could
+   * check it, and the signatures of an imported or inspected document are reported unverifiable.
+   */
   envelopeVerifier?: EnvelopeVerifierDeps;
   /**
    * The replay guard: the digests each passkey's key signed on records stored here, and each
@@ -194,27 +198,28 @@ export interface SubmissionServiceDeps {
 export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;
 
 /**
- * How deep a delivered body may nest (objects and lists, the body itself the first level). An
- * honest one is a few levels and a data-scoping container stores nothing past 16; the sandbox
- * refuses a request nested past 320 before it parses it, and this leaves room under that for the
- * envelope and the run's context around the body, so every validator and the in-process kernel
- * refuse the same bodies, as the filler's (`bad_document`), never an outage.
+ * How deep a delivered document may nest, as every host counts it: a scalar is one level, and an
+ * object or a list is one more than the deepest member it holds (an empty one is two). An
+ * honest document is a few levels and a data-scoping container stores nothing past 16; the sandbox
+ * refuses a request nested past 320 before it parses it, so every validator and the in-process
+ * kernel refuse the same documents, as the filler's (`bad_document`), never an outage.
  */
-export const MAX_BODY_DEPTH = 256;
+export const MAX_DOCUMENT_DEPTH = 64;
 
 /**
- * Refuses a body nested past {@link MAX_BODY_DEPTH}, walked without recursion and before anything
+ * Refuses a document nested past {@link MAX_DOCUMENT_DEPTH}, walked without recursion and before anything
  * stringifies or digests it: a body a few hundred thousand levels deep (still under the size cap)
  * would otherwise overflow the stack of every recursive reader after it.
  */
-function checkBodyDepth(body: unknown): void {
+function checkDocumentDepth(body: unknown): void {
   const pending: Array<{ value: object; depth: number }> = [];
   if (body !== null && typeof body === "object") {
     pending.push({ value: body, depth: 1 });
   }
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (next.depth > MAX_BODY_DEPTH) {
-      throw new SubmissionServiceError("bad_document", `The body nests deeper than ${MAX_BODY_DEPTH} levels.`);
+    // An object or a list holds a level below its own, an empty one too.
+    if (next.depth >= MAX_DOCUMENT_DEPTH) {
+      throw new SubmissionServiceError("bad_document", `The document nests deeper than ${MAX_DOCUMENT_DEPTH} levels.`);
     }
     for (const child of Array.isArray(next.value) ? next.value : Object.values(next.value)) {
       if (child !== null && typeof child === "object") {
@@ -268,8 +273,10 @@ export interface ReceiveResult {
   record: SubmissionRecord;
   /** For the form to show, when the record was accepted. */
   receipt?: FormNotice;
-  /** For the form to show (`setErrors`), when it was not. */
+  /** For the form to show (`setErrors`), when it was not: everything found, what does not block included. */
   errors: HostError[];
+  /** What the server's hooks found on an accepted record and did not block on; absent when they found nothing. */
+  warnings?: HostError[];
 }
 
 /**
@@ -376,7 +383,8 @@ export interface SubmissionService {
    * Judges a delivery and keeps it: accepted when nothing found has severity `"error"`, so a
    * record may carry warnings. Refuses (`bad_document`) a body that asks
    * for a check — one with `scope` or `pageId` — so a journey's checks sent here by mistake
-   * never write records, and one with any other member beside `document`.
+   * never write records, and one with any other member beside `document`. Refuses a signed
+   * delivery (`signing.not_set_up`) when the service has no `envelopeVerifier`.
    */
   receive(input: ReceiveInput, options?: { source?: SubmissionSource } & JudgeOptions): Promise<ReceiveResult>;
   /**
@@ -686,10 +694,12 @@ function impliedJourney(definition: FormDefinition): Journey | "required" | unde
 }
 
 function hostErrorsOf(errors: readonly WasmValidationError[]): HostError[] {
-  return errors.map((error) => ({
+  // A rule module and a hook may word their own finding; the contract's type has no text to read it from.
+  return errors.map((error: WasmValidationError & { message?: unknown }) => ({
     code: error.code,
     ...(error.componentId !== undefined ? { componentId: error.componentId } : {}),
     ...(error.path !== undefined ? { path: String(error.path) } : {}),
+    ...(typeof error.message === "string" && error.message !== "" ? { message: error.message } : {}),
     severity: error.severity ?? "error",
     source: "server",
     ...(error.parameters ? { parameters: error.parameters } : {})
@@ -706,16 +716,15 @@ function blocks(errors: readonly WasmValidationError[]): boolean {
 }
 
 /**
- * Refuses a body that asks for a check: `scope` or `pageId` on the input, or on the
- * document it wraps. A journey's check pointed at the delivery endpoint by mistake would
- * otherwise write a record on every Continue.
+ * Refuses a body that asks for a check: `scope` or `pageId` on the input. A journey's check
+ * pointed at the delivery endpoint by mistake would otherwise write a record on every Continue.
  */
 function refuseCheckRequest(input: ReceiveInput): void {
   const asks = (value: unknown): boolean =>
     value !== null &&
     typeof value === "object" &&
     ((value as { scope?: unknown }).scope !== undefined || (value as { pageId?: unknown }).pageId !== undefined);
-  if (asks(input) || ("document" in input && asks(input.document))) {
+  if (asks(input)) {
     throw new SubmissionServiceError(
       "bad_document",
       "This body asks for a check (it has a scope or a pageId): send it to validate, which keeps nothing, not to receive."
@@ -865,6 +874,11 @@ export interface RegisterOptions {
   componentTypes?: string[];
 }
 
+/** Whether a value is an object with a check's own member (`scope`, `pageId`) in it. */
+function holdsCheckMember(value: unknown): boolean {
+  return isRecord(value) && (Object.hasOwn(value, "scope") || Object.hasOwn(value, "pageId"));
+}
+
 /** `^[A-Za-z0-9-]{1,32}$`: a BCP 47-ish tag, as the server hosts hold a locale to. */
 const LOCALE_TAG = /^[A-Za-z0-9-]{1,32}$/;
 
@@ -872,12 +886,19 @@ const LOCALE_TAG = /^[A-Za-z0-9-]{1,32}$/;
  * Refuses a document whose shape the service would otherwise misread: a wrapper (any `payload` key) is exactly `format`, `payload`, `signatures` and nothing
  * else, with a signature list and a format object; an envelope's own `signatures`, when present, is a list; every
  * signature entry is one the verifiers can read ({@link signatureEntryProblem}); the envelope's locale is a short tag.
+ * A signed document where nothing checks signatures is refused as such (`signing.not_set_up`), never judged unchecked.
  */
-function checkDelivered(document: unknown): void {
+function checkDelivered(document: unknown, checksSignatures: boolean): void {
   if (document === null || typeof document !== "object" || Array.isArray(document)) {
     throw new SubmissionServiceError("bad_document", "A submission is a JSON object.");
   }
   const record = document as Record<string, unknown>;
+  if (holdsCheckMember(record) || holdsCheckMember(record.payload)) {
+    throw new SubmissionServiceError(
+      "bad_document",
+      "The envelope holds a check's scope or pageId: they go beside the document, on validate only."
+    );
+  }
   let envelope: unknown = record;
   if ("payload" in record) {
     const extra = Object.keys(record).filter((key) => key !== "payload" && key !== "signatures" && key !== "format");
@@ -893,9 +914,24 @@ function checkDelivered(document: unknown): void {
     if (record.format === null || typeof record.format !== "object" || Array.isArray(record.format)) {
       throw new SubmissionServiceError("bad_document", "A signed document must say its signing format.");
     }
+    if (!isRecord(record.payload)) {
+      throw new SubmissionServiceError("bad_document", "A signed document's payload is the submission envelope.");
+    }
     envelope = record.payload;
+    const embedded = record.payload.signatures;
+    if (embedded !== undefined && embedded !== null && !Array.isArray(embedded)) {
+      throw new SubmissionServiceError("bad_document", "A submission's signatures are a list.");
+    }
   }
-  // The wrapper's list, or the envelope's embedded one.
+  // The wrapper's list, or the envelope's embedded one. A wrapper is signed whatever its list holds;
+  // an envelope with an empty list is not.
+  const signed = "payload" in record || (Array.isArray(record.signatures) && record.signatures.length > 0);
+  if (signed && !checksSignatures) {
+    throw new SubmissionServiceError(
+      "signing.not_set_up",
+      "The submission is signed, and this service has no envelopeVerifier to check signatures with."
+    );
+  }
   checkSignatureEntries(record.signatures);
   // The envelope itself: the service reads versionContext.form and submission.values.
   const form = isRecord(envelope) && isRecord(envelope.versionContext) ? envelope.versionContext.form : undefined;
@@ -976,10 +1012,13 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
   async function entryFor(formId: string, formVersion: string): Promise<FormCatalogEntry> {
     const entry = await store.getCatalogEntry(catalogKeyOf(formId, formVersion));
     if (!entry) {
-      throw new SubmissionServiceError(
-        "unknown_form",
-        `No form "${formId}" version ${formVersion} is registered here.`
-      );
+      const known = (await store.listCatalog()).some((other) => other.formId === formId);
+      throw known
+        ? new SubmissionServiceError(
+            "version_superseded",
+            `Form "${formId}" is registered here, and not at version ${formVersion}.`
+          )
+        : new SubmissionServiceError("unknown_form", `No form "${formId}" is registered here.`);
     }
     if (entry.supersededBy !== undefined && entry.open !== true) {
       throw new SubmissionServiceError(
@@ -1033,14 +1072,14 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
             locale: input.locale,
             journeyId: input.journeyId
           };
-    checkBodyDepth(body);
+    checkDocumentDepth(body);
     checkBodySize(body);
   }
 
   /** The form a measured input is for, and the document it is (bare values wrapped as `receive` keeps them). */
   async function documentOf(input: DeliveryInput): Promise<{ entry: FormCatalogEntry; document: DeliveredDocument }> {
     if ("document" in input) {
-      checkDelivered(input.document);
+      checkDelivered(input.document, deps.envelopeVerifier !== undefined);
       const envelope = submissionEnvelopeOf(input.document);
       return {
         entry: await entryFor(envelope.versionContext.form.id, envelope.versionContext.form.version),
@@ -1124,6 +1163,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     } = {}
   ): Promise<{
     errors: WasmValidationError[];
+    /** What the server's hooks found and did not block on, out of `errors`. */
+    hookWarnings?: WasmValidationError[];
     logs?: WasmLogEntry[];
     trace?: JourneyTrace;
     values?: Record<string, unknown>;
@@ -1314,6 +1355,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       );
     }
     const errors = outcome.errors.filter(inScope);
+    let hookWarnings: WasmValidationError[] = [];
     // The sandbox reports what its fold settled (`reportFold`): `withheld`, `effectiveState`,
     // `submittable` of a blocked run and `trace`, so nothing here folds or partitions again. The
     // keys are absent only when the fold did not run (the kernel refused the definition, which
@@ -1340,11 +1382,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
           scope: hookScope
         })
       );
-      errors.push(
-        ...result.errors.filter(
-          (error) => kernelErrorPassesFold(error, effectiveState, effectiveRowState) && inScope(error)
-        )
+      const found = result.errors.filter(
+        (error) => kernelErrorPassesFold(error, effectiveState, effectiveRowState) && inScope(error)
       );
+      errors.push(...found);
+      hookWarnings = found.filter((error) => !blocks([error]));
     }
 
     const trace = options.trace && journey ? outcome.trace : undefined;
@@ -1357,6 +1399,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     const withheld: string[] = Array.isArray(outcome.withheld) ? [...outcome.withheld] : [];
     return {
       errors,
+      ...(hookWarnings.length > 0 ? { hookWarnings } : {}),
       ...(outcome.logs && outcome.logs.length > 0 ? { logs: outcome.logs } : {}),
       ...(trace ? { trace } : {}),
       values: judged,
@@ -1722,7 +1765,12 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     if (!accepted) {
       return { record, errors: hostErrorsOf(verdict.errors) };
     }
-    return { record, receipt: receiptOf(record, settings), errors: [] };
+    return {
+      record,
+      receipt: receiptOf(record, settings),
+      errors: [],
+      ...(verdict.hookWarnings ? { warnings: hostErrorsOf(verdict.hookWarnings) } : {})
+    };
   }
 
   const service: SubmissionService = {

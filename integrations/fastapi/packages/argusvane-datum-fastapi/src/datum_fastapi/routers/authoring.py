@@ -9,7 +9,7 @@ code, no wire code and no JSON call.
 """
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, cast
 
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -27,6 +27,23 @@ __all__ = ["authoring"]
 _OP = "op"
 _INSPECT = "inspect"
 _DEFINITION = "definition"
+_FORM = "form"
+
+
+def _question(body: object) -> tuple[str, object] | Malformed:
+    """Read `{op, definition}` or `{op, form}` and nothing else: the op, and the definition or the form it names."""
+    if not isinstance(body, Mapping):
+        return Malformed("an inspect body is an object")
+    given = cast("Mapping[str, object]", body)
+    op = given.get(_OP)
+    if not isinstance(op, str):
+        return Malformed("an inspect body names its op")
+    if set(given) == {_OP, _DEFINITION}:
+        return op, given[_DEFINITION]
+    form = given.get(_FORM)
+    if set(given) == {_OP, _FORM} and isinstance(form, str):
+        return op, FormRef.of(form)
+    return Malformed("an inspect body holds its op and either a definition or a form")
 
 
 @privileged
@@ -85,12 +102,12 @@ def authoring(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencie
             body: Annotated[bytes, inspect_body],
         ) -> Response:
             document = await parsed_document(datum, body, problem_details=api.problem_details)
-            if not isinstance(document, Mapping) or not isinstance(document.get(_OP), str):
-                return respond_inspect(datum, request, Malformed("an inspect body is an object with an op"))
-            outcome = await datum.async_submissions.inspect(
-                str(document[_OP]), document.get(_DEFINITION), context_of(request, principal, body)
-            )
-            return respond_inspect(datum, request, outcome)
+            asked = _question(document)
+            if isinstance(asked, Malformed):
+                return respond_inspect(datum, request, asked, registered=False)
+            op, subject = asked
+            outcome = await datum.async_submissions.inspect(op, subject, context_of(request, principal, body))
+            return respond_inspect(datum, request, outcome, registered=isinstance(subject, FormRef))
 
     add_group_document(router, datum, prefix=prefix, factory="authoring", privileged=True)
     return router

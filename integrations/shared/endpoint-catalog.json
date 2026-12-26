@@ -355,7 +355,7 @@
             "server.unavailable",
             "server.busy",
             "validator_unavailable",
-            "data_source.unavailable",
+            "signing.not_set_up",
             "wasm.execution_error",
             "outcome_too_large",
             "definition.tooDeep"
@@ -416,7 +416,7 @@
             "server.unavailable",
             "server.busy",
             "validator_unavailable",
-            "data_source.unavailable",
+            "signing.not_set_up",
             "wasm.execution_error",
             "outcome_too_large",
             "definition.tooDeep"
@@ -465,12 +465,19 @@
           "headers": []
         },
         {
+          "status": 409,
+          "codes": [
+            "form.outdated"
+          ],
+          "headers": []
+        },
+        {
           "status": 503,
           "codes": [
             "server.unavailable",
             "server.busy",
             "validator_unavailable",
-            "data_source.unavailable",
+            "signing.not_set_up",
             "wasm.execution_error",
             "outcome_too_large",
             "definition.tooDeep"
@@ -515,6 +522,13 @@
           "status": 404,
           "codes": [
             "form.notFound"
+          ],
+          "headers": []
+        },
+        {
+          "status": 422,
+          "codes": [
+            "definition.tooDeep"
           ],
           "headers": []
         },

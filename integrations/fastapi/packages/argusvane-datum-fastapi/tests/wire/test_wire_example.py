@@ -1,7 +1,7 @@
 """The submissions example is proven: it passes the kit under uvicorn, and its consumer keeps and dead-letters.
 
 The server test boots `examples/submissions/app.py` with the README's environment plus the validate switch, a per-form
-limit of 30 and the kit's address limit of 200, and runs `datum-host-check --capabilities submissions,flood` (FLD-01
+limit of 30 and the kit's address limit of 300, and runs `datum-host-check --capabilities submissions,flood` (FLD-01
 spends the per-form limit, FLD-02 the address limit). The runtime test runs the
 consumer's `main()` in a subprocess (so the example's module state is fresh) and reads its log lines.
 """
@@ -68,7 +68,7 @@ def boot(log: Path) -> Generator[int]:
         **example_env(),
         "DATUM_WEB__API__ENDPOINTS__VALIDATE": "true",
         "DATUM_WEB__THROTTLE__LIMIT": "30",
-        "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "200",
+        "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "300",
     }
     command = [sys.executable, "-m", "uvicorn", "app:app", "--port", str(port), "--log-level", "warning"]
     with log.open("w", encoding="utf-8") as sink:

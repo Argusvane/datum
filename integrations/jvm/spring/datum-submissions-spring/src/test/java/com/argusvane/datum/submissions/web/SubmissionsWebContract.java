@@ -368,7 +368,7 @@ public abstract class SubmissionsWebContract {
                     .as("the first run started")
                     .isTrue();
             for (String body : List.of(
-                    "{\"form\":\"contact\"}",
+                    "{\"op\":\"inspect\",\"form\":\"contact\"}",
                     "{\"definition\":{\"id\":\"mine\",\"root\":{\"id\":\"r\",\"type\":\"form\"}},\"op\":\"public\"}")) {
                 Reply busy = post("/inspect", Fixtures.bytes(body));
                 assertThat(busy.status()).as(busy.text()).isEqualTo(503);
@@ -377,7 +377,7 @@ public abstract class SubmissionsWebContract {
             }
             release.countDown();
             assertThat(first.get(10, TimeUnit.SECONDS).status()).isEqualTo(200);
-            assertThat(post("/inspect", Fixtures.bytes("{\"form\":\"contact\"}"))
+            assertThat(post("/inspect", Fixtures.bytes("{\"op\":\"inspect\",\"form\":\"contact\"}"))
                             .status())
                     .isEqualTo(200);
         } finally {
@@ -668,7 +668,7 @@ public abstract class SubmissionsWebContract {
     void theDryRunAndInspectRoutesFollowTheirSwitches() {
         byte[] dryRun = Fixtures.wrapped(Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}"));
         Reply test = post("/submissions/test", dryRun);
-        Reply inspect = post("/inspect", Fixtures.bytes("{\"form\":\"contact\"}"));
+        Reply inspect = post("/inspect", Fixtures.bytes("{\"op\":\"inspect\",\"form\":\"contact\"}"));
         if (!operatorEndpoints()) {
             assertThat(test.status()).as("switched off: absent, not forbidden").isEqualTo(404);
             assertThat(inspect.status()).isEqualTo(404);
@@ -698,19 +698,23 @@ public abstract class SubmissionsWebContract {
         assertThat(byDefinition.json().get("op").asString()).isEqualTo("public");
         assertThat(byDefinition.json().get("inspected").asString()).isEqualTo("mine");
 
-        assertThat(post("/inspect", Fixtures.bytes("{\"form\":\"contact\"}"), "X-Deny", "build")
+        assertThat(post("/inspect", Fixtures.bytes("{\"op\":\"inspect\",\"form\":\"contact\"}"), "X-Deny", "build")
                         .status())
                 .isEqualTo(403);
-        assertThat(post("/inspect", Fixtures.bytes("{\"form\":\"nobody-home\"}"))
+        assertThat(post("/inspect", Fixtures.bytes("{\"op\":\"inspect\",\"form\":\"nobody-home\"}"))
                         .status())
                 .isEqualTo(404);
         for (String bad : List.of(
                 "[]",
                 "{}",
-                "{\"form\":\"contact\",\"definition\":{}}",
-                "{\"form\":3}",
-                "{\"definition\":[]}",
-                "{\"form\":\"contact\",\"op\":\"check\"}")) {
+                "{\"form\":\"contact\"}",
+                "{\"op\":\"inspect\"}",
+                "{\"op\":5,\"form\":\"contact\"}",
+                "{\"op\":\"frob\",\"form\":\"contact\"}",
+                "{\"op\":\"inspect\",\"form\":\"contact\",\"definition\":{}}",
+                "{\"op\":\"inspect\",\"form\":3}",
+                "{\"op\":\"inspect\",\"definition\":[]}",
+                "{\"op\":\"test\",\"form\":\"contact\",\"tests\":\"\"}")) {
             Reply reply = post("/inspect", Fixtures.bytes(bad));
             assertThat(reply.status()).as(bad).isEqualTo(400);
             assertThat(reply.code()).as(bad).isEqualTo("bad_document");
@@ -721,6 +725,47 @@ public abstract class SubmissionsWebContract {
     }
 
     @Test
+    void inspectAnswersEveryOpAndRelaysTheProgramsRefusalAsItGaveIt() {
+        if (!operatorEndpoints()) {
+            return;
+        }
+        for (String op : List.of("public", "check", "inspect", "test")) {
+            Reply reply = post("/inspect", Fixtures.bytes("{\"op\":\"" + op + "\",\"form\":\"contact\"}"));
+            assertThat(reply.status()).as(reply.text()).isEqualTo(200);
+            assertThat(reply.json().get("op").asString()).isEqualTo(op);
+        }
+        Reply refused = post(
+                "/inspect",
+                Fixtures.bytes(
+                        "{\"op\":\"inspect\",\"definition\":{\"id\":\"inspect-refuses\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}}"));
+        assertThat(refused.status()).as(refused.text()).isEqualTo(200);
+        assertThat(refused.text()).isEqualTo(WebTestBeans.INSPECT_REFUSAL);
+    }
+
+    @Test
+    void aSignedDocumentIs503SigningNotSetUpWithNoSignatureCheck() {
+        String envelope =
+                Fixtures.envelope("contact", "1", "{\"name\":\"Ada\"}").toString();
+        String wrapper = "{\"format\":{},\"payload\":" + envelope + ",\"signatures\":[{\"any\":1}]}";
+        String embedded = envelope.substring(0, envelope.length() - 1) + ",\"signatures\":[{\"any\":1}]}";
+        for (String document : List.of(wrapper, embedded)) {
+            List<Reply> replies = new java.util.ArrayList<>();
+            replies.add(post("/submissions", Fixtures.bytes("{\"document\":" + document + "}")));
+            replies.add(post(
+                    "/submissions/validate", Fixtures.bytes("{\"document\":" + document + ",\"scope\":\"journey\"}")));
+            if (operatorEndpoints()) {
+                replies.add(post("/submissions/test", Fixtures.bytes("{\"document\":" + document + "}")));
+            }
+            for (Reply reply : replies) {
+                assertThat(reply.status()).as(reply.text()).isEqualTo(503);
+                assertThat(reply.code()).isEqualTo("signing.not_set_up");
+                assertThat(reply.headers().getFirst("Retry-After")).isNull();
+            }
+        }
+        assertThat(probe().handled).isEmpty();
+    }
+
+    @Test
     void aFailingInspectBecomesTheErrorsBodyNotAnInternalError() {
         if (!operatorEndpoints()) {
             return;
@@ -728,14 +773,14 @@ public abstract class SubmissionsWebContract {
         Reply refused = post(
                 "/inspect",
                 Fixtures.bytes(
-                        "{\"definition\":{\"id\":\"inspect-throws\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}}"));
+                        "{\"op\":\"inspect\",\"definition\":{\"id\":\"inspect-throws\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}}"));
         // A program that threw gave no answer: the server's 503 with the run's code, never a 500.
         assertThat(refused.status()).as(refused.text()).isEqualTo(503);
         assertThat(refused.code()).isEqualTo("wasm.execution_error");
 
         // Inspect is not throttled (an operator's route), but a runtime that is down is still a 503.
         probe().runtime.terminate = Termination.INTERRUPTED;
-        Reply down = post("/inspect", Fixtures.bytes("{\"form\":\"contact\"}"));
+        Reply down = post("/inspect", Fixtures.bytes("{\"op\":\"inspect\",\"form\":\"contact\"}"));
         assertThat(down.status()).as(down.text()).isEqualTo(503);
         assertThat(down.code()).isEqualTo("server.unavailable");
     }

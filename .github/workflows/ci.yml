@@ -1462,8 +1462,8 @@ jobs:
       # The submissions example's host-check wiring (examples/submissions/host_check_app.py, TEST WIRING that refuses to
       # start without HOST_CHECK_TEST_WIRING): the dry run, a header-trusting host context provider for the kit's
       # host context form, the kit's two data sources, the hostile rule module. The Node kit runs the capabilities the example's README lists,
-      # flood last (it spends the request budget), against one boot. The address limit is 200 beside the per-form
-      # request limit of 30: the earlier capabilities post well under 200 bodies, and the flood case (FLD-02) posts up to
+      # flood last (it spends the request budget), against one boot. The address limit is 300 beside the per-form
+      # request limit of 30: the earlier capabilities post about 200 bodies, and the flood case (FLD-02) posts up to
       # 400, so it reaches the 429 that is sent before the body is read. runtime-down, which needs the stale program and
       # fail-fast off, and problem-details, which changes every error's format, each get a fresh boot of their own. The reports go to fastapi-reports, outside the tree the check above guards.
       - name: Host check (Node kit), submissions example
@@ -1475,7 +1475,7 @@ jobs:
           export HOST_CHECK_TEST_WIRING=yes-this-is-a-test-deployment
           export DATUM_FORMS__LOCATIONS="[\"$kit/fixture-form.json\",\"$kit/fixture-host-context-form.json\"]"
           export DATUM_WEB__API__ENDPOINTS__SUBMISSIONS=true DATUM_WEB__API__ENDPOINTS__VALIDATE=true DATUM_WEB__API__ENDPOINTS__TEST=true
-          export DATUM_WEB__API__ENDPOINTS__DEFINITION=true DATUM_WEB__ASSETS__ENABLED=true DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200 DATUM_RUNTIME__VALIDATION__MEMORY=512MiB
+          export DATUM_WEB__API__ENDPOINTS__DEFINITION=true DATUM_WEB__ASSETS__ENABLED=true DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300 DATUM_RUNTIME__VALIDATION__MEMORY=512MiB
           export DATUM_WEB__API__ENDPOINTS__INSPECT=true DATUM_WEB__API__ENDPOINTS__DATA_SOURCES=true
           cd ../..
           node integrations/fastapi/scripts/host-run.mjs --port 18765 --path /datum/assets/host.json --deadline 180 --cwd integrations/fastapi --log fastapi-reports/host-check-app.log -- uv run --frozen --no-sync --package datum-example-submissions uvicorn --app-dir examples/submissions host_check_app:app --port 18765 --check node packages/conformance-suite/dist/host-check.mjs --endpoint http://127.0.0.1:18765 --capabilities submissions,submissions-test,inspect,conventions,forms,data-sources,assets,hardening,host-context,flood --out fastapi-reports/host-check

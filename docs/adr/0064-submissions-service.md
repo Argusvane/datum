@@ -36,7 +36,9 @@ the same code.
    definition as registered, with the form's own `unknownFields` and log level; the outcome's errors
    go back to the form as host errors, and the run log is kept on the record.
    - A form the server does not know is refused whole (`unknown_form`); only a registration makes a
-     form known.
+     form known. A known form at a version that is not registered, or no longer open, is
+     `version_superseded`. On the wire they are `form.notFound` and `form.outdated`, the codes
+     every server host answers with; `http-mapping.ts` holds the map.
    - A body that names no journey is judged by the form's journey (ADR 0178, decision 4).
    - A run that gave no verdict (it was cut off or threw, its verdict passed the sandbox's cap, or the
      registered form nests past the sandbox's limit) is refused under its own code and nothing is
@@ -70,7 +72,7 @@ the same code.
 
 6. **`maxBodyBytes` (default 1 MiB) bounds a body.** The JSON of a delivered document (or of the
    values of a bare delivery, measured whole with its locale, journey id, form id and version) past it is refused before anything is judged or
-   digested: `payload_too_large`, a 413. A host that takes uploads inline raises it; `Infinity`
+   digested: `payload_too_large`, a 413 (`bad_document` on the wire). A host that takes uploads inline raises it; `Infinity`
    turns it off. A bare delivery's locale must be a language tag, as an enveloped one's (`bad_document`).
 
 7. **`record.document` is the signed raw input, `record.values` the judged fold.** The document is
@@ -121,9 +123,10 @@ the same code.
 
 12. **Signature verdicts are itemised, never a single boolean.** An envelope's WebAuthn checks
     (type, challenge, origin, relying party, presence, verification, signature) and a PDF's
-    structural, cryptographic, certificate, trust and timestamp attributes are each reported;
-    `unverifiable` is kept apart from `invalid`: the demo provider, an unknown algorithm, a
-    credential not registered here and a certificate not trusted here are not failures, they are
+    structural, cryptographic, certificate, trust and timestamp attributes are each reported.
+    A signed delivery to a service with no `envelopeVerifier` is refused, `signing.not_set_up` (503),
+    never judged with its signature unread. `unverifiable` is kept apart from `invalid`: the demo
+    provider, an unknown algorithm, a credential not registered here and a certificate not trusted here are not failures, they are
     things this verifier cannot vouch for. The same report serves a stored record and a file
     inspected without being stored. The service keeps a replay guard (`SignatureUseStore`,
     in memory by default, pluggable as `signatureUses`): each valid WebAuthn signature's (SHA-256

@@ -107,12 +107,16 @@ A submission is the form's envelope in a wrapper. Every delivery is judged and s
 
 | Member | Meaning |
 |---|---|
-| `document` | The envelope the form emits. It must name its form in `versionContext.form.id` and `version`, and hold the answers as `submission.values`. `submission.locale` is a language tag of up to 32 letters, digits and hyphens (`en` when absent). `submission.journey` names the journey the answers came through. |
-| `scope`, `pageId` | Only on `POST /api/submissions/validate`: a check of the whole journey or of one page. `scope` is required and is `journey` or `page`; `pageId` is required with `page` and refused (400) with `journey`. |
+| `document` | The envelope the form emits. It must name its form in `versionContext.form.id` and `version`, both strings, and hold the answers as the object `submission.values`. `submission.locale` is a language tag of up to 32 letters, digits and hyphens (`en` when absent; `null` is not absent, and is refused). `submission.journey` names the journey the answers came through. |
+| `scope`, `pageId` | Only on `POST /api/submissions/validate`: a check of the whole journey or of one page. `scope` is required and is `journey` or `page`; `pageId` is required with `page` and refused (400) with `journey`, `null` included. |
 
-The wrapper holds no other member: anything else beside the document is 400 `bad_document`. A check adds its `scope` and `pageId`. `POST /api/submissions`, `POST /api/submissions/validate` and `POST /api/submissions/test` always want the wrapper: a bare envelope is 400 `bad_document`. The document is at most 64 levels deep.
+The wrapper holds no other member: anything else beside the document is 400 `bad_document`. A check adds its `scope` and `pageId`, which are never members of the envelope itself: one there is 400 `bad_document` on every route. `POST /api/submissions`, `POST /api/submissions/validate` and `POST /api/submissions/test` always want the wrapper: a bare envelope is 400 `bad_document`.
 
-A signed delivery (`{ format, payload, signatures }`, or an envelope whose own `signatures` list is not empty) is answered 503 `signing.not_set_up` by a host that has no passkey verification: FastAPI always does today. See [Signing](/signing).
+The document is at most 64 levels deep, counted from `document`: a number, a text, `true`, `false` or `null` is one level, and an object or a list is one more than its deepest member (an empty one is two). A deeper one is 400 `bad_document`.
+
+The shape is read before the form is looked up, so a document out of shape is 400 whether or not its form exists.
+
+A document is signed when it is the wrapper `{ format, payload, signatures }`, whatever its list holds, or an envelope whose own `signatures` list is not empty. A host that has no passkey verification answers a signed document 503 `signing.not_set_up` on submit, the check, the dry run and the PDF routes, and never judges it as though it were unsigned. That is every FastAPI host today, and a Spring Boot host without the passkey module or its `rp-id` and `origins`. An envelope with an empty `signatures` list is unsigned; a `signatures` member that is not a list is 400 `bad_document`. The payload of a wrapper is held to the envelope's shape too, before anything is said of its signature. A host with passkey verification accepts a signed document only when it holds one signature and that signature verifies. Anything else is refused with a `signature.*` code, 422 `signature.invalid` unless a more exact one fits: a signature no passkey made, a second one beside a good one, a wrapper with an empty list, and any signature on a form whose signing mode is `off`. The dry run reports the same refusal at stage `signature`. The check judges the answers alone and says nothing of a signature. See [Signing](/signing).
 
 ### POST /api/submissions
 
@@ -120,16 +124,16 @@ Validates the submission with the sandbox program, hands it to the application's
 
 | Status | Body and meaning |
 |---|---|
-| 200 | `{ "id", "reference", "status": "accepted", "digest", "receipt"?, "warnings"? }`. `id` and `reference` come from the handler's receipt. `digest` is the SHA-256 of the canonical document. The same document delivered twice is two records, with two ids and one digest. `receipt` is any data the handler returned for the page. `warnings` lists `{ field, code, message? }` entries from validators that did not block. |
-| 400 | `bad_document`: no `{ document }` wrapper, another member beside the document, a missing form name or answers, an unusable locale. |
+| 200 | `{ "id", "reference", "status": "accepted", "digest", "receipt"?, "warnings"? }`. `id` and `reference` come from the handler's receipt. `digest` is the SHA-256 of the canonical document. The same document delivered twice is two records, with two ids and one digest. `receipt` is any data the handler returned for the page. `receipt` and `warnings` are left out when there is nothing in them. `warnings` lists `{ field?, code, message? }` entries: what the host's own validators found and did not block on. The sandbox's warnings are not listed; the dry run and the check show them. |
+| 400 | `bad_document`: no `{ document }` wrapper, another member beside the document, a missing form id, version or answers, an unusable locale, a document too deep. |
 | 403 | `access.denied`, or a pre-check or hook refusal with the code it chose. |
 | 404 | `form.notFound`. |
-| 409 | `form.outdated`: the form's version is no longer served. |
+| 409 | `form.outdated`: the form's version is no longer served. Also a conflict a hook chose, and `signature.stale` for a signature made over other settings than the form has now. |
 | 413, 415, 429 | As above. |
-| 422 | The sandbox refused the answers: one error per entry, with the codes of the [validation reference](/validation). A 422 always means the answers were judged. |
-| 503 | `server.busy` (with `Retry-After`), `server.unavailable` (a host context provider that fails is one), `validator_unavailable`, `data_source.unavailable` or `signing.not_set_up`, none of the others with `Retry-After`. A run that gave no verdict is a 503 too, with the run's own code and no `Retry-After`: `wasm.execution_error` (the run was stopped or failed), `outcome_too_large`, or `definition.tooDeep` when the form itself is nested too deep. It says nothing about the answers. A submitted document nested too deep is the caller's: 400 `bad_document`. |
+| 422 | The submission was judged and refused: one error per entry, with the codes of the [validation reference](/validation), or `signature.invalid` and its like for a signature that does not verify. Only what blocks is listed. `journey.unknown` (the form has no such journey) and `journey.required` (the document names none and the form needs one) are answered here too, before the answers are judged and with no `field`; so is `journey.exit`, when the answers lead to a page that ends the journey. |
+| 503 | `server.busy` (with `Retry-After`), `server.unavailable` (a host context provider or a data source that fails is one), `validator_unavailable` or `signing.not_set_up`, none of the others with `Retry-After`. A run that gave no verdict is a 503 too, with the run's own code and no `Retry-After`: `wasm.execution_error` (the run was stopped or failed), `outcome_too_large`, or `definition.tooDeep` when the form itself is nested too deep. It says nothing about the answers. A submitted document nested too deep is the caller's: 400 `bad_document`. |
 
-A pre-check can map its refusal to another status (the hosts' defaults are 403 and 429). A refusal outside the table carries the same error body and no `Retry-After`.
+A pre-check can map its refusal to another status (403 for every code by default). A refusal outside the table carries the same error body and no `Retry-After`.
 
 ### POST /api/submissions/validate
 
@@ -139,9 +143,11 @@ The same delivery, without storing or calling the handler. Use it for a live che
 |---|---|
 | 200 | `{ "accepted": true, "errors": [ ... ], "notes": [ ... ] }`. `errors` holds only what blocks, as `{ field?, code, message? }` entries, and is empty when accepted. `field` is left out when a finding names no field. `notes` is left out when empty and otherwise holds `{ field?, code, severity, message? }` entries for what does not block (`warning` or `info`). A verdict of "not accepted" is still a 200. |
 | 403, 404, 409 | As on submit. 409 is `form.outdated`. |
-| 400 | `bad_document`: the same refusals as submit, and a request that is not `{ document, scope, pageId? }` (no wrapper, no `scope`, a `pageId` with `scope: "journey"`, or no `pageId` with `scope: "page"`). |
+| 400 | `bad_document`: the same refusals as submit, and a request that is not `{ document, scope, pageId? }` (no wrapper, no `scope`, a `pageId` with `scope: "journey"`, no `pageId` with `scope: "page"`, or a page that is not one of the journey's). |
 | 413, 415, 429 | As above. |
-| 503 | A run that failed is no verdict, so it is never answered as a 200 or a 422. It is a 503 with the run's own code (`wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` when the form itself is nested too deep) and no `Retry-After`, as on submit. The other 503s are `server.busy` (with `Retry-After`), `server.unavailable` or `validator_unavailable`. A submitted document nested too deep is the caller's: 400 `bad_document`. |
+| 503 | A run that failed is no verdict, so it is never answered as a 200 or a 422. It is a 503 with the run's own code (`wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` when the form itself is nested too deep) and no `Retry-After`, as on submit. The other 503s are `server.busy` (with `Retry-After`), `server.unavailable`, `validator_unavailable` or `signing.not_set_up`. A submitted document nested too deep is the caller's: 400 `bad_document`. |
+
+A whole-journey check of answers that lead to an exit page is not accepted, with `journey.exit`. A journey the form does not have, and one it needs and the document does not name, is a verdict too: `accepted: false` with `journey.unknown` or `journey.required`.
 
 A form's `validate-url` posts this delivery: `{ document, scope, pageId }`, with `scope` always set and `pageId` on a page's check. The document is the envelope Submit would emit for the answers so far. Point `validate-url` at this route. How the form reads the reply is on [Journeys](/journeys#checking-between-pages-on-the-server).
 
@@ -152,7 +158,7 @@ The dry run, for authoring tools. It takes the same `{ document }` as a delivery
 | Status | Body |
 |---|---|
 | 200 | The report below, whether the document would be accepted or not. |
-| 403, 404, 503 | As on submit. |
+| 400, 403, 404, 409, 413, 415, 429, 503 | As on submit. A document refused with one of these gets no report. |
 
 The members come in this order, and each is always present:
 
@@ -163,7 +169,7 @@ The members come in this order, and each is always present:
 | `errors` | Every finding, in the order found, as `{ field, code, message, severity, stage, source }`. All six members are there on each finding, `null` where unknown. `severity` is `error` when none was given. Warnings and info sit here beside the blocking errors, so an accepted document can still list findings. There is no separate `notes` member. |
 | `sent` | The answers as the caller sent them. |
 | `values` | The sanitised answers the run kept. `null` when it kept none or never ran. |
-| `visibilitySkipped`, `clientDerived`, `clockDependent`, `serverRules` | Four lists of component ids, described below. |
+| `clientDerived`, `clockDependent`, `serverRules`, `visibilitySkipped` | Four lists of strings, described below. |
 | `document` | The canonical text that was digested. `null` when no run happened. |
 | `digest` | The SHA-256 of that text, in hex. `null` when no run happened. |
 | `logs` | The run's log entries. Empty when it logged none. |
@@ -176,10 +182,10 @@ The four lists are always arrays of strings, and empty when nothing applies:
 
 | Member | Holds |
 |---|---|
-| `visibilitySkipped` | Fields whose own `visibleWhen` the server could not replay. The server treats them as hidden when it checks what is required. |
-| `clientDerived` | Fields whose answers were worked out in the browser. The server keeps them as sent. |
+| `clientDerived` | Value paths of the fields whose answers were worked out in the browser. The server keeps them as sent. |
 | `clockDependent` | Fields and pages whose rules read the clock. |
 | `serverRules` | Fields whose `server` or `server-secret` rules the run applied. |
+| `visibilitySkipped` | Fields whose own `visibleWhen` the server could not replay. The server treats them as hidden when it checks what is required. |
 
 ### POST /api/inspect
 
@@ -189,11 +195,16 @@ Asks the sandbox a question about a definition. It is off by default and should 
 { "op": "check", "definition": { "id": "intake", "…": "the definition" } }
 ```
 
-`op` is `public`, `check`, `inspect` or `test`, as described under [the inspect and test ops](/server-programs#asking-questions-of-a-definition).
+| Member | Meaning |
+|---|---|
+| `op` | `public`, `check`, `inspect` or `test`, as described under [the inspect and test ops](/server-programs#asking-questions-of-a-definition). |
+| `definition` | The definition to ask about, an object. |
+| `form` | In place of `definition`: the id of a form the host serves. Its current definition is asked about, server rules included. |
 
-- A body that is not an object with a string `op` is 400 `bad_document`.
-- The reply is the program's answer as it gave it, with status 200; a program-level refusal (`invalid_request`, `abi_mismatch`) is inside the body.
-- The other statuses are 403, 404, 413, 415 and 429.
+- The body holds `op` and exactly one of `definition` and `form`, and nothing else. The op's extra request keys (`tests`, `types` and the rest) are for a caller of the program, not of this route. Any other body, and any other `op`, is 400 `bad_document`.
+- The reply is the program's answer as it gave it, with status 200. The program's own refusal (`ok: false` with `invalid_request` or `abi_mismatch`) is inside that body too, never a 503.
+- A `form` the host does not serve is 404 `form.notFound`.
+- The other statuses are 403, 413, 415 and, on FastAPI, 429.
 - A run that fails is a 503 with the run's code (`wasm.execution_error`, `outcome_too_large`), or `definition.tooDeep` for a registered form nested too deep, and no `Retry-After`.
 - A posted definition nested too deep is the caller's 422.
 
