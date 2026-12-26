@@ -55,7 +55,7 @@ it("keeps a submission only when the sandbox accepts it", async () => {
 ## What the service does
 
 - `register(definition, settings?)` — keyed by `id@version`; settings decide unknown fields, log
-  level, the PDF (layout, sign, attach `record.json`, PDF/A level) and the receipt. The kernel's
+  level, the passkey signature the form takes (`signing`), the PDF (layout, sign, attach `record.json`, PDF/A level) and the receipt. The kernel's
   structural check runs first: a definition with a repeated component id, two fields
   storing at one place, a malformed journey or PDF layout, one past a size cap, or nested past 32
   levels is refused, `invalid_definition` (422), before its formulas are compiled; the findings that
@@ -188,17 +188,25 @@ const verdict = await service.validate({
 - A signed delivery (a `{ format, payload, signatures }` wrapper, or an envelope whose own `signatures` list
   is not empty) is refused with `signing.not_set_up`, a 503, by `receive` and `validate` when the service
   has no `envelopeVerifier`: nothing here could check it.
-- With an `envelopeVerifier`, `receive` keeps a signed delivery only when every signature on it is valid. Any
-  other is refused before its answers are judged, and nothing is kept: `signature.unknown` (422) when the passkey
-  is not registered here, `signature.stale` (409) when its signing format is none this package reads,
-  `signature.invalid` (422) for the rest: a check that failed, a signature no passkey made (an unknown algorithm, the
-  `demo-none` stand-in), a wrapper with an empty list, the same signed document sent again, a counter that did
-  not go up. `validate` judges the answers alone. `importPdf` goes through `receive`, so a signed document in a PDF
-  is held to the same, and one whose record was deleted here is refused as sent again.
-  A submission kept as rejected uses no signature up: the same answers can be signed, or sent, again.
-- A signature is not compared with the form's signing mode, scope or statement. A server that needs them compares
-  each entry of the kept document's `signatures` (`format.scope`, `statement`) with the form's settings: a signature
-  with the scope `values` covers neither the form nor its version.
+- `receive` holds a signature to the form's `signing` settings: `mode` (`"off"`, the default, `"optional"` or
+  `"required"`), `scope` (`"envelope"` when absent) and `statement` (none when absent), which the page signs with too.
+  Like every setting they belong to one `id@version`: a new version registered without them is `"off"` again.
+  The answers are judged first; one the sandbox refuses is kept as rejected, whatever its signature. Then the first of
+  these that applies refuses the delivery, before the server's hooks run, and nothing is kept:
+  - `signature.required` (422): the form requires a signature and there is none (`signature.unavailable`, 422, when the
+    service has no `envelopeVerifier`, so nothing could check one).
+  - `signature.invalid` (422): the form takes no signature, there is more than one (a wrapper's payload counts), it cannot
+    be read or no passkey made it (the `demo-none` stand-in), its two signing times (`signedAt` and `webauthn.signedAt`)
+    are more than 60 seconds apart, or a wrapper's list is empty.
+  - `signature.stale` (409): it is in another signing format, over another scope or over another statement than the form's.
+  - `signature.unknown` (422): the passkey is not registered here.
+  - `signature.invalid` (422): a check failed, the same signed document was accepted before, or a counter did not go up.
+- `validate` judges the answers alone. `importPdf` goes through `receive`, so a document in a PDF is held to the same, and
+  a signed one whose record was deleted here is refused as sent again. A submission kept as rejected uses no signature
+  up: the same answers can be signed, or sent, again.
+- A signature over `"values"` covers neither the form nor its version, and one over `"submission"` not the form: a form
+  with such a scope takes a signature made for another form with the same scope, statement and answers.
+- How long ago a signature says it was made is not judged: the time is the page's claim, outside what is signed.
 
 On HTTP it is `POST /api/submissions/validate`. The body is `{ document, scope, pageId? }`, which
 `parseValidateRequest(body)` reads strictly and returns as a `ValidateInput` (the service's own `validate`

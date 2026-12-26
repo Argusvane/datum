@@ -81,16 +81,32 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - `datum-host-check` and the Java host kit: the new cases FRM-09 (a read answers no `HEAD`) and FRM-10 (conditional
   reads), and stricter FRM-06, CNV-02, BLD-06 and BLD-14, hold every host to the stricter side of the small differences
   Spring Boot and FastAPI had. DAT-01, PDF-03, TSA-04 and PKY-04 send `HEAD` to their routes too, and AST-01 to AST-03 to
-  the assets, which answer it. The case set is `2026.12.26-3`. A host of your own may fail them on its first run.
+  the assets, which answer it. A host of your own may fail them on its first run.
+- `datum-host-check` and the Java host kit: a new case, PKY-09, holds the signature on a submission to its form: one, over
+  the form's scope and statement, by a passkey the host knows, judged after the answers. It runs when the signing form is
+  the kit's `datum-security-suite-b` and the submissions and validate routes are on, and is skipped otherwise. SUB-14 and
+  PDF-02 on a host that verifies passkeys now ask for `signature.invalid` exactly, and SUB-14 also asks that refused
+  answers are reported before the signature.
+  The case set is `2026.12.26-4`. A host of your own may fail them on its first run.
 
 ### Changed
 
-- `@argusvane/datum-submissions` (breaking): with an `envelopeVerifier`, `receive` refuses a signed submission unless
-  every signature on it is valid. It used to keep the submission and note the failed check on the record. The codes are
+- `@argusvane/datum-submissions` (breaking): `receive` holds a signature to the form, as Spring Boot does. The new
+  `signing` settings of a form name its `mode` (`off`, `optional` or `required`), `scope` and `statement`. **The mode is
+  `off` until you set it**, and such a form refuses a signed submission, so set it for every form you sign, and again
+  with each new version you register: settings belong to one version. A signature over another scope or statement is
+  refused with `signature.stale` (409), a second signature on one submission, or one whose two signing times are more than
+  60 seconds apart, with `signature.invalid` (422), and an unsigned submission to a form that requires a signature with
+  `signature.required` (422). Before, a signature over the answers alone, made for one form, was accepted for another.
+- `@argusvane/datum-submissions` (breaking): with an `envelopeVerifier`, `receive` refuses a signed submission unless its
+  signature is valid. It used to keep the submission and note the failed check on the record. The codes are
   `signature.invalid` and `signature.unknown` (422) and `signature.stale` (409), as on the wire. That covers the
   `demo-none` stand-in, a passkey you have not registered, and the same signed document sent again once it was accepted.
-  `importPdf` refuses them too. A submission kept as rejected no longer uses its signature up, so the same answers can
-  be sent again. `inspectDocument` still reports on any document.
+  The answers are judged first, so a submission wrong in both ways gets the errors of its answers and is kept as
+  rejected, and your server hooks do not run for one whose signature is refused. A signature entry of the wrong shape is
+  `signature.invalid` too, where it was `bad_document`. `importPdf` refuses them all as well. A submission kept as
+  rejected no longer uses its signature up, so the same answers can be sent again. `inspectDocument` still reports on
+  any document.
 - Spring Boot (breaking): `POST /api/inspect` is throttled as on FastAPI. The address limit counts each request before
   its body is read, and the per-form limit counts it with the dry runs of the same form (kind `test`; a posted
   definition whose `id` is no form key counts as one that names no form, on FastAPI too). Over either it answers 429

@@ -65,10 +65,9 @@ export function expectRefusal(reply: Reply, status: number, code: string, what?:
   expectCode(reply, code, what);
 }
 
-/** What a host that verifies passkeys answers a signature no passkey made: 422 with one of the signature codes. */
+/** What a host that verifies passkeys answers a signature on a form that takes none: 422 signature.invalid. */
 export function expectSignatureRefused(reply: Reply, what: string): void {
-  expectStatus(reply, 422, what);
-  check(reply.code().startsWith("signature."), () => `${what}: expected a signature code, got ${reply.describe()}`);
+  expectRefusal(reply, 422, "signature.invalid", what);
 }
 
 /**

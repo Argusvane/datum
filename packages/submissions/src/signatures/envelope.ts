@@ -81,7 +81,7 @@ function signaturesOf(document: DeliveredDocument): SignatureResult[] {
   return Array.isArray(listed) ? (listed as SignatureResult[]) : [];
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -93,7 +93,7 @@ function optionalText(value: unknown): boolean {
  * What is wrong with a signature entry's shape, worded; `undefined` when it is a
  * `SignatureResult` the verifiers can read: an object with text `participantId`, `algorithm` and
  * `signature`, a `signedAt` time in milliseconds, a `format` object and a text `statement` when
- * present, and, when present, a `webauthn` object whose `credentialId`, `authenticatorData`,
+ * present (`null` is read as absent), and, when present, a `webauthn` object whose `credentialId`, `authenticatorData`,
  * `clientDataJSON` and `signature` are text (and `publicKey` and `userHandle`, when present).
  */
 export function signatureEntryProblem(entry: unknown): string | undefined {
@@ -109,10 +109,10 @@ export function signatureEntryProblem(entry: unknown): string | undefined {
   if (typeof signedAt !== "number" || !Number.isFinite(signedAt) || Number.isNaN(new Date(signedAt).getTime())) {
     return "a signature's signedAt is a time in milliseconds";
   }
-  if (entry.format !== undefined && !isObject(entry.format)) {
+  if (entry.format !== undefined && entry.format !== null && !isObject(entry.format)) {
     return "a signature's format is an object";
   }
-  if (entry.statement !== undefined && typeof entry.statement !== "string") {
+  if (!optionalText(entry.statement)) {
     return "a signature's statement is text";
   }
   const webauthn = entry.webauthn;

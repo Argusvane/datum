@@ -89,7 +89,20 @@ A passkey signs the hash of the document with no server nonce, so a captured sig
 - The same signed text from the same key again is refused with 422 `signature.invalid`, reason `replay`, and no record is kept.
 - A counter at or below the key's last recorded one is refused the same way, reason `counter` (the passkey may have been copied). An authenticator that keeps no counter, always 0, is not refused.
 - Every delivery is a new record, so the page's own retry of a signed document that was already accepted is a replay too.
-- A submission refused for its answers uses nothing up, so the person can sign the same answers and send them again. A record that is not stored after all gives its uses back.
+- A submission refused for its answers uses nothing up, so the person can sign the same answers and send them again. The answers are judged before the signature. A record that is not stored after all gives its uses back.
+
+The service also holds a signature to what the form asks for. A form's settings say it, and the page signs with the same scope and statement:
+
+```js
+await service.register(definition, {
+  signing: { mode: "required", scope: "envelope", statement: "I confirm these answers are true." }
+});
+```
+
+- The settings belong to the version you register, so give `signing` again with each new version. One registered without it is `off`: it takes an unsigned submission, also where the version before required a signature.
+- `mode` is `off` (the default: a signed submission is refused), `optional` or `required` (an unsigned one is refused).
+- `scope` is what the signature must cover, `envelope` when left out, and `statement` the exact words it must cover, none when left out. A signature over anything else is refused with 409 `signature.stale`.
+- A submission carries one signature. The codes and their order are on [the wire](/wire#submissions).
 
 The default store is `InMemorySignatureUseStore`: one process, forgotten on restart. A service that runs on more than one process, or keeps records past a restart, passes `signatureUses`, its own `SignatureUseStore` over its database: `find(keySha256, digest)`, `counter(keySha256)`, `record(use)` (claim the digest and move the counter as one atomic step, answering `"recorded"`, `"replay"` or `"counter"`) and `release(use)`. Uses are kept for ever: a replay guard must outlive the key it guards.
 

@@ -90,12 +90,11 @@ async function setup(
       requireUserVerification: false
     }
   });
-  await service.register(form);
-  const sign = async (name: string, statement?: string) => {
+  await service.register(form, { signing: { mode: "optional" } });
+  const sign = async (name: string) => {
     const envelope = envelopeOf(name);
     const signatures = await provider.sign({
-      canonical: signedCanonicalOf(envelope as never, "envelope", statement),
-      ...(statement !== undefined ? { statement } : {}),
+      canonical: signedCanonicalOf(envelope as never, "envelope"),
       participants: [],
       modeId: "m",
       format: normalizeSigningFormat({ scope: "envelope", placement: "embedded" })
@@ -218,82 +217,34 @@ describe("the submission service's replay guard", () => {
   it("gives the uses back when the record is not stored after all", async () => {
     const uses = new InMemorySignatureUseStore();
     const store = new InMemorySubmissionStore();
-    const { service, sign } = await setup({ uses, store });
-    const signed = await sign("Ada");
-    const put = store.putRecord.bind(store);
-    store.putRecord = () => Promise.reject(new Error("disk full"));
-    await expect(service.receive({ document: signed as never })).rejects.toThrow("disk full");
-    store.putRecord = put;
-    const stored = await service.receive({ document: structuredClone(signed) as never });
-    expect(stored.record.signatures?.envelope.status).toBe("valid");
-  });
-
-  /** A use store whose `record` throws at the calls `failsAt` names, and what was handed to `release`. */
-  function failingUses(failsAt: number[], releaseFails: (use: SignatureUse) => boolean = () => false) {
-    const inner = new InMemorySignatureUseStore();
-    const released: SignatureUse[] = [];
-    let calls = 0;
-    const uses: SignatureUseStore = {
-      find: (key, digest) => inner.find(key, digest),
-      counter: (key) => inner.counter(key),
-      record: async (use) => {
-        calls += 1;
-        if (failsAt.includes(calls)) {
-          throw new Error("db timeout");
-        }
-        return inner.record(use);
-      },
-      release: async (use) => {
-        released.push(use);
-        if (releaseFails(use)) {
-          throw new Error("release failed");
-        }
-        inner.release(use);
-      }
-    };
-    return { inner, released, uses };
-  }
-
-  /** One document signed twice by one passkey, each signature over a statement of its own, so each is a use of its own. */
-  async function signedTwice(sign: Awaited<ReturnType<typeof setup>>["sign"]) {
-    const first = await sign("Ada", "I agree");
-    const second = await sign("Ada", "I confirm");
-    return { ...first, signatures: [...first.signatures, ...second.signatures] };
-  }
-
-  it("gives back the uses already claimed when a later one cannot be, so the same delivery can come again", async () => {
-    const { inner, uses } = failingUses([2]);
-    const { authenticator, service, store, sign } = await setup({ uses });
-    const signed = await signedTwice(sign);
-    await expect(service.receive({ document: signed as never })).rejects.toThrow("db timeout");
-    expect(await store.countRecords()).toBe(0);
-    expect(inner.counter(keySha256Of(authenticator.publicKey))).toBeUndefined();
-
-    const again = await service.receive({ document: structuredClone(signed) as never });
-    expect(again.record.signatures?.envelope).toMatchObject({ count: 2, status: "valid" });
-  });
-
-  it("gives back every use when the record is not stored, the passkey's counter as it was before them", async () => {
-    const uses = new InMemorySignatureUseStore();
-    const store = new InMemorySubmissionStore();
     const { authenticator, service, sign } = await setup({ uses, store });
-    const signed = await signedTwice(sign);
+    const signed = await sign("Ada");
     const put = store.putRecord.bind(store);
     store.putRecord = () => Promise.reject(new Error("disk full"));
     await expect(service.receive({ document: signed as never })).rejects.toThrow("disk full");
     expect(uses.counter(keySha256Of(authenticator.publicKey))).toBeUndefined();
     store.putRecord = put;
-    const again = await service.receive({ document: structuredClone(signed) as never });
-    expect(again.record.signatures?.envelope).toMatchObject({ count: 2, status: "valid" });
+    const stored = await service.receive({ document: structuredClone(signed) as never });
+    expect(stored.record.signatures?.envelope.status).toBe("valid");
   });
 
-  it("tries every release and reports what stopped the delivery, not a release that failed", async () => {
-    const { released, uses } = failingUses([], (use) => use.signCount === 2);
+  it("reports what stopped the delivery, not a release that failed", async () => {
+    const inner = new InMemorySignatureUseStore();
+    const released: SignatureUse[] = [];
+    const uses: SignatureUseStore = {
+      find: (key, digest) => inner.find(key, digest),
+      counter: (key) => inner.counter(key),
+      record: (use) => inner.record(use),
+      release: (use) => {
+        released.push(use);
+        return Promise.reject(new Error("release failed"));
+      }
+    };
     const store = new InMemorySubmissionStore();
     store.putRecord = () => Promise.reject(new Error("disk full"));
     const { service, sign } = await setup({ uses, store });
-    await expect(service.receive({ document: (await signedTwice(sign)) as never })).rejects.toThrow("disk full");
-    expect(released.map((use) => use.signCount)).toEqual([2, 1]);
+    await expect(service.receive({ document: (await sign("Ada")) as never })).rejects.toThrow("disk full");
+    expect(released.map((use) => use.signCount)).toEqual([1]);
   });
 
   it("the in-memory store: claim once, counter only up unless both 0, release only this use", () => {

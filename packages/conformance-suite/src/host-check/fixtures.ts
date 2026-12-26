@@ -30,7 +30,8 @@ export const VERSION = "1";
 
 /**
  * The second fixture form's id: the fixture form under another key, for the per-route binding case (PDF-06), which
- * needs two form routes on one host. It is the same definition, so the same golden verdicts hold for it.
+ * needs two form routes on one host, and for the case that holds a signature to its form (PKY-09), which needs a form
+ * that takes one. It is the same definition, so the same golden verdicts hold for it.
  */
 export const FORM_B = "datum-security-suite-b";
 
@@ -127,7 +128,7 @@ export const FIXTURE_FILES: readonly { name: string; text: string; what: string 
   {
     name: "fixture-form-b.json",
     text: `${JSON.stringify({ ...(JSON.parse(fixtureFormText) as Record<string, unknown>), id: "datum-security-suite-b" }, null, 2)}\n`,
-    what: "the fixture form under a second key (datum-security-suite-b), only for the pdf-bindings case: add it to the host's forms beside the first"
+    what: "the fixture form under a second key (datum-security-suite-b), only for the pdf-bindings case and for --signing-form: add it to the host's forms beside the first"
   },
   {
     name: "fixture-host-context-form.json",
@@ -226,7 +227,7 @@ export function controlValues(control: Control): Record<string, JsonValue> {
 }
 
 /** A signature no passkey made, as an entry of a `signatures` list. */
-const FORGED: JsonValue = { algorithm: "webauthn", signature: "forged" };
+export const FORGED: JsonValue = { algorithm: "webauthn", signature: "forged" };
 
 /** Signed documents no host accepts, CTL-01 each: the wrapper with a signature in its list and with none, and the envelope that carries one. */
 export function signedDocuments(): [string, Record<string, JsonValue>][] {

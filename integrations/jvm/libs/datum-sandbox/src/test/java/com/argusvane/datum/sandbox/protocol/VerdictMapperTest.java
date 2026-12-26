@@ -28,6 +28,8 @@ class VerdictMapperTest {
         TABLE.put("invalid_definition", 422);
         TABLE.put("signature.invalid", 422);
         TABLE.put("signature.unknown", 422);
+        TABLE.put("signature.required", 422);
+        TABLE.put("signature.unavailable", 422);
         TABLE.put("pdf_unavailable", 503);
         TABLE.put("keys_unavailable", 503);
         TABLE.put("validator_unavailable", 503);

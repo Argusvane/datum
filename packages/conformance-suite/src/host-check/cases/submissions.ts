@@ -21,6 +21,7 @@ import {
   goldenErrors,
   journeyEnvelope,
   nestedObjects,
+  FORGED,
   signedDocuments,
   signedWrapper,
   STOP,
@@ -41,7 +42,8 @@ import type { Reply } from "../http.js";
  * rest, no null field) and a strict request (400 for a bare document, a missing scope, a page beside
  * a journey scope, a page check with no page). A document out of shape, a locale that is no language tag, a document
  * nested past 64 levels and a check's members inside the envelope are 400 on every route that reads one; a signed
- * document is 503 signing.not_set_up on a host with no passkey verification; and a journey is judged by the path its
+ * document is 503 signing.not_set_up on a host with no passkey verification, and one that has it judges the answers
+ * before the signature; and a journey is judged by the path its
  * answers take. The fixture's `born` is a type only the definition's `kinds`
  * map gives a base, so a host that leaves the map out of the run accepts any text there. The host serves the fixture form at version 1 and
  * allows at least 20 submissions a minute from one address.
@@ -441,7 +443,7 @@ export const SUBMISSIONS: CapabilityModule = {
       order: 1114,
       oracle: "SubmissionsContract#aSignedDocumentIsNeverTakenUnchecked",
       expects:
-        "the wrapper {format, payload: CTL-01, signatures} with one entry in its list and with none, and CTL-01 with a signatures list of one entry, none of them made by a passkey -> on a host with no passkey verification 503 signing.not_set_up without Retry-After, on POST <api>/submissions and <api>/submissions/validate; on one that has it (--capabilities names passkeys) 422 with a signature code on POST <api>/submissions; signatures [] on the envelope itself is unsigned (200), and a signatures member that is no list is 400 bad_document, in a wrapper's payload too",
+        "the wrapper {format, payload: CTL-01, signatures} with one entry in its list and with none, and CTL-01 with a signatures list of one entry, none of them made by a passkey -> on a host with no passkey verification 503 signing.not_set_up without Retry-After, on POST <api>/submissions and <api>/submissions/validate; on one that has it (--capabilities names passkeys; the fixture form takes no signature) 422 signature.invalid on POST <api>/submissions, and 422 required for the answers of CTL-02 signed so (the answers are judged before the signature); signatures [] on the envelope itself is unsigned (200), and a signatures member that is no list is 400 bad_document, in a wrapper's payload too",
       async run(context) {
         const verifies = context.target.capabilities.includes("passkeys");
         const withSignatures = (signatures: JsonValue): Record<string, JsonValue> => ({
@@ -460,6 +462,15 @@ export const SUBMISSIONS: CapabilityModule = {
               () => `${what}: only server.busy carries Retry-After, got ${reply.describe()}`
             );
           }
+        }
+        if (verifies) {
+          const wrongTwice = { ...envelope("CTL-02"), signatures: [FORGED] };
+          expectRefusal(
+            await submit(context, delivered(wrongTwice)),
+            422,
+            "required",
+            "refused answers with a signature"
+          );
         }
         expectStatus(await validate(context, withSignatures([])), 200, "an envelope with no signature in its list");
         expectRefusal(await validate(context, withSignatures({})), 400, "bad_document", "signatures that are no list");

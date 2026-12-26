@@ -343,8 +343,9 @@ public final class TckFixtures {
     }
 
     /** Gives the document a list with one signature in it, which no passkey made. */
-    private static void forge(ObjectNode document) {
+    static ObjectNode forge(ObjectNode document) {
         document.putArray("signatures").addObject().put("algorithm", "webauthn").put("signature", "forged");
+        return document;
     }
 
     /** {@code {document: envelope}}, the suite's body. */

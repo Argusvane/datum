@@ -354,8 +354,9 @@ public interface SubmissionsContract extends HostContract {
     /**
      * Nothing signed is taken unchecked. On a host with no passkey verification a signed wrapper, whatever its list holds,
      * and an envelope whose own list is not empty are 503 {@code signing.not_set_up}; an empty list on the envelope
-     * signs nothing. A host that verifies passkeys ({@link Capability#PASSKEYS} named) refuses such a delivery with 422 and a
-     * signature code: no passkey made its signature.
+     * signs nothing. A host that verifies passkeys ({@link Capability#PASSKEYS} named) refuses such a delivery with 422
+     * {@code signature.invalid}, since the fixture form takes no signature, and says what is wrong with the answers first
+     * when they are refused too.
      */
     @Test
     @Order(1114)
@@ -373,6 +374,10 @@ public interface SubmissionsContract extends HostContract {
                         .isEmpty();
             }
         });
+        if (verifies) {
+            submit(delivered(TckFixtures.forge(envelope("CTL-02"))))
+                    .assertRefused(422, "required", "refused answers with a signature");
+        }
         Reply unsigned = validate(changed(document -> document.putArray("signatures")));
         assertThat(unsigned.status())
                 .as("an envelope with no signature in its list: " + unsigned)
