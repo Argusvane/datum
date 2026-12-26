@@ -24,7 +24,7 @@ public record ThrottleKey(
         Kind kind,
         String channel) {
 
-    /** The routes a throttle tells apart. */
+    /** The routes a throttle tells apart; {@link #TEST} is the dry run and the inspection of a definition. */
     public enum Kind {
         SUBMIT,
         VALIDATE,

@@ -534,6 +534,12 @@ def test_an_inspect_definition_over_the_cap_or_no_object_is_refused_before_the_t
     assert parts.trail == []
 
 
+@pytest.mark.parametrize("form_id", ["x" * 129, "not a key", "", "a@1", 3, None])
+def test_an_inspect_definition_whose_id_is_no_form_key_is_counted_under_no_form(parts: Parts, form_id: Any) -> None:
+    parts.service().inspect("check", {**definition(), "id": form_id}, http_context())
+    assert [key.form_key for key in parts.throttle.keys] == [None]
+
+
 def test_an_inspect_the_sandbox_refuses_is_unavailable_under_its_own_code(parts: Parts) -> None:
     parts.sandbox.error = DefinitionTooDeepError(32, "deep")
     outcome = parts.service().inspect("check", definition(), bus())

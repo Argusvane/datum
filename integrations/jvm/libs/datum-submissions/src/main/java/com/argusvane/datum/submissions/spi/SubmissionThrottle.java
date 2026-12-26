@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
  * <p>Two counts, in two key spaces that never share a window:
  * <ul>
  *   <li>The address limit ({@link #checkAddress}, {@link #recordAddress}): every request from one client address to a
- *       route this throttle counts (submit, validate, test, pdf, register), whatever form it names. The routes ask it
+ *       route this throttle counts (submit, validate, test, inspect, pdf, register), whatever form it names. The routes ask it
  *       after the Content-Type check and before they read the body, so a flood of bodies that never parse is counted
  *       too: the per-form key below needs the form, and the form is only known once the body is parsed.</li>
  *   <li>The per-form throttle ({@link #check}, {@link #record}): the receiver calls {@link #check} once the request is

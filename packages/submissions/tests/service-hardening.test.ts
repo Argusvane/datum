@@ -28,7 +28,7 @@ const env = (id = "f", version = "1", values: Record<string, unknown> = { name: 
   versionContext: { form: { id, version }, client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" } },
   submission: { locale, values }
 });
-/** Checks signatures and knows no credential, so whatever is signed is taken and reported unverifiable. */
+/** Checks signatures and knows no credential, so whatever is signed is refused under a `signature.*` code. */
 const NO_CREDENTIALS = {
   credentials: () => undefined,
   expectedOrigins: [],
@@ -87,10 +87,10 @@ describe("submission service hardening", () => {
     });
     const noList = { payload: { ...env(), signatures: 5 }, signatures: [], format };
     expect(await refusal(service.receive({ document: noList as never }))).toMatchObject({ code: "bad_document" });
-    const ok = await service.receive({
-      document: { payload: env(), signatures: [], format } as never
-    });
-    expect(recordValuesOf(ok.record)).toEqual({ name: "x" });
+    // Of the right shape, and signed by nobody.
+    expect(
+      await refusal(service.receive({ document: { payload: env(), signatures: [], format } as never }))
+    ).toMatchObject({ code: "signature.invalid" });
   });
 
   it("holds a locale to a short tag", async () => {

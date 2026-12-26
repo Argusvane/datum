@@ -18,8 +18,8 @@ import reactor.core.scheduler.Schedulers;
 
 /**
  * The WebFlux handlers of the submissions endpoints: the same {@link SubmissionsApi} calls the MVC controllers
- * make, run on the elastic scheduler because they block (the sandbox, the data sources). The submit, validate and
- * test routes ask {@link SubmissionsApi#admit} first (415, then the address limit), on the scheduler because a
+ * make, run on the elastic scheduler because they block (the sandbox, the data sources). The routes
+ * ask {@link SubmissionsApi#admit} first (415, then the address limit), on the scheduler because a
  * replacement throttle may block; only then is the body read raw with {@link WebFluxBodies} (415, then the cap counted
  * on the stream), so a body that never parses is counted and a request over the address limit is refused unread. Failures
  * travel as Datum exceptions in the Mono; {@code DatumWebFluxExceptionHandler} answers them for the paths the
@@ -59,24 +59,22 @@ public final class SubmissionsWebFluxHandlers {
         return call(request, SubmissionMode.TEST, api::test);
     }
 
-    /** The operator's inspection: not a throttled route, so no address limit. */
+    /** The operator's inspection, counted as a test. */
     @SubmissionsOperations.InspectDefinition
     public Mono<ServerResponse> inspect(ServerRequest request) {
-        return call(request, null, api::inspect);
+        return call(request, SubmissionMode.TEST, api::inspect);
     }
 
     /**
-     * @param mode the throttled route's mode, whose request the address limit counts before the body is read; null for none
+     * @param mode what the address limit counts the request as, before the body is read
      */
     private Mono<ServerResponse> call(
             ServerRequest request, SubmissionMode mode, BiFunction<byte[], SubmissionRequest, SubmissionsReply> work) {
         return WebFluxRequestViews.principal(request)
                 .flatMap(principal -> {
                     SubmissionRequest view = SubmissionRequestResolver.view(request, principal.orElse(null));
-                    Mono<Void> admitted = mode == null
-                            ? Mono.empty()
-                            : Mono.<Void>fromRunnable(() -> api.admit(mode, view))
-                                    .subscribeOn(scheduler);
+                    Mono<Void> admitted =
+                            Mono.<Void>fromRunnable(() -> api.admit(mode, view)).subscribeOn(scheduler);
                     return admitted.then(Mono.defer(() -> WebFluxBodies.readJsonBytes(
                                     request.exchange().getRequest(), api.maxBodyBytes())))
                             .flatMap(body -> Mono.fromCallable(() -> work.apply(body, view))

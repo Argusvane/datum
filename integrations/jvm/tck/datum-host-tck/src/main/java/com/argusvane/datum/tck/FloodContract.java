@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
  * <ul>
  *   <li>FLD-01 ({@code Order.DEFAULT + 9000}): the per-form limit. It posts the refused CTL-02 document (no record is
  *       made) until the host refuses, at most 120 times, so a host sets a low limit ({@code datum.web.throttle.limit=30}
- *       on Spring Boot). When the PDF routes are on it does the same to a print and to a verify, at most 62 times each.</li>
+ *       on Spring Boot). Where those routes are on it does the same to an inspect question, a print and a verify, at most 62 times each;
+ *       a dry run shares the inspect question's limit.</li>
  *   <li>FLD-02 ({@code Order.DEFAULT + 9001}): the address limit. It posts a body that does not parse until the host
  *       refuses, at most 400 times. The per-form limit cannot count such a body (its key names the form, which only the
  *       parsed body gives), so a host without the address limit answers 400 {@code bad_document} every time. A request of
@@ -23,10 +24,13 @@ import org.junit.jupiter.api.Test;
  *       runs from one address, so a host sets the address limit above the rest of a whole kit run and low enough for 400
  *       tries to reach it: {@code datum.web.throttle.address-limit=300} on Spring Boot. A full kit run posts about 200
  *       counted requests before FLD-02 with the per-form limit at 30 (the conventions contract 15 for each JSON write
- *       route, FLD-01 at most 31). FLD-01 posts about 60 more where the PDF routes are on, and the PDF contract its own:
+ *       route, FLD-01 at most 31 and 31 more where the inspect route is on). FLD-01 posts about 60 more where the PDF routes are on, and the PDF contract its own:
  *       run the flood contract against a deployment of its own there.</li>
  *   <li>FLD-03 ({@code Order.DEFAULT + 9002}): the PDF routes from the address FLD-02 left over its limit. Skipped when they
  *       are off.</li>
+ *   <li>FLD-04 ({@code Order.DEFAULT + 9003}): the inspect route adds to the same count. It waits for the next window (the
+ *       {@code Retry-After}, at most 120 seconds, so a host sets no longer {@code datum.web.throttle.window}) and spends its
+ *       budget on that route alone. Skipped when it is off.</li>
  * </ul>
  */
 public interface FloodContract extends HostContract {
@@ -48,27 +52,38 @@ public interface FloodContract extends HostContract {
                 .as("Retry-After is whole seconds")
                 .matches("[1-9][0-9]*");
         assertThat(last.code()).isEqualTo("flood");
+        if (assertPerFormLimit(
+                "/inspect", "application/json", "{\"op\":\"check\",\"form\":\"" + TckFixtures.FORM + "\"}")) {
+            // The questions about a form and its dry runs are one count.
+            Reply dryRun = http().postJson(target().api("/submissions/test"), body);
+            if (dryRun.status() != 404) {
+                dryRun.assertRefused(429, "flood", "a dry run of the form whose limit the questions spent");
+            }
+        }
         assertPerFormLimit("/pdf", "application/json", body);
         // A file that is not a PDF is counted too.
         assertPerFormLimit("/pdf/verify", "application/pdf", "hello");
     }
 
     /**
-     * The per-form limit of a PDF route refuses within 62 requests, too few to reach the address limit; a route that is
+     * The per-form limit of a route refuses within 62 requests, too few to reach the address limit; a route that is
      * off is passed over.
+     *
+     * @return whether the route is on
      */
-    private void assertPerFormLimit(String route, String contentType, String body) {
+    private boolean assertPerFormLimit(String route, String contentType, String body) {
         Reply reply = null;
         for (int i = 0; i < 62; i++) {
             reply = http().post(target().api(route), contentType, body.getBytes(StandardCharsets.UTF_8));
             if (reply.status() == 404) {
-                return;
+                return false;
             }
             if (reply.status() == 429) {
                 break;
             }
         }
         assertFlood(reply);
+        return true;
     }
 
     /**
@@ -140,6 +155,45 @@ public interface FloodContract extends HostContract {
         if (last.status() != 404) {
             assertFlood(last);
         }
+    }
+
+    /**
+     * FLD-04: the inspect route adds to the address's count before it reads a body, and a wrong content type is not
+     * counted. While the address is over its limit the case waits for the window to end ({@code Retry-After}, at most 120
+     * seconds): only a window the questions spend themselves shows that they add to the count and do not just read it.
+     */
+    @Test
+    @Order(Order.DEFAULT + 9003)
+    default void theInspectRouteCountsAnAddressBeforeItReadsABody() throws InterruptedException {
+        String inspect = target().api("/inspect");
+        Reply wrongType = http().post(inspect, "text/plain", "{}".getBytes(StandardCharsets.UTF_8));
+        assumeTrue(wrongType.status() != 404, "the inspect route is off");
+        assertThat(wrongType.status()).as(wrongType.toString()).isEqualTo(415);
+        Reply last = http().postJson(inspect, "{");
+        if (last.status() == 429) {
+            assertFlood(last);
+            long wait = Long.parseLong(last.header("Retry-After").orElseThrow());
+            assertThat(wait)
+                    .as("the seconds until the limit's window ends, which this case waits")
+                    .isLessThanOrEqualTo(120);
+            // A second over, for a host that rounds the time left down.
+            Thread.sleep((wait + 1) * 1000);
+            last = http().postJson(inspect, "{");
+        }
+        assertThat(last.status())
+                .as("a question that does not parse, from an address with budget left: " + last)
+                .isEqualTo(400);
+        for (int i = 0; i < 400 && last.status() != 429; i++) {
+            last = http().postJson(inspect, "{");
+        }
+        assertFlood(last);
+        // 429, not 413: the address is counted before the length is looked at.
+        assertFlood(http().postJson(
+                        inspect,
+                        "{\"op\":\"check\",\"definition\":{\"pad\":\"" + "x".repeat(1024 * 1024 + 16) + "\"}}"));
+        // The questions alone spent the budget the routes share.
+        http().postJson(target().api("/submissions"), "{")
+                .assertRefused(429, "flood", "a submission from an address whose questions spent its budget");
     }
 
     private static void assertFlood(Reply reply) {

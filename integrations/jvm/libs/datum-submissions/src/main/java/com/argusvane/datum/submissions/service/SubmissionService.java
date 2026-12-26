@@ -517,10 +517,29 @@ public final class SubmissionService {
         return new Throttled(deny.retryAfter(), key);
     }
 
+    /**
+     * The per-form throttle for a question about a definition ({@code POST /inspect}), which runs no submission: counted
+     * under kind {@code test}, with the dry runs of the same form, and as quiet as one (no event).
+     *
+     * @param formKey the form asked about, or the posted definition's own id when that is a form key; null when it names none
+     * @return the refusal, or null when the question may go on (and was counted)
+     */
+    public @Nullable Throttled admitInspect(@Nullable String formKey, SubmissionContext context) {
+        Objects.requireNonNull(context, "context");
+        return throttled(formKey, context, SubmissionMode.TEST);
+    }
+
     private void throttle(String formKey, SubmissionContext context, SubmissionMode mode) {
+        Throttled refused = throttled(formKey, context, mode);
+        if (refused != null) {
+            throw new Stop(refused);
+        }
+    }
+
+    private @Nullable Throttled throttled(@Nullable String formKey, SubmissionContext context, SubmissionMode mode) {
         ThrottleKey.Caller caller = context.throttleKey();
         if (throttle == null || caller == null) {
-            return;
+            return null;
         }
         // The throttle sees the address it counts (CountedAddress: an IPv6 client by its /64), so a replacement
         // throttle keys alike.
@@ -537,10 +556,11 @@ public final class SubmissionService {
             if (!mode.dryRun()) {
                 publish(new SubmissionThrottledEvent(key, key.kind(), deny.retryAfter(), context.channel()));
             }
-            throw new Stop(new Throttled(deny.retryAfter(), key));
+            return new Throttled(deny.retryAfter(), key);
         }
         // Counted before any later check may refuse it: a refusal counts like any other attempt.
         throttle.record(key);
+        return null;
     }
 
     private void preCheck(String formKey, SubmissionContext context, SubmissionMode mode) {

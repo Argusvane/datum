@@ -177,7 +177,10 @@ export type SubmissionStatus = "accepted" | "rejected";
 /** Where a record came from. */
 export type SubmissionSource = "renderer" | "pdf-import" | "api";
 
-/** How the signatures on a record stood when it was written; the inspector recomputes live. */
+/**
+ * How a set of signatures stands. A record is kept only when its envelope's are `valid` or there are `none`; the
+ * other two are what a server PDF's signature, or a document inspected later, may read.
+ */
 export type SignatureStatus = "valid" | "invalid" | "unverifiable" | "none";
 
 export interface SignatureStatusSummary {
@@ -351,7 +354,10 @@ export type RunFailedCode = "wasm.execution_error" | "outcome_too_large" | "defi
  * policy is `"fail"`, so it was not registered — a 422. `version_superseded`: the document names a
  * form version that is not registered, or that a later registration replaced and the host did not
  * keep open — a 409. `signing.not_set_up`: the delivery is signed and the service has nothing to
- * check a signature with — a 503.
+ * check a signature with — a 503. The `signature.*` codes are the wire's: the delivery is signed and a
+ * signature on it does not hold, so nothing was kept. `signature.unknown`: its passkey is not registered
+ * here; `signature.invalid`: any other reason; both a 422. `signature.stale`: it was made under a signing
+ * format no verifier here reads, so the page must be loaded again — a 409.
  */
 export class SubmissionServiceError extends Error {
   constructor(
@@ -368,6 +374,9 @@ export class SubmissionServiceError extends Error {
       /** The body is larger than the service's `maxBodyBytes`: a 413. */
       | "payload_too_large"
       | "signing.not_set_up"
+      | "signature.invalid"
+      | "signature.unknown"
+      | "signature.stale"
       /** A sandbox run that gave no verdict ({@link RunFailedCode}): no verdict and nothing kept, a 503 with the run's own code. */
       | RunFailedCode,
     message: string

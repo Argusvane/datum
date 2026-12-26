@@ -65,8 +65,8 @@ import {
   inspectEnvelopeSignatures,
   signatureEntryProblem,
   summarize,
-  withVerdicts,
   type EnvelopeSignatureReport,
+  type EnvelopeSignatureVerdict,
   type EnvelopeVerifierDeps
 } from "./signatures/envelope.js";
 import { InMemorySignatureUseStore, type SignatureUse, type SignatureUseStore } from "./signatures/use-store.js";
@@ -112,16 +112,18 @@ export interface SubmissionServiceDeps {
   /** The server's signing identity; without one, `pdf.sign` produces an unsigned PDF with a warning. */
   keys?: ServerKeys;
   /**
-   * The relying-party context signatures on an envelope are checked against. Without it `receive`
-   * and `validate` refuse a signed delivery (`signing.not_set_up`, a 503), since nothing here could
-   * check it, and the signatures of an imported or inspected document are reported unverifiable.
+   * The relying-party context signatures on an envelope are checked against. With it `receive` keeps a
+   * signed delivery only when every signature on it is valid, and refuses any other (`signature.invalid`,
+   * `signature.unknown`, `signature.stale`); `validate` judges the answers alone. Without it both refuse a
+   * signed delivery (`signing.not_set_up`, a 503), since nothing here could check it, and the signatures
+   * of an inspected document are reported unverifiable.
    */
   envelopeVerifier?: EnvelopeVerifierDeps;
   /**
-   * The replay guard: the digests each passkey's key signed on records stored here, and each
-   * key's counter. A valid signature whose key signed the same text before is stored `invalid`
-   * (reason `replay`), as is one whose counter did not go up (`counter`); each valid signature's
-   * use is recorded with the record that keeps it. Default: an {@link InMemorySignatureUseStore},
+   * The replay guard: the digests each passkey's key signed on records accepted here, and each
+   * key's counter. A delivery whose key signed the same text before is refused (`signature.invalid`), as
+   * is one whose counter did not go up. Each signature's use is recorded with the accepted record that
+   * keeps it: a rejected one claims none, so the same answers can be signed and sent again. Default: an {@link InMemorySignatureUseStore},
    * which forgets on restart and is not shared between processes, so a service that runs on more
    * than one, or keeps records past a restart, hands in a store over its database.
    */
@@ -384,7 +386,8 @@ export interface SubmissionService {
    * record may carry warnings. Refuses (`bad_document`) a body that asks
    * for a check — one with `scope` or `pageId` — so a journey's checks sent here by mistake
    * never write records, and one with any other member beside `document`. Refuses a signed
-   * delivery (`signing.not_set_up`) when the service has no `envelopeVerifier`.
+   * delivery (`signing.not_set_up`) when the service has no `envelopeVerifier`, and one with a signature
+   * that is not valid (`signature.*`) when it has: before the answers are judged, and no record is written.
    */
   receive(input: ReceiveInput, options?: { source?: SubmissionSource } & JudgeOptions): Promise<ReceiveResult>;
   /**
@@ -410,7 +413,10 @@ export interface SubmissionService {
 
   /** The server's PDF for a record, or nothing when it has none. */
   getPdf(id: string): Promise<{ bytes: Uint8Array; fileName: string; mimeType: string } | undefined>;
-  /** A server PDF back into a record: its `record.json`, else its template fields through a registered layout's mapping. */
+  /**
+   * A server PDF back into a record: its `record.json`, else its template fields through a registered layout's
+   * mapping. The document goes through `receive`, so a signed one is held to its signatures as any delivery is.
+   */
   importPdf(
     bytes: Uint8Array,
     options?: { fileName?: string; source?: SubmissionSource; formKey?: CatalogKey }
@@ -882,6 +888,39 @@ function holdsCheckMember(value: unknown): boolean {
 /** `^[A-Za-z0-9-]{1,32}$`: a BCP 47-ish tag, as the server hosts hold a locale to. */
 const LOCALE_TAG = /^[A-Za-z0-9-]{1,32}$/;
 
+/** Whether a document is signed: a wrapper is, whatever its list holds; an envelope is when its own list is not empty. */
+function isSigned(document: object): boolean {
+  const { signatures } = document as { signatures?: unknown };
+  return "payload" in document || (Array.isArray(signatures) && signatures.length > 0);
+}
+
+/** The wire's code for a signature that is not valid, as every host answers it. */
+function signatureRefusalCode(
+  verdict: EnvelopeSignatureVerdict | undefined
+): "signature.invalid" | "signature.unknown" | "signature.stale" {
+  if (verdict?.provider !== "webauthn") {
+    return "signature.invalid";
+  }
+  if (verdict.format === undefined) {
+    return "signature.stale";
+  }
+  return verdict.credential?.registered === false ? "signature.unknown" : "signature.invalid";
+}
+
+/** Refuses a signed document unless every signature on it is valid, and there is one. The first that is not gives the code. */
+function requireValidSignatures(document: DeliveredDocument, report: EnvelopeSignatureReport): void {
+  if (!isSigned(document) || report.summary.status === "valid") {
+    return;
+  }
+  const failed = report.signatures.find((verdict) => verdict.status !== "valid");
+  throw new SubmissionServiceError(
+    signatureRefusalCode(failed),
+    failed
+      ? `The submission's signature is ${failed.status}: ${failed.reason ?? "a check failed"}.`
+      : "The submission is a signed document with no signature on it."
+  );
+}
+
 /**
  * Refuses a document whose shape the service would otherwise misread: a wrapper (any `payload` key) is exactly `format`, `payload`, `signatures` and nothing
  * else, with a signature list and a format object; an envelope's own `signatures`, when present, is a list; every
@@ -923,10 +962,7 @@ function checkDelivered(document: unknown, checksSignatures: boolean): void {
       throw new SubmissionServiceError("bad_document", "A submission's signatures are a list.");
     }
   }
-  // The wrapper's list, or the envelope's embedded one. A wrapper is signed whatever its list holds;
-  // an envelope with an empty list is not.
-  const signed = "payload" in record || (Array.isArray(record.signatures) && record.signatures.length > 0);
-  if (signed && !checksSignatures) {
+  if (isSigned(record) && !checksSignatures) {
     throw new SubmissionServiceError(
       "signing.not_set_up",
       "The submission is signed, and this service has no envelopeVerifier to check signatures with."
@@ -1619,7 +1655,16 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     const envelope = submissionEnvelopeOf(document);
     const { settings } = entry;
 
-    // Before anything is digested or written: a hook that throws leaves no record behind.
+    // The signatures first: a signed document they do not vouch for costs no run and reaches no hook.
+    const { report: signatureReport, pending: uses } = await guardSignatureUses(
+      document,
+      await envelopeSignatures(document),
+      deps.envelopeVerifier ?? UNVERIFIABLE_DEPS,
+      signatureUses,
+      { counter: true }
+    );
+    requireValidSignatures(document, signatureReport);
+    // Before anything is written: a hook that throws leaves no record behind.
     const verdict = await judge(
       entry,
       envelope,
@@ -1635,14 +1680,6 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     const id = ids();
     const receivedAt = clock().toISOString();
 
-    const guarded = await guardSignatureUses(
-      document,
-      await envelopeSignatures(document),
-      deps.envelopeVerifier ?? UNVERIFIABLE_DEPS,
-      signatureUses,
-      { counter: true }
-    );
-    let signatureReport = guarded.report;
     const record: SubmissionRecord = {
       id,
       formId: entry.formId,
@@ -1690,38 +1727,29 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ];
     }
 
-    // Each valid signature's use is claimed in the step that stores the record: one another
-    // delivery claimed meanwhile makes this signature a replay; all are given back if the record
-    // is not stored after all.
+    // Each signature's use is claimed in the step that stores an accepted record: one another
+    // delivery claimed meanwhile makes this delivery a replay, refused; all are given back when the
+    // record is not stored after all. A rejected record claims none: the person may sign and send
+    // the same answers again.
     const recorded: SignatureUse[] = [];
     try {
-      if (guarded.pending.length > 0) {
-        const results = [...signatureReport.signatures];
-        for (const pending of guarded.pending) {
-          const use: SignatureUse = {
-            keySha256: pending.keySha256,
-            digest: pending.digest,
-            credentialId: pending.credentialId,
-            submission: id,
-            signCount: pending.signCount,
-            at: receivedAt
-          };
-          const outcome = await signatureUses.record(use);
-          if (outcome === "recorded") {
-            recorded.push(use);
-          } else {
-            const verdict = results[pending.index];
-            if (verdict) {
-              results[pending.index] = {
-                ...verdict,
-                status: "invalid",
-                reason: outcome === "replay" ? REPLAY_REASON : COUNTER_REASON
-              };
-            }
-          }
+      for (const { keySha256, digest: signed, credentialId, signCount } of accepted ? uses : []) {
+        const use: SignatureUse = {
+          keySha256,
+          digest: signed,
+          credentialId,
+          submission: id,
+          signCount,
+          at: receivedAt
+        };
+        const outcome = await signatureUses.record(use);
+        if (outcome !== "recorded") {
+          throw new SubmissionServiceError(
+            "signature.invalid",
+            `The submission's signature is invalid: ${outcome === "replay" ? REPLAY_REASON : COUNTER_REASON}.`
+          );
         }
-        signatureReport = withVerdicts(signatureReport, results);
-        record.signatures = { ...record.signatures, envelope: signatureReport.summary };
+        recorded.push(use);
       }
 
       if (accepted) {
@@ -2129,14 +2157,19 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       if (!record) {
         throw new SubmissionServiceError("unknown_record", `No record ${id} here.`);
       }
-      // A signature whose text its key signed for another record is a replay, as it was on arrival.
-      const { report: envelope } = await guardSignatureUses(
-        record.document,
-        await envelopeSignatures(record.document),
-        deps.envelopeVerifier ?? UNVERIFIABLE_DEPS,
-        signatureUses,
-        { record: record.id, counter: false }
-      );
+      // A signature whose text its key signed for another record is a replay. A rejected record claimed no
+      // use, so a later one of the same text is not held against it.
+      const signatures = await envelopeSignatures(record.document);
+      const { report: envelope } =
+        record.status === "accepted"
+          ? await guardSignatureUses(
+              record.document,
+              signatures,
+              deps.envelopeVerifier ?? UNVERIFIABLE_DEPS,
+              signatureUses,
+              { record: record.id, counter: false }
+            )
+          : { report: signatures };
       if (!record.pdf) {
         return { envelope };
       }

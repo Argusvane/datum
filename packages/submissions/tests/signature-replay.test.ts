@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { FormDefinition } from "@argusvane/datum-engine";
-import { createWebAuthnSigningProvider, normalizeSigningFormat, signedCanonicalOf } from "@argusvane/datum-engine";
+import {
+  ServerValidationRunner,
+  createWebAuthnSigningProvider,
+  normalizeSigningFormat,
+  signedCanonicalOf
+} from "@argusvane/datum-engine";
 
 import { createSoftwareAuthenticator } from "../../../engine/tests/render/webauthn-fixture.js";
 import {
@@ -34,10 +39,19 @@ const envelopeOf = (name: string) => ({
   submission: { locale: "en", values: { name } }
 });
 
+const REGISTRY_DOWN = { path: "name", code: "registry.down", stage: "server", source: "server" as const };
+
 const rp = "localhost";
 const origin = "http://localhost:5173";
 
-async function setup(options: { signCount?: number; uses?: SignatureUseStore; store?: InMemorySubmissionStore } = {}) {
+async function setup(
+  options: {
+    signCount?: number;
+    uses?: SignatureUseStore;
+    store?: InMemorySubmissionStore;
+    refuses?: () => boolean;
+  } = {}
+) {
   const authenticator = await createSoftwareAuthenticator({
     rpId: rp,
     origin,
@@ -55,6 +69,17 @@ async function setup(options: { signCount?: number; uses?: SignatureUseStore; st
     validator: createKernelValidator(),
     ids: () => `r${++n}`,
     ...(options.uses ? { signatureUses: options.uses } : {}),
+    ...(options.refuses
+      ? {
+          serverValidationRunner: new ServerValidationRunner([
+            {
+              id: "registry",
+              version: "1.0.0",
+              validate: () => Promise.resolve({ errors: options.refuses?.() === true ? [REGISTRY_DOWN] : [] })
+            }
+          ])
+        }
+      : {}),
     envelopeVerifier: {
       credentials: (id) =>
         id === authenticator.id
@@ -81,33 +106,78 @@ async function setup(options: { signCount?: number; uses?: SignatureUseStore; st
 }
 
 describe("the submission service's replay guard", () => {
-  it("stores a signed envelope sent again as a new record with its signature invalid (replay)", async () => {
-    const { service, sign } = await setup();
+  it("refuses a signed envelope sent again (replay), and keeps the first record as it was", async () => {
+    const { service, store, sign } = await setup();
     const signed = await sign("Ada");
     const first = await service.receive({ document: signed as never });
-    const replayed = await service.receive({ document: structuredClone(signed) as never });
-
     expect(first.record.signatures?.envelope.status).toBe("valid");
-    expect(replayed.record.signatures?.envelope).toMatchObject({ count: 1, status: "invalid" });
+    await expect(service.receive({ document: structuredClone(signed) as never })).rejects.toMatchObject({
+      code: "signature.invalid",
+      message: expect.stringContaining(REPLAY_REASON)
+    });
 
-    // Inspected later, the first record still holds; the copy is still a replay.
+    expect(await store.countRecords()).toBe(1);
     const original = await service.inspectRecord(first.record.id);
     expect(original.envelope.signatures[0]).toMatchObject({ status: "valid" });
-    const copy = await service.inspectRecord(replayed.record.id);
-    expect(copy.envelope.signatures[0]).toMatchObject({ status: "invalid", reason: REPLAY_REASON });
-    expect(copy.envelope.summary.status).toBe("invalid");
+  });
+
+  it.each([
+    ["signed again", true],
+    ["the same signature", false]
+  ])("takes the answers a hook refused when they are sent again, %s", async (_name, signedAgain) => {
+    let down = true;
+    const { service, sign } = await setup({ refuses: () => down });
+    const signed = await sign("Ada");
+    const refused = await service.receive({ document: signed as never });
+    expect(refused.record).toMatchObject({ status: "rejected", signatures: { envelope: { status: "valid" } } });
+
+    down = false;
+    const again = signedAgain ? await sign("Ada") : structuredClone(signed);
+    const taken = await service.receive({ document: again as never });
+    expect(taken.record.status).toBe("accepted");
+    // The rejected record used nothing, so the accepted one is no replay of it, nor it of the accepted one.
+    for (const { record } of [refused, taken]) {
+      expect((await service.inspectRecord(record.id)).envelope.signatures[0]).toMatchObject({ status: "valid" });
+    }
+    // The accepted one did: the same answers are refused from here on.
+    await expect(service.receive({ document: (await sign("Ada")) as never })).rejects.toMatchObject({
+      code: "signature.invalid",
+      message: expect.stringContaining(REPLAY_REASON)
+    });
+  });
+
+  it("keeps one of two copies in flight together and refuses the other", async () => {
+    const { service, store, sign } = await setup();
+    const signed = await sign("Ada");
+    const settled = await Promise.allSettled([
+      service.receive({ document: signed as never }),
+      service.receive({ document: structuredClone(signed) as never })
+    ]);
+    expect(settled.map((entry) => entry.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(settled.find((entry) => entry.status === "rejected")).toMatchObject({
+      reason: { code: "signature.invalid" }
+    });
+    const { items } = await store.listRecords();
+    expect(items).toHaveLength(1);
+    // The one kept still holds its use: a third copy is refused as well.
+    await expect(service.receive({ document: structuredClone(signed) as never })).rejects.toMatchObject({
+      code: "signature.invalid"
+    });
   });
 
   it("refuses a counter that went back (a copied passkey), and accepts counters that keep going up", async () => {
-    const { authenticator, service, sign } = await setup({ signCount: 5 });
+    const { authenticator, service, store, sign } = await setup({ signCount: 5 });
     const one = await service.receive({ document: (await sign("one")) as never });
     const two = await service.receive({ document: (await sign("two")) as never });
     expect(one.record.signatures?.envelope.status).toBe("valid");
     expect(two.record.signatures?.envelope.status).toBe("valid");
     // The copy's counter is behind the original's.
     authenticator.signCount = 3;
-    const copied = await service.receive({ document: (await sign("three")) as never });
-    expect(copied.record.signatures?.envelope).toMatchObject({ status: "invalid" });
+    await expect(service.receive({ document: (await sign("three")) as never })).rejects.toMatchObject({
+      code: "signature.invalid",
+      message: expect.stringContaining(COUNTER_REASON)
+    });
+    expect(await store.countRecords()).toBe(2);
   });
 
   it("lets an authenticator that keeps no counter (always 0) sign different documents", async () => {

@@ -7,14 +7,18 @@ import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE } from "../preflight.
 /** Retry-After as a number of whole seconds, at least one. */
 const WHOLE_SECONDS = /[1-9][0-9]*/;
 
+/** The longest FLD-04 waits for the address limit's window to end, in seconds (the hosts' default window is 60). */
+const LONGEST_WINDOW = 120;
+
 /**
  * FLD: the flood limits (the Java kit's FloodContract): asking too often is 429 flood with
  * Retry-After. FLD-01 posts the refused CTL-02 document (no record is made) until the host refuses,
- * at most 120 times, with no pause, then does the same to a print and to a verify when the PDF routes are
- * on, at most 62 times each. FLD-02 posts a body that does not parse, at most 400 times, until the host
+ * at most 120 times, with no pause, then does the same to an inspect question, a print and a verify where
+ * those routes are on, at most 62 times each; a dry run shares the inspect question's limit. FLD-02 posts a body that does not parse, at most 400 times, until the host
  * refuses: the address limit counts a request before its body is read, so a body that never parses is
  * counted too, one of the wrong type is not, a read never is, and the count is one over the routes. FLD-03 then posts to the PDF routes from
- * the same address. They spend the address's budget: the capability always runs last, and the
+ * the same address. FLD-04 waits for the next window and spends its budget on the inspect route alone, so a host that
+ * reads the count there and never adds to it is found out. They spend the address's budget: the capability always runs last, and the
  * host sets a low per-form limit and an address limit above the rest of a kit run and below FLD-02's
  * 400 tries (Spring Boot: datum.web.throttle.limit=30 and datum.web.throttle.address-limit=300;
  * FastAPI: DATUM_WEB__THROTTLE__LIMIT=30 and DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300).
@@ -29,7 +33,7 @@ export const FLOOD: CapabilityModule = {
       order: 1073741823 + 9000, // Order.DEFAULT + 9000
       oracle: "FloodContract#askingTooOftenIs429WithRetryAfter",
       expects:
-        "POST <api>/submissions {document: CTL-02} up to 120 times until 429 -> the last answer is 429 flood with a Retry-After of whole seconds; when the PDF routes are on, the same of <api>/pdf {document: CTL-02} and of <api>/pdf/verify with 'hello' as application/pdf (a file that is not a PDF is counted too), each at most 62 times, too few to reach the address limit",
+        "POST <api>/submissions {document: CTL-02} up to 120 times until 429 -> the last answer is 429 flood with a Retry-After of whole seconds; where those routes are on, the same of <api>/inspect {op: check, form: the fixture form} (after which a dry run of CTL-02 on <api>/submissions/test is 429 flood too, where that route is on: one count), of <api>/pdf {document: CTL-02} and of <api>/pdf/verify with 'hello' as application/pdf (a file that is not a PDF is counted too), each at most 62 times, too few to reach the address limit",
       async run(context) {
         const body = delivered(envelope("CTL-02"));
         let last: Reply | undefined;
@@ -42,6 +46,7 @@ export const FLOOD: CapabilityModule = {
         expectHeader(last, "Retry-After", WHOLE_SECONDS);
         expectCode(last, "flood");
         for (const [route, contentType, sent] of [
+          ["/inspect", "application/json", JSON.stringify({ op: "check", form: FORM })],
           ["/pdf", "application/json", body],
           ["/pdf/verify", "application/pdf", "hello"]
         ] as const) {
@@ -53,6 +58,12 @@ export const FLOOD: CapabilityModule = {
           expectStatus(reply, 429, `after 62 requests to ${route}`);
           expectHeader(reply, "Retry-After");
           expectCode(reply, "flood");
+          if (route === "/inspect") {
+            const dryRun = await context.http.postJson(context.api("/submissions/test"), body);
+            if (dryRun.status !== 404) {
+              expectRefusal(dryRun, 429, "flood", "a dry run of the form whose limit the questions spent");
+            }
+          }
         }
       }
     }),
@@ -123,6 +134,46 @@ export const FLOOD: CapabilityModule = {
         let last = await verify();
         for (let i = 0; i < 400 && last.status !== 429; i += 1) last = await verify();
         if (last.status !== 404) refused(last, "a verify from an address over its limit");
+      }
+    }),
+    hostCase({
+      id: "FLD-04",
+      capability: "flood",
+      order: 1073741823 + 9003, // Order.DEFAULT + 9003
+      oracle: "FloodContract#theInspectRouteCountsAnAddressBeforeItReadsABody",
+      expects:
+        "(skipped when the inspect route is off) POST <api>/inspect as text/plain -> 415, not counted; then, in a window with budget left (while the address is over its limit the case waits the Retry-After, at most 120 s), the body { -> 400, and again up to 400 times until 429 -> 429 flood with a Retry-After of whole seconds; a body of 1 MiB + 16 bytes of padding -> 429 flood, not 413; one body { on <api>/submissions -> 429 flood (the questions alone spent the budget the routes share)",
+      async run(context) {
+        const inspect = context.api("/inspect");
+        const wrongType = await context.http.send("POST", inspect, {
+          contentType: "text/plain",
+          body: "{}",
+          jsonRoute: false
+        });
+        assume(wrongType.status !== 404, "the inspect route is off");
+        expectStatus(wrongType, 415, "a question of another content type");
+        const ask = (): Promise<Reply> => context.http.postJson(inspect, "{");
+        let last = await ask();
+        if (last.status === 429) {
+          // Only a window the questions spend themselves shows that they add to the count and do not just read it.
+          const wait = Number(expectHeader(last, "Retry-After", WHOLE_SECONDS));
+          check(wait <= LONGEST_WINDOW, `the limit's window ends in ${wait} s: this case waits ${LONGEST_WINDOW} s`);
+          // A second over, for a host that rounds the time left down.
+          await new Promise((resolve) => setTimeout(resolve, (wait + 1) * 1000));
+          last = await ask();
+        }
+        expectStatus(last, 400, "a question that does not parse, from an address with budget left");
+        for (let i = 0; i < 400 && last.status !== 429; i += 1) last = await ask();
+        const what = "after 400 questions that do not parse";
+        expectRefusal(last, 429, "flood", what);
+        expectHeader(last, "Retry-After", WHOLE_SECONDS, what);
+        const huge = await context.http.postJson(
+          inspect,
+          `{"op":"check","definition":{"pad":"${"x".repeat(1024 * 1024 + 16)}"}}`
+        );
+        expectRefusal(huge, 429, "flood", "a huge question from an address over its limit");
+        const submission = await context.http.postJson(context.api("/submissions"), "{");
+        expectRefusal(submission, 429, "flood", "a submission from an address whose questions spent its budget");
       }
     })
   ]

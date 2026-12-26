@@ -11,8 +11,8 @@ The same boot answers the checks the kit has no case for: posted answers verify 
 `/api/server/certificate` is the key's chain, `openssl cms -verify` accepts the signature over its ByteRange bytes and
 pyHanko finds it intact, valid and trusted against the key's root. Boot H (no key, seal off): the same run without
 `--pdf-signing` exits 0 with PDF-03, PDF-05 and PDF-07 SKIPPED, PDF-12 passed and `/api/server/certificate` 404. Boots I
-and J (`pdf_submissions_app.py`): `--capabilities flood` with FLD-03 passed, and `--capabilities runtime-down` with
-RDN-03 passed against the kit's stale sandbox program. Program mode:
+and J (`pdf_submissions_app.py`): `--capabilities flood` with FLD-03 and FLD-04 passed, and `--capabilities
+runtime-down` with RDN-03 passed against the kit's stale sandbox program. Program mode:
 `datum-security-check --pdf-program` passes OUT-01..15 against the packaged program (OUT-11 skips exactly when veraPDF
 is absent, OUT-12 without openssl, each with the reason).
 
@@ -474,10 +474,18 @@ def test_boot_h_without_a_key_the_seal_cases_are_skipped_and_the_certificate_is_
 
 # -- boots I and J: the PDF routes of a host over its limits, and of one without a program -----------------------------
 @needs_tools
+@pytest.mark.timeout(420)  # FLD-04 waits for the address limit's window (a minute) to end
 @pytest.mark.parametrize(
     ("capability", "more"),
     [
-        ("flood", {"DATUM_WEB__THROTTLE__LIMIT": "30", "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "300"}),
+        (
+            "flood",
+            {
+                "DATUM_WEB__THROTTLE__LIMIT": "30",
+                "DATUM_WEB__THROTTLE__ADDRESS_LIMIT": "300",
+                "DATUM_WEB__API__ENDPOINTS__INSPECT": "true",
+            },
+        ),
         ("runtime-down", {"DATUM_RUNTIME__FAIL_FAST": "false"}),
     ],
 )
@@ -495,7 +503,7 @@ def test_boots_i_and_j_the_flood_and_runtime_down_cases_hold_for_the_pdf_routes(
         assert done.returncode == 0, done.stdout + done.stderr
         statuses = report_statuses(out)
     assert set(statuses.values()) == {"PASS"}, done.stdout
-    assert len(statuses) == 3
+    assert len(statuses) == {"flood": 4, "runtime-down": 3}[capability]
 
 
 @needs_tools

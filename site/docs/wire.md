@@ -38,7 +38,7 @@ The host pages say which setting switches each route on: [Spring Boot](/spring-b
 
 ### The order of checks
 
-On a throttled JSON route (submit, validate, test, the PDF routes and the passkey routes listed below; the FastAPI host also throttles inspect) the host judges, in this order:
+On a throttled JSON route (submit, validate, test, inspect, the PDF routes and the passkey routes listed below) the host judges, in this order:
 
 1. The application's own security.
 2. The `Content-Type` (415).
@@ -50,7 +50,7 @@ On a throttled JSON route (submit, validate, test, the PDF routes and the passke
 8. The hooks (403, 409, 422).
 9. The work.
 
-A refusal early in the list never reaches a later step. On those routes every request that passes the `Content-Type` check is counted by its address before its body is read, whether or not the body later parses or fits the size limit. The builder writes, the translations `PUT` and, on Spring Boot, inspect are not counted: they have no address limit and no per-form throttle. The per-form throttle counts after the parse, because its key names the form and the form is read from the body. Both refuse the same way: 429 `flood` with `Retry-After`.
+A refusal early in the list never reaches a later step. On those routes every request that passes the `Content-Type` check is counted by its address before its body is read, whether or not the body later parses or fits the size limit. The builder writes and the translations `PUT` are not counted: they have no address limit and no per-form throttle. The per-form throttle counts after the parse, because its key names the form and the form is read from the body. An inspect counts with the dry runs of the form it asks about. A posted definition counts under its own `id` when that is a form key, and as one that names no form otherwise. Both refuse the same way: 429 `flood` with `Retry-After`.
 
 ## Forms
 
@@ -116,7 +116,7 @@ The document is at most 64 levels deep, counted from `document`: a number, a tex
 
 The shape is read before the form is looked up, so a document out of shape is 400 whether or not its form exists.
 
-A document is signed when it is the wrapper `{ format, payload, signatures }`, whatever its list holds, or an envelope whose own `signatures` list is not empty. A host that has no passkey verification answers a signed document 503 `signing.not_set_up` on submit, the check, the dry run and the PDF routes, and never judges it as though it were unsigned. That is every FastAPI host today, and a Spring Boot host without the passkey module or its `rp-id` and `origins`. An envelope with an empty `signatures` list is unsigned; a `signatures` member that is not a list is 400 `bad_document`. The payload of a wrapper is held to the envelope's shape too, before anything is said of its signature. A host with passkey verification accepts a signed document only when it holds one signature and that signature verifies. Anything else is refused with a `signature.*` code, 422 `signature.invalid` unless a more exact one fits: a signature no passkey made, a second one beside a good one, a wrapper with an empty list, and any signature on a form whose signing mode is `off`. The dry run reports the same refusal at stage `signature`. The check judges the answers alone and says nothing of a signature. See [Signing](/signing).
+A document is signed when it is the wrapper `{ format, payload, signatures }`, whatever its list holds, or an envelope whose own `signatures` list is not empty. A host that has no passkey verification answers a signed document 503 `signing.not_set_up` on submit, the check, the dry run and the PDF routes, and never judges it as though it were unsigned. That is every FastAPI host today, and a Spring Boot host without the passkey module or its `rp-id` and `origins`. An envelope with an empty `signatures` list is unsigned; a `signatures` member that is not a list is 400 `bad_document`. The payload of a wrapper is held to the envelope's shape too, before anything is said of its signature. A host with passkey verification accepts a signed document only when it holds one signature and that signature verifies. Anything else is refused with a `signature.*` code, 422 `signature.invalid` unless a more exact one fits: a signature no passkey made, a second one beside a good one, a wrapper with an empty list, and any signature on a form whose signing mode is `off`. The dry run reports the same refusal at stage `signature`. The check judges the answers alone and says nothing of a signature. A server built on the TypeScript package `@argusvane/datum-submissions` answers 503 `signing.not_set_up` until it is given an `envelopeVerifier`. With one it refuses a signature that does not verify: `signature.unknown` for a passkey it does not know, `signature.stale` for a signing format it does not read, `signature.invalid` for the rest. It takes more than one signature on a document, and only when every one verifies. It does not hold a signature to the form's signing mode, scope or statement, so that server compares them itself: a signature with the scope `values` covers neither the form nor its version. See [Signing](/signing).
 
 ### POST /api/submissions
 
@@ -204,7 +204,7 @@ Asks the sandbox a question about a definition. It is off by default and should 
 - The body holds `op` and exactly one of `definition` and `form`, and nothing else. The op's extra request keys (`tests`, `types` and the rest) are for a caller of the program, not of this route. Any other body, and any other `op`, is 400 `bad_document`.
 - The reply is the program's answer as it gave it, with status 200. The program's own refusal (`ok: false` with `invalid_request` or `abi_mismatch`) is inside that body too, never a 503.
 - A `form` the host does not serve is 404 `form.notFound`.
-- The other statuses are 403, 413, 415 and, on FastAPI, 429.
+- The other statuses are 403, 413, 415 and 429. A flood of questions is refused as a flood of deliveries is, by the address limit and by the per-form limit.
 - A run that fails is a 503 with the run's code (`wasm.execution_error`, `outcome_too_large`), or `definition.tooDeep` for a registered form nested too deep, and no `Retry-After`.
 - A posted definition nested too deep is the caller's 422.
 

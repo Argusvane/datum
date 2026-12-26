@@ -306,7 +306,7 @@ describe("SubmissionService: inspecting documents", () => {
       message: expect.stringContaining("not valid JSON")
     });
 
-    // A stored record's signatures, through the same report: a demo signature reads unverifiable.
+    // A demo signature reads unverifiable in an inspection, which keeps nothing, and is refused in a delivery.
     const signed = {
       ...document,
       signatures: [
@@ -319,10 +319,11 @@ describe("SubmissionService: inspecting documents", () => {
         }
       ]
     } as CanonicalSubmission;
-    const received = await service.receive({ document: signed });
-    expect(received.record.signatures?.envelope).toEqual({ count: 1, status: "unverifiable", scope: "envelope" });
-    const record = await service.inspectRecord(received.record.id);
-    expect(record.envelope.signatures[0]).toMatchObject({ provider: "demo", status: "unverifiable" });
+    const demo = await service.inspectDocument({ kind: "json", text: JSON.stringify(signed) });
+    expect(demo.envelope?.summary).toEqual({ count: 1, status: "unverifiable", scope: "envelope" });
+    expect(demo.envelope?.signatures[0]).toMatchObject({ provider: "demo", status: "unverifiable" });
+    await expect(service.receive({ document: signed })).rejects.toMatchObject({ code: "signature.invalid" });
+    expect((await store.listRecords()).total).toBe(1);
     await expect(service.inspectRecord("missing")).rejects.toMatchObject({ code: "unknown_record" });
   });
 });

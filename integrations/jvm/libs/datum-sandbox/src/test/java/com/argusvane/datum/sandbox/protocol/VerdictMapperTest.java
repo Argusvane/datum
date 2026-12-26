@@ -23,8 +23,11 @@ class VerdictMapperTest {
         TABLE.put("bad_document", 400);
         TABLE.put("payload_too_large", 413);
         TABLE.put("version_superseded", 409);
+        TABLE.put("signature.stale", 409);
         TABLE.put("not_extractable", 422);
         TABLE.put("invalid_definition", 422);
+        TABLE.put("signature.invalid", 422);
+        TABLE.put("signature.unknown", 422);
         TABLE.put("pdf_unavailable", 503);
         TABLE.put("keys_unavailable", 503);
         TABLE.put("validator_unavailable", 503);
