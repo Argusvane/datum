@@ -28,7 +28,7 @@ export type Capability = (typeof CAPABILITY_ORDER)[number];
 export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; needs: string }>> = {
   submissions: {
     holds:
-      "story one over the fixture form: the golden control documents, the journey check, the refusals before the kernel (409, 415, 413, 400, 404), on a check as on a delivery, a signed document no passkey made refused (503 signing.not_set_up where the host verifies no passkeys, 422 where it does), every delivery a new record (the same document twice is two receipts), a bare document and any other member beside the document refused (400)",
+      "story one over the fixture form: the golden control documents, the journey check, the refusals before the kernel (409, 415, 413, 400, 404), on a check as on a delivery, a signed document no passkey made refused (503 signing.not_set_up where the host verifies no passkeys, 422 signature.invalid after the answers are judged where it does), every delivery a new record (the same document twice is two receipts), a bare document and any other member beside the document refused (400)",
     needs:
       "the fixture form installed (datum-host-check fixtures); at least 20 submissions a minute from one address. It writes records: run it against a test deployment"
   },
@@ -84,9 +84,9 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   },
   passkeys: {
     holds:
-      "the signing block, who may ask for a challenge, the challenge's shape, the register refusals in order, a person's list, 404 for another person's passkey",
+      "the signing block, who may ask for a challenge, the challenge's shape, the register refusals in order, a person's list, 404 for another person's passkey, and what a form asks of the signature on a delivery: one, over the form's scope and statement, by a passkey the host knows",
     needs:
-      "--signing-form <key> and --person-header / --other-person-header for two signed-in people (--csrf when the host checks a cookie token)"
+      "--signing-form <key> and --person-header / --other-person-header for two signed-in people (--csrf when the host checks a cookie token); PKY-09 needs datum-security-suite-b (fixture-form-b.json) as the signing form and the submissions and validate routes on, else it is skipped"
   },
   hardening: {
     holds:

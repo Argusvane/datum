@@ -277,7 +277,7 @@ export const PDF: CapabilityModule = {
       order: 1402,
       oracle: "PdfContract#answersTheServerRefusesAreNotPrinted",
       expects:
-        "POST {document: CTL-02} to <api>/pdf, to <api>/pdf/fill with an unknown layoutId (the answers are judged first) and, with --pdf-signing, to <api>/pdf/sign -> 422 required; and on <api>/pdf the wrapper {format, payload: CTL-01, signatures}, one entry in its list and none, and CTL-01 carrying a signatures list of one entry, none of them made by a passkey -> on a host with no passkey verification 503 signing.not_set_up each, on one that has it (--capabilities names passkeys) 422 with a signature code",
+        "POST {document: CTL-02} to <api>/pdf, to <api>/pdf/fill with an unknown layoutId (the answers are judged first) and, with --pdf-signing, to <api>/pdf/sign -> 422 required; and on <api>/pdf the wrapper {format, payload: CTL-01, signatures}, one entry in its list and none, and CTL-01 carrying a signatures list of one entry, none of them made by a passkey -> on a host with no passkey verification 503 signing.not_set_up each, on one that has it (--capabilities names passkeys) 422 signature.invalid",
       async run(context) {
         const refused = envelope("CTL-02");
         expectRefusal(await post(context, "/pdf", bodyOf(refused)), 422, "required", "render");

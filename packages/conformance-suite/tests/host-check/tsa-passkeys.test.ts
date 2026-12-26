@@ -382,7 +382,8 @@ describe("passkeys", () => {
       "PKY-05:PASS",
       "PKY-06:PASS",
       "PKY-07:PASS",
-      "PKY-08:SKIP"
+      "PKY-08:SKIP",
+      "PKY-09:SKIP"
     ]);
   });
 
@@ -412,7 +413,8 @@ describe("passkeys", () => {
       "PKY-05:SKIP",
       "PKY-06:SKIP",
       "PKY-07:SKIP",
-      "PKY-08:SKIP"
+      "PKY-08:SKIP",
+      "PKY-09:SKIP"
     ]);
   });
 

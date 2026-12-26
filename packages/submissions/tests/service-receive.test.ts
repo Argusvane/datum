@@ -57,7 +57,7 @@ export const GOOD_VALUES = {
   "applicant.consent": true
 };
 
-/** Checks signatures and knows no credential, so whatever is signed is taken and reported unverifiable. */
+/** Checks signatures and knows no credential, so whatever is signed is refused in a delivery and unverifiable in an inspection. */
 const NO_CREDENTIALS = {
   credentials: () => undefined,
   expectedOrigins: [],
@@ -329,27 +329,34 @@ describe("SubmissionService: inspecting documents", () => {
 });
 
 describe("SubmissionService: signature entries of the wrong shape", () => {
-  it("answers bad_document, never a 500, to a delivered or inspected document with a malformed signature entry", async () => {
+  it("refuses the signature of a delivery and the file of an inspection, never a 500", async () => {
     const service = createSubmissionService({
       store: new InMemorySubmissionStore(),
       validator: createKernelValidator(),
       envelopeVerifier: NO_CREDENTIALS
     });
-    await service.register(INTAKE);
+    await service.register(INTAKE, { signing: { mode: "optional" } });
     const document = envelopeOf(GOOD_VALUES);
     const format = { scope: "envelope", placement: "wrapper", digest: "sha-256", canonicalization: "jcs" };
     const entries: unknown[] = [
       null,
       { participantId: "p", algorithm: "x", signature: "", signedAt: "not a time" },
-      { participantId: "p", algorithm: "webauthn-es256", signature: "", signedAt: 0, webauthn: { credentialId: 1 } }
+      {
+        participantId: "p",
+        algorithm: "webauthn-es256",
+        signature: "",
+        signedAt: 0,
+        format,
+        webauthn: { credentialId: 1 }
+      }
     ];
     for (const entry of entries) {
       const embedded = { ...document, signatures: [entry] };
       const wrapper = { format, payload: document, signatures: [entry] };
       for (const body of [embedded, wrapper]) {
         await expect(service.receive({ document: body as never })).rejects.toMatchObject({
-          code: "bad_document",
-          message: expect.stringContaining("Signature 1")
+          code: "signature.invalid",
+          message: expect.stringContaining("cannot be read")
         });
         await expect(service.inspectDocument({ kind: "json", text: JSON.stringify(body) })).rejects.toMatchObject({
           code: "bad_document",

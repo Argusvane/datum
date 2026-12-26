@@ -5,11 +5,14 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -17,7 +20,8 @@ import tools.jackson.databind.node.ObjectNode;
  * registration challenge, the challenge's shape, the order of the register refusals (400 {@code passkey.bad_request},
  * 400 {@code passkey.challenge} for a token never issued, 422 {@code passkey.invalid} for a credential that does not
  * verify, then the token is spent), a person's own list, 404 for a passkey that is not theirs, what each context of
- * a challenge asks, what a token is bound to, and 503 where passkeys are not set up. The host names a
+ * a challenge asks, what a token is bound to, 503 where passkeys are not set up, and what a form asks of the signature on
+ * a delivery (one, over the form's scope and statement, by a passkey the host knows). The host names a
  * form that asks for a signature ({@link HostTarget#signingForm()}) and makes requests as {@link HostTarget.Who#PERSON}
  * and {@link HostTarget.Who#OTHER_PERSON}. The full ceremony with a software authenticator (register, sign, replay,
  * revoke) stays in the Spring passkeys example, which also implements this contract.
@@ -321,5 +325,117 @@ public interface PasskeysContract extends HostContract {
             }
         }
         refused("/challenge", body(NO_SUCH_FORM, null), HostTarget.Who.PERSON, 404, "signing.off");
+    }
+
+    /**
+     * What a form asks of the signature on a delivery, in the order a host asks it: the answers first, then that there is
+     * one, that it covers the form's scope and statement, and that the host knows its passkey. It needs a signing form
+     * whose answers the kit knows, {@link TckFixtures#FORM_B}, and the submissions and validate routes on.
+     */
+    @Test
+    @Order(1609)
+    default void aFormTakesOneSignatureOverItsOwnScopeAndStatement() {
+        assumeTrue(TckFixtures.FORM_B.equals(form()), "the signing form is not the kit's " + TckFixtures.FORM_B);
+        JsonNode signing = readyBlock();
+        String scope = signing.path("scope").asString();
+        String statement = signing.path("statement").asString();
+        ObjectNode own = assertion(scope, statement);
+        ObjectNode stale = assertion("values".equals(scope) ? "envelope" : "values", statement);
+
+        ObjectNode check = TckFixtures.JSON.createObjectNode().put("scope", "journey");
+        check.set("document", signed("CTL-01", stale));
+        Reply unsigned = deliver(signed("CTL-01"));
+        Reply verdict = send("/submissions/validate", check);
+        assumeFalse(isRouteOff(unsigned), "the submissions route is off");
+        assumeFalse(isRouteOff(verdict), "the validate route is off");
+        if ("required".equals(signing.path("mode").asString())) {
+            unsigned.assertRefused(422, "signature.required", "unsigned");
+        } else {
+            assertThat(unsigned.status()).as("unsigned: " + unsigned).isEqualTo(200);
+        }
+        deliver(signed("CTL-01", own)).assertRefused(422, "signature.unknown", "a passkey nobody has");
+        deliver(signed("CTL-01", stale)).assertRefused(409, "signature.stale", "another scope");
+        deliver(signed("CTL-01", assertion(scope, statement + " And more.")))
+                .assertRefused(409, "signature.stale", "another statement");
+        ObjectNode sorted = own.deepCopy();
+        ((ObjectNode) sorted.get("format")).put("canonicalization", "sorted");
+        deliver(signed("CTL-01", sorted)).assertRefused(409, "signature.stale", "another canonicalization");
+        ObjectNode noPasskey = own.deepCopy();
+        noPasskey.remove("webauthn");
+        deliver(signed("CTL-01", noPasskey)).assertRefused(422, "signature.invalid", "no assertion");
+        deliver(signed("CTL-01", own, own)).assertRefused(422, "signature.invalid", "two signatures");
+        ObjectNode wrapper = TckFixtures.signedWrapper(signed("CTL-01", own));
+        ((ArrayNode) wrapper.get("signatures")).add(own);
+        deliver(wrapper).assertRefused(422, "signature.invalid", "one more in a wrapper's payload");
+        deliver(signed("CTL-02", stale)).assertRefused(422, "required", "refused answers, and another scope");
+
+        assertThat(verdict.status()).as("a check: " + verdict).isEqualTo(200);
+        assertThat(verdict.json().path("accepted").asBoolean())
+                .as("a check says nothing of the signature: " + verdict)
+                .isTrue();
+    }
+
+    /** Whether nothing answers at the route: a 404 without a Datum error code. */
+    private static boolean isRouteOff(Reply reply) {
+        if (reply.status() != 404) {
+            return false;
+        }
+        try {
+            return reply.code().isEmpty();
+        } catch (AssertionError notJson) {
+            return true;
+        }
+    }
+
+    private Reply deliver(ObjectNode document) {
+        ObjectNode body = TckFixtures.JSON.createObjectNode();
+        body.set("document", document);
+        return send("/submissions", body);
+    }
+
+    private Reply send(String route, ObjectNode body) {
+        return http().send(
+                        "POST",
+                        target().api(route),
+                        "application/json",
+                        body.toString().getBytes(StandardCharsets.UTF_8),
+                        HostTarget.Who.PERSON,
+                        Map.of("Accept", "application/json"));
+    }
+
+    /** A control's document of {@link TckFixtures#FORM_B} with these signatures in its list. */
+    private static ObjectNode signed(String control, ObjectNode... signatures) {
+        ObjectNode document =
+                TckFixtures.envelope(TckFixtures.FORM_B, TckFixtures.VERSION, TckFixtures.controlValues(control));
+        ArrayNode list = document.putArray("signatures");
+        for (ObjectNode signature : signatures) {
+            list.add(signature);
+        }
+        return document;
+    }
+
+    /** A signature entry over this scope and statement, by a passkey no host has stored: its assertion verifies nowhere. */
+    private static ObjectNode assertion(String scope, String statement) {
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+        ObjectNode entry = TckFixtures.JSON.createObjectNode();
+        entry.put("participantId", "datum-host-check");
+        entry.put("algorithm", "webauthn-es256");
+        entry.put("signature", "AA");
+        entry.put("signedAt", now.toEpochMilli());
+        entry.putObject("format")
+                .put("scope", scope)
+                .put("placement", "embedded")
+                .put("digest", "sha-256")
+                .put("canonicalization", "jcs");
+        if (!statement.isEmpty()) {
+            entry.put("statement", statement);
+        }
+        entry.putObject("webauthn")
+                .put("credentialId", PASSKEY_ID)
+                .put("authenticatorData", "AA")
+                .put("clientDataJSON", "e30")
+                .put("signature", "AA")
+                .put("signedAt", now.toString());
+        return entry;
     }
 }

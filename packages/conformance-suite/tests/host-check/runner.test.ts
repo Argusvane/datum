@@ -432,6 +432,8 @@ describe("datum-host-check against a host that verifies passkeys", () => {
         return request.method === "GET" ? answer(200, { passkeys: [] }) : answer(404, coded("passkey.notFound"));
       // What is out of shape is 400 before anybody asks about its signature.
       if (request.method !== "POST" || !signed || text.includes('"signatures":{}')) return false;
+      // The answers are judged before the signature.
+      if (request.target === "/api/submissions" && text.includes('"name":""')) return answer(422, coded("required"));
       if (request.target === "/api/submissions") return answer(status, coded(code));
       return request.target === "/api/submissions/test" && answer(200, report);
     };
@@ -455,7 +457,7 @@ describe("datum-host-check against a host that verifies passkeys", () => {
     expect(accepted.out).toMatch(/FAIL SUB-14[\s\S]*a signed wrapper: expected HTTP 422/);
     expect(accepted.out).toMatch(/FAIL DRY-07[\s\S]*a signed wrapper: outcome/);
     const other = await run(passkeys(422, "required", { outcome: "rejected", stage: "sandbox" }));
-    expect(other.out).toMatch(/FAIL SUB-14[\s\S]*expected a signature code/);
+    expect(other.out).toMatch(/FAIL SUB-14[\s\S]*a signed wrapper: expected (code )?"?signature\.invalid/);
     expect(other.out).toMatch(/FAIL DRY-07[\s\S]*a signed wrapper: stage/);
   });
 });
@@ -1355,7 +1357,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(114);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(115);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");

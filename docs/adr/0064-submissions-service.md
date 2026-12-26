@@ -2,7 +2,8 @@
 
 ## Status
 Accepted. Decision 5 (a submission is identified by its key) is superseded by
-[ADR 0184](0184-every-delivery-is-a-new-record.md): every delivery is a new record.
+[ADR 0184](0184-every-delivery-is-a-new-record.md): every delivery is a new record. Decision 12 is amended: the
+signature is judged after the answers and held to the form's signing mode, scope and statement, and there is one.
 
 ## Context
 
@@ -123,12 +124,16 @@ the same code.
 
 12. **Signature verdicts are itemised, never a single boolean.** An envelope's WebAuthn checks (type,
     challenge, origin, relying party, presence, verification, signature) and a PDF's structural,
-    cryptographic, certificate, trust and timestamp attributes are each reported. A signed delivery is
-    kept only when every signature on it is `valid`. Any other is refused before its answers are judged,
-    with the wire's code for it: `signature.unknown` (422) for a credential not registered here,
-    `signature.stale` (409) for a signing format no verifier here reads, `signature.invalid` (422) for
-    the rest, `unverifiable` ones and a wrapper with an empty list included. No record is written, so a
-    kept record's envelope signatures read `valid` or `none`. A service with no `envelopeVerifier`
+    cryptographic, certificate, trust and timestamp attributes are each reported. The answers
+    are judged first, then the signature, then the server's own hooks, as the Spring Boot host orders them. A form's
+    settings name its signing mode (`off` by default), scope and statement, and a delivery is accepted only when it
+    carries the one signature they ask for and that signature is `valid`. The wire's codes say why not:
+    `signature.required` (422) for a missing one (`signature.unavailable` when nothing here could check one),
+    `signature.invalid` (422) for any on a form that takes none, a second one, one no passkey made, one whose two
+    signing times are more than 60 seconds apart and a wrapper with an empty list, `signature.stale` (409) for another format, scope or statement than the form's, `signature.unknown`
+    (422) for a credential not registered here, and `signature.invalid` again for one that does not verify. No record
+    is written of a delivery refused so. An accepted record's envelope signature reads `valid` or `none`; one rejected
+    for its answers is kept with its signature as it reads on its own. A service with no `envelopeVerifier`
     refuses every signed delivery, `signing.not_set_up` (503), never judged with its signature unread.
     `unverifiable` is kept apart from `invalid` in the report: the demo provider, an unknown algorithm,
     a credential not registered here and a certificate not trusted here are not failures, they are
@@ -138,8 +143,7 @@ the same code.
     digest) is recorded with the accepted record that keeps it (a rejected one claims none, so the same
     answers can be signed and sent again), and a delivery with the same pair is refused
     (`signature.invalid`), as is one whose counter did not go up when it or the key's last is not 0,
-    matching the Spring Boot host's `PasskeyUseStore`. The service does not compare a signature with the
-    form's signing mode, scope or statement: the server around it does.
+    matching the Spring Boot host's `PasskeyUseStore`.
 
 13. **`inspect` may return embedded files.** `attachments: "none" | "digest" | "data"` on the
     request, and `attachments` on the info with each file's name, digest, type and, for `data`, its

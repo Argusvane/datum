@@ -90,8 +90,8 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
     method: "POST",
     path: "/api/forms/:key/settings",
     operation: "updateSettings",
-    summary: "Changes what happens on receipt: unknown fields, PDF, signing, receipt text.",
-    responds: "200 { settings }"
+    summary: "Changes what happens on receipt: unknown fields, the signature the form takes, PDF, receipt text.",
+    responds: "200 { settings } | 400"
   },
   {
     method: "GET",
@@ -190,6 +190,8 @@ export function statusOf(error: { code: string }): number {
     case "invalid_definition":
     case "signature.invalid":
     case "signature.unknown":
+    case "signature.required":
+    case "signature.unavailable":
       return 422;
     case "pdf_unavailable":
     case "keys_unavailable":

@@ -7,6 +7,7 @@ import com.argusvane.datum.tck.Capability;
 import com.argusvane.datum.tck.HostTarget;
 import com.argusvane.datum.tck.PasskeysContract;
 import com.argusvane.datum.tck.SubmissionsContract;
+import com.argusvane.datum.tck.TckFixtures;
 import com.argusvane.datum.webauthn.SoftwareAuthenticator;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -44,8 +45,12 @@ import tools.jackson.databind.node.ObjectNode;
         properties = {
             // The software authenticator is an http://localhost origin; the application's own origin carries its port.
             "datum.webauthn.origins=http://localhost",
-            // The kit's form beside the petition: no signing settings, so it takes no signature.
-            "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION,
+            // The kit's two forms beside the petition: one with no signing settings, so it takes no signature, and the
+            // copy, which requires one and whose answers the kit knows (the petition's it does not).
+            "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION + ","
+                    + DatumTck.FIXTURE_FORM_B_LOCATION,
+            "datum.webauthn.forms.datum-security-suite-b.mode=required",
+            "datum.webauthn.forms.datum-security-suite-b.statement=I confirm that these answers are mine.",
             "datum.web.throttle.limit=100",
             "datum.web.throttle.address-limit=0"
         })
@@ -114,7 +119,7 @@ class PasskeysExampleIT implements PasskeysContract, SubmissionsContract {
     public HostTarget target() {
         // Spring Security's cookie CSRF on every request, HTTP Basic for the two people of SecurityConfiguration.
         return DatumTck.localBuilder(port)
-                .signingForm("petition")
+                .signingForm(TckFixtures.FORM_B)
                 .capabilities(Set.of(Capability.PASSKEYS, Capability.SUBMISSIONS))
                 .decorator((request, method, who) -> {
                     String csrf;

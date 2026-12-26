@@ -26,7 +26,12 @@ public final class VerdictMapper {
             case "bad_document" -> 400;
             case "payload_too_large" -> 413;
             case "version_superseded", "signature.stale" -> 409;
-            case "not_extractable", "invalid_definition", "signature.invalid", "signature.unknown" -> 422;
+            case "not_extractable",
+                    "invalid_definition",
+                    "signature.required",
+                    "signature.unavailable",
+                    "signature.invalid",
+                    "signature.unknown" -> 422;
             // A run that gave no verdict (RUN_FAILED_CODES in types.ts) is the server's failure, never a 422 about the
             // answers.
             case "wasm.execution_error", "outcome_too_large", "definition.tooDeep" -> 503;

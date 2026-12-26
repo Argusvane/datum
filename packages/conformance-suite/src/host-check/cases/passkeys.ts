@@ -6,9 +6,19 @@ import {
   type ProbeContext,
   type ProbeOutcome
 } from "../case.js";
-import { assume, check, expectCode, expectEqual, expectHeadRefused, expectStatus } from "../expect.js";
+import { assume, check, expectCode, expectEqual, expectHeadRefused, expectRefusal, expectStatus } from "../expect.js";
 import { TransportError, type Reply } from "../http.js";
-import { asBoolean, asString, isRecord, path } from "../json.js";
+import {
+  checked,
+  controlValues,
+  delivered,
+  envelopeFor,
+  FORM_B,
+  signedWrapper,
+  VERSION,
+  type Control
+} from "../fixtures.js";
+import { asBoolean, asString, isRecord, path, type JsonValue } from "../json.js";
 import { CSRF_TOKEN, REACHABLE } from "../preflight.js";
 import type { Who } from "../target.js";
 
@@ -17,11 +27,12 @@ import type { Who } from "../target.js";
  * block a page reads, who may ask for a registration challenge, the challenge's shape, the order of the register
  * refusals (400 passkey.bad_request, 400 passkey.challenge for a token never issued, 422 passkey.invalid for a credential
  * that does not verify, then the token is spent), a person's own list, 404 for a passkey that is not theirs, what each
- * context of a challenge asks, what a token is bound to, and 503 where passkeys are not set up. The host
+ * context of a challenge asks, what a token is bound to, 503 where passkeys are not set up, and what a form asks of the
+ * signature on a delivery (one, over the form's scope and statement, by a passkey the host knows). The host
  * names a form that asks for a signature (--signing-form) and the kit makes requests as --person-header and
  * --other-person-header. The full ceremony (register, sign, replay, revoke) stays in the Spring passkeys example; the
  * Java contract asserts nothing that needs an authenticator, so neither does this port (a software authenticator is
- * not needed for these eight cases, and is not built).
+ * not needed for these nine cases, and is not built).
  */
 const JSON_ACCEPT = { Accept: "application/json" };
 const PASSKEY_ID = "AAAAAAAAAAAAAAAAAAAAAA";
@@ -42,6 +53,31 @@ function post(context: CaseContext, rest: string, json: string, who: Who): Promi
     who,
     headers: JSON_ACCEPT
   });
+}
+
+/** Whether nothing answers at the route: a 404 without a Datum error code. */
+function routeIsOff(reply: Reply): boolean {
+  return reply.status === 404 && !(reply.isJson() && reply.code() !== "");
+}
+
+/** A signature entry over this scope and statement, by a passkey no host has stored: its assertion verifies nowhere. */
+function assertion(scope: string, statement: string): Record<string, JsonValue> {
+  const now = Date.now();
+  return {
+    participantId: "datum-host-check",
+    algorithm: "webauthn-es256",
+    signature: "AA",
+    signedAt: now,
+    format: { scope, placement: "embedded", digest: "sha-256", canonicalization: "jcs" },
+    ...(statement !== "" ? { statement } : {}),
+    webauthn: {
+      credentialId: PASSKEY_ID,
+      authenticatorData: "AA",
+      clientDataJSON: "e30",
+      signature: "AA",
+      signedAt: new Date(now).toISOString()
+    }
+  };
 }
 
 const challengeBody = (context: CaseContext): string =>
@@ -374,6 +410,56 @@ export const PASSKEYS: CapabilityModule = {
           }
         }
         await refused(context, "/challenge", { form: NO_SUCH_FORM }, "person", 404, "signing.off");
+      }
+    }),
+    hostCase({
+      id: "PKY-09",
+      capability: "passkeys",
+      order: 1609,
+      oracle: "PasskeysContract#aFormTakesOneSignatureOverItsOwnScopeAndStatement",
+      expects:
+        "where --signing-form is the kit's datum-security-suite-b, passkeys are set up and the submissions and validate routes are on, as a person: CTL-01 unsigned to POST <api>/submissions -> 422 signature.required where the form requires a signature, else 200; signed by a passkey nobody has -> 422 signature.unknown; signed over another scope or statement than the signing block's, or in another canonicalization -> 409 signature.stale; with no assertion, with two signatures, or with one in a wrapper and one in its payload -> 422 signature.invalid; CTL-02 signed over another scope -> 422 required (the answers are judged first); POST <api>/submissions/validate of CTL-01 signed over another scope -> 200 accepted true",
+      async run(context) {
+        assume(signingForm(context) === FORM_B, `the signing form is not the kit's ${FORM_B}`);
+        const signing = await readyBlock(context);
+        const scope = asString(path(signing, "scope"));
+        const statement = asString(path(signing, "statement"));
+        const own = assertion(scope, statement);
+        const stale = assertion(scope === "values" ? "envelope" : "values", statement);
+        const signed = (signatures: JsonValue[], control: Control = "CTL-01"): Record<string, JsonValue> => ({
+          ...envelopeFor(FORM_B, VERSION, controlValues(control)),
+          signatures
+        });
+        const send = (route: string, body: string): Promise<Reply> =>
+          context.http.send("POST", context.api(route), {
+            contentType: "application/json",
+            body,
+            who: "person",
+            headers: JSON_ACCEPT
+          });
+
+        const unsigned = await send("/submissions", delivered(signed([])));
+        const verdict = await send("/submissions/validate", checked(signed([stale]), "journey"));
+        assume(!routeIsOff(unsigned), "the submissions route is off");
+        assume(!routeIsOff(verdict), "the validate route is off");
+        if (path(signing, "mode") === "required") expectRefusal(unsigned, 422, "signature.required", "unsigned");
+        else expectStatus(unsigned, 200, "unsigned");
+        const { webauthn: _made, ...noPasskey } = own;
+        const sorted = { ...own, format: { ...(own["format"] as object), canonicalization: "sorted" } };
+        for (const [what, document, status, code] of [
+          ["a passkey nobody has", signed([own]), 422, "signature.unknown"],
+          ["another scope", signed([stale]), 409, "signature.stale"],
+          ["another statement", signed([assertion(scope, `${statement} And more.`)]), 409, "signature.stale"],
+          ["another canonicalization", signed([sorted]), 409, "signature.stale"],
+          ["no assertion", signed([noPasskey]), 422, "signature.invalid"],
+          ["two signatures", signed([own, own]), 422, "signature.invalid"],
+          ["one more in a wrapper's payload", signedWrapper(signed([own]), [own]), 422, "signature.invalid"],
+          ["refused answers, and another scope", signed([stale], "CTL-02"), 422, "required"]
+        ] as const) {
+          expectRefusal(await send("/submissions", delivered(document)), status, code, what);
+        }
+        expectStatus(verdict, 200, "a check");
+        expectEqual(path(verdict.json(), "accepted"), true, "a check says nothing of the signature: accepted");
       }
     })
   ]

@@ -74,7 +74,7 @@ Beyond that:
 - **More than one instance** needs shared stores for the passkeys, the replay guard and the challenges. Without them the start is refused unless `datum.webauthn.allow-memory-stores` says there is one instance. See [Server hosts](/server-hosts#running-more-than-one-instance).
 - **Hooks**: `RegistrationCustomizer`, `RegistrationValidator` and `SignatureCheckCustomizer`, which can only tighten a form's signature check. See [Spring Boot](/spring-boot).
 
-A Spring Boot host without this module, or without its `rp-id` and `origins`, refuses a signed submission with 503 `signing.not_set_up`. With both set, it accepts a signed submission only when its one signature verifies. A signature no passkey made, a second one beside a good one, and a signed submission to a form whose `mode` is `off` are refused with 422 `signature.invalid`.
+A Spring Boot host without this module, or without its `rp-id` and `origins`, refuses a signed submission with 503 `signing.not_set_up`. With both set, it accepts a signed submission only when its one signature verifies. A signature no passkey made, a second one beside a good one, and a signed submission to a form whose `mode` is `off` are refused with 422 `signature.invalid`, and one made over another scope or statement than the form's with 409 `signature.stale`. The answers are judged first. [The wire](/wire#submissions) has the order and every code.
 
 The FastAPI host serves no passkey routes and does not verify submission signatures, so a form cannot require a passkey there: it answers a signed submission, a wrapper or an envelope with embedded signatures, with 503 `signing.not_set_up` rather than take it unverified. Use the functions below with your own storage.
 
@@ -242,7 +242,7 @@ The server rebuilds the signed bytes from the document, hashes them and checks, 
 
 - The scope the signature was made under (`envelope` unless you allow others) and, when you name one, the signing statement.
 
-The Spring Boot host also refuses a replayed assertion, a counter that went backwards and a signature that arrived outside its time window. `@argusvane/datum-submissions` refuses the first two the same way: its service keeps each signed digest under the SHA-256 of the key that signed it, and each key's counter, in a `SignatureUseStore` (see [Submissions](/submissions#signed-submissions-sent-twice)). `verifyWebAuthnSubmission` runs the checks above in your own code, in a browser or wherever WebCrypto exists, and returns one verdict per WebAuthn signature on the document. It keeps no state: refusing a replay (the same document verified again), a counter that went backwards and a stale signature are yours to do.
+The Spring Boot host also refuses a replayed assertion, a counter that went backwards and a signature that arrived outside its time window. `@argusvane/datum-submissions` refuses the first two the same way, and holds a signature to the form's `signing` settings: its service keeps each signed digest under the SHA-256 of the key that signed it, and each key's counter, in a `SignatureUseStore` (see [Submissions](/submissions#signed-submissions-sent-twice)). `verifyWebAuthnSubmission` runs the checks above in your own code, in a browser or wherever WebCrypto exists, and returns one verdict per WebAuthn signature on the document. It keeps no state: refusing a replay (the same document verified again), a counter that went backwards and a stale signature are yours to do.
 
 ```js
 const verdicts = await verifyWebAuthnSubmission(document, {

@@ -52,10 +52,9 @@ public record Reply(int status, HttpHeaders headers, byte[] body) {
         assertThat(code()).as(what + ": " + this).isEqualTo(code);
     }
 
-    /** Asserts what a host that verifies passkeys answers a signature no passkey made: 422 with a signature code. */
+    /** Asserts what a host that verifies passkeys answers a signature on a form that takes none: 422 {@code signature.invalid}. */
     void assertSignatureRefused(String what) {
-        assertThat(status).as(what + ": " + this).isEqualTo(422);
-        assertThat(code()).as(what + ": " + this).startsWith("signature.");
+        assertRefused(422, "signature.invalid", what);
     }
 
     /** Asserts what a route that serves {@code GET} and not {@code HEAD} answers a {@code HEAD}: 405, with {@code Allow}. */

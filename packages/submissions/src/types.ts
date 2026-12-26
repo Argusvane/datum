@@ -14,6 +14,7 @@ import type {
   PdfAConformance,
   PdfLayoutChoice,
   SignedSubmissionDocument,
+  SubmissionSigningScope,
   ValidationLogThreshold,
   WasmLockedAnswersMode,
   WasmLogEntry,
@@ -90,6 +91,25 @@ export interface ReceiptSettings {
   showRecordId: boolean;
 }
 
+/** The signing modes a form can have. */
+export const FORM_SIGNING_MODES = ["off", "optional", "required"] as const;
+
+/** Whether a form takes a passkey signature, and what one must cover. The page signs with the same scope and statement. */
+export interface FormSigningSettings {
+  /**
+   * `"off"` refuses every signed submission, `"optional"` takes a signed or an unsigned one, `"required"` refuses an
+   * unsigned one. A signature is taken only when the service has an `envelopeVerifier` and it verifies.
+   */
+  mode: (typeof FORM_SIGNING_MODES)[number];
+  /**
+   * The part of the submission a signature must cover, exactly; `"envelope"` when absent. A signature over `"values"`
+   * or `"submission"` does not say which form it is for, so one made for another form with the same answers passes.
+   */
+  scope?: SubmissionSigningScope;
+  /** The words a signature must cover, exactly; absent or empty, it must cover none. */
+  statement?: string;
+}
+
 export interface SubmissionSettings {
   validation: {
     /** What the sandbox does with keys the form does not define. */
@@ -130,6 +150,8 @@ export interface SubmissionSettings {
      */
     optionSnapshot?: OptionSnapshot;
   };
+  /** Absent, the form's signing mode is `"off"`. */
+  signing?: FormSigningSettings;
   pdf?: PdfSettings;
   receipt: ReceiptSettings;
 }
@@ -178,8 +200,8 @@ export type SubmissionStatus = "accepted" | "rejected";
 export type SubmissionSource = "renderer" | "pdf-import" | "api";
 
 /**
- * How a set of signatures stands. A record is kept only when its envelope's are `valid` or there are `none`; the
- * other two are what a server PDF's signature, or a document inspected later, may read.
+ * How a set of signatures stands. An accepted record's envelope signature is `valid` or there is `none`; the
+ * other two are what a record rejected for its answers, a server PDF's signature, or a document inspected later, may read.
  */
 export type SignatureStatus = "valid" | "invalid" | "unverifiable" | "none";
 
@@ -344,6 +366,16 @@ export const RUN_FAILED_CODES: ReadonlySet<string> = new Set([
   "definition.tooDeep"
 ]);
 
+/**
+ * The wire's codes for a delivery whose signature is refused: every one a 422 but `signature.stale`, a 409.
+ * `signature.required`: the form requires a signature and there is none; `signature.unavailable`: the same, and the
+ * service has nothing to check one with. `signature.stale`: it was made in a signing format, a scope or over a statement
+ * that is not the form's, so the page must be loaded again. `signature.unknown`: its passkey is not registered here.
+ * `signature.invalid`: any other reason.
+ */
+export type SignatureErrorCode =
+  "signature.required" | "signature.unavailable" | "signature.stale" | "signature.unknown" | "signature.invalid";
+
 export type RunFailedCode = "wasm.execution_error" | "outcome_too_large" | "definition.tooDeep";
 
 /**
@@ -354,10 +386,8 @@ export type RunFailedCode = "wasm.execution_error" | "outcome_too_large" | "defi
  * policy is `"fail"`, so it was not registered — a 422. `version_superseded`: the document names a
  * form version that is not registered, or that a later registration replaced and the host did not
  * keep open — a 409. `signing.not_set_up`: the delivery is signed and the service has nothing to
- * check a signature with — a 503. The `signature.*` codes are the wire's: the delivery is signed and a
- * signature on it does not hold, so nothing was kept. `signature.unknown`: its passkey is not registered
- * here; `signature.invalid`: any other reason; both a 422. `signature.stale`: it was made under a signing
- * format no verifier here reads, so the page must be loaded again — a 409.
+ * check a signature with — a 503. The `signature.*` codes ({@link SignatureErrorCode}): the answers passed the
+ * sandbox and the delivery's signature is not one the form takes, so nothing was kept.
  */
 export class SubmissionServiceError extends Error {
   constructor(
@@ -374,9 +404,7 @@ export class SubmissionServiceError extends Error {
       /** The body is larger than the service's `maxBodyBytes`: a 413. */
       | "payload_too_large"
       | "signing.not_set_up"
-      | "signature.invalid"
-      | "signature.unknown"
-      | "signature.stale"
+      | SignatureErrorCode
       /** A sandbox run that gave no verdict ({@link RunFailedCode}): no verdict and nothing kept, a 503 with the run's own code. */
       | RunFailedCode,
     message: string
