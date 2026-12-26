@@ -70,14 +70,19 @@ def test_a_datum_error_with_a_listed_code_still_answers_its_row() -> None:
 
 
 @pytest.mark.parametrize("problem_details", [False, True])
-def test_a_full_stray_bound_is_503_server_unavailable_in_its_own_words_and_no_retry_after(
-    problem_details: bool,
+def test_a_full_stray_bound_is_503_server_unavailable_with_its_own_words_in_the_log_alone(
+    problem_details: bool, caplog: pytest.LogCaptureFixture
 ) -> None:
     message = "The sandbox runtime is unavailable: runs that would not stop have not ended."
-    reply = datum_error_answer(StrayBoundError(message), retry_after=5, problem_details=problem_details)
+    error = StrayBoundError(message)
+    with caplog.at_level(logging.WARNING, logger=ROOT):
+        reply = datum_error_answer(error, retry_after=5, problem_details=problem_details)
     assert (reply.status, codes(reply)) == (503, ["server.unavailable"])
     assert "Retry-After" not in reply.headers
-    assert message.encode() in reply.body
+    assert b"Submissions cannot be checked right now. Try again later." in reply.body
+    assert message.encode() not in reply.body
+    logged = [record for record in caplog.records if record.name == ROOT]
+    assert [record.exc_info[1] for record in logged if record.exc_info] == [error]
 
 
 @pytest.mark.parametrize("problem_details", [False, True])

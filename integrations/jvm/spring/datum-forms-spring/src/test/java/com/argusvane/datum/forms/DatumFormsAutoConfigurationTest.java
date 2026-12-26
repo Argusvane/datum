@@ -209,18 +209,15 @@ class DatumFormsAutoConfigurationTest {
                 .isNotNull());
     }
 
-    /** Settings that reach the library: the too-costly memory and the two Cache-Control values. */
+    /** Settings that reach the library: the too-costly memory and the Cache-Control value. */
     @Test
     void theNewPropertiesBindAndCannotBeOutsideTheirBounds() {
         runner().withPropertyValues(
-                        "datum.forms.too-costly-memory=45s",
-                        "datum.forms.cache.definition=private, max-age=30",
-                        "datum.forms.cache.snapshot=public, max-age=600")
+                        "datum.forms.too-costly-memory=45s", "datum.forms.cache.definition=private, max-age=30")
                 .run(context -> {
                     FormsSettings settings = context.getBean(FormsSettings.class);
                     assertThat(settings.tooCostlyMemory()).hasSeconds(45);
                     assertThat(settings.definitionCacheControl()).isEqualTo("private, max-age=30");
-                    assertThat(settings.snapshotCacheControl()).isEqualTo("public, max-age=600");
                 });
         for (String[] bad : new String[][] {
             {"datum.forms.too-costly-memory=0s", "datum.forms.too-costly-memory"},
@@ -244,8 +241,7 @@ class DatumFormsAutoConfigurationTest {
                 java.time.Duration.ofSeconds(2),
                 2,
                 java.time.Duration.ofSeconds(77),
-                "no-cache",
-                null);
+                "no-cache");
         runner().withBean(FormsSettings.class, () -> mine)
                 .withPropertyValues("datum.forms.snapshots.max-entries=7")
                 .run(context -> {

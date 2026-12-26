@@ -66,7 +66,8 @@ class KitTest {
 
     @Test
     void everyReplyMeetsTheWireRules() {
-        String busy = "{\"errors\":[{\"code\":\"server.busy\"}]}";
+        String busy =
+                "{\"errors\":[{\"code\":\"server.busy\",\"message\":\"The site is busy checking other submissions. Try again in a moment.\"}]}";
         assertThat(problems("POST", "/api/submissions", 503, "no-store", busy)).isEmpty();
         assertThat(problems("POST", "/api/submissions", 200, "private, No-Store", "{}"))
                 .isEmpty();
@@ -95,6 +96,19 @@ class KitTest {
                         "errors[0] has no code",
                         "errors[1].field is null, not text (it is left out when there is none)",
                         "errors[1] has the member rule");
+
+        String asked = "{\"errors\":[{\"code\":\"form.notFound\",\"message\":\"There is no form a.\"}]}";
+        assertThat(problems("GET", "/api/forms/a/definition", 404, "no-store", asked))
+                .containsExactly(
+                        "errors[0].message is \"There is no form a.\", not \"There is no such form.\", what every host says with 404 form.notFound");
+        assertThat(problems(
+                        "GET",
+                        "/api/x",
+                        403,
+                        "no-store",
+                        "{\"errors\":[{\"code\":\"access.denied\",\"message\":\"Ask the office.\"}]}"))
+                .as("an application words its own refusals")
+                .isEmpty();
     }
 
     @Test

@@ -578,7 +578,6 @@ class DefinitionServiceTest {
         assertThat(built.current("datum-security-suite").sha256()).isEqualTo(CanonicalJson.digest(fixture));
         assertThat(snapshots.find("datum-security-suite", CanonicalJson.digest(fixture)))
                 .isPresent();
-        assertThat(built.customizesPublicCopies()).isFalse();
     }
 
     @Test
@@ -604,7 +603,8 @@ class DefinitionServiceTest {
 
     @Test
     void theBuilderTakesTheCustomizersTheCacheSizeAndTheClock() {
-        DefinitionCustomizer noop = draft -> {};
+        List<String> customized = new ArrayList<>();
+        DefinitionCustomizer noting = draft -> customized.add(draft.request().formKey());
         DefinitionService built = DefinitionService.builder()
                 .repository(repository)
                 .snapshots(snapshots)
@@ -613,9 +613,11 @@ class DefinitionServiceTest {
                 .publicCacheSize(4)
                 .clock(java.time.Clock.systemUTC())
                 .tooCostlyMemory(java.time.Duration.ofSeconds(30))
-                .customizers(List.of(noop))
+                .customizers(List.of(noting))
                 .build();
-        assertThat(built.customizesPublicCopies()).isTrue();
+        repository.save(Fixtures.endpointFixture());
+        built.currentPublic("datum-security-suite", null, null);
+        assertThat(customized).containsExactly("datum-security-suite");
         assertThatThrownBy(() -> DefinitionService.builder()
                         .repository(repository)
                         .snapshots(snapshots)

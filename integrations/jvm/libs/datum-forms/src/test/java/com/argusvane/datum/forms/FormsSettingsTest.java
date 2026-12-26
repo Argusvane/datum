@@ -7,11 +7,11 @@ import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** The settings: the too-costly memory and the two Cache-Control values, with their defaults and checks. */
+/** The settings: the too-costly memory and the Cache-Control value, with their defaults and checks. */
 class FormsSettingsTest {
 
-    private static FormsSettings with(Duration costly, String definition, String snapshot) {
-        return new FormsSettings(List.of(), 5, 5, Duration.ofSeconds(1), 1, costly, definition, snapshot);
+    private static FormsSettings with(Duration costly, String definition) {
+        return new FormsSettings(List.of(), 5, 5, Duration.ofSeconds(1), 1, costly, definition);
     }
 
     @Test
@@ -19,18 +19,17 @@ class FormsSettingsTest {
         FormsSettings defaults = FormsSettings.defaults();
         assertThat(defaults.tooCostlyMemory()).isEqualTo(Duration.ofSeconds(300));
         assertThat(defaults.definitionCacheControl()).isEqualTo("no-store");
-        assertThat(defaults.snapshotCacheControl()).isEqualTo("no-store");
-        assertThat(with(null, null, null))
+        assertThat(with(null, null))
                 .isEqualTo(new FormsSettings(
-                        List.of(), 5, 5, Duration.ofSeconds(1), 1, Duration.ofSeconds(300), "no-store", "no-store"));
+                        List.of(), 5, 5, Duration.ofSeconds(1), 1, Duration.ofSeconds(300), "no-store"));
     }
 
     @Test
     void theTooCostlyMemoryIsOneSecondToOneHour() {
-        assertThat(with(Duration.ofSeconds(1), null, null).tooCostlyMemory()).isEqualTo(Duration.ofSeconds(1));
-        assertThat(with(Duration.ofHours(1), null, null).tooCostlyMemory()).isEqualTo(Duration.ofHours(1));
+        assertThat(with(Duration.ofSeconds(1), null).tooCostlyMemory()).isEqualTo(Duration.ofSeconds(1));
+        assertThat(with(Duration.ofHours(1), null).tooCostlyMemory()).isEqualTo(Duration.ofHours(1));
         for (Duration bad : new Duration[] {Duration.ZERO, Duration.ofMillis(900), Duration.ofSeconds(3601)}) {
-            assertThatThrownBy(() -> with(bad, null, null))
+            assertThatThrownBy(() -> with(bad, null))
                     .as(bad.toString())
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("datum.forms.too-costly-memory");
@@ -39,13 +38,12 @@ class FormsSettingsTest {
 
     @Test
     void aCacheControlValueIsNotBlankAndHasNoLineBreak() {
-        assertThat(with(null, " private, max-age=60 ", "no-cache").definitionCacheControl())
-                .isEqualTo("private, max-age=60");
-        assertThatThrownBy(() -> with(null, " ", null))
+        assertThat(with(null, " private, max-age=60 ").definitionCacheControl()).isEqualTo("private, max-age=60");
+        assertThatThrownBy(() -> with(null, " "))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("datum.forms.cache.definition");
-        assertThatThrownBy(() -> with(null, null, "public\r\nSet-Cookie: x=1"))
+        assertThatThrownBy(() -> with(null, "public\r\nSet-Cookie: x=1"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("datum.forms.cache.snapshot");
+                .hasMessageContaining("datum.forms.cache.definition");
     }
 }

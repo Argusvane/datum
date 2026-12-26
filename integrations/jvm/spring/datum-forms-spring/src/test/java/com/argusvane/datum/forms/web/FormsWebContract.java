@@ -191,51 +191,38 @@ public abstract class FormsWebContract {
                 .isEqualTo(404);
     }
 
+    /** A caller that asks for a version by its hash is told, never answered with the current one as though it were that. */
     @Test
-    void aVersionIsServedByHashAndAnUnknownOneIs404() {
-        // The current definition's hash always resolves, even before anything snapshotted it.
-        Reply byHash = get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA);
-        assertThat(byHash.status()).isEqualTo(200);
-        assertThat(byHash.text()).doesNotContain("server-secret");
-        assertThat(byHash.headers().getFirst("ETag")).isEqualTo(quoted(publicSha()));
-        assertThat(get(api() + "/forms/endpoint/definition?public=false&sha256=" + FULL_SHA)
-                        .text())
-                .contains("server-secret");
-        assertThat(get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA, "If-None-Match", quoted(publicSha()))
-                        .status())
-                .isEqualTo(304);
-
-        Reply unknown = get(api() + "/forms/endpoint/definition?sha256=" + "a".repeat(64));
-        assertThat(unknown.status()).isEqualTo(404);
-        assertThat(unknown.code()).isEqualTo("form.notFound");
-        assertThat(get(api() + "/forms/endpoint/definition?sha256=nothex").status())
-                .isEqualTo(404);
+    void aVersionAskedForByItsHashIs400() {
+        for (String query : List.of(
+                "?sha256=" + FULL_SHA,
+                "?sha256=" + "a".repeat(64),
+                "?sha256=",
+                "?sha256=nothex",
+                "?public=false&sha256=" + FULL_SHA,
+                "?sha256=" + FULL_SHA + "&sha256=" + FULL_SHA)) {
+            for (String form : List.of("endpoint", "nope")) {
+                Reply refused = get(api() + "/forms/" + form + "/definition" + query);
+                assertThat(refused.status()).as(form + query).isEqualTo(400);
+                assertThat(refused.code()).as(form + query).isEqualTo("bad_request");
+                assertThat(refused.json().path("errors").path(0).path("field").asString())
+                        .as(form + query)
+                        .isEqualTo("sha256");
+            }
+        }
     }
 
-    /**
-     * The defaults of {@code datum.forms.cache.*}: the current definition and a full copy are {@code no-store}; the public
-     * copy of a version asked by hash follow it (no-store): a cacheable header is an explicit opt-in.
-     */
+    /** The default of {@code datum.forms.cache.definition}: every definition answer is {@code no-store}. */
     @Test
     void everyDefinitionAnswerIsNoStoreByDefault() {
-        Reply byHash = get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA);
-        assertThat(byHash.headers().getFirst("Cache-Control")).isEqualTo("no-store");
-        Reply notModified = get(
-                api() + "/forms/endpoint/definition?sha256=" + FULL_SHA,
-                "If-None-Match",
-                byHash.headers().getFirst("ETag"));
-        assertThat(notModified.status()).isEqualTo(304);
-        assertThat(notModified.headers().getFirst("Cache-Control")).isEqualTo("no-store");
-        assertThat(get(api() + "/forms/endpoint/definition").headers().getFirst("Cache-Control"))
-                .isEqualTo("no-store");
-        assertThat(get(api() + "/forms/endpoint/definition?public=false")
-                        .headers()
-                        .getFirst("Cache-Control"))
-                .isEqualTo("no-store");
-        Reply fullByHash = get(api() + "/forms/endpoint/definition?public=false&sha256=" + FULL_SHA);
-        assertThat(fullByHash.headers().getFirst("Cache-Control"))
-                .as("a full copy is never shared")
-                .isEqualTo("no-store");
+        for (String path : List.of("/forms/endpoint/definition", "/forms/endpoint/definition?public=false")) {
+            Reply served = get(api() + path);
+            assertThat(served.headers().getFirst("Cache-Control")).as(path).isEqualTo("no-store");
+            Reply notModified =
+                    get(api() + path, "If-None-Match", served.headers().getFirst("ETag"));
+            assertThat(notModified.status()).as(path).isEqualTo(304);
+            assertThat(notModified.headers().getFirst("Cache-Control")).as(path).isEqualTo("no-store");
+        }
     }
 
     @Test
@@ -280,9 +267,6 @@ public abstract class FormsWebContract {
         Reply bad = get(api() + "/forms/endpoint/definition?public=false&public=true");
         assertThat(bad.status()).isEqualTo(400);
         assertThat(bad.code()).isEqualTo("bad_request");
-        assertThat(get(api() + "/forms/endpoint/definition?sha256=" + FULL_SHA + "&sha256=" + FULL_SHA)
-                        .status())
-                .isEqualTo(404);
     }
 
     @Test
@@ -434,7 +418,9 @@ public abstract class FormsWebContract {
         assertThat(definition.get("responses").propertyNames()).contains("200", "304", "403", "404", "500", "503");
         assertThat(definition.get("parameters"))
                 .extracting(p -> p.get("name").asString())
-                .contains("key", "public", "sha256");
+                .contains("key", "public")
+                .as("a version is not served by its hash")
+                .doesNotContain("sha256");
         assertThat(doc.at("/components/schemas").propertyNames()).contains("ErrorsBody");
     }
 

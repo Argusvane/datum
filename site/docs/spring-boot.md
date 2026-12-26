@@ -480,7 +480,7 @@ Expose what you need, for example `management.endpoints.web.exposure.include=hea
 - **Actuator.** `/actuator/datum` reports the runtime and the settings it runs with and, on `POST`, rechecks it without a restart.
 - **Meters.** They include `datum.runs`, `datum.submissions` and `datum.throttled`.
 - **Observations.** With an `ObservationRegistry` Datum reports `datum.submission`, `datum.sandbox.run`, `datum.pdf.run`, `datum.pdf` and `datum.tsa.issue`, and no answer, byte or digest is ever a tag.
-- **Correlation.** A 500 is named in the log by the request's `X-Request-ID`, or an id of the host's own; `datum.web.api.correlation-header` names another header.
+- **Correlation.** A 500 is named in the log by the request's `X-Request-ID`, or an id of the host's own, and carries that id in `X-Datum-Correlation-Id`; `datum.web.api.correlation-header` names another header.
 - **OpenAPI.** With springdoc every enabled route is documented, one group per capability, such as `datum-forms`, `datum-submissions` and `datum-pdf`.
 
 ## Testing

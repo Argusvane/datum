@@ -6,9 +6,11 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CaseFailure } from "../../src/host-check/expect.js";
+import { HOST_MESSAGES } from "../../src/host-check/host-messages.js";
 import { CookieJar, HostHttp, splitUrl, TransportError, TYPED_503_CODES } from "../../src/host-check/http.js";
 import { targetFrom, type HostTarget } from "../../src/host-check/target.js";
 import { REPO_ROOT } from "../helpers/paths.js";
+import { errorEntry } from "./helpers/mock-host.js";
 
 type Handler = (request: IncomingMessage, body: Buffer, response: ServerResponse) => void;
 const closers: (() => Promise<void>)[] = [];
@@ -48,6 +50,9 @@ const reply =
     response.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", ...headers });
     response.end(body);
   };
+
+/** An error body as a host sends it, with its sentence for the status and code. */
+const saying = (status: number, code: string): string => JSON.stringify({ errors: [errorEntry(status, code)] });
 
 afterEach(async () => {
   while (closers.length > 0) await closers.pop()?.();
@@ -105,7 +110,7 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
       await expect(http.get("/datum/assets/x")).rejects.toThrow(
         /wire rule: GET \/datum\/assets\/x -> 500: a server error that is not a typed 503/
       );
-      next = reply(503, "application/json", '{"errors":[{"code":"server.unavailable"}]}', { "Retry-After": "5" });
+      next = reply(503, "application/json", saying(503, "server.unavailable"), { "Retry-After": "5" });
       expect((await http.postJson("/api/submissions", "{}")).code()).toBe("server.unavailable");
       next = reply(503, "text/html", "<html>Service Unavailable</html>");
       await expect(http.get("/datum/assets/x")).rejects.toThrow(CaseFailure);
@@ -119,7 +124,7 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
       next = reply(503, "application/json", '{"errors":[{"code":""}]}');
       await expect(http.postJson("/api/submissions", "{}")).rejects.toThrow(/not a typed 503/);
       for (const code of TYPED_503_CODES) {
-        next = reply(503, "application/json", JSON.stringify({ errors: [{ code }] }));
+        next = reply(503, "application/json", saying(503, code));
         expect((await http.postJson("/api/submissions", "{}")).code()).toBe(code);
       }
     } finally {
@@ -160,6 +165,25 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     }
   });
 
+  it("holds an entry to the sentence of its status and code, and lets an application word a 403", async () => {
+    let next: Handler = reply(404, "application/json", saying(404, "form.notFound"));
+    const host = await serve((request, body, response) => next(request, body, response));
+    const http = new HostHttp(target(host.url));
+    try {
+      expect((await http.get("/api/forms/a/definition")).code()).toBe("form.notFound");
+      for (const entry of [{ code: "form.notFound" }, { code: "form.notFound", message: 'There is no form "a".' }]) {
+        next = reply(404, "application/json", JSON.stringify({ errors: [entry] }));
+        await expect(http.get("/api/forms/a/definition")).rejects.toThrow(
+          /errors\[0\]\.message is .*, not "There is no such form\.", what every host says with 404 form\.notFound/
+        );
+      }
+      next = reply(403, "application/json", '{"errors":[{"code":"access.denied","message":"Ask the office."}]}');
+      expect((await http.get("/api/forms/a/definition")).status).toBe(403);
+    } finally {
+      http.close();
+    }
+  });
+
   it("sends a body chunked, without a Content-Length, when a case asks for it", async () => {
     const lengths: unknown[] = [];
     const host = await serve((request, body, response) => {
@@ -187,6 +211,17 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     const list = /TYPED_503_CODES = Set\.of\(([^)]+)\)/.exec(readFileSync(WIRE_RULES, "utf8"))?.[1] ?? "";
     const codes = [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1] as string);
     expect(codes.sort()).toEqual([...TYPED_503_CODES].sort());
+  });
+
+  const CODES_PAGE = join(REPO_ROOT, "site/docs/codes.md");
+  it.skipIf(!existsSync(WIRE_RULES))("holds the sentences to the codes page and to the Java kit's WireRules", () => {
+    const page = [...readFileSync(CODES_PAGE, "utf8").matchAll(/^\| (\d{3}) \| `([^`]+)` \| (.+) \|$/gm)].map(
+      ([, status, code, message]) => [`${status} ${code}`, message]
+    );
+    // An application's own security or hook may word a 403, so the kit holds no host to that one.
+    expect(Object.fromEntries(page)).toEqual({ ...HOST_MESSAGES, "403 access.denied": "You may not do this." });
+    const java = readFileSync(WIRE_RULES, "utf8").matchAll(/Map\.entry\(\s*"([^"]+)",\s*"([^"]+)"\)/g);
+    expect(Object.fromEntries([...java].map((match) => [match[1], match[2]]))).toEqual(HOST_MESSAGES);
   });
 
   const CATALOG = join(REPO_ROOT, "integrations/shared/endpoint-catalog.json");
@@ -393,7 +428,7 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
   });
 
   it("reads the answer of a server that refuses a large body before reading it (413)", async () => {
-    const host = await serve(reply(413, "application/json", '{"errors":[{"code":"bad_document"}]}'));
+    const host = await serve(reply(413, "application/json", saying(413, "bad_document")));
     const http = new HostHttp(target(host.url));
     try {
       const answer = await http.postJson("/api/submissions", `{"document":{"pad":"${"x".repeat(1024 * 1024 + 16)}"}}`);

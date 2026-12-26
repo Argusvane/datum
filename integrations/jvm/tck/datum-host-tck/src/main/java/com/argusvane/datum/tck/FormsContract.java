@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
  * framework's own answer. The translations the form has (an empty catalogue when it has none) are read as the public
  * copy is, by the form's id alone, another site's page gets no CORS header, and a parameter the host cannot read is
  * named. A read answers no {@code HEAD}, takes {@code If-None-Match} by its grammar and refuses an {@code If-Match}
- * that names another copy.
+ * that names another copy. A version asked for by its hash ({@code ?sha256=}) is refused, never answered with the current
+ * one as though it were that.
  */
 public interface FormsContract extends HostContract {
 
@@ -141,9 +142,11 @@ public interface FormsContract extends HostContract {
                 .orElseThrow(
                         () -> new AssertionError("no ETag: " + reply.headers().map()));
         assertThat(etag).matches("\"[^\"]+\"");
+        assertThat(reply.header("Cache-Control")).hasValue("no-cache");
         Reply again = http().get(url, HostTarget.Who.VISITOR, Map.of("If-None-Match", etag));
         assertThat(again.status()).as(again.toString()).isEqualTo(304);
         assertThat(again.header("ETag")).hasValue(etag);
+        assertThat(again.header("Cache-Control")).as("the 304").hasValue("no-cache");
         assertThat(again.body()).isEmpty();
         // A catalogue belongs to the form, not to a version of it.
         for (String key : new String[] {"datum-tck-no-such-form", TckFixtures.FORM + "@" + TckFixtures.VERSION}) {
@@ -208,6 +211,30 @@ public interface FormsContract extends HostContract {
                 Reply refused = conditional(url, etag, Map.of("If-Match", tag, "If-None-Match", etag), 409);
                 assertThat(refused.code()).as(url + " If-Match " + tag).isEqualTo("form.outdated");
             }
+        }
+    }
+
+    @Test
+    @Order(1211)
+    default void aVersionIsNotServedByItsHash() {
+        // Without `public` this is a read of the public copy, which a visitor reaches with the builder on too.
+        refusedByItsHash(definition(TckFixtures.FORM), "", HostTarget.Who.VISITOR);
+        String buildForm = target().buildForm();
+        if (target().builderEnabled() && buildForm != null) {
+            refusedByItsHash(definition(buildForm), "?public=false", HostTarget.Who.PERSON);
+        }
+    }
+
+    private void refusedByItsHash(String url, String query, HostTarget.Who who) {
+        String current = http().get(url + query, who, Map.of()).header("ETag").orElse("");
+        for (String hash : List.of(current.replace("\"", ""), "0".repeat(64), "")) {
+            String asked = (query.isEmpty() ? "?" : query + "&") + "sha256=" + hash;
+            Reply reply = http().get(url + asked, who, Map.of());
+            assertThat(reply.status()).as(asked + " " + reply).isEqualTo(400);
+            assertThat(reply.code()).as(asked).isEqualTo("bad_request");
+            assertThat(reply.json().path("errors").path(0).path("field").asString())
+                    .as(asked)
+                    .isEqualTo("sha256");
         }
     }
 

@@ -2201,7 +2201,7 @@
     {
       "component": "InternalError",
       "status": 500,
-      "description": "An unexpected failure (internal); the correlation id is in the log.",
+      "description": "An unexpected failure (internal); X-Datum-Correlation-Id names its entry in the log.",
       "codes": [
         "internal"
       ],

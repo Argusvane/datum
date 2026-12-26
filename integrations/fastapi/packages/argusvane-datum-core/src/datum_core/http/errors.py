@@ -25,6 +25,7 @@ from datum_core.forms.outcomes import (
 )
 from datum_core.hooks import HookRefusedError, HookRefusedKind
 from datum_core.http.answer import HttpAnswer
+from datum_core.http.messages import host_message
 from datum_core.loggers import ROOT
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol._errors import DatumError
@@ -41,6 +42,8 @@ _LOG: Final = logging.getLogger(ROOT)
 JSON: Final = "application/json"
 PROBLEM_JSON: Final = "application/problem+json"
 RETRY_AFTER: Final = "Retry-After"
+CORRELATION_HEADER: Final = "X-Datum-Correlation-Id"
+"""The header a 500 names its log entry in."""
 NO_STORE: Final = "no-store"
 """The `Cache-Control` of every refusal and of every answer to a write."""
 
@@ -162,8 +165,9 @@ def errors_answer(
     `application/problem+json` (`type`, `title`, `status`, `detail`, `code`, `correlationId`, `errors`), where `code`
     and `detail` are the first item's. Every one is `Cache-Control: no-store`. A row that lists `Retry-After` needs
     `retry_after` in whole seconds and a row that does not refuses one; `etag` is accepted where the row lists `ETag`. A
-    500 never carries `field` or `message` (nothing a caller passes can reach the client), and the correlation id
-    reaches the client only as `correlationId` of a 500 in problem mode. An empty `items` is a `ValueError`.
+    500 never carries `field` or `message` (nothing a caller passes can reach the client), and only a 500 carries the
+    correlation id: as `X-Datum-Correlation-Id`, and as `correlationId` in problem mode. An item with no message has the
+    host's sentence for its code (`host_message`), when there is one. An empty `items` is a `ValueError`.
     """
     if not items:
         raise ValueError("an error answer carries at least one item")
@@ -182,10 +186,20 @@ def errors_answer(
         headers["ETag"] = etag
     if status == _INTERNAL:
         items = [(None, code, None) for _, code, _ in items]
+        headers |= correlation_header(correlation_id)
+    else:
+        items = [
+            (field, code, host_message(status, code) if message is None else message) for field, code, message in items
+        ]
     bodies = [error_item(code, field, message) for field, code, message in items]
     if not problem_details:
         return HttpAnswer(status, headers, _dump({"errors": bodies}))
     return HttpAnswer(status, headers, _dump(problem_document(status, row.title, items, bodies, correlation_id)))
+
+
+def correlation_header(correlation_id: str | None) -> dict[str, str]:
+    """Return the header a 500 names its log entry in; none when the caller resolved no id."""
+    return {} if correlation_id is None else {CORRELATION_HEADER: correlation_id}
 
 
 def problem_document(
@@ -337,10 +351,27 @@ def datum_error_answer(
             extra={"datum_correlation_id": correlation_id},
         )
         return internal_answer(problem_details=problem_details, correlation_id=correlation_id)
+    if error.status == _INTERNAL:
+        _LOG.error(
+            "a %s was answered 500 %s",
+            type(error).__name__,
+            error.code,
+            exc_info=error,
+            extra={"datum_correlation_id": correlation_id},
+        )
+    elif error.status > _INTERNAL:
+        # The answer says nothing about the cause; the log does.
+        _LOG.warning(
+            "a %s was answered %d %s",
+            type(error).__name__,
+            error.status,
+            error.code,
+            exc_info=(type(error), error, None),
+        )
     return error_answer(
         error.status,
         error.code,
-        message=error.message,
+        message=host_message(error.status, error.code) or error.message,
         retry_after=retry_after if RETRY_AFTER in row.headers else None,
         problem_details=problem_details,
         correlation_id=correlation_id,

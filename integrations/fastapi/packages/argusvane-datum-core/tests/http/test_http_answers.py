@@ -149,7 +149,7 @@ def test_the_default_error_body_is_the_errors_array_in_compact_json_with_a_fixed
     answer = error_answer(404, "form.notFound")
     assert answer.status == 404
     assert answer.headers["Content-Type"] == "application/json"
-    assert answer.body == b'{"errors":[{"code":"form.notFound"}]}'
+    assert answer.body == b'{"errors":[{"code":"form.notFound","message":"There is no such form."}]}'
     with_field = error_answer(400, "bad_request", field="public", message="public must be true or false")
     assert with_field.body == (
         b'{"errors":[{"field":"public","code":"bad_request","message":"public must be true or false"}]}'
@@ -190,12 +190,16 @@ def test_problem_mode_is_rfc_9457_with_the_same_status_and_code() -> None:
     assert document["errors"] == [{"code": "form.notFound", "message": "No such form."}]
 
 
-def test_the_correlation_id_reaches_the_client_only_as_correlation_id_in_problem_mode() -> None:
+def test_a_500_names_its_log_entry_in_the_header_and_in_problem_mode_in_the_body_and_no_other_status_does() -> None:
     plain = error_answer(500, "internal", correlation_id="abc123")
     assert b"abc123" not in plain.body
+    assert plain.headers["X-Datum-Correlation-Id"] == "abc123"
     problem = error_answer(500, "internal", problem_details=True, correlation_id="abc123")
     assert body(problem)["correlationId"] == "abc123"
-    assert "correlationId" not in body(error_answer(404, "form.notFound", problem_details=True))
+    assert problem.headers["X-Datum-Correlation-Id"] == "abc123"
+    missing = error_answer(404, "form.notFound", problem_details=True, correlation_id="abc123")
+    assert "correlationId" not in body(missing)
+    assert "X-Datum-Correlation-Id" not in missing.headers
 
 
 def test_a_500_never_echoes_a_message_it_was_given() -> None:
@@ -281,8 +285,8 @@ def test_problem_mode_bytes_follow_the_catalog_property_order() -> None:
     )
     bare = error_answer(404, "form.notFound", problem_details=True)
     assert bare.body == (
-        b'{"type":"about:blank","title":"Not Found","status":404,"detail":"form.notFound","code":"form.notFound",'
-        b'"errors":[{"code":"form.notFound"}]}'
+        b'{"type":"about:blank","title":"Not Found","status":404,"detail":"There is no such form.",'
+        b'"code":"form.notFound","errors":[{"code":"form.notFound","message":"There is no such form."}]}'
     )
 
 

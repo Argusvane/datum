@@ -10,6 +10,7 @@ import { decide, selectCases, SelectionError, type CapabilitySummary } from "../
 import { controlValues, envelope, wrapped } from "../../src/host-check/fixtures.js";
 import type { HostCheckReport } from "../../src/host-check/report.js";
 import {
+  errorEntry,
   dryRunReport,
   GOLDEN_CTL01_VALUES,
   startMockHost,
@@ -44,7 +45,7 @@ async function check(argv: string[]): Promise<{ code: number; out: string; err: 
 const ALL_N1 = "submissions,submissions-test,inspect,conventions,forms,data-sources,assets,flood";
 
 describe("datum-host-check against a good host", () => {
-  it("passes the 56 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
+  it("passes the 57 cases of the capabilities the mock serves, exit 0, and writes report.json and report.md", async () => {
     const good = await host({ pdf: "up" });
     const out = mkdtempSync(join(tmpdir(), "datum-host-check-report-"));
     try {
@@ -59,10 +60,10 @@ describe("datum-host-check against a good host", () => {
         out
       ]);
       expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("== PASS: 56 passed, 0 failed, 1 skipped");
+      expect(result.out).toContain("== PASS: 57 passed, 0 failed, 1 skipped");
       const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8")) as HostCheckReport;
       expect(report.verdict).toBe("PASS");
-      expect(report.summary).toMatchObject({ pass: 56, fail: 0, skip: 1 });
+      expect(report.summary).toMatchObject({ pass: 57, fail: 0, skip: 1 });
       // Flood last, whatever order --capabilities named it in; each group by @Order.
       expect(report.results.map((result) => result.id)).toEqual([
         "SUB-01",
@@ -108,6 +109,7 @@ describe("datum-host-check against a good host", () => {
         "FRM-08",
         "FRM-09",
         "FRM-10",
+        "FRM-11",
         "DAT-01",
         "DAT-02",
         "DAT-03",
@@ -185,6 +187,35 @@ describe("datum-host-check against a good host", () => {
     expect(failed.out).toContain("FAIL FRM-04");
   });
 
+  it("runs FRM-11 with the builder on: as a visitor without a build form, and for the author's copy too with one", async () => {
+    const args = ["--capabilities", "forms", "--builder-enabled", "--only", "FRM-11"];
+    const servesTheCurrent = (query: string): Promise<MockHost> =>
+      host({
+        builderEnabled: true,
+        fault: (request, response) => {
+          if (!request.target.includes(`${query}sha256=`)) return false;
+          response.writeHead(200, { "Content-Type": "application/json", ETag: '"current"' });
+          response.end("{}");
+          return true;
+        }
+      });
+    const good = await host({ builderEnabled: true });
+    const passed = await check(["--endpoint", good.url, ...args]);
+    expect(passed.code, passed.out).toBe(0);
+    const open = await servesTheCurrent("?");
+    const failed = await check(["--endpoint", open.url, ...args]);
+    expect(failed.code).toBe(1);
+    expect(failed.out).toMatch(/FAIL FRM-11[\s\S]*\?sha256=[0-9a-f]{64}: expected HTTP 400/);
+
+    const build = [...args, "--build-form", "datum-security-suite"];
+    const both = await check(["--endpoint", good.url, ...build]);
+    expect(both.code, both.out).toBe(0);
+    const author = await servesTheCurrent("?public=false&");
+    const refused = await check(["--endpoint", author.url, ...build]);
+    expect(refused.code).toBe(1);
+    expect(refused.out).toMatch(/FAIL FRM-11[\s\S]*\?public=false&sha256=[0-9a-f]{64}: expected HTTP 400/);
+  });
+
   it("fails FRM-05 on a host that answers a write as the builder does while it is off", async () => {
     const writing = await host({
       fault: (request, response) => {
@@ -222,7 +253,7 @@ describe("datum-host-check against a good host", () => {
       fault: (request, response) => {
         if (request.target !== "/api/pdf/verify") return false;
         response.writeHead(400, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-        response.end('{"errors":[{"code":"pdf.notAPdf"}]}');
+        response.end(JSON.stringify(coded("pdf.notAPdf", 400)));
         return true;
       }
     });
@@ -239,7 +270,7 @@ describe("datum-host-check against a good host", () => {
       fault: (request, response) => {
         if (request.target !== "/api/pdf" || request.body.length <= 1024 * 1024) return false;
         response.writeHead(413, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-        response.end('{"errors":[{"code":"bad_document"}]}');
+        response.end(JSON.stringify(coded("bad_document", 413)));
         return true;
       }
     });
@@ -346,7 +377,7 @@ function refusedAs(
   return (request, response) => {
     if (!matches(request)) return false;
     response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-    response.end(JSON.stringify({ errors: [{ code }] }));
+    response.end(JSON.stringify({ errors: [errorEntry(status, code)] }));
     return true;
   };
 }
@@ -429,12 +460,13 @@ describe("datum-host-check against a host that verifies passkeys", () => {
         return true;
       }
       if (request.target.startsWith("/api/webauthn/passkeys"))
-        return request.method === "GET" ? answer(200, { passkeys: [] }) : answer(404, coded("passkey.notFound"));
+        return request.method === "GET" ? answer(200, { passkeys: [] }) : answer(404, coded("passkey.notFound", 404));
       // What is out of shape is 400 before anybody asks about its signature.
       if (request.method !== "POST" || !signed || text.includes('"signatures":{}')) return false;
       // The answers are judged before the signature.
-      if (request.target === "/api/submissions" && text.includes('"name":""')) return answer(422, coded("required"));
-      if (request.target === "/api/submissions") return answer(status, coded(code));
+      if (request.target === "/api/submissions" && text.includes('"name":""'))
+        return answer(422, coded("required", 422));
+      if (request.target === "/api/submissions") return answer(status, coded(code, status));
       return request.target === "/api/submissions/test" && answer(200, report);
     };
   const run = async (fault: NonNullable<MockHostOptions["fault"]>) =>
@@ -464,7 +496,7 @@ describe("datum-host-check against a host that verifies passkeys", () => {
 
 /** A body whose `signatures` list holds the kit's forged signature. */
 const forged = (body: string): boolean => body.includes('"signature":"forged"');
-const coded = (code: string): unknown => ({ errors: [{ code }] });
+const coded = (code: string, status = 0): unknown => ({ errors: [errorEntry(status, code)] });
 
 describe("datum-host-check against a broken host: one fault at a time fails the case that holds it", () => {
   const faults: {
@@ -549,6 +581,48 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
         return true;
       },
       message: /no catalog object/
+    },
+    {
+      name: "a catalogue a browser may keep without asking",
+      caseId: "FRM-06",
+      capabilities: "forms",
+      fault: (request, response) => {
+        if (request.method !== "GET" || !request.target.endsWith("/translations")) return false;
+        if ("if-match" in request.headers || "if-none-match" in request.headers) return false;
+        response.writeHead(200, {
+          "Content-Type": "application/json",
+          "Cache-Control": "public, max-age=3600",
+          ETag: '"empty"'
+        });
+        response.end('{"catalog":{}}');
+        return true;
+      },
+      message: /Cache-Control/
+    },
+    {
+      name: "a version asked for by its hash answered with the current one",
+      caseId: "FRM-11",
+      capabilities: "forms",
+      fault: (request, response) => {
+        if (!request.target.includes("?sha256=")) return false;
+        response.writeHead(200, { "Content-Type": "application/json", ETag: '"current"' });
+        response.end("{}");
+        return true;
+      },
+      message: /sha256=[0-9a-f]{64}: expected HTTP 400/
+    },
+    {
+      name: "a refusal that repeats the form asked for",
+      caseId: "FRM-03",
+      capabilities: "forms",
+      fault: (request, response) => {
+        if (request.target !== "/api/forms/datum-tck-no-such-form/definition") return false;
+        response.writeHead(404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        const message = 'There is no form "datum-tck-no-such-form".';
+        response.end(JSON.stringify({ errors: [{ code: "form.notFound", message }] }));
+        return true;
+      },
+      message: /errors\[0\]\.message is .*, not "There is no such form\."/
     },
     {
       name: "a definition read by HEAD",
@@ -906,7 +980,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
         "/api/submissions/validate",
         (body) => body.includes('"payload":') && body.split('"scope":').length === 3,
         503,
-        coded("signing.not_set_up")
+        coded("signing.not_set_up", 503)
       ),
       message: /a check with a scope in a signed payload: expected HTTP 400/
     },
@@ -985,14 +1059,19 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       name: "an op nobody documents answered as a failed run",
       caseId: "INS-03",
       capabilities: "inspect",
-      fault: answers("/api/inspect", (body) => body.includes('"op":"format"'), 503, coded("wasm.execution_error")),
+      fault: answers("/api/inspect", (body) => body.includes('"op":"format"'), 503, coded("wasm.execution_error", 503)),
       message: /an op that is none of the four: expected HTTP 400/
     },
     {
       name: "the program's refusal answered as a failed run",
       caseId: "INS-04",
       capabilities: "inspect",
-      fault: answers("/api/inspect", (body) => body.endsWith('"definition":{}}'), 503, coded("wasm.execution_error")),
+      fault: answers(
+        "/api/inspect",
+        (body) => body.endsWith('"definition":{}}'),
+        503,
+        coded("wasm.execution_error", 503)
+      ),
       message: /a definition the program refuses: expected HTTP 200/
     },
     {
@@ -1083,7 +1162,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
           request.body.toString() === flooding
         ) {
           response.writeHead(429, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-          response.end('{"errors":[{"code":"flood"}]}');
+          response.end(JSON.stringify(coded("flood", 429)));
           return true;
         }
         return false;
@@ -1325,7 +1404,7 @@ describe("the exit codes", () => {
       selectCases(["forms"], [], ["frm-02"])
         .cases.get("forms")
         ?.map((entry) => entry.id)
-    ).toEqual(["FRM-01", "FRM-03", "FRM-04", "FRM-05", "FRM-06", "FRM-07", "FRM-08", "FRM-09", "FRM-10"]);
+    ).toEqual(["FRM-01", "FRM-03", "FRM-04", "FRM-05", "FRM-06", "FRM-07", "FRM-08", "FRM-09", "FRM-10", "FRM-11"]);
   });
 
   it("follows HostTck.Outcome: 1 beats 2, 2 when every case of a capability was skipped, 0 only when each one passed something (KitTest)", () => {
@@ -1357,7 +1436,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(117);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(118);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");
@@ -1384,7 +1463,7 @@ describe("the exit codes", () => {
       expect(inconclusive.out + inconclusive.err).not.toMatch(/\n\s+at /);
       const good = await host();
       const passed = await check(["--endpoint", good.url, "--capabilities", "forms", "--out", join(file, "report")]);
-      expect(passed.out).toContain("== PASS: 10 passed");
+      expect(passed.out).toContain("== PASS: 11 passed");
       expect(passed.code).toBe(4);
     } finally {
       rmSync(scratch, { recursive: true, force: true });

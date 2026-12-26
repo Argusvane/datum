@@ -478,11 +478,8 @@ class SubmissionReceiverTest {
                         UnknownFormException unknown = (UnknownFormException) e;
                         assertThat(unknown.code()).isEqualTo("form.notFound");
                         assertThat(unknown.httpStatus()).isEqualTo(404);
-                        assertThat(unknown.getMessage()).isEqualTo("There is no such form.");
-                        assertThat(unknown.errorItems())
-                                .singleElement()
-                                .satisfies(
-                                        item -> assertThat(item.message()).doesNotContain("Stack", "/var/www", "<br"));
+                        assertThat(unknown.key()).isEmpty();
+                        assertThat(unknown.getMessage()).doesNotContain("Stack", "/var/www", "<br");
                     });
             assertThat(forms.reads).hasValue(0);
             assertThat(throttle.checked).isEmpty();
@@ -688,6 +685,22 @@ class SubmissionReceiverTest {
             });
         }
 
+        /** The words of a refusal are the application's: the answer keeps them, on a 503 too. */
+        @Test
+        void aPreChecksWordsReachThePersonWhateverItsStatus() {
+            preChecks.add(incoming -> new PreCheckDecision.Reject("captcha.unavailable", "The captcha is down."));
+            assertThatThrownBy(
+                            () -> receiver(PreCheckStatuses.bySuffix()).submit(request(), delivered(contactEnvelope())))
+                    .satisfies(e -> {
+                        com.argusvane.datum.web.error.ErrorResponse answer =
+                                new com.argusvane.datum.web.error.ErrorMapper(false, List.of()).map(e);
+                        assertThat(answer.status()).isEqualTo(503);
+                        assertThat(answer.body().get("errors"))
+                                .isEqualTo(List.of(com.argusvane.datum.web.error.ErrorItem.of(
+                                        "captcha.unavailable", "The captcha is down.")));
+                    });
+        }
+
         /**
          * A refusal names a code and words only; the route maps the code to the status: 403 for every code
          * unless the application gives a mapping (the code-suffix one, or its own), and a mapping that answers no refusal
@@ -795,11 +808,7 @@ class SubmissionReceiverTest {
         void anUnknownFormIsNotFoundAndRunsNothing() {
             assertThatThrownBy(() -> receiver().submit(request(), delivered(envelope("Exception", "1", "{}"))))
                     .isInstanceOf(UnknownFormException.class)
-                    .satisfies(e -> assertThat(((UnknownFormException) e)
-                                    .errorItems()
-                                    .get(0)
-                                    .message())
-                            .doesNotContain("Exception"));
+                    .satisfies(e -> assertThat(e.getMessage()).doesNotContain("Exception"));
             assertThat(runtime.validations()).isZero();
         }
 

@@ -352,7 +352,10 @@ def test_malformed_is_400_bad_document_without_the_reason_words() -> None:
 
 def test_too_large_is_413_bad_document_without_the_cap() -> None:
     reply = answer(TooLarge(max_bytes=1048576))
-    assert (reply.status, body(reply)) == (413, {"errors": [{"code": "bad_document"}]})
+    assert (reply.status, body(reply)) == (
+        413,
+        {"errors": [{"code": "bad_document", "message": "The body is larger than the limit."}]},
+    )
 
 
 def test_unavailable_is_503_server_unavailable_with_no_retry_after_and_without_the_reason() -> None:

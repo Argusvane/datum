@@ -196,7 +196,7 @@ user-info replaced, and a too-short secret is reported by its length.
 | `datum.web.api.max_body_size` | `1MiB` | counted on the raw stream before parsing (413 over it); also the services' document cap |
 | `datum.web.api.problem_details` | `false` | answer errors as RFC 9457 `application/problem+json` with the same codes |
 | `datum.web.api.busy_retry_after` | `5` | the `Retry-After` of a 503 `server.busy`, whole seconds, 1 to 3600 |
-| `datum.web.api.correlation_header` | `X-Request-ID` | the request header that names a request in the logs (see "Observability") |
+| `datum.web.api.correlation_header` | `X-Request-ID` | the request header that names a request in the logs and in a 500's `X-Datum-Correlation-Id` (see "Observability") |
 | `datum.web.api.endpoints.<name>` | `false` | per-endpoint switch, every one off until set: `submissions`, `validate`, `test`, `inspect`, `definition`, `data_sources`, `pdf`, `fill`, `sign`, `verify`, `certificate` |
 | `datum.web.assets.enabled` | `false` | serve the packaged bundles through `routers.assets` |
 | `datum.web.assets.cache_period` | `365d` (31,536,000 s) | `max-age` of the immutable asset responses |
@@ -223,7 +223,7 @@ user-info replaced, and a too-short secret is reported by its length.
 | `datum.forms.translations.max_entries` | `1000` | forms the in-memory translation store holds catalogs for |
 | `datum.forms.data_sources.timeout` | `15 s` | one deadline for the whole option snapshot of a submission, and one for all the sources `render_submission` asks |
 | `datum.forms.data_sources.max_threads` | `16` | threads for providers that are not `async` |
-| `datum.forms.cache.definition` | `no-store` | the `Cache-Control` of a definition answer |
+| `datum.forms.cache.definition` | `no-store` | the `Cache-Control` of a definition answer (the translations are always `no-cache`) |
 | `datum.builder.enabled` | `false` | serve the builder bundle and register the write routes |
 | `datum.builder.max_definition_size` | `1MiB` | the largest definition a save reads (413 over it); at most `64MiB` |
 
@@ -597,12 +597,13 @@ kind as a `badRequest` rejection. A non-HTTP caller reads `kind` and `problems`.
 ### Forms: `GET /forms/{key}/definition`
 
 ```
-key -> form (FormDefinitionRepository) / version (DefinitionSnapshotStore) -> DefinitionCustomizer* -> kernel public copy (Sandbox) -> 200 | 304
+params -> key -> form (FormDefinitionRepository) -> DefinitionCustomizer* -> kernel public copy (Sandbox) -> 200 | 304
 ```
 
 | Stage | Hook | Refusal on the wire |
 |---|---|---|
-| the key (`id`, or `id@version`), the form, the version | `FormDefinitionRepository`, `DefinitionSnapshotStore` | 404 `form.notFound` |
+| parameters | | 400 `bad_request` (any `sha256`: a version is not served by its hash) |
+| the key (`id`, or `id@version`), the form, the version | `FormDefinitionRepository` | 404 `form.notFound` |
 | customize (the public copy only) | `DefinitionCustomizer` | its kind: 403, 409, 422; a throw, or a changed `id` or `version`, 500 `internal` |
 | the kernel's public copy of what the customizers left (server-secret rules removed, whoever added them); asked only when the definition carries a server-secret rule | `Sandbox` | 503 `server.unavailable` for a form with secret rules while the runtime is down; 422 `definition.tooDeep` |
 | the effect | | 200 with the `ETag` of the bytes served and `Cache-Control: datum.forms.cache.definition` (`no-store` by default); 304 for a matching `If-None-Match`; 409 `form.outdated` with the current `ETag` for an `If-Match` that names another copy |
@@ -886,9 +887,11 @@ retired certificates, all PEM.
 
 Request bodies are read as a counted stream, so a chunked body cannot pass the cap; the strict JSON reader refuses
 non-finite numbers, a lone surrogate, nesting past 256, numbers of more than 1000 characters, bytes that are not UTF-8, a
-byte order mark and an object that repeats a key (another reader of the same bytes could keep another of its values), and every parse refusal is 400 `bad_document`. Refusals never echo the body. Every refusal is
+byte order mark and an object that repeats a key (another reader of the same bytes could keep another of its values), and every parse refusal is 400 `bad_document`. Refusals never echo the body. A code with a sentence of the
+host's (`datum_core.http.messages`, the table of site/docs/codes.md) says that sentence and nothing the caller sent. Every refusal is
 `{"errors": [{"field"?, "code", "message"?}]}` or, with `datum.web.api.problem_details`, RFC 9457 `application/problem+json`
-with `type`, `title`, `status`, `detail`, `code`, `errors` and, on a 500 only, `correlationId`. A 500 carries no field or message.
+with `type`, `title`, `status`, `detail`, `code`, `errors` and, on a 500 only, `correlationId`. A 500 carries no field or message,
+and every 500 names its log entry in `X-Datum-Correlation-Id`.
 Every error and every reply to a write is `Cache-Control: no-store`.
 
 ## Using the engine without HTTP
@@ -1034,8 +1037,8 @@ Attributes are `datum.`-prefixed and carry no answer, byte, digest, address or s
 a normal outcome (span status unset); the error status and `error.type` mark an infrastructure failure only.
 
 **Correlation.** A request is named in the logs by the `datum.web.api.correlation_header` value when it matches
-`[A-Za-z0-9._-]{1,64}`, else by the current trace id, else by 12 random hex digits. A 500 is logged with it and its body says nothing else; in
-problem-details mode it is the 500's `correlationId`, and no other error carries one.
+`[A-Za-z0-9._-]{1,64}`, else by the current trace id, else by 12 random hex digits. A 500 is logged with it and carries it in
+`X-Datum-Correlation-Id`, whatever raised it; in problem-details mode it is the 500's `correlationId` too. No other error carries one.
 
 **Logging.** Datum installs no handler. The loggers are `datum.sandbox` (the guest's run log), `datum.events`,
 `datum.checks` (the start checks, with `datum_check_id` on the record), `datum.runtime`, `datum.submissions`,

@@ -11,7 +11,7 @@ A validation error has this shape: `{ code, componentId?, path?, severity?, para
 - [datum-error and datum-warning](#datum-error-and-datum-warning): what the elements tell the page
 - [Draft errors](#draft-errors)
 - [Journey navigation refusals](#journey-navigation-refusals)
-- [Codes a host returns](#codes-a-host-returns)
+- [Codes a host returns](#codes-a-host-returns), and [what a host says with a code](#what-a-host-says-with-a-code)
 - [PDF failure codes](#pdf-failure-codes) and [PDF warning codes](#pdf-warning-codes)
 - [Signing and passkey codes](#signing-and-passkey-codes) and [The signing agent's codes](#the-signing-agent-s-codes)
 
@@ -406,6 +406,37 @@ A submission host answers with the validation codes above and a few of its own. 
 | `journey.unknown`, `journey.required` | The submission names a journey the form lacks, or names none while the form has several and no usable default |
 | `access.denied`, `unauthorized` | A security layer refused. 403 and 401 |
 | `flood` | A throttle refused: the address limit, counted before the body is read, or the per-form limit, counted after it parses. 429 with `Retry-After` |
+
+### What a host says with a code
+
+For the statuses and codes below the entry's `message` is one fixed sentence, the same on Spring Boot and FastAPI. It names nothing the caller sent: a 404 does not repeat the form asked for. What went wrong on a 503 is in the host's log. `signing.off` and `passkey.notFound` are answers of the passkey routes, which FastAPI does not have.
+
+| Status | Code | Message |
+|---|---|---|
+| 400 | `layout.notTemplate` | The layout to fill is not a template layout. |
+| 400 | `pdf.notAPdf` | The file is not a PDF. |
+| 400 | `pdf.unreadable` | The PDF cannot be read for verification. |
+| 403 | `access.denied` | You may not do this. |
+| 404 | `form.notFound` | There is no such form. |
+| 404 | `layout.notFound` | The form has no such PDF layout. |
+| 404 | `data_source.notFound` | There is no such data source. |
+| 404 | `certificate.notFound` | This server has no PDF signing certificate. |
+| 404 | `signing.off` | This form is not signed. |
+| 404 | `passkey.notFound` | There is no such passkey. |
+| 409 | `form.exists` | A form with this id exists already: open it to change it, or give this one another id. |
+| 413 | `bad_document` | The body is larger than the limit. |
+| 415 | `unsupported_media_type` | The Content-Type is not supported. |
+| 429 | `flood` | Too many requests. Try again later. |
+| 503 | `server.busy` | The site is busy checking other submissions. Try again in a moment. |
+| 503 | `server.unavailable` | Submissions cannot be checked right now. Try again later. |
+| 503 | `validator_unavailable` | Submissions cannot be checked right now. Try again later. |
+| 503 | `data_source.unavailable` | The data source is not available right now. |
+| 503 | `signing.not_set_up` | Passkeys are not set up on this site. |
+| 503 | `wasm.execution_error` | The form could not be processed: the run did not finish. |
+| 503 | `outcome_too_large` | The form could not be processed: its result is too large. |
+| 503 | `definition.tooDeep` | The form could not be processed: it is nested too deep. |
+
+A refusal of the application's keeps the application's own words: a hook's, a pre-check's, or its security's for a 403. An application that wants other sentences rewrites them with an error translator. A code that is not in the table may carry a message or none, and a 500 never carries one.
 
 ## PDF failure codes
 

@@ -39,7 +39,7 @@ def test_registered_in_the_constructor_the_403_is_access_denied_in_the_errors_fo
         reply = client.get(PATH)
     assert reply.status_code == 403
     assert reply.headers["content-type"] == "application/json"
-    assert reply.json() == {"errors": [{"code": "access.denied"}]}
+    assert reply.json() == {"errors": [{"code": "access.denied", "message": "You may not do this."}]}
     assert "guard" not in reply.text  # the application's own words stay out of the body
 
 

@@ -32,6 +32,7 @@ from datum_core.forms import Served, TranslationsServed, parse_form_key
 from datum_core.http import (
     HttpAnswer,
     Refused,
+    bad_request_answer,
     builder_answer,
     conditional_answer,
     evaluate_conditional,
@@ -46,7 +47,7 @@ from datum_fastapi.body import read_bounded_body
 from datum_fastapi.openapi import add_group_document
 from datum_fastapi.routers._factory import Dependencies, capability_router, catalog_route, privileged
 from datum_fastapi.routers._intake import off_loop
-from datum_fastapi.routing import AnswerError, AuthorCopyRoute, route_class_for, write
+from datum_fastapi.routing import HASH_PARAMETER, AnswerError, AuthorCopyRoute, route_class_for, write
 from datum_sandbox.json import JsonValue
 
 if TYPE_CHECKING:
@@ -227,6 +228,8 @@ def _add_author_copy(router: APIRouter, datum: "Datum", prefix: str) -> None:
     problem_details = datum.config.web.api.problem_details
 
     async def get_form_author_copy(request: Request, key: str) -> Response:
+        if HASH_PARAMETER in request.query_params:
+            return write(bad_request_answer(HASH_PARAMETER, problem_details=problem_details))
         outcome = await datum.async_definitions.read(key, public=False)
         if not isinstance(outcome, Served):  # the author's copy is never customized: a form is served or not found
             return _answer(FormNotFound(key), _mode(datum, request), prefix=prefix)

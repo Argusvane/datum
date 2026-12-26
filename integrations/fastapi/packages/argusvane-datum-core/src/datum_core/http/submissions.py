@@ -28,6 +28,7 @@ from datum_core.http.errors import (
     RETRY_AFTER,
     ErrorItem,
     _row_for,  # pyright: ignore[reportPrivateUsage] - the table's own lookup, one package
+    correlation_header,
     error_answer,
     error_item,
     errors_answer,
@@ -77,6 +78,7 @@ _LOG: Final = logging.getLogger(ROOT)
 _LOWEST: Final = 400
 _HIGHEST: Final = 599
 _FLOOD: Final = 429
+_INTERNAL: Final = 500
 
 
 def submission_answer(  # noqa: PLR0911, PLR0912 - one arm per outcome variant
@@ -232,6 +234,12 @@ def _refused(decision: Reject, mapping: Callable[[Reject], int], retry_after: in
             extra={"datum_correlation_id": modes["correlation_id"]},
         )
         return internal_answer(**modes)
+    if chosen == _INTERNAL:
+        _LOG.error(
+            "a pre-check refused with %r, which the pre_check_statuses mapping answers 500",
+            decision.code,
+            extra={"datum_correlation_id": modes["correlation_id"]},
+        )
     item: ErrorItem = (None, decision.code, decision.message or None)
     if chosen != _FLOOD:
         try:
@@ -248,9 +256,11 @@ def _outside_the_table(
     chosen: int, item: ErrorItem, *, problem_details: bool, correlation_id: str | None
 ) -> HttpAnswer:
     """Build an application-chosen status the table has no open row for: the same body, no `Retry-After`."""
-    field, code, message = item
+    field, code, message = item if chosen != _INTERNAL else (None, item[1], None)
     entry: JsonValue = error_item(code, field, message)
     headers = {"Content-Type": PROBLEM_JSON if problem_details else JSON, "Cache-Control": NO_STORE}
+    if chosen == _INTERNAL:
+        headers |= correlation_header(correlation_id)
     if not problem_details:
         return HttpAnswer(chosen, headers, _dump({"errors": [entry]}))
     titles = [row.title for row in ANSWER_ROWS if row.status == chosen]
@@ -258,7 +268,9 @@ def _outside_the_table(
         title = titles[0] if titles else HTTPStatus(chosen).phrase
     except ValueError:
         title = "Error"
-    return HttpAnswer(chosen, headers, _dump(problem_document(chosen, title, [item], [entry], correlation_id)))
+    return HttpAnswer(
+        chosen, headers, _dump(problem_document(chosen, title, [(field, code, message)], [entry], correlation_id))
+    )
 
 
 def _dump(document: Mapping[str, JsonValue]) -> bytes:

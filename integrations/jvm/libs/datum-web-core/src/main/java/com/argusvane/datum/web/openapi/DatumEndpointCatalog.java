@@ -1043,7 +1043,7 @@ public final class DatumEndpointCatalog {
             new SharedResponse(
                     "InternalError",
                     500,
-                    "An unexpected failure (internal); the correlation id is in the log.",
+                    "An unexpected failure (internal); X-Datum-Correlation-Id names its entry in the log.",
                     List.of("internal"),
                     false));
 

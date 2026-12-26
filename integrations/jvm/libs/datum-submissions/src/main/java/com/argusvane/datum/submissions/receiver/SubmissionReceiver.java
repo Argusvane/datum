@@ -341,7 +341,7 @@ public final class SubmissionReceiver {
         }
         if (outcome instanceof SubmissionOutcome.Refused refused) {
             PreCheckDecision.Reject reject = refused.decision();
-            return new DatumException(reject.code(), statusOf(reject.code()), reject.message());
+            return new PreCheckRefusedException(reject.code(), statusOf(reject.code()), reject.message());
         }
         if (outcome instanceof SubmissionOutcome.Throttled throttled) {
             return new ThrottledException(throttled.retryAfter());

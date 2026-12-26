@@ -276,6 +276,20 @@ def test_a_claimed_non_get_method_is_the_405_of_the_author_route() -> None:
             assert reply.status_code == 405, method
 
 
+@pytest.mark.parametrize("which", ["current", "another", "empty"])
+def test_the_author_copy_asked_for_by_its_hash_is_400_naming_the_parameter(which: str) -> None:
+    parts = secret_parts()
+    current = etag_of(parts.stored().definition).strip('"')
+    value = {"current": current, "another": "0" * 64, "empty": ""}[which]
+    with TestClient(app_with(parts)) as client:
+        reply = get(client, f"public=false&sha256={value}", **PERSON)
+    assert reply.status_code == 400
+    error = reply.json()["errors"][0]
+    assert (error["code"], error["field"]) == ("bad_request", "sha256")
+    assert reply.headers["cache-control"] == "no-store"
+    assert MARKER not in reply.text
+
+
 # -- Cache-Control: no-store on every answer of the author's copy ----------------------------------------------------
 @pytest.mark.parametrize("validator", ["current", "*"])
 def test_a_matching_if_none_match_is_304_with_the_etag_and_no_store(validator: str) -> None:

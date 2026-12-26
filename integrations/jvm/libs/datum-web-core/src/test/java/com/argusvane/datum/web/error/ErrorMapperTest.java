@@ -169,7 +169,7 @@ class ErrorMapperTest {
     }
 
     @Test
-    void aFailedRunIs503WithoutAnyGuestTextOrRetryAfter() {
+    void aFailedRunIs503WithTheHostsSentenceAndNoGuestTextOrRetryAfter() {
         // A run that gave no answer is the server's failure, never a judgement of the answers: 503, and only
         // server.busy
         // carries Retry-After.
@@ -177,7 +177,8 @@ class ErrorMapperTest {
         assertThat(budget.status()).isEqualTo(503);
         assertThat(budget.headers()).doesNotContainKey("Retry-After");
         assertThat(code(budget)).isEqualTo("wasm.execution_error");
-        assertThat(body(budget).get("errors").get(0).has("message")).isFalse();
+        assertThat(body(budget).get("errors").get(0).get("message").asString())
+                .isEqualTo("The form could not be processed: the run did not finish.");
         assertThat(new String(budget.bodyBytes(JSON))).doesNotContain("SECRET");
         assertThat(code(mapper.map(failure("outcomeTooLarge")))).isEqualTo("outcome_too_large");
         assertThat(mapper.map(failure("outcomeTooLarge")).status()).isEqualTo(503);
@@ -231,7 +232,7 @@ class ErrorMapperTest {
         ErrorResponse media = mapper.forStatus(415, Map.of("Accept", "application/json"));
         assertThat(code(media)).isEqualTo("unsupported_media_type");
         assertThat(body(media).get("errors").get(0).get("message").asString())
-                .isEqualTo(new UnsupportedMediaTypeException().getMessage());
+                .isEqualTo("The Content-Type is not supported.");
         assertThat(media.headers()).containsEntry("Accept", "application/json");
         assertThat(code(mapper.forStatus(406, Map.of()))).isEqualTo("not_acceptable");
         assertThat(code(mapper.forStatus(400, null))).isEqualTo("bad_request");
@@ -307,6 +308,74 @@ class ErrorMapperTest {
         }
         assertThat(body(problems.map(failure("busy"), name -> "req-42")).has("correlationId"))
                 .isFalse();
+    }
+
+    /** A 500 a library names itself (a seal that would not be made, a broken customizer) is found in the log as any other. */
+    @Test
+    void everyKindOf500NamesItsLogEntryAndSaysNothing() {
+        ErrorMapper.FrameworkErrors broken = (failure, mapper) -> Optional.of(mapper.forStatus(500, Map.of(), failure));
+        ErrorMapper problems = new ErrorMapper(true, List.of(), broken, null, null);
+        for (RuntimeException failure : List.of(
+                new DatumException("signature", 500, "the key store said SECRET"),
+                new Rejected500(),
+                new IllegalStateException("SECRET"))) {
+            ErrorResponse answer = problems.map(failure, Map.of("X-Request-ID", "req-42")::get);
+            assertThat(answer.status()).as(failure.toString()).isEqualTo(500);
+            assertThat(answer.headers()).containsEntry(ErrorMapper.CORRELATION_HEADER, "req-42");
+            JsonNode body = body(answer);
+            assertThat(body.get("correlationId").asString()).isEqualTo("req-42");
+            assertThat(body.get("errors").get(0).propertyNames()).containsExactly("code");
+            assertThat(body.toString()).doesNotContain("SECRET");
+        }
+        assertThat(code(problems.map(new IllegalStateException("SECRET"))))
+                .as("the framework's own 500")
+                .isEqualTo("internal");
+        assertThat(problems.map(failure("busy"), name -> "req-42").headers())
+                .doesNotContainKey(ErrorMapper.CORRELATION_HEADER);
+    }
+
+    /** A 500 with entries of its own: a field and words that must not leave the server. */
+    static final class Rejected500 extends DatumException implements ErrorDetails {
+
+        private static final long serialVersionUID = 1L;
+
+        Rejected500() {
+            super("internal", 500, "SECRET");
+        }
+
+        @Override
+        public List<ErrorItem> errorItems() {
+            return List.of(new ErrorItem("email", "internal", "SECRET"));
+        }
+    }
+
+    @Test
+    void aRefusalSaysTheHostsSentenceAndNeverWhatWasAskedFor() {
+        ErrorResponse answer = mapper.map(new DatumException("form.notFound", 404, "There is no form \"SECRET\"."));
+        assertThat(body(answer).toString())
+                .isEqualTo("{\"errors\":[{\"code\":\"form.notFound\",\"message\":\"There is no such form.\"}]}");
+        // An entry of the application's keeps its words; one with none gets the host's.
+        ErrorResponse own = mapper.map(new OwnWords());
+        assertThat(body(own).get("errors").toString())
+                .isEqualTo("[{\"code\":\"server.unavailable\",\"message\":\"Closed for the night.\"},"
+                        + "{\"code\":\"validator_unavailable\",\"message\":\""
+                        + "Submissions cannot be checked right now. Try again later.\"}]");
+    }
+
+    static final class OwnWords extends DatumException implements ErrorDetails {
+
+        private static final long serialVersionUID = 1L;
+
+        OwnWords() {
+            super("server.unavailable", 503, "closed");
+        }
+
+        @Override
+        public List<ErrorItem> errorItems() {
+            return List.of(
+                    new ErrorItem(null, "server.unavailable", "Closed for the night."),
+                    ErrorItem.of("validator_unavailable"));
+        }
     }
 
     @Test

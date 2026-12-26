@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
-import { hostileName, startMockHost, stopsAttacks, type MockHost, type MockHostOptions } from "./helpers/mock-host.js";
+import {
+  errorEntry,
+  hostileName,
+  startMockHost,
+  stopsAttacks,
+  type MockHost,
+  type MockHostOptions
+} from "./helpers/mock-host.js";
 
 /**
  * HRD-01..07 and RDN-01..03 against the mock host, which stands in for a deployment that registered the
@@ -51,7 +58,12 @@ function hardened(respond: Responder): Fault {
     response.end(
       JSON.stringify({
         ...(answer.body ?? {}),
-        errors: [{ code: answer.code, ...(answer.extra !== undefined ? { message: answer.extra } : {}) }]
+        errors: [
+          {
+            ...errorEntry(answer.status, answer.code),
+            ...(answer.extra !== undefined ? { message: answer.extra } : {})
+          }
+        ]
       })
     );
     return true;
@@ -220,7 +232,7 @@ describe("hardening (HRD-01..07)", () => {
     });
     const stray = await check(["--endpoint", forged.url, "--capabilities", "hardening", "--only", "HRD-04"]);
     expect(stray.code).toBe(1);
-    expect(stray.out).toMatch(/a failed run has no text for a person[\s\S]*forged outcome/);
+    expect(stray.out).toMatch(/errors\[0\]\.message is \\?"forged outcome\\?", not/);
 
     // A 200 may be the forged outcome itself, which has no errors: the run must be refused, as the case says.
     const answered = await host();
@@ -260,7 +272,7 @@ describe("hardening (HRD-01..07)", () => {
         }
         if (attacked && request.method === "POST" && request.target === "/api/submissions") {
           response.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-          response.end(JSON.stringify({ errors: [{ code: "server.unavailable", message: "x" }] }));
+          response.end(JSON.stringify({ errors: [errorEntry(503, "server.unavailable")] }));
           return true;
         }
         return false;
@@ -287,7 +299,7 @@ describe("runtime-down (RDN-01..03)", () => {
       )
         return false;
       response.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      response.end(JSON.stringify({ ...extra, errors: [{ code }] }));
+      response.end(JSON.stringify({ ...extra, errors: [errorEntry(503, code)] }));
       return true;
     };
 

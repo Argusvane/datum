@@ -1,6 +1,7 @@
 package com.argusvane.datum.ui.builder;
 
 import com.argusvane.datum.core.DatumConfigurationException;
+import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.core.hooks.HookProblem;
 import com.argusvane.datum.core.hooks.HookRefusedException;
 import com.argusvane.datum.forms.DefinitionService;
@@ -330,13 +331,8 @@ public final class BuilderApi {
             return readOnly.cause() != null ? readOnly.cause() : new FormStoreReadOnlyException();
         }
         if (outcome instanceof BuilderOutcome.Exists exists) {
-            return BuilderRefusedException.typed(
-                    "form.exists",
-                    409,
-                    "A form with the id \"" + exists.key()
-                            + "\" exists already: open it to change it, or give this one another id.",
-                    false,
-                    null);
+            return new DatumException(
+                    "form.exists", 409, "A form with the id \"" + exists.key() + "\" exists already.");
         }
         if (outcome instanceof BuilderOutcome.NotFound notFound) {
             return new FormNotFoundException(notFound.key());
@@ -350,8 +346,7 @@ public final class BuilderApi {
             return JsonBodies.tooLarge(tooLarge.maxBytes());
         }
         if (outcome instanceof BuilderOutcome.Unavailable unavailable) {
-            return BuilderRefusedException.typed(
-                    unavailable.code(), 503, unavailable.reason(), false, unavailable.cause());
+            return new DatumException(unavailable.code(), 503, unavailable.reason(), unavailable.cause());
         }
         if (outcome instanceof BuilderOutcome.Declined declined) {
             // An application hook's refusal. The content kind is the builder's own 422 definition.refused, each

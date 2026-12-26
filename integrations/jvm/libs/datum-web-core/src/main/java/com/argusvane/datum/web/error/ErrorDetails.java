@@ -12,7 +12,7 @@ import java.util.Map;
  */
 public interface ErrorDetails {
 
-    /** The entries of the {@code errors} list; empty means the exception's own code and message. */
+    /** The entries of the {@code errors} list; empty means the exception's own code, with its sentence. */
     List<ErrorItem> errorItems();
 
     /** Headers to send with the answer ({@code Retry-After}, {@code ETag}). */

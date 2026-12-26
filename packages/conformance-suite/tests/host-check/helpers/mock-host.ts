@@ -13,6 +13,7 @@ import { canonicalizeSubmission } from "@argusvane/datum-engine";
 import fixtureText from "../../../fixtures/endpoint-fixture.definition.json?raw";
 import goldenText from "../../../golden/abi-1.0.json?raw";
 import hostContextText from "../../../src/host-check/fixtures/host-context-form.json?raw";
+import { HOST_MESSAGES } from "../../../src/host-check/host-messages.js";
 
 /**
  * A GOOD host for the kit's self-tests: it answers the capabilities that need no key, person or second form the way the Spring
@@ -107,8 +108,14 @@ function written(response: ServerResponse, status: number, body: unknown): void 
   json(response, status, body, { "Cache-Control": "no-store" });
 }
 
+/** An error entry as a host sends it: the code, and the host's sentence for the status and code where there is one. */
+export function errorEntry(status: number, code: string): { code: string; message?: string } {
+  const message = HOST_MESSAGES[`${status} ${code}`];
+  return message === undefined ? { code } : { code, message };
+}
+
 function error(response: ServerResponse, status: number, code: string, headers: Record<string, string> = {}): void {
-  json(response, status, { errors: [{ code, message: code }] }, headers);
+  json(response, status, { errors: [{ message: code, ...errorEntry(status, code) }] }, headers);
 }
 
 /** What a reader that is not strict lets through ({@link MockHostOptions.readsLeniently}). */
@@ -342,7 +349,7 @@ export function stopsAttacks(request: SeenRequest, response: ServerResponse): bo
     return true;
   }
   if (name === "datum-tck-memory" || name === "datum-tck-huge") error(response, 422, "validator.failed");
-  else json(response, 503, { errors: [{ code: "wasm.execution_error" }] });
+  else error(response, 503, "wasm.execution_error");
   return true;
 }
 
@@ -564,6 +571,10 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         json(response, 400, { errors: [{ field: "public", code: "bad_request" }] });
         return;
       }
+      if (new URLSearchParams(target.split("?")[1]).has("sha256")) {
+        json(response, 400, { errors: [{ field: "sha256", code: "bad_request" }] });
+        return;
+      }
       // The author's copy is the builder's: with the builder off the host answers 404 for any key.
       if (options.builderEnabled !== true && target.split("?")[1] === "public=false") {
         error(response, 404, "form.notFound");
@@ -582,9 +593,9 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
               type: "about:blank",
               title: "Not Found",
               status: 404,
-              detail: "form.notFound",
+              detail: HOST_MESSAGES["404 form.notFound"],
               code: "form.notFound",
-              errors: [{ code: "form.notFound" }]
+              errors: [errorEntry(404, "form.notFound")]
             },
             { "Content-Type": "application/problem+json" }
           );
@@ -601,7 +612,10 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
     const translations = /^\/api\/forms\/([^/]+)\/translations$/.exec(path);
     if (method === "GET" && translations !== null) {
       if (options.fixture === false || translations[1] !== FORM) error(response, 404, "form.notFound");
-      else if (!conditional(headers, response, '"empty"')) json(response, 200, { catalog: {} }, { ETag: '"empty"' });
+      else {
+        response.setHeader("Cache-Control", "no-cache");
+        if (!conditional(headers, response, '"empty"')) json(response, 200, { catalog: {} }, { ETag: '"empty"' });
+      }
       return;
     }
     if (method === "GET" && path.startsWith("/api/data-sources/")) {
@@ -609,7 +623,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       const query = new URLSearchParams(target.split("?")[1]);
       if (options.dataSources === false || !id.startsWith("datum-tck-") || id === "datum-tck-no-such-source")
         error(response, 404, "data_source.notFound");
-      else if (id === "datum-tck-fails") json(response, 503, { errors: [{ code: "data_source.unavailable" }] });
+      else if (id === "datum-tck-fails") error(response, 503, "data_source.unavailable");
       else {
         const locale = query.get("locale") ?? "";
         const told = {

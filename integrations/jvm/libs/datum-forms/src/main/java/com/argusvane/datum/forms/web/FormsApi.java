@@ -23,7 +23,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -52,12 +51,12 @@ import tools.jackson.databind.node.ObjectNode;
  */
 public final class FormsApi {
 
-    /** The same shape the resource repository insists on for a key. */
-    private static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
-
     private static final String JSON_TYPE = "application/json";
 
     private static final String NO_STORE = "no-store";
+
+    /** The {@code Cache-Control} of a translations answer: a browser may keep it and asks each time whether it is current. */
+    private static final String NO_CACHE = "no-cache";
 
     private final DefinitionService definitions;
     private final FormDefinitionRepository repository;
@@ -65,36 +64,23 @@ public final class FormsApi {
     private final DataSourceOptions dataSources;
     private final DatumJsonMapper json;
     private final String definitionCacheControl;
-    private final String snapshotCacheControl;
     private final AuthorCopy authorCopy;
 
-    /**
-     * With the default cache headers: {@code no-store} for every definition answer (the snapshot header follows the definition
-     * one); the author's copy is withheld.
-     */
+    /** With the default cache header, {@code no-store}, for every definition answer; the author's copy is withheld. */
     public FormsApi(
             DefinitionService definitions,
             FormDefinitionRepository repository,
             TranslationCatalogStore translations,
             DataSourceOptions dataSources,
             DatumJsonMapper json) {
-        this(
-                definitions,
-                repository,
-                translations,
-                dataSources,
-                json,
-                FormsSettings.DEFAULT_DEFINITION_CACHE_CONTROL,
-                FormsSettings.DEFAULT_DEFINITION_CACHE_CONTROL);
+        this(definitions, repository, translations, dataSources, json, FormsSettings.DEFAULT_DEFINITION_CACHE_CONTROL);
     }
 
     /**
      * The author's copy withheld ({@link AuthorCopy#WITHHELD}): a facade that is not told the builder is on never serves it.
      *
-     * @param definitionCacheControl {@code datum.forms.cache.definition}: the public copy of the current definition (the author's
-     *                               copy is always {@code no-store})
-     * @param snapshotCacheControl   {@code datum.forms.cache.snapshot}: the public copy of a version asked by hash (the hash names
-     *                               the bytes, so a shared cache may keep them)
+     * @param definitionCacheControl {@code datum.forms.cache.definition}: the public copy (the author's copy is always
+     *                               {@code no-store})
      */
     public FormsApi(
             DefinitionService definitions,
@@ -102,17 +88,8 @@ public final class FormsApi {
             TranslationCatalogStore translations,
             DataSourceOptions dataSources,
             DatumJsonMapper json,
-            String definitionCacheControl,
-            String snapshotCacheControl) {
-        this(
-                definitions,
-                repository,
-                translations,
-                dataSources,
-                json,
-                definitionCacheControl,
-                snapshotCacheControl,
-                AuthorCopy.WITHHELD);
+            String definitionCacheControl) {
+        this(definitions, repository, translations, dataSources, json, definitionCacheControl, AuthorCopy.WITHHELD);
     }
 
     /**
@@ -126,11 +103,9 @@ public final class FormsApi {
             DataSourceOptions dataSources,
             DatumJsonMapper json,
             String definitionCacheControl,
-            String snapshotCacheControl,
             AuthorCopy authorCopy) {
         this.authorCopy = java.util.Objects.requireNonNull(authorCopy, "authorCopy");
         this.definitionCacheControl = definitionCacheControl;
-        this.snapshotCacheControl = snapshotCacheControl;
         this.definitions = definitions;
         this.repository = repository;
         this.translations = translations;
@@ -139,13 +114,14 @@ public final class FormsApi {
     }
 
     /**
-     * {@code GET /forms/{key}/definition[?public=true|false][&sha256=]}.
+     * {@code GET /forms/{key}/definition[?public=true|false]}.
      *
      * @param publicParam null or {@code true}: the public copy (no server-secret rule); {@code false}: the full
      *     definition, for someone who may build (the application's security admits it: {@code DatumRequestMatchers}
      *     puts this request among the builder's reads, never the public reads), and only while the builder is on
      *     ({@link AuthorCopy}): otherwise 404 with no body, as for a route the host does not serve
-     * @param sha256 a version to serve instead of the current one (404 when no snapshot has it)
+     * @param sha256 null: the route serves the current version only, so a request that asks for one by its hash is 400
+     *     {@code bad_request}, never answered with another version
      * @param conditions the request's conditional headers, judged against the copy served: an {@code If-Match} that names
      *     another is 409 {@code form.outdated}, and an {@code If-None-Match} that names it is a 304
      */
@@ -184,25 +160,18 @@ public final class FormsApi {
         };
         if (!publicCopy && !authorCopy.served()) {
             // The author's copy is the builder's read: with the builder off the request answers as a route this host
-            // does
-            // not serve, before the key is looked at or a repository asked, so it tells nothing about which forms
-            // exist.
-            // No cache keeps it for when the builder is on.
+            // does not serve, before the key is looked at or a repository asked, so it tells nothing about which
+            // forms exist. No cache keeps it for when the builder is on.
             return new FormsReply(404, Map.of("Cache-Control", NO_STORE), null);
         }
-        if (!FormKeys.isValid(key) || (sha256 != null && !SHA256.matcher(sha256).matches())) {
-            throw sha256 == null ? new FormNotFoundException(key) : new FormNotFoundException(key, sha256);
-        }
-        ObjectNode definition;
-        String storedSha256;
         if (sha256 != null) {
-            definition = definitions.snapshot(key, sha256);
-            storedSha256 = sha256;
-        } else {
-            CurrentDefinition current = definitions.current(key);
-            definition = current.definition();
-            storedSha256 = current.sha256();
+            throw new BadParameterException("sha256", "A version is not served by its hash.");
         }
+        if (!FormKeys.isValid(key)) {
+            throw new FormNotFoundException(key);
+        }
+        CurrentDefinition current = definitions.current(key);
+        ObjectNode definition = current.definition();
         if (catalogVersion != null) {
             JsonNode version = definition.path("version");
             if (!version.isString() || !version.stringValue().equals(catalogVersion)) {
@@ -217,25 +186,11 @@ public final class FormsApi {
         // The
         // customizers adjust the public copy before the kernel strips it, and the tag is of what they left.
         ObjectNode served = publicCopy
-                ? definitions.publicCopyFor(
-                        definition, new DefinitionRequest(key, storedSha256, sha256 == null, principal, locale))
+                ? definitions.publicCopyFor(definition, new DefinitionRequest(key, current.sha256(), principal, locale))
                 : definition;
         String etag = DefinitionService.hash(served);
         // The author's copy is for one person: no cache keeps it, whatever the public copy's header is.
-        // A public copy asked by hash gets the snapshot header (unset: the definition header, no-store). The
-        // application
-        // opts in to a cacheable one only when its read routes are open: a shared cache may then keep the answer, and
-        // the kernel can change the public copy's bytes under the same hash (an upgrade), so "immutable" is the
-        // application's call, not ours. The current definition changes with every save and keeps the definition header.
-        // With customizers the copy can differ per principal or locale: never the shareable header.
-        String cacheControl;
-        if (!publicCopy) {
-            cacheControl = NO_STORE;
-        } else if (sha256 != null && !definitions.customizesPublicCopies()) {
-            cacheControl = snapshotCacheControl;
-        } else {
-            cacheControl = definitionCacheControl;
-        }
+        String cacheControl = publicCopy ? definitionCacheControl : NO_STORE;
         return heldCurrent(conditions, etag) ? notModified(etag, cacheControl) : ok(served, etag, cacheControl);
     }
 
@@ -251,11 +206,11 @@ public final class FormsApi {
         }
         StoredCatalog stored = translations.read(key);
         if (heldCurrent(conditions, stored.etag())) {
-            return notModified(stored.etag(), "no-cache");
+            return notModified(stored.etag(), NO_CACHE);
         }
         ObjectNode body = JsonNodeFactory.instance.objectNode();
         body.set("catalog", TranslationCatalog.toJson(stored.catalog()));
-        return ok(body, stored.etag(), "no-cache");
+        return ok(body, stored.etag(), NO_CACHE);
     }
 
     /**

@@ -617,7 +617,7 @@ public abstract class PasskeysContract extends PasskeysSupport {
         assertThat(challenge.status()).isEqualTo(429);
         assertThat(challenge.code()).isEqualTo("flood");
         assertThat(challenge.headers().getFirst("Retry-After")).isEqualTo("2");
-        assertThat(challenge.message()).isEqualTo("Too many passkey requests from your address. Try again later.");
+        assertThat(challenge.message()).isEqualTo("Too many requests. Try again later.");
         ObjectNode posted = body("petition", "submit");
         posted.put("token", "x");
         posted.putObject("credential").put("id", "x").putObject("response");
@@ -654,7 +654,7 @@ public abstract class PasskeysContract extends PasskeysSupport {
                     .isEqualTo(429);
             assertThat(refused.code()).isEqualTo("flood");
             assertThat(refused.headers().getFirst("Retry-After")).isEqualTo("4");
-            assertThat(refused.message()).isEqualTo("Too many passkey requests from your address. Try again later.");
+            assertThat(refused.message()).isEqualTo("Too many requests. Try again later.");
             assertThat(post("/register", "{".getBytes(java.nio.charset.StandardCharsets.UTF_8), null)
                             .status())
                     .isEqualTo(429);

@@ -20,6 +20,7 @@ import {
   tokenPolicy
 } from "../../src/host-check/crypto/tsa-der.js";
 import type { HostCheckReport } from "../../src/host-check/report.js";
+import { errorEntry } from "./helpers/mock-host.js";
 
 // A small host with the TSA and the passkey routes as the Spring examples answer them, and a `broken` switch per
 // rule, so each assertion of the ports is shown to fail when its rule is broken.
@@ -88,7 +89,7 @@ function json(response: ServerResponse, code: number, body: unknown): void {
   response.end(JSON.stringify(body));
 }
 const refuse = (response: ServerResponse, code: number, id: string): void =>
-  json(response, code, { errors: [{ code: id, message: id }] });
+  json(response, code, { errors: [{ message: id, ...errorEntry(code, id) }] });
 
 async function start(options: Options = {}): Promise<{ url: string; server: Server }> {
   const issued = new Map<string, string>();

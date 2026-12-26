@@ -98,11 +98,31 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   host with no signing key does with a layout that asks for a signature. PDF-05 and PDF-14 check the code in
   `X-Datum-Seal-Note`, PDF-11 that `/api/pdf` and `/api/pdf/sign` refuse a layout that cannot be used too, and PDF-13
   that a signature over each digest is intact and one that names a wrong algorithm is not. Install
-  `fixture-pdf-layouts-form.json` again: it has two more layouts, and its answers choose between two of them. The case
-  set is `2026.12.26-5`. A host of your own may fail these cases on its first run.
+  `fixture-pdf-layouts-form.json` again: it has two more layouts, and its answers choose between two of them. A host
+  of your own may fail these cases on its first run.
+- `datum-host-check` and the Java host kit: the new case FRM-11 checks that a host refuses `?sha256=` on a form's
+  definition, FRM-06 that the translations are `Cache-Control: no-cache`, and every reply is held to the host's sentence
+  for its status and code (the table under "What a host says with a code" on the codes page). The case set is
+  `2026.12.26-6`. A host of your own may fail them on its first run.
+- FastAPI: every 500 carries `X-Datum-Correlation-Id`, the id its log entry has, as on Spring Boot, with problem details
+  on or off.
 
 ### Changed
 
+- **Spring Boot (breaking): a form's definition is no longer served by its hash.** `GET /api/forms/{key}/definition?sha256=...`
+  is 400 `bad_request` with `field: "sha256"`, on FastAPI too, which used to ignore the parameter and answer with the
+  current version. The setting `datum.forms.cache.snapshot` is gone; remove it from your configuration. In Java,
+  `FormsSettings.snapshotCacheControl`, `DefinitionService.publicSnapshot` and `customizesPublicCopies`,
+  `DefinitionRequest.current` and the cache parameter of `FormsApi` for it are gone. `DefinitionService.snapshot` still finds the version a stored
+  submission names.
+- **FastAPI and Spring Boot (breaking for code that reads `message`): a 404, a 503 and a few other refusals say one fixed
+  sentence for their code**, the same on both hosts and listed on the codes page. Spring Boot's 404 no longer repeats the
+  form or data source you asked for, and FastAPI now sends a message where it sent none. A run that failed
+  (`wasm.execution_error`, `outcome_too_large`, `definition.tooDeep` as a 503) has a sentence now too. Your own hooks',
+  pre-checks' and validators' words are unchanged. To word them yourself, use an error translator.
+- FastAPI: the translations of a form are always `Cache-Control: no-cache`, as on Spring Boot. They followed
+  `datum.forms.cache.definition`, so a browser asked for the whole catalogue each time by default, or missed a new
+  translation when you had set a longer time.
 - `@argusvane/datum-submissions` (breaking): `receive` holds a signature to the form, as Spring Boot does. The new
   `signing` settings of a form name its `mode` (`off`, `optional` or `required`), `scope` and `statement`. **The mode is
   `off` until you set it**, and such a form refuses a signed submission, so set it for every form you sign, and again
@@ -430,6 +450,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   or the reverse, is `invalid` (FastAPI said `unchecked`). One that gives the identifier of a key type,
   `1.2.840.10045.2.1`, as its algorithm is `unchecked` (Spring Boot tried each digest).
 - FastAPI: a timestamp token the PDF program refuses costs the timestamp, not the PDF, as on Spring Boot. It was a 500.
+- Spring Boot: a 500 that is not `internal` (`signature`, a seal that could not be made) carries
+  `X-Datum-Correlation-Id` and is logged under that id. It had neither. A 500 the web framework raises itself on a Datum
+  route, such as a `ResponseStatusException` of yours, has the code `internal` now, not `http.500`.
+- Spring Boot: a submission pre-check that refuses with a 503 of its own keeps its message. The host used to drop it.
 - FastAPI: every error, and every reply to a submission, check, dry run or inspect, is `Cache-Control: no-store`.
 - FastAPI: with problem details on, an error always has its `title` and `detail`.
 - Spring Boot: a 500 is logged under the request's `X-Request-ID` when it sends one. It got an id of its own.

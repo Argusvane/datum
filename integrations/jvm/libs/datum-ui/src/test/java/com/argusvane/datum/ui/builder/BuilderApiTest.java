@@ -315,8 +315,7 @@ class BuilderApiTest {
 
             assertThat(response.status()).isEqualTo(503);
             assertThat(codes(response)).containsExactly("server.unavailable");
-            assertThat(firstMessage(response))
-                    .startsWith("The form could not be checked because the server runtime is not available");
+            assertThat(firstMessage(response)).isEqualTo("Submissions cannot be checked right now. Try again later.");
             assertNothingStored();
         }
 

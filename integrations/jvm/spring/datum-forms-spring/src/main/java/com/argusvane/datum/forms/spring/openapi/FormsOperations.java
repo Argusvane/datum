@@ -35,7 +35,7 @@ public final class FormsOperations {
             operationId = "getFormDefinition",
             summary = "A form's definition",
             description =
-                    "The public copy by default (server-secret rules removed); public=false is served only while the builder is on (datum.builder.enabled), else 404, and needs permission to build; sha256 serves that version.",
+                    "The public copy by default (server-secret rules removed); public=false is served only while the builder is on (datum.builder.enabled), else 404, and needs permission to build. A version is not served by its hash: sha256 is 400.",
             parameters = {
                 @Parameter(
                         name = "key",
@@ -48,11 +48,6 @@ public final class FormsOperations {
                         in = ParameterIn.QUERY,
                         description = "true (default) for the public copy, false for the full definition.",
                         schema = @Schema(type = "boolean", defaultValue = "true")),
-                @Parameter(
-                        name = "sha256",
-                        in = ParameterIn.QUERY,
-                        description = "A version of the form by hash.",
-                        schema = @Schema(type = "string")),
                 @Parameter(
                         name = "If-Match",
                         in = ParameterIn.HEADER,
@@ -72,7 +67,7 @@ public final class FormsOperations {
                 @ApiResponse(responseCode = "304", description = "The client's copy is current.", content = @Content),
                 @ApiResponse(
                         responseCode = "400",
-                        description = "public is not true or false (bad_request).",
+                        description = "public is not true or false, or the request names a sha256 (bad_request).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "403",

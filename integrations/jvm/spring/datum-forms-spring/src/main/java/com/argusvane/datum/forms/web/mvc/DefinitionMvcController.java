@@ -39,12 +39,13 @@ public class DefinitionMvcController {
     public HttpEntity<byte[]> definition(
             @PathVariable String key,
             @RequestParam(name = "public", required = false) String publicParam,
-            @RequestParam(name = "sha256", required = false) String sha256,
             HttpServletRequest request,
             HttpServletResponse response,
             Principal principal,
             Locale locale) {
         // The principal and the locale (Spring's LocaleResolver) reach the application's DefinitionCustomizers.
+        // sha256 is read here, not declared: the API document lists what the route takes, and it takes none.
+        String sha256 = request.getParameter("sha256");
         return FormsMvcSupport.write(
                 api.definition(key, publicParam, sha256, conditions(request), principal, locale), response);
     }

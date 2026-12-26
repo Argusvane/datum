@@ -29,12 +29,16 @@ import org.slf4j.LoggerFactory;
  * {@code server.busy} carries; {@code bad_document} 413, ...). The web framework's own request errors map to
  * the same body shape by status ({@link #forStatus}: {@code unsupported_media_type} 415, {@code method_not_allowed}
  * 405 with {@code Allow}, ...), through the {@link FrameworkErrors} the binding passes in. Anything else is a 500
- * {@code internal}: the cause is logged with a correlation id (the request's own, from the header
+ * {@code internal}. The cause of every 500 is logged with a correlation id (the request's own, from the header
  * {@code datum.web.api.correlation-header} names, or a new one), which the answer carries in
- * {@code X-Datum-Correlation-Id}, and the message never leaves the server.
+ * {@code X-Datum-Correlation-Id}, and its message never leaves the server.
  *
  * <p>Framework-free (integrations/jvm/README.md "Libraries and bindings"): no binding
  * picks a code, each only tells the mapper which of its exceptions is which status.
+ *
+ * <p>A refusal says the sentence {@link HostMessages} has for its status and code, never the exception's own text, which
+ * may name what the caller asked for and goes to the log. A code with no sentence there keeps the exception's text when
+ * it is the caller's mistake (4xx) and says nothing otherwise.
  *
  * <p>A hook's refusal ({@link HookRefusedException}) answers its kind's status (403, 409, 422) with one
  * entry per problem the hook named.
@@ -54,6 +58,9 @@ public final class ErrorMapper {
 
     /** The {@code Retry-After} of a busy answer when none is configured: 5 seconds ({@code datum.web.api.busy-retry-after}). */
     private static final long DEFAULT_BUSY_RETRY_SECONDS = 5;
+
+    /** The status of a failure the host did not expect or could not help: it names its log entry. */
+    private static final int INTERNAL = 500;
 
     private static final String RETRY_AFTER = "Retry-After";
     private static final String CACHE_CONTROL = "Cache-Control";
@@ -141,10 +148,10 @@ public final class ErrorMapper {
                 }
             }
             if (failure instanceof DatumException datum) {
-                return fromDatum(datum);
+                return fromDatum(datum, requestHeader);
             }
             Optional<ErrorResponse> known = framework.map(failure, this);
-            if (known.isPresent()) {
+            if (known.isPresent() && known.get().status() != INTERNAL) {
                 return known.get();
             }
             return internal(failure, requestHeader);
@@ -154,15 +161,15 @@ public final class ErrorMapper {
         }
     }
 
-    private ErrorResponse fromDatum(DatumException failure) {
+    private ErrorResponse fromDatum(DatumException failure, UnaryOperator<@Nullable String> requestHeader) {
         int status = failure.httpStatus();
         Map<String, String> headers = new LinkedHashMap<>();
         List<ErrorItem> items = new ArrayList<>();
-        Map<String, Object> extra = Map.of();
+        Map<String, Object> extra = new LinkedHashMap<>();
         if (failure instanceof ErrorDetails details) {
             items.addAll(details.errorItems());
             headers.putAll(details.responseHeaders());
-            extra = details.extraBody();
+            extra.putAll(details.extraBody());
         } else if (failure instanceof HookRefusedException refused) {
             // An application hook's refusal: one entry per problem it named, in its order, field included.
             for (HookProblem problem : refused.problems()) {
@@ -172,10 +179,21 @@ public final class ErrorMapper {
         if (items.isEmpty()) {
             items.add(new ErrorItem(null, failure.code(), messageOf(failure)));
         }
+        items.replaceAll(item -> worded(status, item));
         if ("server.busy".equals(failure.code())) {
             headers.putIfAbsent(RETRY_AFTER, busyRetryAfter);
         }
-        if (status >= 500) {
+        if (status == INTERNAL) {
+            String id = correlationId(requestHeader);
+            LOG.atError()
+                    .addKeyValue("correlationId", id)
+                    .addKeyValue("code", failure.code())
+                    .log("Datum answered 500 {} (correlation id {}).", failure.code(), id, failure);
+            headers.put(CORRELATION_HEADER, id);
+            if (problemDetails) {
+                extra.put("correlationId", id);
+            }
+        } else if (status > INTERNAL) {
             // The answer says nothing about the cause; the log does. A sandbox's stderr is the runtime's to log.
             LOG.atWarn()
                     .addKeyValue("status", status)
@@ -190,25 +208,28 @@ public final class ErrorMapper {
         return build(status, failure.code(), detail, items, headers, extra);
     }
 
-    /** The text of the answer: host-worded for a client mistake, fixed for "try later", none for a guest's failure. */
-    private static String messageOf(DatumException failure) {
-        if (failure instanceof SandboxException) {
-            return switch (failure.code()) {
-                case "server.busy" -> "The site is busy checking other submissions. Try again in a moment.";
-                case "server.unavailable" -> "Submissions cannot be checked right now. Try again later.";
-                default -> null;
-            };
+    /** The entry as it is sent: the host's sentence where it has no words of its own, and the code alone on a 500. */
+    private static ErrorItem worded(int status, ErrorItem item) {
+        if (status == INTERNAL) {
+            return ErrorItem.of(item.code());
         }
-        return switch (failure.code()) {
-            case "server.busy" -> "The site is busy checking other submissions. Try again in a moment.";
-            case "server.unavailable" -> "Submissions cannot be checked right now. Try again later.";
-            default -> failure.httpStatus() < 500 ? failure.getMessage() : null;
-        };
+        return item.message() != null
+                ? item
+                : new ErrorItem(item.field(), item.code(), HostMessages.of(status, item.code()));
+    }
+
+    /** The host's sentence for the code; without one, the exception's words for a client mistake and none for a 5xx. */
+    private static @Nullable String messageOf(DatumException failure) {
+        String sentence = HostMessages.of(failure.httpStatus(), failure.code());
+        if (sentence != null) {
+            return sentence;
+        }
+        return failure.httpStatus() < INTERNAL && !(failure instanceof SandboxException) ? failure.getMessage() : null;
     }
 
     /**
      * The answer for a request error the web framework raised itself, by its status: 415
-     * {@code unsupported_media_type} (with the 415 text), 406 {@code not_acceptable}, 405
+     * {@code unsupported_media_type} (with its sentence), 406 {@code not_acceptable}, 405
      * {@code method_not_allowed}, 400 {@code bad_request}, 404 {@code not_found}, 403 {@code forbidden}, 401
      * {@code unauthorized}, any other {@code http.<status>}. Of {@code headers}, {@code Allow}, {@code Accept} and
      * {@code Retry-After} are kept.
@@ -231,7 +252,7 @@ public final class ErrorMapper {
             case 401 -> UNAUTHORIZED;
             default -> "http." + status;
         };
-        String message = status == 415 ? new UnsupportedMediaTypeException().getMessage() : null;
+        String message = HostMessages.of(status, errorCode);
         Map<String, String> kept = new LinkedHashMap<>();
         if (headers != null) {
             for (String name : FRAMEWORK_HEADERS) {
@@ -242,7 +263,8 @@ public final class ErrorMapper {
                 });
             }
         }
-        if (status >= 500) {
+        // A 500 is logged under its correlation id, by the internal answer map() gives it.
+        if (status > INTERNAL) {
             LOG.atWarn()
                     .addKeyValue("status", status)
                     .addKeyValue("code", errorCode)
@@ -258,7 +280,7 @@ public final class ErrorMapper {
      * refusal keeps the wire's shape). The words are fixed: the handler never learns which rule refused.
      */
     public ErrorResponse accessDenied() {
-        String message = "You may not do this.";
+        String message = HostMessages.of(403, ACCESS_DENIED);
         return build(
                 403, ACCESS_DENIED, message, List.of(new ErrorItem(null, ACCESS_DENIED, message)), Map.of(), Map.of());
     }
