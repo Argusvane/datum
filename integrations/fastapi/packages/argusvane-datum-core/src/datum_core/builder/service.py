@@ -17,7 +17,8 @@ form cannot deadlock on its stripe. A read-only repository answers `ReadOnly` be
 What a customizer, a validator, a store or a listener raises reaches the caller as raised (a `HookRefusedError` is the
 one refusal a hook makes); a catalog that cannot be moved or a snapshot the store could not record
 (any exception it raises) is a warning, because the definition is stored by then. No outcome, log record or event
-carries definition text, a rule's source, the hash of a refused body or the principal.
+carries the hash of a refused body or the principal, and no log record or event definition text or a rule's source; a
+refusal's sentence may quote the rule it is about, because the author who wrote it reads it.
 """
 
 import copy
@@ -28,7 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Final, cast
 
-from datum_core.builder.catalog import copy_catalog, move_locales, read_catalog
+from datum_core.builder.catalog import copy_catalog, drop_locales, move_locales, read_catalog, supported_locales
 from datum_core.builder.changes import LocaleChanges
 from datum_core.builder.drafts import (
     BuilderSaveCandidate,
@@ -51,7 +52,7 @@ from datum_core.builder.outcomes import (
     TooLarge,
     Unavailable,
 )
-from datum_core.builder.shape import MAX_PROBLEMS, read_shape, version_of
+from datum_core.builder.shape import MAX_PROBLEMS, describe, read_shape, too_deep, unknown_types, version_of
 from datum_core.builder.tree import TreeReading, read_tree
 from datum_core.events import EventDispatcher, FormDefinitionSavedEvent
 from datum_core.forms import (
@@ -111,13 +112,15 @@ _NOT_RECORDED: Final = (
     "The form was saved, but the server could not record this version; a browser holding the previous version may"
     " have to reload."
 )
-_KERNEL_WORDS: Final = {
-    "problems": "A rule of this form cannot be accepted.",
-    "structure": "The structure of this form cannot be accepted here.",
-    "warnings": "A rule of this form may not work as intended.",
-    "structureWarnings": "The structure of this form may not work as intended here.",
-}
-"""The host's own words for a kernel finding: the kernel's message may quote a rule, a pattern or definition text."""
+_TOO_COSTLY: Final = (
+    "The definition is too large or too complex to check within the time the server allows, so it was not saved."
+    " Split it into smaller forms or remove components, options or long paths."
+)
+_FORMULA_LISTS: Final = frozenset({"problems", "warnings"})
+"""The kernel's lists of formula findings; the other two hold structure findings."""
+_UNKNOWN_TYPE: Final = "component.type.unknown"
+_MAX_WORDED_WARNINGS: Final = 10
+"""The most structure warnings worded one by one before "and N more."."""
 _IDENTITY: Final = ("id", "version")
 _ABSENT: Final = object()
 
@@ -138,16 +141,21 @@ def _plain_key(key: object) -> str | None:
     return parsed[0]
 
 
-def _kernel_item(item: object, words: str) -> HookProblem | None:
-    """One kernel finding in the host's words, its location as the field; None when the item cannot be read."""
+def _kernel_item(item: object, *, formula: bool) -> HookProblem | None:
+    """One kernel finding, its location as the field and the kernel's message in the sentence; None when unreadable.
+
+    The author reads the sentence, so it says which rule is wrong: it may quote the rule. No log record carries it.
+    """
     if not isinstance(item, dict):
         return None
     finding = cast("dict[str, object]", item)
-    code, where = finding.get("code"), finding.get("where")
+    code, where, message = finding.get("code"), finding.get("where"), finding.get("message")
     if not isinstance(code, str):
         return None
+    at = where[:_WHERE_LENGTH] if isinstance(where, str) and where else _WHOLE
+    said = message if isinstance(message, str) else ""
     try:
-        return HookProblem(where[:_WHERE_LENGTH] if isinstance(where, str) and where else None, code, words)
+        return HookProblem(at, code, f"{at}: {said or code}" if formula else describe(code, at, said))
     except ValueError:  # a code outside the documented alphabet
         return None
 
@@ -158,7 +166,7 @@ def _kernel_list(answer: Mapping[str, JsonValue], member: str) -> tuple[HookProb
         return None
     found: list[HookProblem] = []
     for item in listed:
-        problem = _kernel_item(item, _KERNEL_WORDS[member])
+        problem = _kernel_item(item, formula=member in _FORMULA_LISTS)
         if problem is None:
             return None
         found.append(problem)
@@ -313,7 +321,17 @@ class BuilderService:
         tree = cast("dict[str, Any]", definition)
         key = _plain_key(tree.get("id"))
         if key is None:
-            return _refused("definition.id.invalid", "A new form's id is 1 to 128 letters, digits, dots, - or _.")
+            return Refused(
+                _REFUSED,
+                (
+                    HookProblem(
+                        "definition.id",
+                        "definition.id.invalid",
+                        "A new form's id is 1 to 128 letters, digits, dots, hyphens or underscores: it is the form's"
+                        " address.",
+                    ),
+                ),
+            )
         existing = self._repository.current(key)
         if existing is not None:
             return Exists(key, existing.sha256)
@@ -415,7 +433,7 @@ class BuilderService:
         checked = self._check(tree)
         if not isinstance(checked, _Verdict):
             return checked
-        warnings: list[str] = []
+        warnings = self._worded_warnings(tree, checked)
         if self._validators:
             declined = self._validate(
                 key, creating=creating, principal=principal, tree=tree, verdict=checked, warnings=warnings
@@ -439,21 +457,34 @@ class BuilderService:
         try:
             answer = self._sandbox().check(tree, self._types, ())
         except DefinitionTooDeepError as error:
-            return Refused(
-                "definition.tooDeep", (_problem("definition.tooDeep", "The form is nested too deeply."),), error
-            )
+            return too_deep(error)
         except DefinitionTooCostlyError as error:
-            problem = _problem("definition.tooCostly", "The form is too costly to check.")
+            problem = _problem("definition.tooCostly", _TOO_COSTLY)
             return Refused("definition.tooCostly", (problem,), error)
         except (ProgramUnavailableError, SandboxError) as error:  # no verdict: the form is not let through
             return Unavailable(_UNAVAILABLE, _NOT_CHECKED, error)
         verdict = _read_verdict(answer)
         if verdict is None:
             return Unavailable(_UNAVAILABLE, _NO_VERDICT, None)
-        errors = (*verdict.problems, *verdict.structure)
+        errors = (*verdict.structure, *verdict.problems)
         if errors:
             return Refused(_REFUSED, errors[:MAX_PROBLEMS])
         return verdict
+
+    def _worded_warnings(self, tree: dict[str, Any], verdict: _Verdict) -> list[str]:
+        """Word the structure warnings a save answers: the unknown types in one sentence, then up to ten others."""
+        worded: list[str] = []
+        unknown = unknown_types(tree, self._types) if self._types else []
+        if unknown:
+            worded.append(
+                f"The form uses {', '.join(unknown)}, which no component this site serves draws: the form shows a note"
+                " in their place."
+            )
+        others = [warning.message for warning in verdict.structure_warnings if warning.code != _UNKNOWN_TYPE]
+        worded.extend(others[:_MAX_WORDED_WARNINGS])
+        if len(others) > _MAX_WORDED_WARNINGS:
+            worded.append(f"and {len(others) - _MAX_WORDED_WARNINGS} more.")
+        return worded
 
     def _validate(
         self,
@@ -525,7 +556,8 @@ class BuilderService:
                 stored = writer.replace(key, tree, before.sha256)
                 if stored is None:
                     return self._lost_replace(key)
-            removed, catalog = self._move(key, None if creating else changes, warnings)
+            dropped = () if before is None else _dropped(before.definition, stored.definition)
+            removed, catalog = self._move(key, None if creating else changes, dropped, warnings)
             self._record(key, before, stored, warnings)
             saved_at = self._now()
         previous = None if before is None else before.sha256
@@ -551,23 +583,29 @@ class BuilderService:
         return NotFound(key) if winner is None else Outdated(winner.sha256, version_of(winner.definition))
 
     # -- after the store: warnings, never a failed save ---------------------------------------------------------------
-    def _move(self, key: str, changes: LocaleChanges | None, warnings: list[str]) -> tuple[tuple[str, ...], Catalog]:
+    def _move(
+        self, key: str, asked: LocaleChanges | None, dropped: tuple[str, ...], warnings: list[str]
+    ) -> tuple[tuple[str, ...], Catalog]:
         """Move the catalog for the language changes (read, write against its ETag, up to three times).
 
-        Answer the locales removed (none when the move did not happen) and the catalog after the save.
+        `dropped` is the locales the stored definition no longer declares: their entries go too, a renamed locale's
+        having moved first. Answer the locales removed (none when the move did not happen) and the catalog now.
         """
-        if changes is None or changes.is_empty:
+        changes = asked or LocaleChanges.none()
+        if changes.is_empty and not dropped:
             return (), self._held_catalog(key, warnings)
+        renamed = {old for old, _ in changes.renamed}
+        removed = tuple(dict.fromkeys((*(code for code in dropped if code not in renamed), *changes.removed)))
         try:
             for _ in range(MOVE_ATTEMPTS):
                 held = self._translations.read(key)
                 catalog = {} if held is None else held.catalog
-                moved = move_locales(catalog, changes)
+                moved = drop_locales(move_locales(catalog, changes), dropped)
                 if moved == catalog:
-                    return changes.removed, copy_catalog(catalog)
+                    return removed, copy_catalog(catalog)
                 written = self._translations.write(key, moved, expected_etag=self._catalog_etag(held))
                 if written is not None:
-                    return changes.removed, copy_catalog(written.catalog)
+                    return removed, copy_catalog(written.catalog)
         except MemoryError:
             raise
         except Exception as error:  # a store's failure after the definition was stored is a warning
@@ -623,6 +661,12 @@ class BuilderService:
                 )
         if failed:
             warnings.append(_NOT_RECORDED)
+
+
+def _dropped(before: Mapping[str, JsonValue], after: Mapping[str, JsonValue]) -> tuple[str, ...]:
+    """List the locales the definition declared before the save and does not declare now."""
+    kept = supported_locales(after)
+    return tuple(code for code in supported_locales(before) if code not in kept)
 
 
 def _check_identity(key: str, identity: list[object], changed: object) -> None:

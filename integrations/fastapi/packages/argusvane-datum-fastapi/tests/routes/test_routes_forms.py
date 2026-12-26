@@ -191,7 +191,7 @@ def test_a_customizer_refusal_answers_by_its_kind_with_the_hooks_code(refusal: H
 def test_the_translations_are_200_with_the_stores_etag(client: TestClient) -> None:
     reply = client.get(f"/api/forms/{FORM}/translations")
     assert reply.status_code == 200
-    assert reply.json() == CATALOG
+    assert reply.json() == {"catalog": CATALOG}
     assert re.fullmatch(r'"[0-9a-f]{64}"', reply.headers["etag"])
 
 

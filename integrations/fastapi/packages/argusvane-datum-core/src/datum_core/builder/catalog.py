@@ -1,12 +1,12 @@
 """The translation catalog's rules (`TranslationCatalog`).
 
 A catalog is `locale -> kind -> owner -> tree`: six fixed kinds (`form`, `components`, `chrome`, `journeys`, `pdf`,
-`texts`), the owner an id one level below the kind (`form` has none: its tree sits directly under the kind), and a
-tree of property segments down to string leaves (a host holds no fingerprints). `read_catalog` judges a strict-JSON
-value against the floors (10,000 leaves, 64 locales, 16 KiB of UTF-8 a leaf, 190 characters a segment, 12 levels under a
-kind, no segment the engine's `isSafeSegment` refuses) and answers the normalised catalog (keys sorted, blank leaves
-and the branches they empty dropped) or the problems, each `catalog.invalid` in fixed words, its `field` the JSON
-Pointer of the offence. No text and no key is quoted in a message.
+`texts`), the owner an id one level below the kind (`form` has none: its tree sits directly under the kind), and a tree
+of property segments down to string leaves (a host holds no fingerprints). `read_catalog` judges a strict-JSON value
+against the floors (10,000 leaves, 64 locales, 16 KiB of UTF-8 a leaf, 190 characters a segment, 12 levels of branches
+below the form's tree or an owner's, no segment the engine's `isSafeSegment` refuses) and answers the normalised catalog
+(keys sorted, blank leaves and the branches they empty dropped) or the problems, each `catalog.invalid` in fixed words,
+its `field` the JSON Pointer of the offence. No text and no key is quoted in a message.
 
 `move_locales` applies a save's `LocaleChanges` to the top-level keys: every removed code goes, then every renamed
 pair's tree moves from `from` to `to`, all sources read before any is written (two codes can swap); a move onto a
@@ -17,7 +17,7 @@ Libraries: `json` and the standard library hold the walk and `copy.deepcopy` the
 """
 
 import copy
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Final, cast
 
 from datum_core.builder.changes import MAX_LOCALES, LocaleChanges, is_locale_code
@@ -32,8 +32,11 @@ __all__ = [
     "MAX_CATALOG_KEY_LENGTH",
     "MAX_CATALOG_TEXT_BYTES",
     "copy_catalog",
+    "drop_locales",
+    "is_blank",
     "move_locales",
     "read_catalog",
+    "supported_locales",
 ]
 
 CATALOG_INVALID: Final = "catalog.invalid"
@@ -47,13 +50,23 @@ MAX_CATALOG_KEY_LENGTH: Final = 190
 MAX_CATALOG_TEXT_BYTES: Final = 16 * 1024
 """The longest text, in UTF-8 bytes."""
 MAX_CATALOG_DEPTH: Final = 12
-"""The most levels of keys under a kind (the owner counts as one)."""
+"""The most levels of branches below the form's tree or an owner's: where the engine's own reader stops."""
 _MAX_PROBLEMS: Final = 200
+_BLANK: Final = (
+    "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+    "\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
+"""The white space JavaScript's `trim` removes."""
 _UNSAFE_SEGMENTS: Final = frozenset({"__proto__", "constructor", "prototype"})
 
 
 def _pointer(*segments: str) -> str:
     return "".join("/" + segment.replace("~", "~0").replace("/", "~1") for segment in segments)
+
+
+def is_blank(text: str) -> bool:
+    """Whether a text is blank as the engine reads it: nothing is left of it after JavaScript's `trim`."""
+    return not text.strip(_BLANK)
 
 
 def copy_catalog(catalog: CatalogView) -> Catalog:
@@ -91,7 +104,9 @@ def _read_tree(value: object, path: tuple[str, ...], depth: int, reading: _Readi
         reading.refuse(_pointer(*path), "A branch of the catalog is an object of keys.")
         return {}
     if depth > MAX_CATALOG_DEPTH:
-        reading.refuse(_pointer(*path), f"A catalog nests at most {MAX_CATALOG_DEPTH} levels under a kind.")
+        reading.refuse(
+            _pointer(*path), f"A catalog nests at most {MAX_CATALOG_DEPTH} levels below the form or an owner."
+        )
         return {}
     branch = cast("dict[str, object]", value)
     kept: CatalogTree = {}
@@ -112,7 +127,7 @@ def _read_tree(value: object, path: tuple[str, ...], depth: int, reading: _Readi
                 reading.refuse(
                     _pointer(*path, segment), f"A translation is at most {MAX_CATALOG_TEXT_BYTES} bytes of UTF-8 text."
                 )
-            elif child.strip():
+            elif not is_blank(child):
                 kept[segment] = child
         else:
             reading.refuse(_pointer(*path, segment), "A translation is text.")
@@ -121,7 +136,7 @@ def _read_tree(value: object, path: tuple[str, ...], depth: int, reading: _Readi
 
 def _read_kind(kind: str, value: object, locale: str, reading: _Reading) -> CatalogTree:
     if kind == "form":
-        return _read_tree(value, (locale, kind), 1, reading)
+        return _read_tree(value, (locale, kind), 0, reading)
     if not isinstance(value, dict):
         reading.refuse(_pointer(locale, kind), "A kind holds an object of owner ids.")
         return {}
@@ -136,7 +151,7 @@ def _read_kind(kind: str, value: object, locale: str, reading: _Reading) -> Cata
         if not isinstance(tree, dict):
             reading.refuse(_pointer(locale, kind, owner), "An owner holds an object of property keys.")
             continue
-        read = _read_tree(cast("dict[str, object]", tree), (locale, kind, owner), 2, reading)
+        read = _read_tree(cast("dict[str, object]", tree), (locale, kind, owner), 0, reading)
         if read:
             owners[owner] = read
     return owners
@@ -178,6 +193,25 @@ def read_catalog(value: object) -> Catalog | tuple[HookProblem, ...]:
     if reading.problems:
         return tuple(reading.problems)
     return normalised
+
+
+def drop_locales(catalog: CatalogView, codes: Collection[str]) -> Catalog:
+    """Return the catalog without the locales named (the given catalog is not changed)."""
+    return copy_catalog({locale: by_kind for locale, by_kind in catalog.items() if locale not in codes})
+
+
+def supported_locales(definition: Mapping[str, object]) -> tuple[str, ...]:
+    """List the locale codes a definition declares (`localization.supportedLocales`), in its order."""
+    localization = definition.get("localization")
+    listed = cast("dict[str, object]", localization).get("supportedLocales") if isinstance(localization, dict) else None
+    if not isinstance(listed, list):
+        return ()
+    codes = [
+        cast("dict[str, object]", entry).get("code")
+        for entry in cast("list[object]", listed)
+        if isinstance(entry, dict)
+    ]
+    return tuple(dict.fromkeys(cast("str", code) for code in codes if is_locale_code(code)))
 
 
 def _merge(base: CatalogViewNode, over: CatalogViewNode) -> CatalogTree:

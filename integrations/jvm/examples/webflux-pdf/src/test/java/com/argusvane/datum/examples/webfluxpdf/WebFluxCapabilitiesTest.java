@@ -177,10 +177,13 @@ class WebFluxCapabilitiesTest {
                 .expectBody()
                 .jsonPath("$.errors[0].code")
                 .isEqualTo("access.denied");
-        // With the role the body is judged: a definition with no root is refused 422, and nothing is stored (the forms
-        // are
-        // read-only class-path resources).
-        putDefinition(csrf, "author").expectStatus().isEqualTo(422);
+        // With the role the route answers: 501, for the forms are read-only class-path resources.
+        putDefinition(csrf, "author")
+                .expectStatus()
+                .isEqualTo(501)
+                .expectBody()
+                .jsonPath("$.errors[0].code")
+                .isEqualTo("forms.readOnly");
         // Spring Security's own rule: a write with no CSRF token never reaches Datum. Its refusal is the wire's JSON
         // too
         // (SecurityConfiguration hands the CSRF spec the handler; WebFlux would answer plain text without it).

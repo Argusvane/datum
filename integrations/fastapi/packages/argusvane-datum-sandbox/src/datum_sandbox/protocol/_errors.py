@@ -160,10 +160,11 @@ class DefinitionTooDeepError(DatumError):
     code = "definition.tooDeep"
     status = 422
 
-    def __init__(self, limit: int, message: str) -> None:
-        """Keep the limit that was passed."""
+    def __init__(self, limit: int, message: str, *, where: str = "definition") -> None:
+        """Keep the limit that was passed, and where: the first component past it, or the whole definition."""
         super().__init__(message)
         self.limit = limit
+        self.where = where
 
 
 def clip(text: str) -> str:

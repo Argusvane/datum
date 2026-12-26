@@ -34,7 +34,7 @@ def test_the_catalog_of_an_existing_form_is_served_with_the_stores_etag() -> Non
     assert isinstance(outcome, TranslationsServed)
     assert outcome.catalog == CATALOG
     assert outcome.etag == put.etag
-    assert outcome.body == canonical_bytes(CATALOG)
+    assert outcome.body == canonical_bytes({"catalog": CATALOG})
 
 
 def test_a_form_with_no_catalog_yet_has_the_empty_one() -> None:
@@ -42,6 +42,7 @@ def test_a_form_with_no_catalog_yet_has_the_empty_one() -> None:
     outcome = service.read("contact")
     assert isinstance(outcome, TranslationsServed)
     assert outcome.catalog == {}
+    assert outcome.body == b'{"catalog":{}}'
     assert outcome.etag == catalog_etag({})
 
 

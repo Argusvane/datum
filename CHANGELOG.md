@@ -136,6 +136,39 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - `@argusvane/datum-conformance-suite`: `withPdf()` and the type `RunnerReportContext` are exported beside
   `withEndpoint()` and `withBuilder()`, so a script can merge every runner's results, in any order. `contextFor()` is no
   longer exported.
+- FastAPI: `GET /api/forms/{key}/translations` answers `{ "catalog": { ... } }`, as Spring Boot does, in place of the bare
+  catalogue. **A client of your own that read the bare catalogue now reads `catalog`.**
+- Spring Boot: `If-Match` on a builder save and on a translations save is read strictly, as FastAPI and the wire docs say.
+  **A weak tag (`W/"..."`), an empty value, a tag without its quotes or any other text is now 409 `form.outdated`**, where
+  it used to match or to save without a check. Send the `ETag` as you got it. Builder pages already do.
+- Builder saves: a save removes from the translations the languages the stored definition declared and the new one does not,
+  on FastAPI too, whether or not `X-Datum-Locale-Changes` names them. On both hosts a create only checks that header.
+- Spring Boot: `X-Datum-Locale-Changes` is checked strictly: `null` for a list, a language named twice or renamed to itself,
+  two renames to one language, more than 64 languages or 8 KiB is 400 `bad_document`. So is what a body may not hold: a
+  member named twice, a number too large for a double or half a surrogate pair.
+- Builder saves: both hosts call a text blank when the engine does. A `version` of nothing but no-break spaces is
+  `definition.version.invalid` on Spring Boot too, and a translation of nothing but those is left out of the catalogue.
+- Builder saves: both hosts refuse a definition with no `id`, `version` or `schemaVersion` as `definition.id.invalid`,
+  `definition.version.invalid` or `definition.schemaVersion.invalid`, and say which member it is in `kernel[].where`
+  (`definition.id`, where Spring Boot said `definition`). FastAPI used to save a definition with no `version` or
+  `schemaVersion`.
+- FastAPI: a definition the builder refuses says why in the kernel's own words, a definition nested too deeply says where
+  (`kernel`), and a type no component draws gives a sentence in `warnings`, as on Spring Boot. A hook that reads
+  `BuilderSaveCandidate`'s findings sees the same words.
+- Spring Boot: `kernelWarnings` lists the kernel's structure warnings beside its formula warnings, each as
+  `{ code, where }`, 200 at most, and a save lists `removedLocales`, as on FastAPI.
+- Spring Boot: `field` on `catalog.invalid` is a JSON Pointer (`/fr/components/name/label`), as on FastAPI, and is left out
+  when the problem is the whole catalogue.
+- Saving translations: the body `{ "catalog": ... }` is unwrapped only when `catalog` is its one member, on both hosts.
+  Another member beside it is 422 `catalog.invalid`.
+- Spring Boot: a passkey challenge or registration on a site where passkeys are not set up is 503 `signing.not_set_up` for
+  a visitor too, before the sign-in is asked for.
+- Spring Boot: a form repository that cannot save says so before the definition is checked (501 `forms.readOnly`). A
+  `FormDefinitionRepository` of your own that cannot save answers `true` from the new `readOnly()`.
+- `datum-host-check` and the Java host kit: fifteen new cases. BLD-05 to BLD-14 hold a host to the builder's and the
+  translations' wire rules, FRM-05 checks that nothing can be written with the builder off, and PKY-05 to PKY-08 cover a
+  passkey request's shape, contexts, tokens and the answer of a site where passkeys are not set up. **A host of your own
+  may fail them on its first run.** BLD-07 leaves a form named `datum-tck-<number>` on the host.
 
 ### Removed
 
@@ -194,6 +227,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `settleAgainstLedger()` no longer takes it: the ledger is about the kernel and the program only, and it is empty.
 - `@argusvane/datum-conformance-suite`: the predicate `elapsedMax`, which no vector used (a vector's `limits` hold its
   time), and the script `binding-check/matrix.mjs`, which no command ran.
+- Spring Boot: the builder's refusals no longer carry a top-level `code`, `currentSha256`, `version` or `limit`, a
+  translations save no longer answers `entries`, and `form.exists` has no `ETag`. None was documented. Read
+  `errors[0].code` and the `ETag` header.
+- Java hosts: `EntityTags.parse` is gone. `EntityTags.preconditionHolds` judges an `If-Match` header, and
+  `EntityTags.isConditional` says whether it asks for a check at all.
 
 ### Fixed
 
@@ -524,6 +562,12 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   endpoint run whose writes were refused, with `--builder` or `--pdf` after it, could end as PASS and exit 0. So could
   a builder run whose cleanup was incomplete, with `--pdf` after it. `withEndpoint()` and `withBuilder()` had the same
   fault in a script of your own.
+- FastAPI: a builder page shows the translations saved for the form. The page reads `catalog` from the host's answer, which
+  FastAPI did not send, so the Languages workspace showed none of the site's own wording.
+- FastAPI: `savedAt` is in UTC, to the second (`2026-01-02T03:04:05Z`), as on Spring Boot.
+- FastAPI: a language code longer than 190 characters is refused in a catalogue and in `X-Datum-Locale-Changes`. A second
+  `X-Datum-Locale-Changes` header, or a member named twice in it, is refused too. A catalogue may nest 12 levels below the
+  form or an owner, as on Spring Boot, where the last level was refused.
 
 ### Security
 

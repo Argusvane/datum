@@ -102,7 +102,6 @@ public abstract class BuilderWebContract {
         assertThat(stale.status()).isEqualTo(409);
         assertThat(stale.code()).isEqualTo("form.outdated");
         assertThat(stale.header("ETag")).isEqualTo(saved.header("ETag"));
-        assertThat(stale.json().get("currentSha256").asString()).isEqualTo(sha);
     }
 
     /** The application's security refuses first (the chain, before the route's own 404, 415 and 413). */
@@ -157,7 +156,7 @@ public abstract class BuilderWebContract {
         kernel.mode(KernelStub.Mode.UNAVAILABLE);
         Http.Reply unavailable = put(FORM, bytes(fresh()));
         assertThat(unavailable.status()).isEqualTo(503);
-        assertThat(unavailable.json().get("code").asString()).isEqualTo("server.unavailable");
+        assertThat(unavailable.code()).isEqualTo("server.unavailable");
 
         assertThat(repository.saves()).as("no refusal stored anything").isZero();
         assertThat(repository.hashOf(KEY)).isEqualTo(DefinitionService.hash(BuilderFixtures.base()));
@@ -208,7 +207,6 @@ public abstract class BuilderWebContract {
                 "If-Match",
                 loaded.header("ETag"));
         assertThat(saved.status()).isEqualTo(200);
-        assertThat(saved.json().get("entries").asInt()).isEqualTo(1);
         assertThat(send("GET", FORM + "/translations", null).header("ETag")).isEqualTo(saved.header("ETag"));
 
         Http.Reply stale = put(
@@ -221,7 +219,7 @@ public abstract class BuilderWebContract {
 
         Http.Reply invalid = put(FORM + "/translations", bytes("{\"catalog\":{\"fr\":{\"keys\":{\"1x\":\"x\"}}}}"));
         assertThat(invalid.status()).isEqualTo(422);
-        assertThat(invalid.json().get("code").asString()).isEqualTo("catalog.invalid");
+        assertThat(invalid.code()).isEqualTo("catalog.invalid");
 
         assertThat(send("PUT", "/api/forms/no-such-form/translations", bytes("{}"), "Content-Type", JSON)
                         .status())
@@ -246,7 +244,7 @@ public abstract class BuilderWebContract {
 
         Http.Reply again = send("POST", "/api/forms", bytes(intake), "Content-Type", JSON);
         assertThat(again.status()).isEqualTo(409);
-        assertThat(again.json().get("code").asString()).isEqualTo("form.exists");
+        assertThat(again.code()).isEqualTo("form.exists");
         assertThat(send("POST", "/api/forms", bytes(intake), "Content-Type", JSON, "X-Deny", "build")
                         .status())
                 .isEqualTo(403);

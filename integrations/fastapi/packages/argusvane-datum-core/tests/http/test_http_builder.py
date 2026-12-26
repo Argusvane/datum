@@ -13,7 +13,7 @@ and `kernel[]` (and `catalog.invalid` only `errors[]`) in both error modes. The 
 import inspect
 import json
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -265,7 +265,7 @@ def test_a_save_is_200_with_the_etag_of_the_stored_hash_and_the_body_the_page_re
     assert document["key"] == "contact"
     assert document["version"] == "2"
     assert document["sha256"] == SHA
-    assert datetime.fromisoformat(document["savedAt"]) == NOW
+    assert document["savedAt"] == NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
     assert document["catalog"] == CATALOG
     assert document["warnings"] == ["The form was saved, but its translations were not moved."]
     assert [(w["code"], w["where"]) for w in document["kernelWarnings"]] == [
@@ -306,7 +306,7 @@ def test_a_catalog_write_is_200_with_the_catalogs_etag_and_the_normalised_catalo
     assert reply.headers["ETag"] == ETAG
     document = body(reply)
     assert document["catalog"] == CATALOG
-    assert datetime.fromisoformat(document["savedAt"]) == NOW
+    assert document["savedAt"] == NOW.strftime("%Y-%m-%dT%H:%M:%SZ")
     assert "Location" not in reply.headers
 
 
@@ -450,22 +450,28 @@ def test_too_deep_and_too_costly_are_422_with_their_own_code_and_one_error() -> 
     assert (costly.status, codes(costly)) == (422, ["definition.tooCostly"])
 
 
-@pytest.mark.parametrize("code", ["definition.tooDeep", "definition.tooCostly"])
-@pytest.mark.parametrize("problem_details", [False, True])
-def test_the_one_error_body_is_the_code_alone_whatever_message_the_finding_carries(
-    code: str, problem_details: bool
-) -> None:
-    reply = answer(Refused(code, (HookProblem("definition", code, "SECRETWORDS"),)), problem_details=problem_details)
-    assert body(reply)["errors"] == [{"code": code}]
-    assert "SECRETWORDS" not in reply.body.decode()
-    if not problem_details:
-        assert body(reply) == {"errors": [{"code": code}]}
+def test_too_deep_says_where_and_too_costly_has_no_place_to_name() -> None:
+    deep = answer(
+        Refused("definition.tooDeep", (HookProblem("root > content > c", "definition.tooDeep", "Too deep."),))
+    )
+    assert body(deep) == {
+        "errors": [{"code": "definition.tooDeep", "message": "Too deep."}],
+        "kernel": [{"code": "definition.tooDeep", "where": "root > content > c"}],
+    }
+    costly = answer(
+        Refused("definition.tooCostly", (HookProblem("definition", "definition.tooCostly", "Too costly."),))
+    )
+    assert body(costly) == {"errors": [{"code": "definition.tooCostly", "message": "Too costly."}]}
+
+
+def test_saved_at_is_written_in_utc_to_the_second() -> None:
+    moment = datetime(2026, 12, 24, 9, 30, 15, 250_000, tzinfo=timezone(timedelta(hours=-5)))
+    assert body(answer(saved(saved_at=moment)))["savedAt"] == "2026-12-24T14:30:15Z"
 
 
 def test_too_deep_with_no_findings_still_answers_its_own_code() -> None:
     reply = answer(Refused("definition.tooDeep", (), DefinitionTooDeepError(32, "too deep")))
     assert (reply.status, codes(reply)) == (422, ["definition.tooDeep"])
-    assert "too deep" not in reply.body.decode()
 
 
 def test_a_refused_catalog_is_422_catalog_invalid_with_errors_only() -> None:
@@ -733,6 +739,8 @@ def test_either_list_may_be_absent_or_empty_and_unknown_members_are_ignored() ->
         '{"removed":["de"]} trailing',
         '{"removed":["de"]',
         '{"removed":["\\ud800"]}',
+        '{"removed":["de"],"removed":["fr"]}',
+        '{"removed":["de"],"n":1,"n":2}',
         '{"removed":["de"],"n":NaN}',
         '{"removed":["de"],"n":Infinity}',
         '{"removed":["de"],"n":1e999999}',

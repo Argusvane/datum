@@ -294,8 +294,11 @@ def test_a_hook_raise_is_logged_by_the_caller_not_by_the_service_with_the_defini
     assert MARKER not in text
 
 
-def test_a_kernel_findings_message_is_the_hosts_own_words_never_the_kernels_quote_of_a_rule() -> None:
-    """The kernel's message may quote a pattern or a formula: every outcome and hook carries the host's words."""
+def test_a_kernel_findings_message_reaches_the_author_and_the_hooks_and_no_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The kernel's message may quote a pattern or a formula: its reader is the author who wrote it."""
+    caplog.set_level(logging.DEBUG)
     quoted = f'The pattern "{MARKER}" repeats a repeat; rewrite it'
     candidates: list[Any] = []
     with started_builder(builder_save_validators=[validator("a", [], seen=candidates)]) as rig:
@@ -304,22 +307,17 @@ def test_a_kernel_findings_message_is_the_hosts_own_words_never_the_kernels_quot
             structure=[finding("component.id.duplicate", "root > content > name", quoted)],
         )
         refused = rig.save(definition(version="2"))
-        rig.sandbox.answer = verdict(
-            warnings=[finding("formula.odd", "rules:name:visibleWhen", quoted)],
-            structure_warnings=[finding("component.type.unknown", "root > content > name", quoted)],
-        )
-        saved = rig.save(definition(version="2"))
+        rig.sandbox.answer = verdict(warnings=[finding("formula.odd", "rules:name:visibleWhen", quoted)])
+        assert isinstance(rig.save(definition(version="2")), Saved)
+        logged = everything(rig, caplog, [])
     assert isinstance(refused, Refused)
-    assert [(e.code, e.field) for e in refused.errors] == [
-        ("pattern.risky", "rules:name:visibleWhen"),
-        ("component.id.duplicate", "root > content > name"),
+    assert [(e.code, e.field, e.message) for e in refused.errors] == [
+        ("component.id.duplicate", "root > content > name", f"{quoted} (at root > content > name)"),
+        ("pattern.risky", "rules:name:visibleWhen", f"rules:name:visibleWhen: {quoted}"),
     ]
-    assert isinstance(saved, Saved)
     (candidate,) = candidates
-    for problem in (*refused.errors, *saved.kernel_warnings, *candidate.warnings, *candidate.structure_warnings):
-        assert problem.message
-        assert MARKER not in problem.message
-        assert "pattern" not in problem.message.casefold()
+    assert [problem.message for problem in candidate.warnings] == [f"rules:name:visibleWhen: {quoted}"]
+    assert MARKER not in logged
 
 
 def test_a_store_failure_after_the_save_is_logged_by_its_type_never_its_text(caplog: pytest.LogCaptureFixture) -> None:

@@ -1,5 +1,6 @@
 package com.argusvane.datum.ui.builder;
 
+import com.argusvane.datum.forms.translation.TranslationCatalog;
 import com.argusvane.datum.sandbox.protocol.DefinitionDepth;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -86,10 +87,10 @@ public final class DefinitionShape {
         List<Finding> problems = new ArrayList<>();
         for (String key : List.of("id", "version", "schemaVersion")) {
             JsonNode value = definition.get(key);
-            if (value == null || !value.isString() || value.stringValue().isBlank()) {
+            if (value == null || !value.isString() || TranslationCatalog.isBlank(value.stringValue())) {
                 problems.add(new Finding(
                         "definition." + key + ".invalid",
-                        "definition",
+                        "definition." + key,
                         "The definition needs a \"" + key + "\" string.",
                         null));
             }
@@ -100,7 +101,7 @@ public final class DefinitionShape {
                 && version.stringValue().codePointCount(0, version.stringValue().length()) > MAX_VERSION_LENGTH) {
             problems.add(new Finding(
                     "definition.version.tooLong",
-                    "definition",
+                    "definition.version",
                     "The version may be at most " + MAX_VERSION_LENGTH + " characters.",
                     MAX_VERSION_LENGTH));
         }

@@ -15,9 +15,11 @@ from builder_support import (
     MARKER,
     PRINCIPAL,
     CheckSandbox,
+    content_of,
     definition,
     finding,
     started_builder,
+    validator,
     verdict,
 )
 
@@ -38,7 +40,7 @@ from datum_core.builder import (
 )
 from datum_core.canonical import canonical_digest
 from datum_core.forms import StoredDefinition
-from datum_core.hooks import HookProblem, HookRefusedError, HookRefusedKind
+from datum_core.hooks import HookFindings, HookProblem, HookRefusedError, HookRefusedKind
 from datum_core.stores import catalog_etag
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import (
@@ -149,15 +151,6 @@ def test_a_create_is_saved_with_created_true_and_no_expected_hash() -> None:
         assert outcome.sha256 == canonical_digest(sent) == rig.current_hash("fresh")
 
 
-def test_the_version_is_empty_for_a_definition_that_has_none() -> None:
-    sent = definition()
-    del sent["version"]
-    with started_builder() as rig:
-        outcome = rig.save(sent)
-        assert isinstance(outcome, Saved)
-        assert outcome.version == ""
-
-
 def test_the_kernels_structure_warnings_come_back_as_kernel_warnings_with_their_where() -> None:
     with started_builder() as rig:
         rig.sandbox.answer = verdict(
@@ -169,6 +162,32 @@ def test_the_kernels_structure_warnings_come_back_as_kernel_warnings_with_their_
         codes = {warning.code: warning.field for warning in outcome.kernel_warnings}
         assert codes["component.type.unknown"] == "root > content > name"
         assert all(isinstance(warning, HookProblem) for warning in outcome.kernel_warnings)
+
+
+def test_the_kernels_structure_warnings_are_worded_for_the_author_before_the_hooks_warnings() -> None:
+    spoken = [finding(f"option.odd{n}", f"root > content > c{n}", f"Odd {n}.") for n in range(12)]
+    hook = validator("a", [], findings=HookFindings(warnings=(HookProblem(None, "house.rule", "A house rule."),)))
+    with started_builder(builder_save_validators=[hook]) as rig:
+        rig.sandbox.answer = verdict(
+            structure_warnings=[finding("component.type.unknown", "root > content > x", "Unknown."), *spoken],
+            warnings=[finding("formula.suspicious", "rules:name:visibleWhen", "Looks odd.")],
+        )
+        value = definition()
+        content_of(value).append({"id": "x", "type": "no-such-type"})
+        value["journey"] = {
+            "journeys": [
+                {"pages": [{"components": [{"id": "p", "type": "journey-field"}, {"id": "q", "type": "odd"}]}]}
+            ]
+        }
+        outcome = rig.save(value)
+        assert isinstance(outcome, Saved)
+        assert outcome.warnings[0] == (
+            "The form uses no-such-type, odd, which no component this site serves draws: the form shows a note in their"
+            " place."
+        )
+        assert outcome.warnings[1] == "Odd 0. (at root > content > c0)"
+        assert outcome.warnings[-2:] == ("and 2 more.", "A house rule.")
+        assert len(outcome.warnings) == 13
 
 
 def test_a_kernel_findings_where_is_cut_at_256_characters() -> None:
@@ -240,7 +259,7 @@ def test_a_stale_catalog_etag_is_catalog_outdated_naming_the_current_etag() -> N
 
 
 # -- Refused -----------------------------------------------------------------------------------------------------------
-def test_a_definition_the_kernel_refuses_is_refused_with_one_error_per_finding_in_the_kernels_order() -> None:
+def test_a_definition_the_kernel_refuses_is_refused_with_its_messages_the_structure_before_the_formulas() -> None:
     with started_builder() as rig:
         rig.sandbox.answer = verdict(
             problems=[finding("pattern.risky", "rules:fx:visibleWhen", "A risky pattern.")],
@@ -250,9 +269,9 @@ def test_a_definition_the_kernel_refuses_is_refused_with_one_error_per_finding_i
         assert isinstance(outcome, Refused)
         assert name_of(outcome) == "Refused"
         assert outcome.code == "definition.refused"
-        assert [(e.code, e.field) for e in outcome.errors] == [
-            ("pattern.risky", "rules:fx:visibleWhen"),
-            ("component.id.duplicate", "root > content > dup"),
+        assert [(e.code, e.field, e.message) for e in outcome.errors] == [
+            ("component.id.duplicate", "root > content > dup", "Duplicate id. (at root > content > dup)"),
+            ("pattern.risky", "rules:fx:visibleWhen", "rules:fx:visibleWhen: A risky pattern."),
         ]
         assert outcome.cause is None
 

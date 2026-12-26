@@ -723,14 +723,14 @@ with `If-Match`, so a customized catalog would desynchronize the two.
 ### Builder: `PUT /forms/{key}`, `POST /forms`
 
 ```
-admission (404) -> cap (413) -> If-Match (409) -> JSON (400) -> shape and id (422) -> language changes (400) -> finite numbers (422)
+existence (404) -> media type (415) -> size (413) -> If-Match (409) -> JSON (400) -> read-only (501) -> shape and id (422) -> language changes (400) -> finite numbers (422)
   -> BuilderSaveCustomizer* -> the host's rules again -> kernel check -> BuilderSaveValidator* -> store under the lock -> FormDefinitionSavedEvent -> 200 | 201
 ```
 
 | Stage | Hook | Refusal on the wire |
 |---|---|---|
 | existence (save), the size, the precondition | `FormDefinitionRepository` | 404 `form.notFound`, 413 `bad_document`, 409 `form.outdated` (current `ETag`) |
-| strict JSON, the shape, the id, the language changes, finite numbers | | 400 `bad_document`, 422 `definition.refused` (`definition.id.mismatch`, `definition.id.invalid`, `definition.number.nonFinite`), 409 `form.exists` (create) |
+| strict JSON, the repository is writable, the shape, the id, the language changes, finite numbers | | 400 `bad_document`, 501 `forms.readOnly`, 422 `definition.refused` (`definition.id.mismatch`, `definition.id.invalid`, `definition.version.invalid`, `definition.schemaVersion.invalid`, `definition.number.nonFinite`), 409 `form.exists` (create) |
 | customize | `BuilderSaveCustomizer` | `INVALID`: 422 `definition.refused`, each problem a finding (`errors[]` and `kernel[]`, its `field` as `where`); `FORBIDDEN` 403, `CONFLICT` 409 with the errors body; a throw, or a changed `id`, 500 `internal` |
 | what the customizers left, held to the size, strict-JSON, shape and finite-number rules | | the same codes as above |
 | the kernel's check | `Sandbox` | 422 `definition.refused` (the kernel's codes), `definition.tooDeep`, `definition.tooCostly`; 503 `server.unavailable` |
@@ -1163,7 +1163,7 @@ savedAt)`, `Outdated(currentSha256, currentVersion)`, `CatalogOutdated(currentEt
 currentSha256)`, `NotFound(key)`, `Malformed(reason)`, `TooLarge(maxBytes)`, `Unavailable(code, reason, cause)` or
 `Declined(refusal)` (an application's `BuilderSaveCustomizer` or `BuilderSaveValidator` refused; see "Lifecycle and
 hooks"). The kernel's check is never skipped; the per-form save lock is the routes' too. `BuilderApi` keeps what is HTTP: the 413 on the bytes, `If-Match`
-(lists, weak and bare tags, `*`), the JSON reading, the `X-Datum-Locale-Changes` header, the `ETag`, the removed-locales
+(read strictly: `*`, a strong tag or a list of them; a weak, unquoted or empty one is `form.outdated`), the JSON reading, the `X-Datum-Locale-Changes` header, the `ETag`, the removed-locales
 header and the `Location` of a create. The principal decides nothing in the service itself (who may build is your security in
 front of the routes, and your own code elsewhere); the routes pass the request's, and the save hooks see it.
 

@@ -52,6 +52,7 @@ def definition(
     return {
         "id": form_id,
         "version": version,
+        "schemaVersion": "1",
         "root": {
             "id": "form",
             "type": "form",

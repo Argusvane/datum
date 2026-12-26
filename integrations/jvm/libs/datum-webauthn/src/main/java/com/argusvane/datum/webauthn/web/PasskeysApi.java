@@ -459,13 +459,13 @@ public final class PasskeysApi {
         if (!named.equals("account")) {
             throw new PasskeyException("passkey.bad_request", 400, READ_FAILED, null);
         }
+        requireReady();
         if (subject.isAnonymous()) {
             throw new SigningRefusedException(
                     "signing.sign_in",
                     403,
                     "Sign in to make a passkey: only people who are signed in can sign on this site.");
         }
-        requireReady();
         throttled(request, null, subject);
         return new Admitted(PasskeyContext.forAccount(subject, "Passkey for " + siteName()), subject, FormSigning.OFF);
     }

@@ -17,7 +17,8 @@ import { CSRF_TOKEN, DEFINITION_ROUTE, FIXTURE_FORM, REACHABLE } from "../prefli
  * (never the server-secret rule) under the plain key and the catalog key `id@version` (as the
  * security suite's SEC-02 asks), its ETag and the 304 it earns, 404 form.notFound for a version
  * that is not current and for a form that does not exist, and, with the builder off, a 404 for the
- * author's copy (`?public=false`) that carries no ETag and none of the secret rule.
+ * author's copy (`?public=false`) that carries no ETag and none of the secret rule, and no route
+ * that writes a form or its translations.
  */
 const definition = (api: (path: string) => string, key: string): string => api(`/forms/${key}/definition`);
 
@@ -92,6 +93,30 @@ export const FORMS: CapabilityModule = {
           expectNotContains(reply.text(), SECRET_MARKER, key);
           expectNotContains(reply.text(), "server-secret", key);
           check(reply.header("ETag") === undefined, () => `${key}: a 404 carries an ETag header: ${reply.describe()}`);
+        }
+      }
+    }),
+    hostCase({
+      id: "FRM-05",
+      capability: "forms",
+      order: 1205,
+      oracle: "FormsContract#noFormCanBeWrittenWithTheBuilderOff",
+      expects: `with the builder off (no --builder-enabled; skipped when it is on): POST <api>/forms, PUT <api>/forms/${FORM} and PUT <api>/forms/${FORM}/translations -> 404 or 405, or 401 or 403 from the application's security, with no Datum form.* or definition.* code`,
+      async run(context) {
+        assume(!context.target.builderEnabled, "the builder is on: the builder contract writes");
+        for (const [method, route] of [
+          ["POST", "/forms"],
+          ["PUT", `/forms/${FORM}`],
+          ["PUT", `/forms/${FORM}/translations`]
+        ] as const) {
+          const reply = await context.http.send(method, context.api(route), {
+            contentType: "application/json",
+            body: "{}",
+            who: "person",
+            headers: { Accept: "application/json" }
+          });
+          expectStatus(reply, [401, 403, 404, 405], `${method} ${route}`);
+          for (const word of ["form.", "definition."]) expectNotContains(reply.text(), word, `${method} ${route}`);
         }
       }
     })

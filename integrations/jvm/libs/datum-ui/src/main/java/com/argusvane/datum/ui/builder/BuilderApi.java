@@ -50,6 +50,7 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>413 the body is over {@code datum.builder.max-definition-size} (checked again on the bytes);
  *   <li>409 {@code form.outdated}: {@code If-Match} names a hash that is not the current definition's;
  *   <li>400 {@code bad_document}: not strict JSON (an unpaired surrogate escape included);
+ *   <li>501 {@code forms.readOnly}: a repository that never saves ({@link FormDefinitionRepository#readOnly});
  *   <li>422 {@code definition.refused}: the host's own reading of the shape ({@link DefinitionShape}), then the
  *       id that must stay the form's ({@code definition.id.mismatch});
  *   <li>400 {@code bad_document}: the {@code X-Datum-Locale-Changes} header is not valid;
@@ -69,8 +70,7 @@ import tools.jackson.databind.node.ObjectNode;
  * The first two and the JSON reading are this class's, before the service; the header is read here and judged by the
  * service in its place (after the shape); the rest are the service's steps, mapped: {@code Saved} 200 (201 with
  * {@code Location} for a create), {@code Outdated} 409 with the current {@code ETag}, {@code Refused} 422 with
- * {@code errors} and {@code kernel}, {@code ReadOnly} 501, {@code Exists} 409 {@code form.exists} with the existing
- * {@code ETag}, {@code NotFound} 404, {@code Malformed} 400, {@code TooLarge} 413, {@code Unavailable} 503,
+ * {@code errors} and {@code kernel}, {@code ReadOnly} 501, {@code Exists} 409 {@code form.exists}, {@code NotFound} 404, {@code Malformed} 400, {@code TooLarge} 413, {@code Unavailable} 503,
  * {@code Declined} 422 / 403 / 409 by the hook refusal's kind.
  *
  * <p>Wire choices, all stated where they are made: a create endpoint ({@code POST /forms}, the key from the body's id);
@@ -87,7 +87,7 @@ public final class BuilderApi {
     static final int MAX_CATALOG_DEPTH = BuilderService.MAX_CATALOG_DEPTH;
 
     /** The most kernel warnings an answer lists. */
-    private static final int MAX_KERNEL_WARNINGS = 50;
+    private static final int MAX_KERNEL_WARNINGS = DefinitionShape.MAX_PROBLEMS;
 
     /** The header listing the locales a save removed, whose catalog entries went with them. */
     public static final String REMOVED_LOCALES_HEADER = "X-Datum-Removed-Locales";
@@ -194,9 +194,9 @@ public final class BuilderApi {
     /**
      * {@code PUT /forms/{key}}: saves a definition from the builder.
      *
-     * <p>A request that says which definition it builds on ({@code If-Match}: the hash the page loaded, quoted,
-     * weak or bare) is refused with 409 when the form has moved on since; one that says nothing (or {@code *}) is
-     * saved as sent.
+     * <p>A request that says which definition it builds on ({@code If-Match}: the hash the page loaded, quoted) is
+     * refused with 409 when the form has moved on since, or when the header names no strong tag
+     * ({@link EntityTags#preconditionHolds}); one with no {@code If-Match}, or {@code *}, is saved as sent.
      *
      * @param localeChanges the {@code X-Datum-Locale-Changes} header, or null
      * @param principal who saves (the request's principal), or null
@@ -206,7 +206,7 @@ public final class BuilderApi {
         expect(admission, Admission.Operation.UPDATE);
         String key = admission.key();
         requireWithinCap(body);
-        // The If-Match as the header says it, here and again under the save's lock: a list, weak or bare tags, *.
+        // The If-Match as the header says it, here and again under the save's lock.
         Predicate<String> precondition = sha -> EntityTags.preconditionHolds(ifMatch, sha);
         BuilderOutcome refused = service.precondition(key, precondition);
         if (refused != null) {
@@ -240,8 +240,8 @@ public final class BuilderApi {
     }
 
     /**
-     * {@code PUT /forms/{key}/translations}: replaces the form's host catalog, from {@code {catalog: {...}}} or the
-     * bare catalog. Order: 413, 409 ({@code If-Match} names a catalog etag that is not current), 400 not JSON (deeper
+     * {@code PUT /forms/{key}/translations}: replaces the form's host catalog, from {@code {catalog: {...}}} (its only
+     * member) or the bare catalog. Order: 413, 409 ({@code If-Match} names a catalog etag that is not current), 400 not JSON (deeper
      * than 32 included), 422 {@code catalog.invalid}. The catalog is stored normalized and answered with its new etag.
      */
     public FormsReply translations(Admission admission, byte[] body, String ifMatch, Principal principal) {
@@ -250,7 +250,7 @@ public final class BuilderApi {
         requireWithinCap(body);
         // The hash the caller's precondition matched, handed to the store so it refuses the write across instances.
         String expected = null;
-        if (!EntityTags.parse(ifMatch).isEmpty()) {
+        if (EntityTags.isConditional(ifMatch)) {
             StoredCatalog stored = translations.read(key);
             if (!EntityTags.preconditionHolds(ifMatch, stored.etag())) {
                 throw BuilderOutdatedException.catalog(stored.etag());
@@ -275,15 +275,14 @@ public final class BuilderApi {
             answer.set("catalog", TranslationCatalog.toJson(saved.catalog()));
             ArrayNode warningList = answer.putArray("warnings");
             saved.warnings().forEach(warningList::add);
-            ArrayNode kernelWarnings = answer.putArray("kernelWarnings");
-            saved.kernelWarnings().stream().limit(MAX_KERNEL_WARNINGS).forEach(warning -> {
-                ObjectNode entry = kernelWarnings.addObject();
-                entry.put("code", warning.code());
-                entry.put("where", warning.where() == null ? "" : warning.where());
-                if (warning.limit() != null) {
-                    entry.put("limit", warning.limit());
-                }
-            });
+            answer.set(
+                    "kernelWarnings",
+                    json.mapper()
+                            .valueToTree(BuilderRefusedException.places(saved.kernelWarnings().stream()
+                                    .limit(MAX_KERNEL_WARNINGS)
+                                    .toList())));
+            ArrayNode removedLocales = answer.putArray("removedLocales");
+            saved.removedLocales().forEach(removedLocales::add);
             Map<String, String> headers = new LinkedHashMap<>();
             headers.put("ETag", EntityTags.of(saved.sha256()));
             headers.put("Cache-Control", "no-store");
@@ -298,7 +297,6 @@ public final class BuilderApi {
         if (outcome instanceof BuilderOutcome.CatalogSaved saved) {
             ObjectNode answer = JsonNodeFactory.instance.objectNode();
             answer.set("catalog", TranslationCatalog.toJson(saved.catalog()));
-            answer.put("entries", TranslationCatalog.leafCount(saved.catalog()));
             answer.put("savedAt", saved.savedAt().toString());
             Map<String, String> headers = new LinkedHashMap<>();
             headers.put("ETag", EntityTags.of(saved.etag()));
@@ -338,7 +336,7 @@ public final class BuilderApi {
                     409,
                     "A form with the id \"" + exists.key()
                             + "\" exists already: open it to change it, or give this one another id.",
-                    Map.of("ETag", EntityTags.of(exists.currentSha256())),
+                    false,
                     null);
         }
         if (outcome instanceof BuilderOutcome.NotFound notFound) {

@@ -2,6 +2,7 @@ package com.argusvane.datum.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Order;
@@ -12,7 +13,7 @@ import org.junit.jupiter.api.Test;
  * the catalog key {@code id@version} (as the security suite's SEC-02 asks), its {@code ETag} and the 304 it earns,
  * and 404 {@code form.notFound} for a version that is not current and for a form that does not exist. With the builder off
  * ({@link HostTarget#builderEnabled()} false) the author's copy, {@code ?public=false}, is not served: 404, never the
- * server-secret rule.
+ * server-secret rule, and no route writes a form or its translations.
  */
 public interface FormsContract extends HostContract {
 
@@ -74,6 +75,29 @@ public interface FormsContract extends HostContract {
                     .doesNotContain(TckFixtures.SECRET_MARKER)
                     .doesNotContain("server-secret");
             assertThat(reply.header("ETag")).as(key).isEmpty();
+        }
+    }
+
+    @Test
+    @Order(1205)
+    default void noFormCanBeWrittenWithTheBuilderOff() {
+        Assumptions.assumeFalse(target().builderEnabled(), "the builder is on: the builder contract writes");
+        String form = "/forms/" + TckFixtures.FORM;
+        for (String[] route : new String[][] {{"POST", "/forms"}, {"PUT", form}, {"PUT", form + "/translations"}}) {
+            Reply reply = http().send(
+                            route[0],
+                            target().api(route[1]),
+                            "application/json",
+                            "{}".getBytes(StandardCharsets.UTF_8),
+                            HostTarget.Who.PERSON,
+                            Map.of("Accept", "application/json"));
+            assertThat(reply.status())
+                    .as(route[0] + " " + route[1] + " " + reply)
+                    .isIn(401, 403, 404, 405);
+            assertThat(reply.text())
+                    .as(route[0] + " " + route[1])
+                    .doesNotContain("form.")
+                    .doesNotContain("definition.");
         }
     }
 }

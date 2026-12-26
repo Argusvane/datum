@@ -98,35 +98,51 @@ class TranslationCatalogTest {
     }
 
     @Test
-    void problemsNameWhatIsWrongWithTheJsonPathOfTheOffence() {
+    void problemsNameWhatIsWrongWithTheJsonPointerOfTheOffence() {
         assertThat(TranslationCatalog.problems(Fixtures.node("[1]")))
                 .extracting(TranslationCatalog.Problem::path)
-                .containsExactly("$");
+                .containsExactly("");
         assertThat(TranslationCatalog.problems(
                         Fixtures.node("{\"fr-CA\":{\"components\":{\"fullName\":{\"label\":4}}}}")))
                 .singleElement()
                 .satisfies(p -> {
-                    assertThat(p.path()).isEqualTo("$['fr-CA'].components.fullName.label");
+                    assertThat(p.path()).isEqualTo("/fr-CA/components/fullName/label");
                     assertThat(p.message()).contains("must be text");
                 });
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"x y\":{}}")))
                 .singleElement()
                 .satisfies(p -> {
-                    assertThat(p.path()).isEqualTo("$['x y']");
+                    assertThat(p.path()).isEqualTo("/x y");
                     assertThat(p.message()).contains("not a locale code");
                 });
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"fr\":{\"fields\":{}}}")))
                 .singleElement()
                 .satisfies(p -> assertThat(p.message()).contains("not a kind"));
+        assertThat(TranslationCatalog.problems(Fixtures.node("{\"fr\":{\"form\":{\"a/b~c\":1}}}")))
+                .singleElement()
+                .satisfies(p -> assertThat(p.path()).isEqualTo("/fr/form/a~1b~0c"));
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"fr\":{\"components\":{\"a\":\"text\"}}}")))
                 .singleElement()
-                .satisfies(p -> assertThat(p.path()).isEqualTo("$.fr.components.a"));
+                .satisfies(p -> assertThat(p.path()).isEqualTo("/fr/components/a"));
         assertThat(TranslationCatalog.problems(
                         Fixtures.node("{\"fr\":{\"components\":{\"a\":{\"constructor\":\"x\"}}}}")))
                 .singleElement()
                 .satisfies(p -> assertThat(p.message()).contains("not a usable key"));
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"fr\":{\"form\":{\"title\":\"ok\",\"blank\":\" \"}}}")))
                 .isEmpty();
+    }
+
+    @Test
+    void aTextIsBlankWhenJavaScriptsTrimLeavesNothing() {
+        assertThat(TranslationCatalog.isBlank("")).isTrue();
+        assertThat(TranslationCatalog.isBlank(" \t\n\r\f\u000B\u00A0\u202F\u3000\uFEFF"))
+                .isTrue();
+        for (String text : new String[] {"\u001F", "\u0085", "\u200B", " x "}) {
+            assertThat(TranslationCatalog.isBlank(text)).as(text).isFalse();
+        }
+        assertThat(TranslationCatalog.normalize(Fixtures.node("{\"fr\":{\"form\":{\"title\":\"\\u00a0\"}}}"))
+                        .isEmpty())
+                .isTrue();
     }
 
     @Test
@@ -175,7 +191,7 @@ class TranslationCatalogTest {
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"fullName.label\":{\"fr\":\"Nom\",\"en\":\"Name\"}}")))
                 .first()
                 .satisfies(p -> {
-                    assertThat(p.path()).isEqualTo("$['fullName.label']");
+                    assertThat(p.path()).isEqualTo("/fullName.label");
                     assertThat(p.message()).contains("not a locale code");
                 });
         // A flat key that happens to look like a locale ("title") passes that test; its locale-keyed children are not
@@ -183,7 +199,7 @@ class TranslationCatalogTest {
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"title\":{\"fr\":\"Titre\"}}")))
                 .first()
                 .satisfies(p -> {
-                    assertThat(p.path()).isEqualTo("$.title.fr");
+                    assertThat(p.path()).isEqualTo("/title/fr");
                     assertThat(p.message()).contains("not a kind");
                 });
         // The first offence comes first even after a valid locale.
@@ -191,7 +207,7 @@ class TranslationCatalogTest {
                         Fixtures.node("{\"en\":{\"form\":{\"title\":\"ok\"}},\"label one\":{\"fr\":\"x\"}}")))
                 .first()
                 .extracting(TranslationCatalog.Problem::path)
-                .isEqualTo("$['label one']");
+                .isEqualTo("/label one");
     }
 
     @Test
@@ -199,12 +215,12 @@ class TranslationCatalogTest {
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"en_US\":{\"form\":{\"title\":\"x\"}}}")))
                 .singleElement()
                 .satisfies(p -> {
-                    assertThat(p.path()).isEqualTo("$.en_US");
+                    assertThat(p.path()).isEqualTo("/en_US");
                     assertThat(p.message()).contains("not a locale code");
                 });
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"e\":{}}")))
                 .singleElement()
-                .satisfies(p -> assertThat(p.path()).isEqualTo("$.e"));
+                .satisfies(p -> assertThat(p.path()).isEqualTo("/e"));
     }
 
     @Test
@@ -218,12 +234,6 @@ class TranslationCatalogTest {
         assertThat(TranslationCatalog.problems(input)).isEmpty();
         assertThat(TranslationCatalog.normalize(input).toString())
                 .isEqualTo("{\"fr\":{\"components\":{\"b\":{\"label\":\"B\"}}}}");
-    }
-
-    @Test
-    void leavesAreCounted() {
-        assertThat(TranslationCatalog.leafCount(catalog())).isEqualTo(7);
-        assertThat(TranslationCatalog.leafCount(TranslationCatalog.empty())).isZero();
     }
 
     @Test

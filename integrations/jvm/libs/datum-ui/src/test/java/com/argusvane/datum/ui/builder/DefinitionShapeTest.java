@@ -45,12 +45,12 @@ class DefinitionShapeTest {
                 .containsExactly("definition.version.tooLong");
         assertThat(codes(json("{\"id\":\"a\",\"version\":\"1\",\"schemaVersion\":\"1\"}")))
                 .containsExactly("definition.root.missing");
-        // Blank as Java reads it (String.isBlank: tab, vertical tab, line ends), not a no-break space.
+        // Blank as the engine reads it (JavaScript's trim): a no-break space is, a unit separator is not.
         assertThat(
                         codes(
                                 json(
-                                        "{\"id\":\" \\t\\u000b\",\"version\":\"\\u00a0\",\"schemaVersion\":\"1\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}")))
-                .containsExactly("definition.id.invalid");
+                                        "{\"id\":\" \\t\\u000b\",\"version\":\"\\u00a0\",\"schemaVersion\":\"\\u001f\",\"root\":{\"id\":\"r\",\"type\":\"form\"}}")))
+                .containsExactly("definition.id.invalid", "definition.version.invalid");
     }
 
     @Test

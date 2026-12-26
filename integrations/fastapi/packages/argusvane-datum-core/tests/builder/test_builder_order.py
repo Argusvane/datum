@@ -134,8 +134,27 @@ def test_step_5_a_definition_with_no_root_is_refused_by_its_shape_before_the_id_
         (lambda d: content_of(d).append({"type": "text", "configuration": {}}), "component.id.invalid"),
         (lambda d: content_of(d).append({"id": "x", "configuration": {}}), "component.type.invalid"),
         (lambda d: d.update(version="v" * 65), "definition.version.tooLong"),
+        (lambda d: d.pop("version"), "definition.version.invalid"),
+        (lambda d: d.update(version=" "), "definition.version.invalid"),
+        (lambda d: d.update(version="\u00a0"), "definition.version.invalid"),
+        (lambda d: d.update(version="\ufeff"), "definition.version.invalid"),
+        (lambda d: d.update(version=2), "definition.version.invalid"),
+        (lambda d: d.pop("schemaVersion"), "definition.schemaVersion.invalid"),
+        (lambda d: d.pop("id"), "definition.id.invalid"),
     ],
-    ids=["root type", "component without id", "component without type", "version too long"],
+    ids=[
+        "root type",
+        "component without id",
+        "component without type",
+        "version too long",
+        "no version",
+        "blank version",
+        "a version of one no-break space",
+        "a version of one byte order mark",
+        "a version that is a number",
+        "no schemaVersion",
+        "no id",
+    ],
 )
 def test_step_5_the_hosts_own_reading_of_the_shape_refuses_what_the_kernel_would_never_see(
     mutate: Any, code: str
@@ -179,8 +198,23 @@ def test_step_5_components_nested_past_the_component_depth_are_refused_definitio
             node = {"id": f"c{level}", "type": "group", "children": {"content": [node]}}
         content_of(value).append(node)
         outcome = rig.save(value)
-    assert "definition.tooDeep" in codes(outcome)
+    assert isinstance(outcome, Refused)
+    (problem,) = outcome.errors
+    assert problem.code == "definition.tooDeep"
+    assert (problem.field or "").startswith("root > content > c32 > content > c31")
+    assert problem.message.startswith("Components nest more than 32 levels deep (at root > ")
     assert rig.trail == []
+
+
+def test_step_5_a_problem_with_the_id_the_version_or_the_schema_version_says_which() -> None:
+    with started_builder() as rig:
+        outcome = rig.save({"root": {"id": "form", "type": "form"}})
+    assert isinstance(outcome, Refused)
+    assert [(e.code, e.field) for e in outcome.errors] == [
+        ("definition.id.invalid", "definition.id"),
+        ("definition.version.invalid", "definition.version"),
+        ("definition.schemaVersion.invalid", "definition.schemaVersion"),
+    ]
 
 
 def test_step_5_more_components_than_the_floor_allows_is_refused_without_the_kernel() -> None:
@@ -195,7 +229,7 @@ def test_step_5_more_components_than_the_floor_allows_is_refused_without_the_ker
 def test_step_5_the_component_floor_does_not_count_the_root() -> None:
     def form(below: int) -> dict[str, Any]:
         fields = [{"id": f"c{n}", "type": "text", "configuration": {}} for n in range(below)]
-        return {"root": {"id": "root", "type": "form", "children": {"content": fields}}}
+        return {**definition(), "root": {"id": "root", "type": "form", "children": {"content": fields}}}
 
     assert read_shape(form(MAX_COMPONENTS)) is None
     assert codes(read_shape(form(MAX_COMPONENTS + 1))) == ["definition.tooManyComponents"]
@@ -211,7 +245,7 @@ def test_step_5_more_options_in_all_than_the_floor_allows_is_refused_option_tota
             }
             for at, size in enumerate(sizes)
         ]
-        return {"root": {"id": "root", "type": "form", "children": {"content": fields}}}
+        return {**definition(), "root": {"id": "root", "type": "form", "children": {"content": fields}}}
 
     assert read_shape(form([MAX_OPTIONS] * 25)) is None
     assert codes(read_shape(form([MAX_OPTIONS] * 25 + [1]))) == ["option.total.tooMany"]
@@ -233,8 +267,8 @@ def test_step_6_an_id_that_is_not_the_forms_is_refused_definition_id_mismatch() 
         missing = definition()
         del missing["id"]
         absent = rig.save(missing)
-    assert "definition.id.mismatch" in codes(other)
-    assert "definition.id.mismatch" in codes(absent)
+    assert codes(other) == ["definition.id.mismatch"]
+    assert codes(absent) == ["definition.id.invalid"]
     assert rig.trail == []
 
 

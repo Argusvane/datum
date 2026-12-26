@@ -12,9 +12,9 @@ The host pages say which setting switches each route on: [Spring Boot](/spring-b
 | Request bodies | `application/json` (parameters such as `; charset=utf-8` and letter case are ignored). Any other type is 415 `unsupported_media_type`. The two exceptions are the PDF verify route, which takes `application/pdf`, and the [timestamp route](/timestamps#post-tsa), which takes a timestamp query. |
 | Body limits | A JSON body larger than the host's limit is 413 `bad_document`, refused from `Content-Length` before a byte is read and again while counting a chunked body. The limit is `datum.web.api.max-body-size` (1 MiB by default), `datum.builder.max-definition-size` for the builder, and `datum.runtime.verify-max-bytes` for a PDF upload. |
 | Strict JSON | A body that is not one JSON value, is nested deeper than 256 levels, holds a number JSON cannot carry or a lone surrogate, is 400 `bad_document`. The reply never echoes any of it. |
-| Error body | `{ "errors": [ { "field": "fullName", "code": "...", "message": "..." } ] }`. `field` is the component id and is absent when the error belongs to no component. `message` is text for a person: a hook's own, or the form's wording from the sandbox. It is absent when there is none. A 500 carries neither `field` nor `message`. |
+| Error body | `{ "errors": [ { "field": "fullName", "code": "...", "message": "..." } ] }`. `field` is the component id and is absent when the error belongs to no component; on `catalog.invalid` it is a [JSON Pointer](#put-api-forms-key-translations). `message` is text for a person: a hook's own, or the form's wording from the sandbox. It is absent when there is none. A 500 carries neither `field` nor `message`. |
 | Problem details | With `datum.web.api.problem-details` (Spring) or `datum.web.api.problem_details` (FastAPI) on, an error is `application/problem+json` instead: `type` (`about:blank`), `title`, `status`, `detail` and `code` (the first error's), `correlationId` and the same `errors` list. |
-| Codes, never sandbox text | A code is stable and meant for a machine. Text from the sandbox or a rule never reaches a reply; it goes to the host's log. |
+| Codes, never sandbox text | A code is stable and meant for a machine. Text from the sandbox or a rule never reaches a reply; it goes to the host's log. The one exception is a definition the builder is [refused](#what-a-refusal-says): its author is told what the kernel says is wrong. |
 | Retry-After | Whole seconds. 429 carries the throttle's own wait. Of the 503s only `server.busy` carries it, as `datum.web.api.busy-retry-after` (5 seconds by default). |
 | Correlation | A 500 is named in the host's log by the request id (`X-Request-ID` by default). In problem-details mode the same id is the reply's `correlationId`. |
 | Caching | Writes and author's copies are `Cache-Control: no-store`. Definition replies carry the host's `forms.cache.definition` (`no-store` by default). |
@@ -69,11 +69,11 @@ The form's definition as the page draws it, with the rules marked `server-secret
 
 ### GET /api/forms/{key}/translations
 
-The host's translation catalogue for the form, in the same shape the builder saves. Honours `If-None-Match`.
+The host's translation catalogue for the form, in the shape the builder saves it in. Honours `If-None-Match`.
 
 | Status | Body |
 |---|---|
-| 200 | The catalogue JSON, with `ETag`. |
+| 200 | `{ "catalog": { ... } }`, with `ETag`. `{ "catalog": {} }` for a form with no translations. |
 | 304 | The `ETag` matched. |
 | 403, 404 | `access.denied`, `form.notFound`. |
 
@@ -264,8 +264,9 @@ The server's signing certificate chain, PEM, signer first. 404 `certificate.notF
 
 ## Builder
 
-- These routes are on only with `datum.builder.enabled`, and only on a host that supplies a form repository that can save.
-- They are guarded by the application's security.
+- These routes are on only with `datum.builder.enabled`. With it off there is no such route: the application's own 404 (or a 405 where the path has a read, as the translations have).
+- A host whose form repository cannot save answers a write 501 `forms.readOnly`.
+- They are guarded by the application's security, which refuses before the form is looked for: someone who may not build cannot tell which forms exist.
 - A write goes through the application's customizer and validator hooks and the kernel's check, then is stored.
 - Every reply is `Cache-Control: no-store`.
 
@@ -273,44 +274,120 @@ How the builder uses them to save is covered on [Embedding the builder](/embeddi
 
 ### GET /api/forms/{key}/definition?public=false
 
-The author's copy, with the server-secret rules in it. It is the version a save builds on. The reply is the definition with its `ETag`.
+The author's copy, with the server-secret rules in it. It is the version a save builds on. The reply is the definition with its `ETag`. Honours `If-None-Match`: 304, with the `ETag` and no body. 404 `form.notFound` for a form nobody has and for a text that is not a form key.
 
 ### POST /api/forms
 
-Creates a form from the definition in the body. The body limit is `datum.builder.max-definition-size`. A create or a save may carry an `X-Datum-Locale-Changes` header (up to 8 KiB of JSON, `{ "removed": [codes], "renamed": [ { "from", "to" } ] }`) that tells the host which languages the save removed or renamed.
+Creates a form from the definition in the body; its `id` becomes the form's key. The body limit is `datum.builder.max-definition-size`.
 
 | Status | Body |
 |---|---|
-| 201 | `{ "key", "version", "sha256", "savedAt", "catalog", "warnings", "kernelWarnings", "removedLocales" }`. Headers: `ETag` (the new SHA-256) and `Location` (the author's copy). |
+| 201 | `{ "key", "version", "sha256", "savedAt", "catalog", "warnings", "kernelWarnings", "removedLocales" }`. Headers: `ETag` (the new SHA-256, in quotes) and `Location` (the author's copy). |
 | 400, 413, 415 | `bad_document` and `unsupported_media_type`. |
 | 403 | `access.denied` or a hook refusal. |
-| 409 | `form.exists`. |
-| 422 | The kernel or a validator refused the definition: `errors`, plus `kernel`, a list of `{ code, where }` findings. Also `definition.tooDeep` and `definition.tooCostly`. |
+| 409 | `form.exists`, or a hook refusal. |
+| 422 | The definition is refused. See [What a refusal says](#what-a-refusal-says). |
 | 501 | `forms.readOnly`: the repository cannot save. |
+| 503 | `server.busy` (with `Retry-After`) or `server.unavailable`: the kernel could not check the definition, so nothing is stored. |
+
+The body of a create and a save:
+
+| Member | Content |
+|---|---|
+| `key`, `version` | The form's key and the version stored. |
+| `sha256` | The SHA-256 of the definition stored, 64 hexadecimal digits: the `ETag` without its quotes. |
+| `savedAt` | When it was stored: UTC, to the second, `2026-01-02T03:04:05Z`. |
+| `catalog` | The form's translation catalogue as it is after the save. `{}` on a create. |
+| `warnings` | Sentences for the author, in this order: the kernel's, the hooks', the storage's. A warning never stops a save. The kernel's sentences are about the form's structure; a warning about a formula is in `kernelWarnings` only. Past ten of the kernel's, one sentence says how many more there are. |
+| `kernelWarnings` | All the kernel's warnings, for a program: `{ "code", "where" }`, 200 at most, such as `component.type.unknown` at `root > content > name` or `condition.notBoolean` at `rules:name:visibleWhen`. |
+| `removedLocales` | The languages whose translations this save removed. `[]` when there are none, and always on a create. |
 
 ### PUT /api/forms/{key}
 
-Replaces a form. Send the `ETag` you loaded as `If-Match`. A missing header or `*` saves without a check.
+Replaces a form. `key` is the form's id without a version: `id@version` is 404. Send the `ETag` you loaded as `If-Match`.
 
 | Status | Body |
 |---|---|
-| 200 | As the create reply. `X-Datum-Removed-Locales` lists languages the save removed. |
+| 200 | As the create reply, without `Location`. `X-Datum-Removed-Locales` lists the languages in `removedLocales`, separated by a comma and a space; it is absent when there are none. |
 | 404 | `form.notFound`. |
-| 409 | `form.outdated`: someone saved first. The reply carries the current `ETag`. |
-| 422, 501, 403, 400, 413, 415 | As on create. |
+| 409 | `form.outdated`: someone saved first. The reply carries the current `ETag`. Or a hook refusal. |
+| 422, 501, 503, 403, 400, 413, 415 | As on create. |
 
-A stale, empty, weak or unparseable `If-Match` is 409, never 412. `If-None-Match` and the date headers are not read on a write.
+`If-Match` is read strictly, on a definition save and on a translations save:
+
+- A missing header or `*` saves without a check.
+- One strong tag, or a list of them separated by commas, saves when one of them is the current `ETag`.
+- Anything else is 409 `form.outdated` with the current `ETag`, never 412: a stale tag, an empty value, a tag without its quotes, `"*"` in quotes, or text that is not a list of tags. A weak tag (`W/"..."`) never matches.
+
+`If-None-Match` and the date headers are not read on a write.
+
+### The order of checks on a builder write
+
+1. The application's own security.
+2. The form named exists (404). A create has no such step.
+3. The `Content-Type` (415).
+4. The length (413).
+5. `If-Match` (409). A create does not read it.
+6. The strict parse (400).
+7. The repository can save (501).
+8. The definition's shape, then its id (422), then, on a create, that no form has the id (409).
+9. `X-Datum-Locale-Changes` (400).
+10. The hooks and the kernel's check (403, 409, 422, 503).
+11. The store. A save that lost a race to another is 409 `form.outdated` (`form.exists` on a create).
+
+A translations write has steps 1 to 6, then the catalogue's own check (422).
+
+### What a refusal says
+
+A 422 on a create or a save has `errors`, one `{ "code", "message" }` for each problem, and `kernel`, one `{ "code", "where" }` for each, in the same order. `where` is the place in the definition: `definition`, `definition.id`, `root > content > name` for a component, or `rules:name:visibleWhen` for a rule. The one refusal without `kernel` is `definition.tooCostly`, which has no place to name.
+
+This is the one place where a message may carry the kernel's own words, which may quote the rule or the pattern that is wrong. Its reader is the author who wrote the rule.
+
+| Code | When |
+|---|---|
+| `definition.id.invalid`, `definition.version.invalid`, `definition.schemaVersion.invalid` | The member is missing, blank (nothing but white space, a no-break space included) or not text. `definition.id.invalid` is also the answer to a create whose id is not a form key: 1 to 128 letters, digits, dots, hyphens or underscores. |
+| `definition.id.mismatch` | The definition's id is not the key in the path. |
+| `definition.version.tooLong` | The version is longer than 64 characters. |
+| `definition.notRecord`, `definition.root.missing`, `definition.root.type` | The body is not an object; it has no root; the root is not a `form`. |
+| `definition.tooDeep` | Components nest more than 32 levels deep. |
+| `definition.tooManyComponents`, `option.tooMany`, `option.total.tooMany` | More than 10,000 components, 2,000 options in one component or 50,000 in all. |
+| `definition.tooCostly` | The kernel could not check the definition within its budget. |
+| Any other | The kernel's own finding, such as `pattern.risky` or `component.id.duplicate`, or a hook's. |
+
+At most 200 problems are listed.
+
+### X-Datum-Locale-Changes
+
+A save may say which languages the author removed or renamed, so that the translation catalogue follows. The value is strict JSON, read as a body is: a member named twice, a number too large for a double or half a surrogate pair is not valid.
+
+```json
+{ "removed": ["fr"], "renamed": [{ "from": "en", "to": "en-CA" }] }
+```
+
+- Both members are optional. Members the host does not know are ignored. A missing or blank header is no change.
+- A code is two to eight letters, then any number of `-` and one to eight letters or digits, 190 characters at most.
+- A code is removed or renamed once at most. A language is not renamed to itself, and no two are renamed to the same code.
+- The value is at most 8 KiB, nests at most 16 levels and names at most 64 languages.
+
+Anything else is 400 `bad_document`, and nothing is stored. So is the header sent twice.
+
+A language the stored definition declared and the new one does not is removed from the catalogue whether or not the header names it. The header is needed for a rename, which moves the texts to the new code, and for a language the definition never declared. When the catalogue could not be changed the definition is saved all the same, a warning says so, and `removedLocales` is empty.
+
+On a create the header is only checked: a new form has no catalogue to change.
 
 ### PUT /api/forms/{key}/translations
 
-Replaces the form's translation catalogue. The body is the catalogue, or `{ "catalog": { ... } }`. `If-Match` works as on a definition save, against the catalogue's `ETag`.
+Replaces the form's translation catalogue. The body is `{ "catalog": { ... } }` or the catalogue itself; it is unwrapped only when `catalog` is its one member. `If-Match` works as on a definition save, against the catalogue's `ETag`.
 
 | Status | Body |
 |---|---|
-| 200 | `{ "catalog", "savedAt" }`, with the new `ETag`. |
+| 200 | `{ "catalog", "savedAt" }`, with the new `ETag`. `catalog` is what was stored: keys sorted, blank texts left out. |
 | 404, 403 | `form.notFound`, `access.denied`. |
-| 409 | `form.outdated`, with the current `ETag`. |
-| 422 | `catalog.invalid`, one error per problem. |
+| 409 | `form.outdated`, with the catalogue's current `ETag`. |
+| 422 | `catalog.invalid`, one error per problem, 200 at most. `field` is the JSON Pointer of what is wrong, such as `/fr/components/name/label`; it is absent when the problem is the whole catalogue. |
+| 400, 413, 415 | `bad_document` and `unsupported_media_type`. |
+
+A catalogue holds at most 64 languages and 10,000 texts. A text is at most 16 KiB, a key at most 190 characters, and keys nest at most 12 levels below the form or the owner of a text.
 
 ## Passkeys
 
@@ -327,30 +404,34 @@ The challenge, register and check-challenge routes are throttled; the others on 
 3. The body (413, 400).
 4. The form named (404).
 5. Passkeys not set up (503).
-6. The person's right to make a passkey here (403).
+6. The person's right to make a passkey here (403): the sign-in, then the context, then whether forms make passkeys.
 7. The per-form throttle (429).
 8. The work.
 
+A passkey that was revoked is 409 on the check routes, after step 5. The application's own registration hooks may refuse a challenge or a registration with 403, 409 or 422 and codes of their own.
+
 | Route | Request | Success |
 |---|---|---|
-| `POST /api/webauthn/challenge` | `{ "context", "form"?, "label"? }`. `context` is `submit`, `amend`, `test` or `account`. Without `form`, the passkey is made ahead of time on a signed-in account. | 200. The registration options for the browser's `create()`: `challenge`, `token`, `expires`, `rp`, `user`, `userVerification`, `residentKey`, `excludeCredentials`, `pubKeyCredParams`, `attestation`. |
-| `POST /api/webauthn/register` | `{ "token", "form"?, "label"?, "credential", "context" }`. The token is the challenge's, single-use and signed. | 201. `{ "id", "transports", "algorithm", "publicKey", "label", "createdAt" }`. |
-| `GET /api/webauthn/passkeys?form=` | With `form`: what the page needs to sign that form. Without: the caller's own list. | 200. With `form`: `{ "passkeys": [ { id, transports, algorithm, publicKey } ], "signing": { mode, scope, placement, userVerification, statement?, unavailable, rpId, ready, register, signIn, signedIn, labelPath? } }`. Without: `{ "passkeys": [ { id, transports, algorithm, publicKey, label, formId, origin, browser, createdAt, lastUsed, revoked } ] }`. |
+| `POST /api/webauthn/challenge` | `{ "context"?, "form"?, "label"? }`. With `form`, `context` is `submit` (the default), `amend` or `test`. Without `form`, it is `account` (the default), and the passkey is made ahead of time on a signed-in account. | 200. The registration options for the browser's `create()`: `challenge`, `token`, `expires`, `rp`, `user`, `userVerification`, `residentKey`, `excludeCredentials`, `pubKeyCredParams`, `attestation`. `expires` is in epoch seconds. |
+| `POST /api/webauthn/register` | `{ "token", "form"?, "label"?, "credential", "context"? }`. The token is the challenge's, single-use and signed. It serves only the person, the form and the context it was issued for. | 201. `{ "id", "transports", "algorithm", "publicKey", "label", "createdAt" }`. |
+| `GET /api/webauthn/passkeys?form=` | With `form`: what the page needs to sign that form. Without: the caller's own list. | 200. With `form`: `{ "passkeys": [ { id, transports, algorithm, publicKey } ], "signing": { mode, scope, placement, userVerification, statement?, unavailable, rpId, ready, register, signIn, signedIn, labelPath? } }`. Without: `{ "passkeys": [ { id, transports, algorithm, publicKey, label, formId, origin, browser, createdAt, lastUsed, revoked } ] }`; `createdAt` and `lastUsed` are ISO 8601 text, and `lastUsed` is `null` for a passkey never used. |
 | `DELETE /api/webauthn/passkeys/{id}` | none | 200. `{ "id", "status": "deleted" or "removed" }`. A passkey that has signed a stored submission is kept with its label cleared, so the signature can still be checked. |
 | `POST /api/webauthn/passkeys/{id}/check-challenge` | none | 200. `{ challenge, token, expires, rpId, allowCredentials, userVerification }`, a challenge to test that passkey with. |
 | `POST /api/webauthn/passkeys/{id}/check` | `{ "token", "assertion" }` | 200. `{ "ok": true, "lastUsed": <epoch seconds> }`. |
+
+A read with `form` answers 200 on a host where passkeys are not set up: `ready` is `false`, and the page decides by `mode` and `unavailable`. A visitor's `passkeys` is always `[]`.
 
 Only the owner may list, remove or check a passkey; one that is not yours is 404 `passkey.notFound`, as one that does not exist.
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `passkey.bad_request`, `passkey.challenge` | The body is not the expected shape; the challenge expired or was already used. |
+| 400 | `passkey.bad_request`, `passkey.challenge` | The body is not the expected shape, or names a context other than `account` with no form; the challenge expired, was already used, or was issued for another person, form or context. |
 | 403 | `access.denied`, `signing.sign_in`, `signing.context`, `signing.register_off` | Anonymous caller where a sign-in is needed; a context that is not allowed here (`test` is open only to `datum.webauthn.test-roles`); the site does not make passkeys at its forms. |
-| 404 | `signing.off`, `form.notFound`, `passkey.notFound` | The form is not signed; no such form; no such passkey of yours. |
+| 404 | `signing.off`, `form.notFound`, `passkey.notFound` | The form is not signed, or nobody has it; the text is not a form key; no such passkey of yours. |
 | 409 | `passkey.exists`, `passkey.revoked` | The credential is already registered; the passkey was revoked. |
 | 422 | `passkey.invalid`, `passkey.check`, `passkey.counter` | The registration did not verify; the test assertion did not verify; the signature counter did not go up, which happens when a passkey is copied. |
 | 429 | `flood` | Throttled, with `Retry-After`. |
-| 503 | `signing.not_set_up` | `datum.webauthn.rp-id` and `origins` are not set. |
+| 503 | `signing.not_set_up` | `datum.webauthn.rp-id` and `origins` are not set. No `Retry-After`. |
 
 How a form requires a signature, and what the submission carries, is on [Signing a form with a passkey](/passkey-signing).
 

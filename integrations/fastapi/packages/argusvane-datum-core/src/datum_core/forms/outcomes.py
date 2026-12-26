@@ -59,7 +59,7 @@ type DefinitionOutcome = Served | NotFound | Unavailable | TooDeep
 
 @dataclass(frozen=True, slots=True)
 class TranslationsServed:
-    """A form's translation catalog and the strong ETag of its canonical bytes (the store's own)."""
+    """A form's translation catalog, its answer (`{"catalog": catalog}`) and the catalog's strong ETag (the store's)."""
 
     catalog: Catalog
     body: bytes

@@ -40,6 +40,7 @@ import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.JsonNode;
@@ -59,6 +60,8 @@ import tools.jackson.databind.node.ObjectNode;
  *       so an import cannot store a form the routes would then refuse every save of;</li>
  *   <li>{@link BuilderOutcome.Outdated}: the caller's expected hash is not the current definition's;</li>
  *   <li>{@link BuilderOutcome.Malformed}: not strict JSON (an unpaired UTF-16 surrogate in a string or a key);</li>
+ *   <li>{@link BuilderOutcome.ReadOnly}: a repository that never saves
+ *       ({@link FormDefinitionRepository#readOnly});</li>
  *   <li>{@link BuilderOutcome.Refused} {@code definition.refused}: the host's own reading of the shape
  *       ({@link DefinitionShape}), then the id that must stay the form's ({@code definition.id.mismatch});</li>
  *   <li>{@link BuilderOutcome.Malformed}: the language changes are not valid;</li>
@@ -72,12 +75,13 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>the application's {@link BuilderSaveValidator}s, every one, over the kernel's verdict:
  *       {@link BuilderOutcome.Declined} with their errors; their warnings ride along;</li>
  *   <li>the store: the hash checked again under the form's lock, the repository write ({@link BuilderOutcome.ReadOnly}
- *       for a repository that cannot save), the catalog moved for the language changes, the snapshot and
+ *       for a repository that refuses it), the catalog moved for the language changes, the snapshot and
  *       {@code FormDefinitionSavedEvent} ({@link DefinitionService#saved}), all under the hash of what the repository
  *       stored, the one the read endpoint answers ({@link BuilderOutcome.Saved}).</li>
  * </ol>
  * A create has no expected hash: the size first, then the key is the definition's id ({@code definition.id.invalid} for one
- * no form may have), and {@link BuilderOutcome.Exists} after the shape when a form has it; the hooks run as for a save. A
+ * no form may have), and {@link BuilderOutcome.Exists} after the shape when a form has it; the language changes are judged and
+ * not applied; the hooks run as for a save. A
  * catalog write (no hook runs for it): the form's
  * existence ({@link BuilderOutcome.NotFound}, before the catalog store is asked anything), the size, the expected etag
  * ({@link BuilderOutcome.CatalogOutdated}), a catalog nested past {@value #MAX_CATALOG_DEPTH} ({@link BuilderOutcome.Malformed}),
@@ -273,7 +277,7 @@ public final class BuilderService {
     }
 
     /**
-     * Replaces a form's host catalog, from {@code {catalog: {...}}} or the bare catalog, stored normalized.
+     * Replaces a form's host catalog, from {@code {catalog: {...}}} (its only member) or the bare catalog, stored normalized.
      *
      * @param expectedEtag the etag of the catalog this one builds on, or null to replace whatever is there
      */
@@ -336,6 +340,9 @@ public final class BuilderService {
         if (StrictJson.holdsUnpairedSurrogate(decoded)) {
             return new BuilderOutcome.Malformed("The definition is not JSON.");
         }
+        if (repository.readOnly()) {
+            return new BuilderOutcome.ReadOnly(new FormStoreReadOnlyException());
+        }
         List<DefinitionShape.Finding> found = new ArrayList<>(DefinitionShape.problemList(decoded));
         if (found.isEmpty() && !key.equals(decoded.path("id").stringValue(null))) {
             found.add(new DefinitionShape.Finding(
@@ -365,12 +372,15 @@ public final class BuilderService {
         if (StrictJson.holdsUnpairedSurrogate(decoded)) {
             return new BuilderOutcome.Malformed("The definition is not JSON.");
         }
+        if (repository.readOnly()) {
+            return new BuilderOutcome.ReadOnly(new FormStoreReadOnlyException());
+        }
         List<DefinitionShape.Finding> found = new ArrayList<>(DefinitionShape.problemList(decoded));
         String key = decoded.path("id").stringValue(null);
         if (found.isEmpty() && (key == null || !FormKeys.isValid(key))) {
             found.add(new DefinitionShape.Finding(
                     "definition.id.invalid",
-                    "definition",
+                    "definition.id",
                     "The form id \""
                             + DefinitionShape.codePoints(String.valueOf(key), 64)
                             + "\" may hold only letters, digits, \"_\", \".\" and \"-\", at most 128: it is the form's address.",
@@ -391,7 +401,8 @@ public final class BuilderService {
         if (DefinitionShape.hasNonFiniteNumber(definition)) {
             return nonFinite();
         }
-        return hooksAndStore(key, definition, read.get(), sha -> true, true, principal);
+        // The changes are judged and not applied: a new form has no language to move.
+        return hooksAndStore(key, definition, LocaleChanges.none(), sha -> true, true, principal);
     }
 
     /** A catalog write after the precondition on its etag: {@code expected} is the etag that held, or null. */
@@ -400,12 +411,13 @@ public final class BuilderService {
         if (DefinitionDepth.jsonDepth(decoded) > MAX_CATALOG_DEPTH || StrictJson.holdsUnpairedSurrogate(decoded)) {
             return new BuilderOutcome.Malformed("The catalog is not JSON.");
         }
-        JsonNode catalog = decoded.isObject() && decoded.has("catalog") ? decoded.get("catalog") : decoded;
+        JsonNode catalog =
+                decoded.isObject() && decoded.size() == 1 && decoded.has("catalog") ? decoded.get("catalog") : decoded;
         List<TranslationCatalog.Problem> problems = TranslationCatalog.problems(catalog);
         if (!problems.isEmpty()) {
             List<DefinitionShape.Finding> list = new ArrayList<>();
             for (TranslationCatalog.Problem problem : problems) {
-                // The finding's "where" is the JSON path of the offence inside the catalog.
+                // The finding's "where" is the JSON Pointer of the offence inside the catalog.
                 list.add(new DefinitionShape.Finding("catalog.invalid", problem.path(), problem.message(), null));
             }
             return new BuilderOutcome.Refused("catalog.invalid", list, null);
@@ -581,7 +593,7 @@ public final class BuilderService {
         answered.addAll(hookWarnings);
         answered.addAll(warnings);
         return new BuilderOutcome.Saved(
-                key, sha256, version, removed, catalog, answered, verdict.structureWarnings(), creating, now());
+                key, sha256, version, removed, catalog, answered, kernelWarnings(verdict), creating, now());
     }
 
     /**
@@ -704,11 +716,7 @@ public final class BuilderService {
             for (DefinitionRefusedException.Refusal refusal : refused.errors()) {
                 // A formula problem is worded "where: message", a structure problem through describe().
                 String words = refusal.kind() == DefinitionRefusedException.Kind.FORMULA
-                        ? refusal.where() + ": "
-                                + (refusal.message() != null
-                                                && !refusal.message().isEmpty()
-                                        ? refusal.message()
-                                        : refusal.code())
+                        ? formulaSentence(refusal.where(), refusal.code(), refusal.message())
                         : DefinitionShape.describe(refusal.code(), refusal.where(), refusal.limit(), refusal.message());
                 findings.add(new DefinitionShape.Finding(refusal.code(), refusal.where(), words, refusal.limit()));
             }
@@ -777,6 +785,32 @@ public final class BuilderService {
             out.add("and " + (others.size() - MAX_WORDED_WARNINGS) + " more.");
         }
         return out;
+    }
+
+    /**
+     * The kernel's warnings as findings: the formula problems its policy let through, the formula warnings, then the
+     * structure warnings.
+     */
+    private static List<DefinitionShape.Finding> kernelWarnings(DefinitionVerdict verdict) {
+        List<DefinitionShape.Finding> out = new ArrayList<>();
+        Stream.concat(verdict.problems().stream(), verdict.warnings().stream())
+                .forEach(warning -> out.add(new DefinitionShape.Finding(
+                        warning.code(),
+                        warning.where(),
+                        formulaSentence(warning.where(), warning.code(), warning.message()),
+                        null)));
+        verdict.structureWarnings()
+                .forEach(warning -> out.add(new DefinitionShape.Finding(
+                        warning.code(),
+                        warning.where(),
+                        DefinitionShape.describe(warning.code(), warning.where(), warning.limit(), warning.message()),
+                        warning.limit())));
+        return out;
+    }
+
+    /** A formula finding in words: where it is, then the kernel's message (its code when it gave none). */
+    private static String formulaSentence(String where, String code, String message) {
+        return where + ": " + (message != null && !message.isEmpty() ? message : code);
     }
 
     // ------------------------------------------------------------------ helpers

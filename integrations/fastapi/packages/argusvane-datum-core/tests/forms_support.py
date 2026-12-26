@@ -22,6 +22,7 @@ def definition(form_id: str = "contact", version: str = "1", *, secret: bool = T
     return {
         "id": form_id,
         "version": version,
+        "schemaVersion": "1",
         "root": {
             "id": "form",
             "type": "form",
