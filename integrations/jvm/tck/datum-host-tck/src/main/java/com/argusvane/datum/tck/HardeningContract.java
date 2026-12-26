@@ -48,7 +48,8 @@ public interface HardeningContract extends HostContract {
 
     /**
      * Refused, with the status its code means: a failed run's code ({@link #RUN_FAILED}) is a 503 without
-     * {@code Retry-After}; a verdict the kernel reached ({@code validator.failed}) is a 422. Never a 200, never a 500.
+     * {@code Retry-After}, with the host's sentence for the code and never the run's own words ({@link WireRules}); a
+     * verdict the kernel reached ({@code validator.failed}) is a 422. Never a 200, never a 500.
      */
     private static void refused(Reply reply) {
         assertThat(reply.code()).as(reply.toString()).isNotBlank();
@@ -59,9 +60,6 @@ public interface HardeningContract extends HostContract {
             assertThat(reply.header("Retry-After"))
                     .as("only server.busy carries Retry-After: " + reply)
                     .isEmpty();
-            assertThat(reply.json().path("errors").path(0).has("message"))
-                    .as("a failed run has no text for a person, and the run's own goes to the host's log: " + reply)
-                    .isFalse();
         } else {
             assertThat(reply.status())
                     .as("a verdict the kernel reached is a 422: " + reply)

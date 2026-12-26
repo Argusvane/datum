@@ -91,7 +91,6 @@ public final class DatumFormsWebAutoConfiguration {
                 dataSources,
                 json,
                 settings.definitionCacheControl(),
-                settings.snapshotCacheControl(),
                 authorCopy.getIfAvailable(() -> AuthorCopy.WITHHELD));
     }
 

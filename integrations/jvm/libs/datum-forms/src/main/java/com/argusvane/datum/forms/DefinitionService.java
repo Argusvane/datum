@@ -225,14 +225,8 @@ public final class DefinitionService {
     public CurrentDefinition currentPublic(String key, Principal principal, Locale locale) {
         CurrentDefinition current = current(key);
         return new CurrentDefinition(
-                publicCopyFor(
-                        current.definition(), new DefinitionRequest(key, current.sha256(), true, principal, locale)),
+                publicCopyFor(current.definition(), new DefinitionRequest(key, current.sha256(), principal, locale)),
                 current.sha256());
-    }
-
-    /** Whether any {@link DefinitionCustomizer} adjusts the public copies (the routes then never use the shareable snapshot header). */
-    public boolean customizesPublicCopies() {
-        return !customizers.isEmpty();
     }
 
     /**
@@ -369,7 +363,8 @@ public final class DefinitionService {
     }
 
     /**
-     * A version of a form by hash: the stored snapshot, else the current definition when its hash matches.
+     * A version of a form by hash: the stored snapshot, else the current definition when its hash matches. It is how an
+     * application resolves the {@code definitionSha256} a stored submission names; no route serves a version by its hash.
      *
      * @throws FormNotFoundException when the hash is unknown
      */
@@ -380,16 +375,6 @@ public final class DefinitionService {
                         .find(key)
                         .filter(definition -> hash(definition).equals(sha256)))
                 .orElseThrow(() -> new FormNotFoundException(key, sha256));
-    }
-
-    /** {@link #snapshot} as a filler may see it. */
-    public ObjectNode publicSnapshot(String key, String sha256) {
-        return publicSnapshot(key, sha256, null, null);
-    }
-
-    /** {@link #publicSnapshot(String, String)} as served to someone: the customizers adjust it first ({@link #publicCopyFor}). */
-    public ObjectNode publicSnapshot(String key, String sha256, Principal principal, Locale locale) {
-        return publicCopyFor(snapshot(key, sha256), new DefinitionRequest(key, sha256, false, principal, locale));
     }
 
     /**

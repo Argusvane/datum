@@ -167,7 +167,9 @@ def test_the_signed_wrapper_answers_the_catalogs_503_row_without_retry_after() -
     reply = submission_answer(outcome, retry_after=5)
     assert reply.status == 503
     assert "Retry-After" not in reply.headers
-    assert json.loads(reply.body) == {"errors": [{"code": "signing.not_set_up"}]}
+    assert json.loads(reply.body) == {
+        "errors": [{"code": "signing.not_set_up", "message": "Passkeys are not set up on this site."}]
+    }
     assert any(row.status == 503 and "signing.not_set_up" in row.codes and not row.headers for row in ANSWER_ROWS)
 
 

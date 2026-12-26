@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
 import { SIGNED_DETAILS_PDF, SIGNED_PDFS } from "../../src/host-check/fixtures.js";
+import { errorEntry } from "./helpers/mock-host.js";
 
 /**
  * BLD and PDF against small stand-in hosts that answer as the Spring examples do (ui-builder-jpa and
@@ -56,7 +57,7 @@ async function run(argv: string[]): Promise<{ code: number; out: string }> {
 const err = (status: number, code: string, headers: Record<string, string> = {}) => ({
   status,
   headers: { "Content-Type": "application/json", ...headers },
-  body: JSON.stringify({ errors: [{ code, message: code }] })
+  body: JSON.stringify({ errors: [{ message: code, ...errorEntry(status, code) }] })
 });
 const ok = (body: unknown, headers: Record<string, string> = {}) => ({
   status: 200,

@@ -59,7 +59,7 @@ def test_any_other_exception_before_the_response_starts_is_a_500_internal_with_n
     assert "Traceback" not in reply.text
 
 
-def test_the_500_is_logged_with_the_correlation_id_and_the_client_sees_it_only_in_problem_mode(
+def test_the_500_is_logged_with_the_correlation_id_the_answer_carries(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     cfg = config(web={"api": {"problem_details": True}})
@@ -68,6 +68,7 @@ def test_the_500_is_logged_with_the_correlation_id_and_the_client_sees_it_only_i
     assert reply.status_code == 500
     assert reply.headers["content-type"] == "application/problem+json"
     correlation = reply.json()["correlationId"]
+    assert reply.headers["x-datum-correlation-id"] == correlation
     assert reply.json()["code"] == "internal"
     logged = [r for r in caplog.records if getattr(r, "datum_correlation_id", None) == correlation]
     assert len(logged) == 1
@@ -77,12 +78,12 @@ def test_the_500_is_logged_with_the_correlation_id_and_the_client_sees_it_only_i
     assert "hunter2" not in logged[0].getMessage()  # the cause is in exc_info, not in the message text
 
 
-def test_the_default_mode_never_shows_the_correlation_id_to_the_client(caplog: pytest.LogCaptureFixture) -> None:
+def test_the_default_mode_carries_the_correlation_id_in_the_header_alone(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.ERROR), TestClient(make(), raise_server_exceptions=False) as client:
         reply = client.get(PATH)
-    ids = [getattr(r, "datum_correlation_id", None) for r in caplog.records]
-    assert any(ids)
-    assert not any(i in reply.text for i in ids if i)
+    correlation = reply.headers["x-datum-correlation-id"]
+    assert [r for r in caplog.records if getattr(r, "datum_correlation_id", None) == correlation]
+    assert correlation not in reply.text
 
 
 def test_a_well_formed_request_id_header_becomes_the_correlation_id(caplog: pytest.LogCaptureFixture) -> None:
@@ -106,6 +107,13 @@ def test_the_correlation_header_name_comes_from_the_setting() -> None:
     with TestClient(make(cfg), raise_server_exceptions=False) as client:
         reply = client.get(PATH, headers={"X-Trace-Me": "mine-1"})
     assert reply.json()["correlationId"] == "mine-1"
+
+
+def test_a_status_but_a_500_carries_no_correlation_id() -> None:
+    with TestClient(make(form_repository=StubRepository())) as client:
+        reply = client.get(PATH, headers={"X-Request-ID": "req-123"})
+    assert reply.status_code == 404
+    assert "x-datum-correlation-id" not in reply.headers
 
 
 def test_problem_mode_answers_rfc_9457_for_a_404_too() -> None:

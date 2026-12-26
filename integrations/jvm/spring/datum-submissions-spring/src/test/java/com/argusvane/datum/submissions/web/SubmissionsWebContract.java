@@ -352,7 +352,7 @@ public abstract class SubmissionsWebContract {
 
     /**
      * A run the host's backstop found still going after its cancel passed its budget: 503 wasm.execution_error with no
-     * Retry-After and no message, exactly as an ordinary budget stop, never server.unavailable.
+     * Retry-After and the host's sentence for the code, exactly as an ordinary budget stop, never server.unavailable.
      */
     @Test
     void aRunThatWouldNotStopIs503ExecutionErrorLikeAnyBudgetStop() {
@@ -363,9 +363,8 @@ public abstract class SubmissionsWebContract {
         assertThat(stuck.status()).as(stuck.text()).isEqualTo(503).isEqualTo(budget.status());
         assertThat(stuck.code()).isEqualTo("wasm.execution_error").isEqualTo(budget.code());
         assertThat(stuck.headers().getFirst("Retry-After")).isNull();
-        assertThat(stuck.json().path("errors").get(0).has("message"))
-                .as(stuck.text())
-                .isFalse();
+        assertThat(stuck.json().path("errors").path(0).path("message").asString())
+                .isEqualTo("The form could not be processed: the run did not finish.");
         assertThat(stuck.text()).isEqualTo(budget.text()).doesNotContain("Try again later");
         assertThat(probe().handled).isEmpty();
     }

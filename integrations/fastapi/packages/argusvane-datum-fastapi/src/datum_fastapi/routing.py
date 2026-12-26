@@ -61,6 +61,7 @@ from datum_sandbox.protocol import DatumError
 from datum_sandbox.wasi import EngineBusyError, EngineClosedError
 
 __all__ = [
+    "HASH_PARAMETER",
     "AnswerError",
     "AuthorCopyRoute",
     "DatumRoute",
@@ -166,6 +167,8 @@ def route_class_for(datum: Datum, base: type[DatumRoute] = DatumRoute) -> type[D
     return type(base.__name__, (base,), {"datum": datum})
 
 
+HASH_PARAMETER: Final = "sha256"
+"""The query parameter that would name a version by its hash: the definition route refuses it, on both copies."""
 _PUBLIC_PARAMETER: Final = "public"
 _AUTHOR_VALUE: Final = "false"
 
@@ -229,7 +232,7 @@ def _map(error: Exception, request: Request, datum: Datum | None) -> HttpAnswer:
     translated = _translated(error, settings, correlation_id)
     if translated is not None:
         return translated
-    mapped = _mapped(error, settings)
+    mapped = _mapped(error, settings, correlation_id)
     if mapped is not None:
         return mapped
     logger.error(
@@ -258,8 +261,8 @@ def _translated(error: Exception, settings: _Settings, correlation_id: Callable[
     return None
 
 
-def _mapped(error: Exception, settings: _Settings) -> HttpAnswer | None:
-    """Datum's own table: parameters, hook refusals, the engine's refusals, the sandbox's errors."""
+def _mapped(error: Exception, settings: _Settings, correlation_id: Callable[[], str]) -> HttpAnswer | None:
+    """Datum's own table: parameters, hook refusals, the engine's refusals, the sandbox's errors (a 500 with its id)."""
     mode = settings.problem_details
     if isinstance(error, RequestValidationError):
         return bad_request_answer(_parameter(error), problem_details=mode)
@@ -268,7 +271,9 @@ def _mapped(error: Exception, settings: _Settings) -> HttpAnswer | None:
     if isinstance(error, EngineClosedError):
         return outcome_answer(Unavailable(), problem_details=mode)
     if isinstance(error, DatumError | EngineBusyError):
-        return datum_error_answer(error, retry_after=settings.retry_after, problem_details=mode)
+        return datum_error_answer(
+            error, retry_after=settings.retry_after, problem_details=mode, correlation_id=correlation_id()
+        )
     return None
 
 

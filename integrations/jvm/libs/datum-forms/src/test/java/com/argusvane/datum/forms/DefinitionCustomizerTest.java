@@ -87,15 +87,7 @@ class DefinitionCustomizerTest {
     }
 
     private static FormsApi api(DefinitionService service, AuthorCopy authorCopy) {
-        return new FormsApi(
-                service,
-                null,
-                null,
-                null,
-                DatumJsonMapper.create(1 << 20),
-                "no-store",
-                "public, max-age=60",
-                authorCopy);
+        return new FormsApi(service, null, null, null, DatumJsonMapper.create(1 << 20), "no-store", authorCopy);
     }
 
     private static ObjectNode body(FormsReply reply) {
@@ -130,7 +122,6 @@ class DefinitionCustomizerTest {
             assertThat(request.formKey()).isEqualTo(KEY);
             assertThat(request.principal()).isSameAs(ADA);
             assertThat(request.locale()).isEqualTo(Locale.CANADA_FRENCH);
-            assertThat(request.current()).isTrue();
             assertThat(request.sha256()).isEqualTo(CanonicalJson.digest(Fixtures.endpointFixture()));
         });
     }
@@ -252,8 +243,7 @@ class DefinitionCustomizerTest {
         assertThat(new String(publicCopy.body(), java.nio.charset.StandardCharsets.UTF_8))
                 .doesNotContain("server-secret");
         // The constructors without the switch withhold it: a facade nobody told about the builder fails closed.
-        FormsApi plain =
-                new FormsApi(service, null, null, null, DatumJsonMapper.create(1 << 20), "no-store", "no-store");
+        FormsApi plain = new FormsApi(service, null, null, null, DatumJsonMapper.create(1 << 20), "no-store");
         assertThat(plain.definition(KEY, "false", null, Preconditions.NONE, ADA, null)
                         .status())
                 .isEqualTo(404);
@@ -327,22 +317,5 @@ class DefinitionCustomizerTest {
                         .path("tenant")
                         .asString())
                 .isEqualTo("ada");
-    }
-
-    @Test
-    void withCustomizersAVersionByHashNeverGetsTheShareableHeader() {
-        String sha = CanonicalJson.digest(Fixtures.endpointFixture());
-        DefinitionService plain = service(List.of());
-        assertThat(api(plain)
-                        .definition(KEY, null, sha, Preconditions.NONE)
-                        .headers()
-                        .get("Cache-Control"))
-                .isEqualTo("public, max-age=60");
-
-        DefinitionService customized =
-                service(List.of(draft -> draft.definition().put("tenant", "x")));
-        FormsReply reply = api(customized).definition(KEY, null, sha, Preconditions.NONE, ADA, null);
-        assertThat(reply.headers().get("Cache-Control")).isEqualTo("no-store");
-        assertThat(body(reply).path("tenant").asString()).isEqualTo("x");
     }
 }

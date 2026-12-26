@@ -80,7 +80,7 @@ def refuses_media_type(refused: Refused) -> bool:
 
 def refuse_too_large(*, problem_details: bool = False) -> Refused:
     """Return the 413 `bad_document` refusal, for a binding that counts chunks with `BodyBudget` itself."""
-    return _refuse(413, "bad_document", "The body is larger than the limit.", problem_details=problem_details)
+    return Refused(error_answer(413, "bad_document", problem_details=problem_details))
 
 
 def _media_type(value: str | None) -> str:
@@ -116,12 +116,7 @@ def check_request_headers(
     """
     content_type = header(headers, "Content-Type")
     if _media_type(content_type) not in {name.lower() for name in media_types} or _foreign_charset(content_type):
-        return _refuse(
-            _UNSUPPORTED_MEDIA_TYPE,
-            "unsupported_media_type",
-            "The Content-Type is not supported.",
-            problem_details=problem_details,
-        )
+        return Refused(error_answer(_UNSUPPORTED_MEDIA_TYPE, "unsupported_media_type", problem_details=problem_details))
     length = header(headers, "Content-Length")
     if length is None:
         return None

@@ -2,7 +2,7 @@
 
 Boot D: `datum-host-check --capabilities conventions,forms,assets,builder --builder-enabled --build-form
 datum-security-suite --person-header X-Persona=person --other-person-header X-Persona=other` (BLD-01..14, CNV-01..05,
-with FRM-01..03, FRM-06..08 and AST-01..06 as regressions: the public copy stays redacted while the author's route is
+with FRM-01..03, FRM-06..11 and AST-01..06 as regressions: the public copy stays redacted while the author's route is
 claimed, the builder files follow the switch). The second boot has the builder off: AST-04's builder-off branch passes
 and a save is the application's 404. Each boot is fresh (BLD writes the stored fixture; the repository is memory), with
 no CSRF middleware and no `--csrf`.
@@ -179,6 +179,7 @@ def test_boot_d_the_builder_cases_pass_with_the_forms_and_assets_regressions(fix
         "FRM-08",
         "FRM-09",
         "FRM-10",
+        "FRM-11",
         "AST-01",
         "AST-02",
         "AST-03",

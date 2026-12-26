@@ -10,6 +10,6 @@ public class UnsupportedMediaTypeException extends DatumException {
     public static final String CODE = "unsupported_media_type";
 
     public UnsupportedMediaTypeException() {
-        super(CODE, 415, "Send the body as JSON (Content-Type: application/json).");
+        super(CODE, 415, "The Content-Type is not one the route reads.");
     }
 }

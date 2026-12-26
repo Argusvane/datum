@@ -15,9 +15,7 @@ import java.util.List;
  * @param dataSourceTimeout    how long one data-source provider call may take (15 s by default)
  * @param dataSourceMaxThreads the most provider calls in flight at once; a hung provider can hold this many threads
  * @param tooCostlyMemory      how long a definition the kernel could not check in time is refused without a run (5 min; 1 s to 1 h)
- * @param definitionCacheControl the {@code Cache-Control} of a definition answer ({@code no-store}: a definition may be edited at any time)
- * @param snapshotCacheControl the {@code Cache-Control} of a PUBLIC COPY asked by hash ({@code ?sha256=}): the bytes of a hash never
- *                             change, so the default lets a CDN keep them for a year. A full (non-public) copy is never answered with it
+ * @param definitionCacheControl the {@code Cache-Control} of the public copy of a definition ({@code no-store}: a definition may be edited at any time)
  */
 public record FormsSettings(
         List<String> locations,
@@ -26,8 +24,7 @@ public record FormsSettings(
         Duration dataSourceTimeout,
         int dataSourceMaxThreads,
         Duration tooCostlyMemory,
-        String definitionCacheControl,
-        String snapshotCacheControl) {
+        String definitionCacheControl) {
 
     public static final List<String> DEFAULT_LOCATIONS = List.of("classpath:/datum/forms/*.json");
     public static final int DEFAULT_SNAPSHOT_MAX_ENTRIES = 500;
@@ -54,8 +51,6 @@ public record FormsSettings(
         }
         definitionCacheControl = requireHeaderValue(
                 "datum.forms.cache.definition", definitionCacheControl, DEFAULT_DEFINITION_CACHE_CONTROL);
-        snapshotCacheControl =
-                requireHeaderValue("datum.forms.cache.snapshot", snapshotCacheControl, definitionCacheControl);
     }
 
     /** What an application that set nothing runs with. */
@@ -67,8 +62,7 @@ public record FormsSettings(
                 DEFAULT_DATA_SOURCE_TIMEOUT,
                 DEFAULT_DATA_SOURCE_MAX_THREADS,
                 DEFAULT_TOO_COSTLY_MEMORY,
-                DEFAULT_DEFINITION_CACHE_CONTROL,
-                null);
+                DEFAULT_DEFINITION_CACHE_CONTROL);
     }
 
     /**
@@ -118,7 +112,6 @@ public record FormsSettings(
         private int dataSourceMaxThreads = FormsSettings.this.dataSourceMaxThreads;
         private Duration tooCostlyMemory = FormsSettings.this.tooCostlyMemory;
         private String definitionCacheControl = FormsSettings.this.definitionCacheControl;
-        private String snapshotCacheControl = FormsSettings.this.snapshotCacheControl;
 
         private Builder() {}
 
@@ -157,11 +150,6 @@ public record FormsSettings(
             return this;
         }
 
-        public Builder snapshotCacheControl(String value) {
-            this.snapshotCacheControl = value;
-            return this;
-        }
-
         public FormsSettings build() {
             return new FormsSettings(
                     locations,
@@ -170,8 +158,7 @@ public record FormsSettings(
                     dataSourceTimeout,
                     dataSourceMaxThreads,
                     tooCostlyMemory,
-                    definitionCacheControl,
-                    snapshotCacheControl);
+                    definitionCacheControl);
         }
     }
 }

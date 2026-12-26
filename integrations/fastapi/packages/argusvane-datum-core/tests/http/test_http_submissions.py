@@ -335,6 +335,19 @@ def test_a_mapping_that_raises_or_answers_outside_400_to_599_is_a_500_internal(
     assert "Words for a person" not in record.getMessage()
 
 
+@pytest.mark.parametrize("code", ["internal", "tenant.broken"])  # one the 500 row lists, one it does not
+def test_a_mapping_that_answers_500_is_logged_under_the_id_the_answer_carries(
+    code: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.DEBUG, logger="datum"):
+        reply = answer(refused(code), pre_check_statuses=always(500), correlation_id="cid-77")
+    assert (reply.status, body(reply)) == (500, {"errors": [{"code": code}]})
+    (record,) = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert record.__dict__["datum_correlation_id"] == reply.headers["X-Datum-Correlation-Id"] == "cid-77"
+    assert code in record.getMessage()
+    assert "Words for a person" not in record.getMessage()
+
+
 # -- the modes and the catalog -----------------------------------------------------------------------------------------
 def test_problem_details_mode_answers_application_problem_json_with_the_same_status_and_code() -> None:
     reply = answer(NotFound(form_key="x"), problem_details=True, correlation_id="abc-123")
@@ -342,7 +355,7 @@ def test_problem_details_mode_answers_application_problem_json_with_the_same_sta
     assert reply.status == 404
     assert reply.headers["Content-Type"] == "application/problem+json"
     assert (document["status"], document["code"]) == (404, "form.notFound")
-    assert document["detail"] == "form.notFound"
+    assert document["detail"] == "There is no such form."
     assert "correlationId" not in document  # it names a log entry, and only a 500 has one
 
 

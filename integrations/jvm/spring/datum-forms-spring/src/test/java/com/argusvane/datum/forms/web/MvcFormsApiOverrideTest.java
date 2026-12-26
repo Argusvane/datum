@@ -31,7 +31,7 @@ class MvcFormsApiOverrideTest {
                 TranslationCatalogStore translations,
                 DataSourceOptions dataSources,
                 DatumJsonMapper json) {
-            return new FormsApi(definitions, repository, translations, dataSources, json, "private", "public");
+            return new FormsApi(definitions, repository, translations, dataSources, json, "private");
         }
     }
 

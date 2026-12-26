@@ -29,7 +29,7 @@ public interface ProblemDetailsContract extends HostContract {
         assertThat(body.path("code").asString()).isEqualTo("form.notFound");
         assertThat(reply.code()).isEqualTo("form.notFound");
         assertThat(body.path("title").asString()).as(reply.toString()).isNotBlank();
-        assertThat(body.path("detail").asString()).as(reply.toString()).isNotBlank();
+        assertThat(body.path("detail").asString()).isEqualTo(WireRules.HOST_MESSAGES.get("404 form.notFound"));
         assertThat(body.has("correlationId"))
                 .as("only a 500 is correlated: " + reply)
                 .isFalse();

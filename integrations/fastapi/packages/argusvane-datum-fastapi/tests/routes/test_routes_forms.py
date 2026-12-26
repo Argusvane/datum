@@ -148,6 +148,19 @@ def test_a_public_parameter_other_than_true_or_false_is_400_bad_request_naming_i
         assert reply.headers["cache-control"] == "no-store"
 
 
+@pytest.mark.parametrize("query", ["current", "0" * 64, "", "nothex"])
+def test_a_version_asked_for_by_its_hash_is_400_naming_sha256(client: TestClient, query: str) -> None:
+    path = f"/api/forms/{FORM}/definition"
+    if query == "current":
+        query = client.get(path).headers["etag"].strip('"')
+    reply = client.get(path, params={"sha256": query})
+    assert reply.status_code == 400
+    error = reply.json()["errors"][0]
+    assert (error["code"], error["field"]) == ("bad_request", "sha256")
+    assert "etag" not in reply.headers
+    assert reply.headers["cache-control"] == "no-store"
+
+
 def test_an_application_dependency_that_refuses_with_403_reaches_the_wire_untouched() -> None:
     app = app_of(make_datum(), dependencies=[Depends(refusing(403, "guard"))])
     with TestClient(app) as client:
@@ -193,6 +206,15 @@ def test_the_translations_are_200_with_the_stores_etag(client: TestClient) -> No
     assert reply.status_code == 200
     assert reply.json() == {"catalog": CATALOG}
     assert re.fullmatch(r'"[0-9a-f]{64}"', reply.headers["etag"])
+
+
+def test_the_translations_are_asked_for_each_time_whatever_the_definitions_cache_setting_is() -> None:
+    cfg = config(forms={"cache": {"definition": "private, max-age=60"}})
+    with TestClient(app_of(make_datum(config=cfg))) as client:
+        first = client.get(f"/api/forms/{FORM}/translations")
+        again = client.get(f"/api/forms/{FORM}/translations", headers={"If-None-Match": first.headers["etag"]})
+    assert (first.status_code, again.status_code) == (200, 304)
+    assert (first.headers["cache-control"], again.headers["cache-control"]) == ("no-cache", "no-cache")
 
 
 def test_the_translations_earn_a_304_for_a_matching_if_none_match(client: TestClient) -> None:

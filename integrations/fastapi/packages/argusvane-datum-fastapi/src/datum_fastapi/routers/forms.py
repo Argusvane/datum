@@ -4,7 +4,8 @@ Three routes of the catalog's 24, each on its own switch: `getFormDefinition` an
 `datum.web.api.endpoints.definition`, `getDataSourceItems` on `datum.web.api.endpoints.data_sources`. The public
 definition route serves only the public copy: its route class (`PublicCopyRoute`) yields `public=false`, so the
 unredacted author's copy is reachable only through the privileged builder factory, behind its `dependencies`; without
-that router the query is the application's own 404. Any other `public` but a single `true` is 400 `bad_request`.
+that router the query is the application's own 404. Any other `public` but a single `true` is 400 `bad_request`, and so
+is a `sha256`: a version is not served by its hash, and the caller is told so rather than handed the current one.
 
 A route reads its answer from the async services (the runner bounds the worker threads), writes what `datum_core.http`
 builds, and lets `DatumRoute` map everything it raises. This module holds no status code, no wire code and no JSON call.
@@ -30,7 +31,7 @@ from datum_core.forms import (
 from datum_core.http import bad_request_answer, conditional_answer, evaluate_conditional, outcome_answer
 from datum_fastapi.openapi import add_group_document
 from datum_fastapi.routers._factory import Dependencies, capability_router, catalog_route
-from datum_fastapi.routing import PublicCopyRoute, route_class_for, write
+from datum_fastapi.routing import HASH_PARAMETER, PublicCopyRoute, route_class_for, write
 from datum_fastapi.wire import items_response
 
 if TYPE_CHECKING:
@@ -39,6 +40,8 @@ if TYPE_CHECKING:
 __all__ = ["forms"]
 
 _JSON = "application/json"
+_ASK_EACH_TIME = "no-cache"
+"""The `Cache-Control` of the translations: a browser may keep them and asks each time whether they are current."""
 _OWN_QUERY = frozenset({"locale", "form"})
 
 
@@ -58,12 +61,11 @@ def forms(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies = 
     if not config.enabled:
         return router
     api = config.web.api
-    cache_control = config.forms.cache.definition
 
     def refusal(outcome: NotFound | Unavailable | TooDeep | DataSourceNotFound | DataSourceUnavailable) -> Response:
         return write(outcome_answer(outcome, problem_details=api.problem_details))
 
-    def representation(request: Request, body: bytes, etag: str) -> Response:
+    def representation(request: Request, body: bytes, etag: str, cache_control: str) -> Response:
         verdict = evaluate_conditional(request.method, request.headers, etag)
         early = conditional_answer(verdict, etag=etag, cache_control=cache_control, problem_details=api.problem_details)
         if early is not None:
@@ -80,9 +82,11 @@ def forms(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies = 
         ) -> Response:
             if request.query_params.getlist("public") not in ([], ["true"]):
                 return write(bad_request_answer("public", problem_details=api.problem_details))
+            if HASH_PARAMETER in request.query_params:
+                return write(bad_request_answer(HASH_PARAMETER, problem_details=api.problem_details))
             outcome = await datum.async_definitions.read(key, principal=principal, locale=locale)
             if isinstance(outcome, Served):
-                return representation(request, outcome.body, outcome.etag)
+                return representation(request, outcome.body, outcome.etag, config.forms.cache.definition)
             return refusal(outcome)
 
         catalog_route(
@@ -97,7 +101,7 @@ def forms(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies = 
         async def get_form_translations(request: Request, key: str) -> Response:
             outcome = await datum.async_translations.read(key)
             if isinstance(outcome, TranslationsServed):
-                return representation(request, outcome.body, outcome.etag)
+                return representation(request, outcome.body, outcome.etag, _ASK_EACH_TIME)
             return refusal(outcome)
 
     if endpoints.data_sources:

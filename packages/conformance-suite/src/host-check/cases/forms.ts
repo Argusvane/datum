@@ -15,6 +15,7 @@ import type { Reply } from "../http.js";
 import { canonicalJson, has, isRecord, path } from "../json.js";
 import { FORM, SECRET_MARKER, VERSION } from "../fixtures.js";
 import { CSRF_TOKEN, DEFINITION_ROUTE, FIXTURE_FORM, REACHABLE } from "../preflight.js";
+import type { Who } from "../target.js";
 
 /**
  * FRM: the definition reads of the fixture form (the Java kit's FormsContract): the public copy
@@ -25,7 +26,8 @@ import { CSRF_TOKEN, DEFINITION_ROUTE, FIXTURE_FORM, REACHABLE } from "../prefli
  * or its translations: a route the host has switched off is the framework's own answer. The translations the form has
  * (an empty catalogue when it has none) are read as the public copy is, by the form's id alone, another site's page
  * gets no CORS header, and a parameter the host cannot read is named. A read answers no HEAD, takes If-None-Match by
- * its grammar and refuses an If-Match that names another copy.
+ * its grammar and refuses an If-Match that names another copy. A version asked for by its hash (`?sha256=`) is refused,
+ * never answered with the current one as though it were that.
  */
 const definition = (api: (path: string) => string, key: string): string => api(`/forms/${key}/definition`);
 const translations = (api: (path: string) => string, key: string): string => api(`/forms/${key}/translations`);
@@ -152,16 +154,18 @@ export const FORMS: CapabilityModule = {
       capability: "forms",
       order: 1206,
       oracle: "FormsContract#theTranslationsAreACatalogWithAnETagThatEarnsA304",
-      expects: `GET <api>/forms/${FORM}/translations -> 200 {catalog: {...}} with a quoted ETag; again with If-None-Match -> 304, the same ETag, an empty body; <api>/forms/{datum-tck-no-such-form | ${FORM}@${VERSION}}/translations -> 404 form.notFound`,
+      expects: `GET <api>/forms/${FORM}/translations -> 200 {catalog: {...}} with a quoted ETag and Cache-Control: no-cache; again with If-None-Match -> 304, the same two headers, an empty body; <api>/forms/{datum-tck-no-such-form | ${FORM}@${VERSION}}/translations -> 404 form.notFound`,
       async run(context) {
         const url = translations(context.api, FORM);
         const reply = await context.http.get(url);
         expectStatus(reply, 200);
         check(isRecord(path(reply.json(), "catalog")), () => `no catalog object: ${reply.describe()}`);
         const etag = expectHeader(reply, "ETag", /"[^"]+"/);
+        expectHeader(reply, "Cache-Control", "no-cache");
         const again = await context.http.get(url, "visitor", { "If-None-Match": etag });
         expectStatus(again, 304, "If-None-Match");
         expectHeader(again, "ETag", etag, "the 304");
+        expectHeader(again, "Cache-Control", "no-cache", "the 304");
         expectEqual(again.body.length, 0, "the 304's body length");
         // A catalogue belongs to the form, not to a version of it.
         for (const key of ["datum-tck-no-such-form", `${FORM}@${VERSION}`]) {
@@ -251,6 +255,31 @@ export const FORMS: CapabilityModule = {
             const refused = await conditional({ "If-Match": tag, "If-None-Match": etag }, 409);
             expectCode(refused, "form.outdated", `${url} If-Match ${tag}`);
           }
+        }
+      }
+    }),
+    hostCase({
+      id: "FRM-11",
+      capability: "forms",
+      order: 1211,
+      oracle: "FormsContract#aVersionIsNotServedByItsHash",
+      expects: `GET <api>/forms/${FORM}/definition?sha256=<the current ETag's hash | 64 zeros | empty> -> 400 bad_request with field sha256, never a definition; with --builder-enabled and --build-form, the author's copy of that form (?public=false&sha256=), asked for by the person who may build, answers the same`,
+      async run(context) {
+        const refused = async (url: string, query: string, who: Who): Promise<void> => {
+          const current = (await context.http.get(`${url}${query}`, who)).header("ETag") ?? "";
+          for (const hash of [current.replaceAll('"', ""), "0".repeat(64), ""]) {
+            const asked = `${query === "" ? "?" : `${query}&`}sha256=${hash}`;
+            const reply = await context.http.get(`${url}${asked}`, who);
+            expectStatus(reply, 400, asked);
+            expectCode(reply, "bad_request", asked);
+            expectEqual(textAt(reply.json(), "errors", 0, "field"), "sha256", `${asked}: field`);
+          }
+        };
+        // Without `public` this is a read of the public copy, which a visitor reaches with the builder on too.
+        await refused(definition(context.api, FORM), "", "visitor");
+        const { builderEnabled, buildForm } = context.target;
+        if (builderEnabled && buildForm !== undefined) {
+          await refused(definition(context.api, buildForm), "?public=false", "person");
         }
       }
     })

@@ -2,6 +2,7 @@ import { Agent as HttpAgent, request as httpRequest, type IncomingMessage, type 
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
 
 import { CaseFailure } from "./expect.js";
+import { HOST_MESSAGES } from "./host-messages.js";
 import { asString, isRecord, path } from "./json.js";
 import type { HostTarget, Who } from "./target.js";
 import { KIT_VERSION } from "./version.js";
@@ -17,7 +18,8 @@ import { KIT_VERSION } from "./version.js";
  *    in its own format (the suite's NON_JSON_OK), and the 401/403 of the application's own security;
  *  - a Datum error (4xx or 5xx with an `errors` list) names at least one error, each entry holds `field`, `code`
  *    and `message` only, as text that is not blank, and it is `Cache-Control: no-store`; so is the
- *    success of a write under the API or WebAuthn path.
+ *    success of a write under the API or WebAuthn path;
+ *  - an entry whose status and code have a sentence (HOST_MESSAGES) carries exactly that one as its `message`.
  *
  * Built on node:http and node:https, not fetch: the WHATWG URL parser behind fetch rewrites dot
  * segments (`sub/../x`, `%2e%2e`) before the request leaves, and the assets cases exist to send
@@ -632,7 +634,8 @@ export function wireProblems(reply: Reply, jsonRoute: boolean, datumRoute = json
     }
   }
   const errors = reply.status >= 400 && reply.isJson() ? path(reply.json(), "errors") : undefined;
-  if (Array.isArray(errors)) problems.push(...errorListProblems(errors).map((problem) => `${where}: ${problem}`));
+  if (Array.isArray(errors))
+    problems.push(...errorListProblems(reply.status, errors).map((problem) => `${where}: ${problem}`));
   const written = datumRoute && reply.status < 300 && WRITE_METHODS.has(reply.method.toUpperCase());
   if ((written || Array.isArray(errors)) && !/(^|,)\s*no-store\s*(,|$)/i.test(reply.header("cache-control") ?? "")) {
     problems.push(`${where}: ${written ? "a write's reply" : "an error"} is not Cache-Control: no-store`);
@@ -641,7 +644,7 @@ export function wireProblems(reply: Reply, jsonRoute: boolean, datumRoute = json
 }
 
 /** What is wrong with a Datum error body's `errors` list. */
-function errorListProblems(errors: readonly unknown[]): string[] {
+function errorListProblems(status: number, errors: readonly unknown[]): string[] {
   if (errors.length === 0) return ["the errors list is empty"];
   const problems: string[] = [];
   for (const [index, entry] of errors.entries()) {
@@ -656,6 +659,11 @@ function errorListProblems(errors: readonly unknown[]): string[] {
           `errors[${index}].${name} is ${JSON.stringify(value)}, not text (it is left out when there is none)`
         );
     }
+    const sentence = HOST_MESSAGES[`${status} ${String(entry.code)}`];
+    if (sentence !== undefined && entry.message !== sentence)
+      problems.push(
+        `errors[${index}].message is ${JSON.stringify(entry.message)}, not ${JSON.stringify(sentence)}, what every host says with ${status} ${String(entry.code)}`
+      );
   }
   return problems;
 }

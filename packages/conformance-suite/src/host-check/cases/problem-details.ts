@@ -1,5 +1,6 @@
 import { hostCase, type CapabilityModule } from "../case.js";
 import { check, expectCode, expectEqual, expectStatus, textAt } from "../expect.js";
+import { HOST_MESSAGES } from "../host-messages.js";
 import { has, path } from "../json.js";
 import { DEFINITION_ROUTE, REACHABLE } from "../preflight.js";
 
@@ -19,7 +20,7 @@ export const PROBLEM_DETAILS: CapabilityModule = {
       order: 1911,
       oracle: "ProblemDetailsContract#aRefusalIsAProblemDocumentWithTheSameErrors",
       expects:
-        "GET <api>/forms/datum-tck-no-such-form/definition with X-Request-ID -> 404 application/problem+json: type about:blank, a title, status 404, a detail, code form.notFound, the same errors list, no correlationId",
+        "GET <api>/forms/datum-tck-no-such-form/definition with X-Request-ID -> 404 application/problem+json: type about:blank, a title, status 404, the code's sentence as the detail, code form.notFound, the same errors list, no correlationId",
       async run(context) {
         const reply = await context.http.get(context.api("/forms/datum-tck-no-such-form/definition"), "visitor", {
           "X-Request-ID": "datum-tck-request"
@@ -31,9 +32,8 @@ export const PROBLEM_DETAILS: CapabilityModule = {
         expectEqual(path(body, "status"), 404, "status");
         expectEqual(textAt(body, "code"), "form.notFound", "code");
         expectCode(reply, "form.notFound");
-        for (const member of ["title", "detail"]) {
-          check(textAt(body, member).trim() !== "", () => `no ${member}: ${reply.describe()}`);
-        }
+        check(textAt(body, "title").trim() !== "", () => `no title: ${reply.describe()}`);
+        expectEqual(textAt(body, "detail"), HOST_MESSAGES["404 form.notFound"], "detail");
         check(!has(body, "correlationId"), () => `only a 500 is correlated: ${reply.describe()}`);
       }
     })

@@ -167,7 +167,7 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.web.api.path` | `/api` | where the JSON endpoints live |
 | `datum.web.api.max-body-size` | `1MB` | counted on the raw stream before parsing (413 over it); at least `1B` |
 | `datum.web.api.problem-details` | `false` | answer errors as RFC 9457 `application/problem+json` with the same codes |
-| `datum.web.api.correlation-header` | `X-Request-ID` | the header that names a request in the log line of a 500 and, in problem-details mode, in its `correlationId`; it is used when it matches `[A-Za-z0-9._-]{1,64}`, else the host makes an id |
+| `datum.web.api.correlation-header` | `X-Request-ID` | the header that names a request in the log line of a 500, in its `X-Datum-Correlation-Id` header and, in problem-details mode, in its `correlationId`; it is used when it matches `[A-Za-z0-9._-]{1,64}`, else the host makes an id |
 | `datum.web.api.busy-retry-after` | `5s` | the `Retry-After` of a 503 `server.busy`; whole seconds, `1s` to `1h` (anything else stops the start) |
 | `datum.web.api.endpoints.<name>` | `false` | per-endpoint switch, every one off until set: `submissions`, `validate`, `test`, `inspect`, `definition`, `data-sources`, `pdf`, `fill`, `sign`, `verify`, `certificate` |
 | `datum.web.assets.enabled` | `false` | serve the bundles from the class path (the asset routes are endpoints too) |
@@ -190,8 +190,7 @@ documented safety clamps (see "Runtime and host options"): they keep their bound
 | `datum.forms.snapshots.public-copy-cache-size` | `256` | public copies kept, by definition hash |
 | `datum.forms.data-sources.timeout` / `max-threads` | `15s` / `16` | how long one provider call, and all the sources of one request together, may take, and calls in flight (the pool is the bean `datumDataSourceExecutor`, see "Beans the binding takes from you") |
 | `datum.forms.too-costly-memory` | `300s` | how long a definition the kernel could not check in time is refused without another run; `1s` to `1h` |
-| `datum.forms.cache.definition` | `no-store` | the `Cache-Control` of the public copy of the current definition; the author's copy (`public=false`, even by hash) is always `no-store` |
-| `datum.forms.cache.snapshot` | the `definition` value (`no-store`) | the `Cache-Control` of the **public copy** of a version asked by hash (`?sha256=`). Opt in to a cacheable value (for example `public, max-age=3600`) only when the read routes are unauthenticated: a shared cache may then keep the answer, and the kernel can change a public copy's bytes under the same hash after an upgrade, so do not use `immutable`. A blank value or one with a line break stops the start |
+| `datum.forms.cache.definition` | `no-store` | the `Cache-Control` of the public copy of the current definition; the author's copy (`public=false`) is always `no-store`, and the translations are always `no-cache` |
 | `datum.builder.enabled` | `false` | serve the builder bundle, register `POST /api/forms`, `PUT /api/forms/{key}`, `PUT /api/forms/{key}/translations`, and serve the author's copy (`GET /api/forms/{key}/definition?public=false`; off, it is a 404) |
 | `datum.builder.max-definition-size` | `1MB` | the largest definition a save reads (413 over it); `1B` to `64MB` |
 
@@ -695,19 +694,18 @@ rejection. A non-HTTP caller (the services of "Using the engine without HTTP") r
 ### Forms: `GET /forms/{key}/definition`
 
 ```
-params -> form (FormDefinitionRepository) / version (DefinitionSnapshotStore) -> DefinitionCustomizer* -> kernel public copy (Sandbox) -> 200 | 304
+params -> form (FormDefinitionRepository) -> DefinitionCustomizer* -> kernel public copy (Sandbox) -> 200 | 304
 ```
 
 | Stage | Hook | Refusal on the wire |
 |---|---|---|
-| parameters | | 400 `bad_request` (`public` not true or false) |
-| the form, the version asked by hash, the catalog key's version | `FormDefinitionRepository`, `DefinitionSnapshotStore` | 404 `form.notFound` |
+| parameters | | 400 `bad_request` (`public` not true or false; any `sha256`, since a version is not served by its hash) |
+| the form, the catalog key's version | `FormDefinitionRepository` | 404 `form.notFound` |
 | customize (the public copy only: no `public` parameter, or `public=true`) | `DefinitionCustomizer` | its kind: 403, 409, 422; a throw, or a changed `id` or `version`, 500 `internal` |
 | the kernel's public copy of what the customizers left (server-secret rules removed, whoever added them) | `Sandbox` | 503 `server.unavailable` for a form with secret rules while the runtime is down; 503 `server.busy` when no validation slot frees within `datum.runtime.validation.wait`; 422 `definition.tooDeep` |
 | the effect | | 200 with the `ETag` of the bytes served; 304 for a matching `If-None-Match`; 409 `form.outdated` with the current `ETag` for an `If-Match` that names another copy |
 
-A `DefinitionCustomizer` sees a `DefinitionDraft`: the `DefinitionRequest` (form key, the stored version's hash, current
-or by hash, the principal, the locale Spring resolved from the request: MVC's `LocaleResolver`, WebFlux's
+A `DefinitionCustomizer` sees a `DefinitionDraft`: the `DefinitionRequest` (form key, the stored version's hash, the principal, the locale Spring resolved from the request: MVC's `LocaleResolver`, WebFlux's
 `LocaleContextResolver`, never null: with no `Accept-Language` MVC's resolver answers the servlet request's locale, the
 JVM default on a servlet container, and the WebFlux handler falls back to the JVM default where its resolver answers none)
 and a copy of the stored definition to change in place. Never customized: the author's copy
@@ -716,8 +714,7 @@ stored one: a customizer that hides a required component must make the submissio
 refused). The public copy is cached by the stored hash and each customizer's `cacheKey(request)`, or not at all when one
 answers empty (the default, so a customizer's copy is made per request until it declares a key); a cached copy is used
 only when its customized definition is the one this request's customizers left, so a key that names too little serves a
-fresh copy (with a WARN), never another request's. With a customizer, a version asked by hash keeps
-`datum.forms.cache.definition` (no-store by default) instead of the shareable `datum.forms.cache.snapshot`. The
+fresh copy (with a WARN), never another request's. The
 translations and data-source reads have no customizer: the catalog's `ETag` is the store's and the builder writes it back
 with `If-Match`, so a customized catalog would desynchronize the two.
 

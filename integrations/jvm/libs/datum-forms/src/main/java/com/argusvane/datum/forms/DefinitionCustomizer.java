@@ -7,7 +7,7 @@ import java.util.Optional;
  * defaults, components hidden for a principal, a label for a locale. The beans run in the framework's order (declare
  * {@code @Order} where the relative order matters; equal orders keep registration order), each over what the one before
  * left, on the PUBLIC copy's way out: {@code GET /forms/{key}/definition} with no {@code public} parameter or
- * {@code public=true}, current or by hash, and {@link DefinitionService#currentPublic}/{@link DefinitionService#publicSnapshot}.
+ * {@code public=true}, and {@link DefinitionService#currentPublic}.
  *
  * <p>In order: the customizers run over a copy of the stored definition, then the kernel makes the public copy of what
  * they left (so a server-secret rule never reaches a filler, whoever added it), then the representation's hash is the
@@ -22,9 +22,9 @@ import java.util.Optional;
  * what it hides.
  *
  * <p>The public copy is cached: by the stored definition's hash while no customizer exists; with customizers, by that
- * hash and every customizer's {@link #cacheKey}, or not at all when one of them declares none. With customizers, the
- * {@code datum.forms.cache.snapshot} header is never used: every answer carries {@code datum.forms.cache.definition}
- * (no-store by default), since a shared cache cannot tell one principal's copy from another's.
+ * hash and every customizer's {@link #cacheKey}, or not at all when one of them declares none. Every
+ * answer carries {@code datum.forms.cache.definition} (no-store by default). An application that loosens it keeps the
+ * default where a customizer tells people apart: a shared cache cannot tell one principal's copy from another's.
  */
 @FunctionalInterface
 public interface DefinitionCustomizer {
