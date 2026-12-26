@@ -69,7 +69,8 @@ acknowledges a single instance. A server whose tokens are kept needs a database 
 
 ## Behind a proxy, with Spring Security, and the retired list
 
-- The failed-key lockout (ten wrong keys per address per hour) and the open per-address flood limit count the
+- The failed-key lockout (ten wrong keys per address in `datum.tsa.flood.window`, an hour) and the open per-address
+  flood limit count the
   address the servlet container sees. Behind a reverse proxy that is the proxy's address unless
   `server.request.header.forwarded.strategy` is set (`web-server` or `framework`), so set it, and let only your proxy reach the app.
 - An application with Spring Security must permit the path (`/tsa/**`) and exempt it from CSRF: the server

@@ -7,6 +7,7 @@ import com.argusvane.datum.timestamp.TimestampReply;
 import com.argusvane.datum.timestamp.store.TsaClient;
 import com.argusvane.datum.timestamp.store.TsaClientKeys;
 import com.argusvane.datum.timestamp.store.TsaClientStore;
+import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -25,11 +26,13 @@ import org.slf4j.LoggerFactory;
  * request carrying a browser session cookie is refused first (403: the server takes no session and a client key never
  * rides on one). By default that is any cookie at all ({@code "*"} in {@link TsaSettings#sessionCookies()}); a configured
  * list of names refuses only requests that carry one of those names, compared without regard to case;
- * then 415 for another content type; then, when the server is for clients only or the request carries
- * credentials, a client key: ten failed keys per address per hour then 429 (an IPv6 client counted by its /64), a missing or wrong key 401 with the
- * {@code WWW-Authenticate} challenge; then the flood limit (per client, or per address for open requests) 429
- * with {@code Retry-After}; then 413 for a body larger than the limit. What follows is a TimeStampResp:
- * 200 with a token, 400 when the request is refused, 503 when the server cannot issue one.
+ * then 415 for another content type; then, when the server is for clients only, a client key: past
+ * {@link TsaSettings#failedKeys()} wrong keys from one address (an IPv6 client counted by its /64) every request from it
+ * is 429 until the flood window ends, whatever key it carries, and a missing or wrong key is 401 with the
+ * {@code WWW-Authenticate} challenge (an open server reads no key); then the flood limit (per client, or per address for
+ * open requests) 429 with {@code Retry-After}; then 413 for a body larger than the limit. What follows is a
+ * TimeStampResp: 200 with a token, 400 when the request is refused, 503 with {@code Retry-After} when the server cannot
+ * issue one.
  *
  * <p>A request refused before the body is read does not read it, so a flood or a wrong key costs no bytes.
  */
@@ -58,14 +61,16 @@ public final class TsaEndpoint {
     private final TsaCertificates certificates;
     private final TsaSettings.Access access;
     private final int floodLimit;
-    private final int failedKeysPerHour;
+    private final int failedKeys;
     private final long floodWindowSeconds;
+    private final String busyRetryAfter;
     private final long maxBody;
     private final Set<String> sessionCookies;
     private final boolean anyCookieRefused;
     private final DatumEventPublisher events;
 
     /**
+     * @param busyRetryAfter the {@code Retry-After} of a 503 ({@code datum.web.api.busy-retry-after}; whole seconds)
      * @param extraSessionCookies session cookie names refused besides {@code settings}' own (the host's renamed cookie);
      *     empty for none
      */
@@ -75,6 +80,7 @@ public final class TsaEndpoint {
             TsaFlood flood,
             TsaCertificates certificates,
             TsaSettings settings,
+            Duration busyRetryAfter,
             DatumEventPublisher events,
             Set<String> extraSessionCookies) {
         this.authority = Objects.requireNonNull(authority, "authority");
@@ -83,8 +89,9 @@ public final class TsaEndpoint {
         this.certificates = Objects.requireNonNull(certificates, "certificates");
         this.access = settings.access();
         this.floodLimit = settings.floodLimit();
-        this.failedKeysPerHour = settings.failedKeysPerHour();
+        this.failedKeys = settings.failedKeys();
         this.floodWindowSeconds = settings.floodWindow().toSeconds();
+        this.busyRetryAfter = String.valueOf(busyRetryAfter.toSeconds());
         this.maxBody = settings.maxRequestBytes();
         this.sessionCookies = java.util.stream.Stream.concat(
                         settings.sessionCookies().stream(), extraSessionCookies.stream())
@@ -128,19 +135,18 @@ public final class TsaEndpoint {
         // holds whole.
         String address = CountedAddress.of(request.remote());
         TsaClient client = null;
-        boolean credentials = TsaClientKeys.hasCredentials(request.authorization());
-        if (credentials || access == TsaSettings.Access.CLIENTS) {
-            if (!flood.isAllowed(FAILED_KEYS, failedKeysPerHour, 3600, address)) {
+        if (access == TsaSettings.Access.CLIENTS) {
+            if (!flood.isAllowed(FAILED_KEYS, failedKeys, floodWindowSeconds, address)) {
                 return refuse(TsaHttpReply.plain(
                         429,
                         "Too many requests with a wrong key from this address. Try again later.",
-                        Map.of("Retry-After", "3600")));
+                        retryAfter(FAILED_KEYS, address)));
             }
             String key = TsaClientKeys.keyOf(request.authorization());
             client = key == null ? null : clients.authenticate(key).orElse(null);
             if (client == null) {
-                if (credentials) {
-                    flood.register(FAILED_KEYS, 3600, address);
+                if (TsaClientKeys.hasCredentials(request.authorization())) {
+                    flood.register(FAILED_KEYS, floodWindowSeconds, address);
                 }
                 return refuse(TsaHttpReply.plain(
                         401,
@@ -155,9 +161,7 @@ public final class TsaEndpoint {
             String identifier = client == null ? address : "client:" + client.id();
             if (!flood.acquire(event, floodLimit, floodWindowSeconds, identifier)) {
                 return refuse(TsaHttpReply.plain(
-                        429,
-                        "Too many timestamp requests. Try again later.",
-                        Map.of("Retry-After", String.valueOf(floodWindowSeconds))));
+                        429, "Too many timestamp requests. Try again later.", retryAfter(event, identifier)));
             }
         }
         if (request.declaredLength() > maxBody) {
@@ -183,7 +187,12 @@ public final class TsaEndpoint {
         }
         TimestampReply answer = authority.respond(body, client == null ? null : client.id());
         TsaHttpReply reply = new TsaHttpReply(
-                answer.status(), "application/timestamp-reply", Map.of("Cache-Control", "no-store"), answer.body());
+                answer.status(),
+                "application/timestamp-reply",
+                answer.status() == 503
+                        ? Map.of("Cache-Control", "no-store", "Retry-After", busyRetryAfter)
+                        : Map.of("Cache-Control", "no-store"),
+                answer.body());
         // The token is signed and its serial spent: a failing usage count or event listener must not turn that into
         // a 500 with no token (use is counted after the response is built). A listener's failure is the host's guarded
         // default publisher's to log; the count's is logged here, and, as before, a token whose use could not be
@@ -211,12 +220,16 @@ public final class TsaEndpoint {
 
     /** {@code GET /tsa/certificate}. */
     public TsaHttpReply certificate(String format) {
-        return certificates.certificate("der".equals(format));
+        return certificates.certificate("der".equalsIgnoreCase(format));
     }
 
     /** {@code GET /tsa/certificates}. */
     public TsaHttpReply certificates() {
         return certificates.certificates();
+    }
+
+    private Map<String, String> retryAfter(String event, String identifier) {
+        return Map.of("Retry-After", String.valueOf(flood.retryAfter(event, floodWindowSeconds, identifier)));
     }
 
     private static Admission refuse(TsaHttpReply reply) {

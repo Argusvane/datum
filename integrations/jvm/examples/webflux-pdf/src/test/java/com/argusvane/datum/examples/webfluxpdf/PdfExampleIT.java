@@ -36,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  * (the starter brings it), proves both programs, and prints, fills, seals and verifies PDFs over HTTP, sealing with
  * the development key store the setup script makes. The script is run here as a user runs it (keytool from this JDK),
  * so the example's documented setup is what is tested. The wire contract of the PDF routes, the reading of a body, the assets, the forms reads
- * and the timestamp server is the host test kit's (the kit's fixture form is added to the example's
+ * and the timestamp server is the host test kit's (the kit's fixture forms are added to the example's
  * forms for this test); what is this example's own (receipts, the PDF bundle, the actuator) is tested here.
  */
 @Tag("real-runtime")
@@ -45,7 +45,8 @@ import tools.jackson.databind.json.JsonMapper;
         properties = {
             "datum.web.throttle.limit=100",
             "datum.runtime.pdf.time-limit=60s",
-            "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION
+            "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION + ","
+                    + DatumTck.PDF_LAYOUTS_FORM_LOCATION
         })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PdfExampleIT implements PdfContract, ConventionsContract, AssetsContract, FormsContract, TsaContract {
@@ -94,7 +95,11 @@ class PdfExampleIT implements PdfContract, ConventionsContract, AssetsContract, 
     public HostTarget target() {
         // The builder is on in this example (SecurityConfiguration decides who builds, with DatumExchangeMatchers), and
         // the server seals with its key store.
-        return DatumTck.localBuilder(port).builderEnabled(true).pdfSigning(true).build();
+        return DatumTck.localBuilder(port)
+                .builderEnabled(true)
+                .pdfSigning(true)
+                .pdfLayouts(true)
+                .build();
     }
 
     private HttpResponse<byte[]> send(HttpRequest.Builder request) throws Exception {

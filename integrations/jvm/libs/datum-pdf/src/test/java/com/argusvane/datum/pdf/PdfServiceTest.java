@@ -431,11 +431,11 @@ class PdfServiceTest {
                 .isInstanceOf(PdfException.class)
                 .satisfies(e -> {
                     PdfException refused = (PdfException) e;
-                    assertThat(refused.code()).isEqualTo("layout");
+                    assertThat(refused.code()).isEqualTo(PdfException.LAYOUT_NOT_FOUND);
                     assertThat(refused.kernelCode()).isEqualTo("layout");
-                    assertThat(refused.httpStatus()).isEqualTo(500);
+                    assertThat(refused.httpStatus()).isEqualTo(404);
                     assertThat(refused.kernelMessage()).contains("no id");
-                    assertThat(refused.getMessage()).isEqualTo("The PDF program refused the request (layout).");
+                    assertThat(refused.getMessage()).isEqualTo("The form has no such PDF layout.");
                 });
     }
 
@@ -811,6 +811,21 @@ class PdfServiceTest {
                         .runtime(runtime.pdfRuntime("bytecode", 1))
                         .build()::capabilities)
                 .isInstanceOf(PdfUnavailableException.class);
+    }
+
+    /** A header anywhere in the first kilobyte is a PDF's, as readers take it; one past it, or none, is not. */
+    @Test
+    void aPdfIsAFileWhoseHeaderStartsWithinItsFirstKilobyte() {
+        for (String file : List.of("%PDF-1.7", "\n %PDF-1.7", "From: x\r\n%PDF-1.7", "x".repeat(1023) + "%PDF-1.7")) {
+            assertThat(PdfService.looksLikePdf(file.getBytes(StandardCharsets.US_ASCII)))
+                    .as(file)
+                    .isTrue();
+        }
+        for (String file : List.of("", "%PDF", "hello", "x".repeat(1024) + "%PDF-1.7")) {
+            assertThat(PdfService.looksLikePdf(file.getBytes(StandardCharsets.US_ASCII)))
+                    .as(file)
+                    .isFalse();
+        }
     }
 
     @Test

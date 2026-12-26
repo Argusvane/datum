@@ -1,13 +1,14 @@
 """The timestamp wire gate: the conformance kit and openssl against `tsa_app.py` under uvicorn.
 
 Boot E (`tsa_app.py`: only `routers.tsa`; `DATUM_TSA__ENABLED=true`, `ACCESS=open`, `SIGNER__SELF_SIGNED=true`,
-`ALLOW_MEMORY_STORES=true`, `SESSION_COOKIES=["JSESSIONID"]` because TSA-03 sends that cookie name): `datum-host-check
---capabilities tsa` exits 0 with TSA-01..04. The same boot answers the `openssl ts -query | curl | openssl ts -verify`
+`ALLOW_MEMORY_STORES=true`; any cookie is refused, the default): `datum-host-check --capabilities tsa` exits 0 with
+TSA-01..05. The same boot answers the `openssl ts -query | curl | openssl ts -verify`
 recipe: the reply verifies against the query and against the data with the certificate the server serves as the root,
 the nonce is echoed, and a SHA-1 query is refused `badAlg`. A second boot E holds a PKCS#12 key the test builds
 (the root is the test PKI's, so the carried chain verifies to it, and the password never reaches the server's
 log). Boot F is the same application with `ACCESS=clients` and one client key hash in `DATUM_TSA__CLIENTS`: the kit
-passes with `--header "Authorization=Bearer <key>"` and a request without it is 401 with `WWW-Authenticate`.
+passes with `--tsa-client-key <key>`, TSA-06 (the lock-out after too many wrong keys) among the cases, and a request
+without the key is 401 with `WWW-Authenticate`.
 
 Needs node, the built kit, uvicorn, the real engine and the openssl binary; skipped with a reason when any is missing.
 Serial: each boot is a subprocess (markers `server`, `runtime` and `openssl`)."""
@@ -95,7 +96,6 @@ def boot(log: Path, **environment: str) -> Generator[int]:
         "DATUM_TSA__ENABLED": "true",
         "DATUM_TSA__POLICY": "1.3.6.1.4.1.99999.1",
         "DATUM_TSA__ALLOW_MEMORY_STORES": "true",
-        "DATUM_TSA__SESSION_COOKIES": json.dumps(["JSESSIONID"]),
         **environment,
     }
     command = [sys.executable, "-m", "uvicorn", "tsa_app:app", "--port", str(port), "--log-level", "debug"]
@@ -168,13 +168,13 @@ def test_the_wire_application_exists_and_is_only_the_tsa_router_with_settings_fr
 
 # -- boot E: the kit and openssl ---------------------------------------------------------------------------------------
 @needs_tools
-def test_boot_e_the_kit_passes_tsa_01_to_04_with_a_session_cookie_name_the_application_refuses(tmp_path: Path) -> None:
+def test_boot_e_the_kit_passes_tsa_01_to_05_against_an_open_server(tmp_path: Path) -> None:
     out = tmp_path / "report"
     with boot(tmp_path / "uvicorn.log", **SELF_SIGNED) as port:
         done = kit("--endpoint", f"http://127.0.0.1:{port}", "--capabilities", "tsa", "--out", str(out))
         assert done.returncode == 0, done.stdout + done.stderr
         text = report_text(done, out)
-    for case in ("TSA-01", "TSA-02", "TSA-03", "TSA-04"):
+    for case in ("TSA-01", "TSA-02", "TSA-03", "TSA-04", "TSA-05"):
         assert passed(text, case), case
 
 
@@ -320,7 +320,7 @@ CLIENTS = {
 
 
 @needs_tools
-def test_boot_f_the_kit_passes_with_the_client_key_in_the_authorization_header(tmp_path: Path) -> None:
+def test_boot_f_the_kit_passes_with_the_client_key_and_locks_itself_out_last(tmp_path: Path) -> None:
     out = tmp_path / "report"
     log = tmp_path / "uvicorn.log"
     with boot(log, **CLIENTS) as port:
@@ -329,14 +329,14 @@ def test_boot_f_the_kit_passes_with_the_client_key_in_the_authorization_header(t
             f"http://127.0.0.1:{port}",
             "--capabilities",
             "tsa",
-            "--header",
-            f"Authorization=Bearer {CLIENT_KEY}",
+            "--tsa-client-key",
+            CLIENT_KEY,
             "--out",
             str(out),
         )
         assert done.returncode == 0, done.stdout + done.stderr
         text = report_text(done, out)
-    for case in ("TSA-01", "TSA-02", "TSA-03", "TSA-04"):
+    for case in ("TSA-01", "TSA-02", "TSA-03", "TSA-04", "TSA-06"):
         assert passed(text, case), case
     assert CLIENT_KEY not in log.read_text(encoding="utf-8")
 

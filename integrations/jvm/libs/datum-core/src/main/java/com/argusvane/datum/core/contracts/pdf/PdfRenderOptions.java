@@ -8,7 +8,7 @@ import java.util.Map;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Render options (PdfRenderOptions); pdfa is a claim object or false.
+ * Render options (PdfRenderOptions); pdfa is a PDF/A level (a string such as "2b") or false.
  *
  * <p>Members the Java side does not name are kept in {@code extra} and written back, so a newer
  * program's additions round-trip (the TypeScript type is open).

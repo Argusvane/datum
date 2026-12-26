@@ -196,6 +196,7 @@ final class PdfSealing {
         PdfSeal sealed = new PdfSeal(
                 Certificates.fingerprint(key.leaf()),
                 Certificates.subject(key.leaf()),
+                Certificates.commonName(key.leaf()),
                 timestamped,
                 signing.field() == null ? "" : signing.field(),
                 PdfService.sha256(bytes),

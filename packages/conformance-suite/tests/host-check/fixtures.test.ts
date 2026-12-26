@@ -21,7 +21,13 @@ const ownText = (name: string): string => {
 
 describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, theHardeningResourcesAreInTheJar)", () => {
   // The suite is the home of the two hostile files; the Java kit's copies must stay byte for byte equal while both exist.
-  for (const name of ["hardening-rules.js", "stale-program.js", "fixture-pdf-theme.json", "host-context-form.json"]) {
+  for (const name of [
+    "hardening-rules.js",
+    "stale-program.js",
+    "fixture-pdf-theme.json",
+    "host-context-form.json",
+    "pdf-layouts-form.json"
+  ]) {
     it.skipIf(!existsSync(join(JAVA_RESOURCES, name)))(`${name} is the Java kit's resource byte for byte`, () => {
       expect(readFileSync(join(OWN, name)).equals(readFileSync(join(JAVA_RESOURCES, name)))).toBe(true);
     });
@@ -44,6 +50,25 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
     // The Java kit's resource is the very file (skipped when the repository's Java tree is not present).
     const java = join(JAVA_RESOURCES, "host-context-form.json");
     if (existsSync(java)) expect(Buffer.from(text).equals(readFileSync(java))).toBe(true);
+  });
+
+  it("carry the PDF layouts form with the three layouts the case names", () => {
+    const form = JSON.parse(ownText("fixture-pdf-layouts-form.json")) as {
+      id: string;
+      version: string;
+      pdf: { layouts: { id: string; kind: string; template?: { data: string; size: number } }[] };
+    };
+    expect([form.id, form.version]).toEqual([fixtures.LAYOUTS_FORM, fixtures.VERSION]);
+    expect(form.pdf.layouts.map((layout) => [layout.id, layout.kind])).toEqual([
+      [fixtures.LAYOUT_GENERATED, "generated"],
+      [fixtures.LAYOUT_TEMPLATE, "template"],
+      [fixtures.LAYOUT_BROKEN, "template"]
+    ]);
+    for (const { template } of form.pdf.layouts.slice(1)) {
+      const bytes = Buffer.from(template?.data ?? "", "base64");
+      expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+      expect(bytes.length).toBe(template?.size);
+    }
   });
 
   it("carry the PDF theme the per-route case looks for in the PDF", () => {

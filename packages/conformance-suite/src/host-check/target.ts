@@ -24,6 +24,10 @@ export interface HostTarget {
   pdfSigning: boolean;
   /** The host publishes per-route bindings and has both fixture forms installed (the pdf-bindings case, PDF-06). */
   pdfBindings: boolean;
+  /** The host has the kit's PDF layouts fixture form installed (the layouts case, PDF-11). */
+  pdfLayouts: boolean;
+  /** A client key of the timestamp server under test (access=clients); undefined for an open server. */
+  tsaClientKey: string | undefined;
   signingForm: string | undefined;
   buildForm: string | undefined;
   /** Sent with every request. */
@@ -141,6 +145,8 @@ export function targetFrom(properties: ReadonlyMap<string, string>): HostTarget 
     builderEnabled: parseBoolean(get("builder-enabled")),
     pdfSigning: parseBoolean(get("pdf-signing")),
     pdfBindings: parseBoolean(get("pdf-bindings")),
+    pdfLayouts: parseBoolean(get("pdf-layouts")),
+    tsaClientKey: blankIsUnset(get("tsa-client-key")),
     signingForm: blankIsUnset(get("signing-form")),
     buildForm: blankIsUnset(get("build-form")),
     headers,

@@ -60,18 +60,42 @@ type _Print = Callable[["AsyncPdfService", PdfRequestBody, SubmissionContext], A
 
 
 async def _render(service: "AsyncPdfService", asked: PdfRequestBody, context: SubmissionContext) -> "PdfOutcome":
-    return await service.render(FormRef.from_document(), asked.document, context, layout_id=asked.layout_id)
+    return await service.render(
+        FormRef.from_document(),
+        asked.document,
+        context,
+        layout_id=asked.layout_id,
+        locale=asked.locale,
+        fonts=asked.fonts,
+        options=asked.options,
+    )
 
 
 async def _fill(service: "AsyncPdfService", asked: PdfRequestBody, context: SubmissionContext) -> "PdfOutcome":
     layout_id = asked.layout_id
     if layout_id is None:  # the reader refuses a fill without one (layout_required); kept for the type
         raise ValueError("a fill names its layout")
-    return await service.fill(FormRef.from_document(), asked.document, context, layout_id=layout_id)
+    return await service.fill(
+        FormRef.from_document(),
+        asked.document,
+        context,
+        layout_id=layout_id,
+        locale=asked.locale,
+        fonts=asked.fonts,
+        options=asked.options,
+    )
 
 
 async def _sign(service: "AsyncPdfService", asked: PdfRequestBody, context: SubmissionContext) -> "PdfOutcome":
-    return await service.sign(FormRef.from_document(), asked.document, context, layout_id=asked.layout_id)
+    return await service.sign(
+        FormRef.from_document(),
+        asked.document,
+        context,
+        layout_id=asked.layout_id,
+        locale=asked.locale,
+        fonts=asked.fonts,
+        options=asked.options,
+    )
 
 
 def _modes(datum: "Datum", request: Request) -> dict[str, Any]:

@@ -34,7 +34,7 @@ public final class PdfOperations {
             operationId = "renderPdf",
             summary = "The form's PDF of posted answers",
             description =
-                    "Body {document, layoutId?, locale?, options?}: the answers are judged first (the receiver's dry run, nothing kept) and the PDF prints the sanitized values. Sealed with a throwaway test certificate unless datum.pdf.seal.posted-answers is on. Headers: X-Page-Count, X-Datum-Layout, X-Datum-Pdf-Theme (the PDF theme the route's binding suggests), X-Signed-By, X-Signature-Field, X-Timestamped.",
+                    "Body {document, layoutId?, locale?, options?}: the answers are judged first (the receiver's dry run, nothing kept) and the PDF prints the sanitized values. Any other member is 400 bad_document. When the seal preset covers the layout, a throwaway test certificate seals it unless datum.pdf.seal.posted-answers is on. Headers: X-Page-Count, X-Datum-Layout, X-Datum-Pdf-Theme (the PDF theme the route's binding suggests), X-Signed-By, X-Signature-Field, X-Timestamped.",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -49,7 +49,8 @@ public final class PdfOperations {
                                         schema = @Schema(type = "string", format = "binary"))),
                 @ApiResponse(
                         responseCode = "400",
-                        description = "Malformed request (bad_request, bad_document).",
+                        description =
+                                "Malformed request (bad_document; bad_request for a Content-Length that is no number).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "403",
@@ -61,8 +62,13 @@ public final class PdfOperations {
                         description = "No such form or layout (form.notFound, layout.notFound).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
+                        responseCode = "409",
+                        description = "The answers are for another version of the form (form.outdated).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
                         responseCode = "422",
-                        description = "The server does not accept the answers (errors).",
+                        description =
+                                "The server does not accept the answers (errors), or the PDF program refuses the form or the answers (template, render_limit, unknown_component, conformance, attachment_budget).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "429",
@@ -71,7 +77,7 @@ public final class PdfOperations {
                 @ApiResponse(
                         responseCode = "503",
                         description =
-                                "PDF cannot be made now (server.unavailable, server.busy with Retry-After; a run that gave no answer is wasm.execution_error, outcome_too_large or, for a form nested too deep, definition.tooDeep, none with Retry-After).",
+                                "PDF cannot be made now (server.unavailable, server.busy with Retry-After; signing.not_set_up for a passkey-signed document this server cannot check; a run that gave no answer is wasm.execution_error, outcome_too_large or, for a form nested too deep, definition.tooDeep, none with Retry-After).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "413",
@@ -90,7 +96,7 @@ public final class PdfOperations {
             operationId = "fillPdf",
             summary = "Posted answers written into a template layout's PDF",
             description =
-                    "Body {document, layoutId, locale?, options?, template?: {data: base64}}: the layout must be a template layout. A posted template is never sealed with the server's key.",
+                    "Body {document, layoutId, locale?, options?}: the layout must be a template layout. Any other member is 400 bad_document. Sealed as POST /pdf seals.",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -105,7 +111,8 @@ public final class PdfOperations {
                                         schema = @Schema(type = "string", format = "binary"))),
                 @ApiResponse(
                         responseCode = "400",
-                        description = "Malformed request (bad_request, bad_document, layout.notTemplate).",
+                        description =
+                                "Malformed request (bad_document, layout.notTemplate; bad_request for a Content-Length that is no number).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "403",
@@ -117,8 +124,13 @@ public final class PdfOperations {
                         description = "No such form or layout (form.notFound, layout.notFound).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
+                        responseCode = "409",
+                        description = "The answers are for another version of the form (form.outdated).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
                         responseCode = "422",
-                        description = "The server does not accept the answers (errors).",
+                        description =
+                                "The server does not accept the answers (errors), or the PDF program refuses the form or the answers (template, render_limit, unknown_component, conformance, attachment_budget).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "429",
@@ -127,7 +139,7 @@ public final class PdfOperations {
                 @ApiResponse(
                         responseCode = "503",
                         description =
-                                "PDF cannot be made now (server.unavailable, server.busy with Retry-After; a run that gave no answer is wasm.execution_error, outcome_too_large or, for a form nested too deep, definition.tooDeep, none with Retry-After).",
+                                "PDF cannot be made now (server.unavailable, server.busy with Retry-After; signing.not_set_up for a passkey-signed document this server cannot check; a run that gave no answer is wasm.execution_error, outcome_too_large or, for a form nested too deep, definition.tooDeep, none with Retry-After).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "413",
@@ -146,7 +158,7 @@ public final class PdfOperations {
             operationId = "signPdf",
             summary = "The form's PDF of posted answers, always sealed",
             description =
-                    "As POST /pdf, but always sealed: with a throwaway test certificate unless datum.pdf.seal.posted-answers is on. 503 when the server has no signing key.",
+                    "As POST /pdf, but always sealed with the server's key. 503 server.unavailable when the server has none.",
             requestBody =
                     @RequestBody(
                             required = true,
@@ -161,7 +173,8 @@ public final class PdfOperations {
                                         schema = @Schema(type = "string", format = "binary"))),
                 @ApiResponse(
                         responseCode = "400",
-                        description = "Malformed request (bad_request, bad_document).",
+                        description =
+                                "Malformed request (bad_document; bad_request for a Content-Length that is no number).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "403",
@@ -173,8 +186,13 @@ public final class PdfOperations {
                         description = "No such form or layout (form.notFound, layout.notFound).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
+                        responseCode = "409",
+                        description = "The answers are for another version of the form (form.outdated).",
+                        content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
+                @ApiResponse(
                         responseCode = "422",
-                        description = "The server does not accept the answers (errors).",
+                        description =
+                                "The server does not accept the answers (errors), or the PDF program refuses the form or the answers (template, render_limit, unknown_component, conformance, attachment_budget).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "429",
@@ -183,7 +201,7 @@ public final class PdfOperations {
                 @ApiResponse(
                         responseCode = "503",
                         description =
-                                "No signing key, or PDF cannot be made now (server.unavailable, server.busy with Retry-After; a run that gave no answer is wasm.execution_error, outcome_too_large or, for a form nested too deep, definition.tooDeep, none with Retry-After).",
+                                "No signing key, or PDF cannot be made now (server.unavailable, server.busy with Retry-After; signing.not_set_up for a passkey-signed document this server cannot check; a run that gave no answer is wasm.execution_error, outcome_too_large or, for a form nested too deep, definition.tooDeep, none with Retry-After).",
                         content = @Content(mediaType = "application/json", schema = @Schema(ref = ERRORS))),
                 @ApiResponse(
                         responseCode = "413",

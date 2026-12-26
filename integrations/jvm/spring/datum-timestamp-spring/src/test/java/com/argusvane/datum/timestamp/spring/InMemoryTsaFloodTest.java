@@ -2,6 +2,7 @@ package com.argusvane.datum.timestamp.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.timestamp.web.TsaFlood;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -53,6 +54,36 @@ class InMemoryTsaFloodTest {
         assertThat(flood.isAllowed("k", 0, 3600, "other"))
                 .as("a limit of none allows nothing")
                 .isFalse();
+    }
+
+    @Test
+    void theWindowOpensAtTheFirstEventAndForgetsThemAllTogether() {
+        InMemoryTsaFlood flood = new InMemoryTsaFlood(clock);
+        String event = TsaFlood.KEY_EVENT + "_failed";
+        for (int i = 0; i < 5; i++) {
+            flood.register(event, 12, "ip");
+        }
+        now.set(now.get().plusSeconds(8));
+        for (int i = 0; i < 5; i++) {
+            flood.register(event, 12, "ip");
+        }
+        assertThat(flood.isAllowed(event, 10, 12, "ip")).isFalse();
+        assertThat(flood.retryAfter(event, 12, "ip"))
+                .as("what is left, not the whole window")
+                .isEqualTo(4);
+
+        now.set(now.get().plusMillis(3500));
+        assertThat(flood.isAllowed(event, 10, 12, "ip")).isFalse();
+        assertThat(flood.retryAfter(event, 12, "ip")).as("rounded up").isEqualTo(1);
+
+        now.set(now.get().plusMillis(500));
+        for (int i = 0; i < 10; i++) {
+            assertThat(flood.isAllowed(event, 10, 12, "ip"))
+                    .as("the late five are forgotten with the early five: " + i)
+                    .isTrue();
+            flood.register(event, 12, "ip");
+        }
+        assertThat(flood.isAllowed(event, 10, 12, "ip")).isFalse();
     }
 
     @Test

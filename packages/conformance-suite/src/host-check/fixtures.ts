@@ -3,6 +3,7 @@ import goldenText from "../../golden/abi-1.0.json?raw";
 import pdfThemeText from "./fixtures/fixture-pdf-theme.json?raw";
 import hardeningRulesText from "./fixtures/hardening-rules.js?raw";
 import hostContextFormJson from "./fixtures/host-context-form.json?raw";
+import pdfLayoutsFormJson from "./fixtures/pdf-layouts-form.json?raw";
 import staleProgramText from "./fixtures/stale-program.js?raw";
 import { asString, isRecord, path, type JsonValue } from "./json.js";
 
@@ -15,7 +16,7 @@ import { asString, isRecord, path, type JsonValue } from "./json.js";
  * both kits hold a host to the same bytes. The hostile rule module and the stale program live here
  * from now on (src/host-check/fixtures/); the Java kit's copies under META-INF/datum-tck/ must stay
  * equal to them (tests/host-check/fixtures.test.ts checks it while the repository is present). The host
- * context fixture is written by hand in the Java kit's resources and copied here byte for byte.
+ * context and PDF layouts fixtures are in the Java kit's resources too, byte for byte.
  */
 
 /** The fixture form's id. Never renamed: hosts have it installed under this key. */
@@ -40,6 +41,16 @@ export const PDF_THEME_ID = "datum-host-check-pdf";
 
 /** The text colour of {@link PDF_THEME_ID}, which no Datum PDF theme uses. */
 export const PDF_THEME_TEXT = "#123456";
+
+/**
+ * The PDF layouts fixture's id (PDF-11), one required text field `name` and three layouts: {@link LAYOUT_GENERATED} is
+ * drawn by the program, {@link LAYOUT_TEMPLATE} fills a small PDF that has a text field `Name`, and
+ * {@link LAYOUT_BROKEN} names a template that starts as a PDF and holds none.
+ */
+export const LAYOUTS_FORM = "datum-host-check-layouts";
+export const LAYOUT_GENERATED = "summary";
+export const LAYOUT_TEMPLATE = "paper";
+export const LAYOUT_BROKEN = "broken";
 
 /**
  * The host context fixture's id and version (the `host-context` capability): `name` required, `admin_note` required and
@@ -99,6 +110,11 @@ export const FIXTURE_FILES: readonly { name: string; text: string; what: string 
     name: "fixture-pdf-theme.json",
     text: pdfThemeText,
     what: `the kit's PDF theme (${PDF_THEME_ID}, text ${PDF_THEME_TEXT}), only for the pdf-bindings case: supply it as the PDF theme of the binding datum-security-suite-b is routed to`
+  },
+  {
+    name: "fixture-pdf-layouts-form.json",
+    text: pdfLayoutsFormJson,
+    what: `the PDF layouts fixture form (${LAYOUTS_FORM}), only for the pdf-layouts case: add it to the host's forms beside the first`
   },
   {
     name: "golden.json",

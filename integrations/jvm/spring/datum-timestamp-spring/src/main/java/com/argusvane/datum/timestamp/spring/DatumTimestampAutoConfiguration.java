@@ -32,6 +32,7 @@ import com.argusvane.datum.timestamp.web.TsaFlood;
 import com.argusvane.datum.timestamp.web.TsaHealth;
 import com.argusvane.datum.timestamp.web.TsaRoutes;
 import com.argusvane.datum.timestamp.web.TsaSettings;
+import com.argusvane.datum.web.WebSettings;
 import com.argusvane.datum.web.monitoring.DatumCapability;
 import com.argusvane.datum.web.monitoring.DatumHealthCheck;
 import com.argusvane.datum.web.openapi.DatumEndpointCatalog;
@@ -332,6 +333,7 @@ public final class DatumTimestampAutoConfiguration {
             TsaFlood flood,
             TsaCertificates certificates,
             TsaSettings settings,
+            ObjectProvider<WebSettings> web,
             ObjectProvider<DatumEventPublisher> publisher,
             ApplicationEventPublisher events,
             org.springframework.core.env.Environment environment) {
@@ -345,7 +347,14 @@ public final class DatumTimestampAutoConfiguration {
             }
         }
         return new TsaEndpoint(
-                authority, clients, flood, certificates, settings, SpringEventPublisher.of(publisher, events), extra);
+                authority,
+                clients,
+                flood,
+                certificates,
+                settings,
+                web.getIfAvailable(WebSettings::defaults).api().busyRetryAfter(),
+                SpringEventPublisher.of(publisher, events),
+                extra);
     }
 
     /** Spring Boot's session-cookie name properties: the servlet stack's, then WebFlux's. */

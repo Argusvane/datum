@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-/** Open access with two tokens per window (30 minutes): per client for a client's requests, per address for open ones. */
+/** Open access with two tokens per window (30 minutes), counted per address. */
 public abstract class FloodContract extends TsaContract {
 
     @Test
@@ -14,21 +14,15 @@ public abstract class FloodContract extends TsaContract {
         Reply third = stamp();
 
         assertThat(third.status()).isEqualTo(429);
-        assertThat(third.headers().getFirst("Retry-After")).isEqualTo("1800");
+        assertThat(Integer.parseInt(third.headers().getFirst("Retry-After")))
+                .as("what is left of the window")
+                .isBetween(1680, 1800);
         assertThat(third.type()).startsWith("text/plain");
         assertThat(third.headers().getFirst("Cache-Control")).isEqualTo("no-store");
         assertThat(third.text()).isEqualTo("Too many timestamp requests. Try again later.\n");
-    }
-
-    @Test
-    void aClientsRequestsAreLimitedPerClientAndAnotherClientIsNot() {
-        assertThat(stamp("Authorization", "Bearer " + KEY_ONE).status()).isEqualTo(200);
-        assertThat(stamp("Authorization", "Bearer " + KEY_ONE).status()).isEqualTo(200);
-        Reply third = stamp("Authorization", "Bearer " + KEY_ONE);
-
-        assertThat(third.status()).isEqualTo(429);
-        assertThat(third.headers().getFirst("Retry-After")).isEqualTo("1800");
-        assertThat(stamp("Authorization", "Bearer " + KEY_TWO).status()).isEqualTo(200);
+        assertThat(stamp("Authorization", "Bearer " + KEY_ONE).status())
+                .as("an open server reads no key, so a key gets no count of its own")
+                .isEqualTo(429);
     }
 
     @Test

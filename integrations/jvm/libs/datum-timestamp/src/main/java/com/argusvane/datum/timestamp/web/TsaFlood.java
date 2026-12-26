@@ -1,7 +1,8 @@
 package com.argusvane.datum.timestamp.web;
 
 /**
- * The timestamp endpoint's request counter (SPI): how many events an identifier made in a window. The Spring
+ * The timestamp endpoint's request counter (SPI): how many events an identifier made in a window. The window is fixed: it
+ * opens at the first event and ends {@code windowSeconds} later, when every event in it is forgotten together. The Spring
  * binding supplies an in-memory counter as a development default (per process); behind several nodes an
  * application supplies a shared one (a database or Redis counter) as a bean of this type.
  */
@@ -19,10 +20,10 @@ public interface TsaFlood {
     /** The event of the open (per-address) count. */
     String OPEN_EVENT = "datum.tsa";
 
-    /** Whether {@code identifier} made fewer than {@code limit} events of this kind in the last {@code windowSeconds}. */
+    /** Whether {@code identifier} made fewer than {@code limit} events of this kind in its window. */
     boolean isAllowed(String event, int limit, long windowSeconds, String identifier);
 
-    /** Counts one event for {@code identifier}, kept for {@code windowSeconds}. */
+    /** Counts one event for {@code identifier}, opening a window of {@code windowSeconds} when it has none. */
     void register(String event, long windowSeconds, String identifier);
 
     /**
@@ -37,5 +38,13 @@ public interface TsaFlood {
         }
         register(event, windowSeconds, identifier);
         return true;
+    }
+
+    /**
+     * Whole seconds until {@code identifier}'s window for this kind of event ends, at least 1: the {@code Retry-After} of
+     * a refusal. A counter that cannot tell answers the whole window, the longest the wait can be.
+     */
+    default long retryAfter(String event, long windowSeconds, String identifier) {
+        return windowSeconds;
     }
 }

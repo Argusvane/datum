@@ -29,7 +29,7 @@ import org.springframework.core.io.Resource;
  * datum.pdf.seal.certify=noChanges           # noChanges | formFill | annotate | none (DocMDP P=1|2|3)
  * datum.pdf.seal.timestamp=true
  * datum.pdf.seal.reason= / location= / visible=
- * datum.pdf.seal.posted-answers=false         # true: POST /pdf* seals posted, unstored answers with the server's key
+ * datum.pdf.seal.posted-answers=false         # true: the preset seals the PDFs of POST /pdf and /pdf/fill with the server's key
  * </pre>
  *
  * @param enabled Whether the PDF capability is on.
@@ -144,10 +144,9 @@ public record DatumPdfProperties(
      * @param reason The signature's reason.
      * @param location The signature's location.
      * @param visible False for an invisible signature.
-     * @param postedAnswers Whether the PDFs of posted, unstored answers ({@code POST /pdf}, {@code /pdf/fill},
-     *     {@code /pdf/sign}) are sealed with the server's key. Off: a throwaway test certificate seals them, so
-     *     the server's key only ever says "this server issued this" about documents the application itself
-     *     issued.
+     * @param postedAnswers Whether the preset's seal on the PDFs of posted, unstored answers ({@code POST /pdf},
+     *     {@code /pdf/fill}) is made with the server's key. Off: a throwaway test certificate makes it.
+     *     {@code POST /pdf/sign} always seals with the server's key, whatever this says.
      */
     public record Seal(
             @DefaultValue("false") boolean enabled,

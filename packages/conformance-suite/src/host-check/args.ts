@@ -39,6 +39,7 @@ const KEY_FLAGS: Readonly<Record<string, string>> = {
   "--api-path": "api-path",
   "--assets-path": "assets-path",
   "--tsa-path": "tsa-path",
+  "--tsa-client-key": "tsa-client-key",
   "--webauthn-path": "webauthn-path",
   "--signing-form": "signing-form",
   "--build-form": "build-form",
@@ -48,7 +49,8 @@ const KEY_FLAGS: Readonly<Record<string, string>> = {
 const SWITCH_FLAGS: Readonly<Record<string, string>> = {
   "--builder-enabled": "builder-enabled",
   "--pdf-signing": "pdf-signing",
-  "--pdf-bindings": "pdf-bindings"
+  "--pdf-bindings": "pdf-bindings",
+  "--pdf-layouts": "pdf-layouts"
 };
 const HEADER_FLAGS: Readonly<Record<string, string>> = {
   "--header": "header.",
@@ -81,6 +83,10 @@ Target options (each is a datum.tck.<key> of the Java kit's HostTck; --config <f
   --pdf-bindings                   the host routes datum-security-suite-b to a binding whose PDF theme is the kit's
                                    datum-host-check-pdf (fixture-pdf-theme.json) and datum-security-suite to one with
                                    another (datum.bindings.*), both installed (else PDF-06 is skipped)
+  --pdf-layouts                    the host has fixture-pdf-layouts-form.json installed (else PDF-11 is skipped)
+  --tsa-client-key <key>           a client key of a timestamp server that wants one (datum.tsa.access=clients), sent as a
+                                   bearer token by the tsa cases (else TSA-06 is skipped; TSA-06 leaves this machine's
+                                   address locked out of the server until datum.tsa.flood.window ends)
   --signing-form <key>             a form whose passkey signature is required (passkeys)
   --build-form <key>               a form the builder cases may read and save as the person (builder)
   --header Name=Value              on every request (repeatable)

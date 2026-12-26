@@ -8,6 +8,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
             "datum.tsa.enabled=true",
+            "datum.tsa.retired-certificates=classpath:fixtures/tsa.cert.pem",
             "datum.tsa.allow-memory-stores=true",
             "datum.tsa.access=open",
             "spring.main.web-application-type=reactive"

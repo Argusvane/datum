@@ -1,6 +1,7 @@
 package com.argusvane.datum.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Order;
@@ -8,13 +9,13 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The flood limits ({@code datum.web.throttle.*}): asking too often is 429 {@code flood} with {@code Retry-After}.
- * Both cases spend the address's budget, so they are numbered to run after every other contract and after a host's own
+ * Every case spends the address's budget, so they are numbered to run after every other contract and after a host's own
  * tests that carry no {@code @Order}.
  *
  * <ul>
  *   <li>FLD-01 ({@code Order.DEFAULT + 9000}): the per-form limit. It posts the refused CTL-02 document (no record is
  *       made) until the host refuses, at most 120 times, so a host sets a low limit ({@code datum.web.throttle.limit=30}
- *       on Spring Boot).</li>
+ *       on Spring Boot). When the PDF routes are on it does the same to a print and to a verify, at most 62 times each.</li>
  *   <li>FLD-02 ({@code Order.DEFAULT + 9001}): the address limit. It posts a body that does not parse until the host
  *       refuses, at most 400 times. The per-form limit cannot count such a body (its key names the form, which only the
  *       parsed body gives), so a host without the address limit answers 400 {@code bad_document} every time. A request of
@@ -22,7 +23,9 @@ import org.junit.jupiter.api.Test;
  *       runs from one address, so a host sets the address limit above the rest of a whole kit run and low enough for 400
  *       tries to reach it: {@code datum.web.throttle.address-limit=200} on Spring Boot. A full kit run posts about 130
  *       counted requests before FLD-02 with the per-form limit at 30 (the conventions contract 15 for each JSON write
- *       route, FLD-01 at most 31).</li>
+ *       route, FLD-01 at most 31), and about 60 more where the PDF routes are on.</li>
+ *   <li>FLD-03 ({@code Order.DEFAULT + 9002}): the PDF routes from the address FLD-02 left over its limit. Skipped when they
+ *       are off.</li>
  * </ul>
  */
 public interface FloodContract extends HostContract {
@@ -42,6 +45,27 @@ public interface FloodContract extends HostContract {
         assertThat(last.status()).as(last.toString()).isEqualTo(429);
         assertThat(last.header("Retry-After").orElse("")).as("whole seconds").matches("[0-9]+");
         assertThat(last.code()).isEqualTo("flood");
+        assertPerFormLimit("/pdf", "application/json", body);
+        // A file that is not a PDF is counted too.
+        assertPerFormLimit("/pdf/verify", "application/pdf", "hello");
+    }
+
+    /**
+     * The per-form limit of a PDF route refuses within 62 requests, too few to reach the address limit; a route that is
+     * off is passed over.
+     */
+    private void assertPerFormLimit(String route, String contentType, String body) {
+        Reply reply = null;
+        for (int i = 0; i < 62; i++) {
+            reply = http().post(target().api(route), contentType, body.getBytes(StandardCharsets.UTF_8));
+            if (reply.status() == 404) {
+                return;
+            }
+            if (reply.status() == 429) {
+                break;
+            }
+        }
+        assertFlood(reply);
     }
 
     /** FLD-02: the address limit counts a request before its body is parsed. */
@@ -78,5 +102,36 @@ public interface FloodContract extends HostContract {
                 .isEqualTo(429);
         Reply read = http().get(target().api("/forms/" + TckFixtures.FORM + "/definition"));
         assertThat(read.status()).as("only POST routes are throttled: " + read).isNotEqualTo(429);
+    }
+
+    /** FLD-03: the PDF routes count an address before they read a body, and a wrong content type is not counted. */
+    @Test
+    @Order(Order.DEFAULT + 9002)
+    default void thePdfRoutesCountAnAddressBeforeTheyReadABody() {
+        String pdf = target().api("/pdf");
+        Reply wrongType = http().post(pdf, "text/plain", "{}".getBytes(StandardCharsets.UTF_8));
+        assumeTrue(wrongType.status() != 404, "the PDF routes are off");
+        assertThat(wrongType.status()).as(wrongType.toString()).isEqualTo(415);
+        for (int i = 0; i < 400 && http().postJson(pdf, "{").status() != 429; i++) {}
+        assertFlood(http().postJson(pdf, "{"));
+        // 429, not 413: the address is counted before the length is looked at.
+        assertFlood(http().postJson(pdf, "{\"document\":{\"pad\":\"" + "x".repeat(1024 * 1024 + 16) + "\"}}"));
+        Reply last = null;
+        for (int i = 0; i < 400; i++) {
+            last = http().post(
+                            target().api("/pdf/verify"), "application/pdf", "hello".getBytes(StandardCharsets.UTF_8));
+            if (last.status() == 429 || last.status() == 404) {
+                break;
+            }
+        }
+        if (last.status() != 404) {
+            assertFlood(last);
+        }
+    }
+
+    private static void assertFlood(Reply reply) {
+        assertThat(reply.status()).as(reply.toString()).isEqualTo(429);
+        assertThat(reply.header("Retry-After").orElse("")).matches("[1-9]\\d*");
+        assertThat(reply.code()).isEqualTo("flood");
     }
 }

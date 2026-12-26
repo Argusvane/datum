@@ -234,7 +234,7 @@ The catalog starts with the `datum` binding the bundles carry, which suggests th
 | `datum.pdf.seal.reason` | none | The signature's reason. |
 | `datum.pdf.seal.location` | none | The signature's location. |
 | `datum.pdf.seal.visible` | unset | `false` for an invisible signature; unset or `true` keeps the default appearance. |
-| `datum.pdf.seal.posted-answers` | `false` | Seal the PDFs of posted, unstored answers (`POST /api/pdf`, `/api/pdf/fill`, `/api/pdf/sign`) with the server's key. Off, a throwaway test certificate seals them, so the server's key only vouches for documents the application itself issued. |
+| `datum.pdf.seal.posted-answers` | `false` | With the seal on, seal the PDFs of posted, unstored answers (`POST /api/pdf` and `/api/pdf/fill`) with the server's key. Off, a throwaway test certificate seals them. `POST /api/pdf/sign` always seals with the server's key, whatever this says. |
 
 ## Timestamp server
 
@@ -251,7 +251,7 @@ The catalog starts with the `datum` binding the bundles carry, which suggests th
 | `datum.tsa.max-request-size` | `16KB` | The largest request body read. From `1B` to `1MB`. |
 | `datum.tsa.flood.limit` | `1000` | Tokens allowed per window, per client (per address for open requests, an IPv6 client counted by its /64). `0` turns the limit off. |
 | `datum.tsa.flood.window` | `1h` | The span the flood limit counts over; a fixed window. At least `1s`. |
-| `datum.tsa.flood.failed-keys` | `10` | Wrong client keys one address (an IPv6 client by its /64) may present per hour before it is answered 429 with `Retry-After: 3600`. From `1` to `10000`. |
+| `datum.tsa.flood.failed-keys` | `10` | Wrong client keys one address (an IPv6 client by its /64) may present per `datum.tsa.flood.window`. Past it every request from that address is 429 with `Retry-After` until the window ends, whatever key it carries. Read only with `datum.tsa.access=clients`. From `1` to `10000`. |
 | `datum.tsa.signer.ssl-bundle` | none | The SSL bundle whose key store holds the server's timestamp signing key and chain. With neither this nor `self-signed`, every request is answered `systemFailure` and health is DOWN. |
 | `datum.tsa.signer.self-signed` | `false` | Make a throwaway self-signed certificate at start. Development only: tokens verify against no one. Setting it together with `ssl-bundle` stops the start. |
 | `datum.tsa.client-store` | `properties` | Where client keys live. `properties`: the `clients` list. `jdbc`: the `datum_tsa_client` table, which needs a `DataSource`. |

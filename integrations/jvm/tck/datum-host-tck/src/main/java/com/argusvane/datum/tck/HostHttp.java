@@ -35,11 +35,11 @@ public final class HostHttp {
 
     /** A GET of {@code url} (absolute, or a path under the base URL) as a visitor. */
     public Reply get(String url) {
-        return send("GET", url, null, null, HostTarget.Who.VISITOR, Map.of());
+        return send("GET", url, null, (byte[]) null, HostTarget.Who.VISITOR, Map.of());
     }
 
     public Reply get(String url, HostTarget.Who who, Map<String, String> headers) {
-        return send("GET", url, null, null, who, headers);
+        return send("GET", url, null, (byte[]) null, who, headers);
     }
 
     /** A POST of a JSON text as a visitor. */
@@ -51,6 +51,11 @@ public final class HostHttp {
                 json.getBytes(StandardCharsets.UTF_8),
                 HostTarget.Who.VISITOR,
                 Map.of());
+    }
+
+    /** A POST of a JSON text as a visitor, chunked, with no {@code Content-Length}. */
+    public Reply postChunkedJson(String url, String json) {
+        return postChunked(url, "application/json", json.getBytes(StandardCharsets.UTF_8), HostTarget.Who.VISITOR);
     }
 
     /** A POST of bytes with a content type (null: none) as a visitor. */
@@ -119,7 +124,7 @@ public final class HostHttp {
             // jar).
             String token = csrf.token(who);
             if (token == null && WireRules.WRITES.contains(method.toUpperCase(java.util.Locale.ROOT))) {
-                send("GET", target.baseUrl() + "/", null, null, who, Map.of());
+                send("GET", target.baseUrl() + "/", null, (byte[]) null, who, Map.of());
                 token = csrf.token(who);
                 if (token == null) {
                     throw new AssertionError("no " + csrf.cookie() + " cookie on GET " + target.baseUrl() + "/ (as "

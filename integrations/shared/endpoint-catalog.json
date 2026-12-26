@@ -582,6 +582,13 @@
           "headers": []
         },
         {
+          "status": 409,
+          "codes": [
+            "form.outdated"
+          ],
+          "headers": []
+        },
+        {
           "status": 413,
           "codes": [
             "bad_document"
@@ -612,6 +619,7 @@
           "codes": [
             "server.unavailable",
             "server.busy",
+            "signing.not_set_up",
             "wasm.execution_error",
             "outcome_too_large",
             "definition.tooDeep"
@@ -672,6 +680,13 @@
           "headers": []
         },
         {
+          "status": 409,
+          "codes": [
+            "form.outdated"
+          ],
+          "headers": []
+        },
+        {
           "status": 413,
           "codes": [
             "bad_document"
@@ -702,6 +717,7 @@
           "codes": [
             "server.unavailable",
             "server.busy",
+            "signing.not_set_up",
             "wasm.execution_error",
             "outcome_too_large",
             "definition.tooDeep"
@@ -761,6 +777,13 @@
           "headers": []
         },
         {
+          "status": 409,
+          "codes": [
+            "form.outdated"
+          ],
+          "headers": []
+        },
+        {
           "status": 413,
           "codes": [
             "bad_document"
@@ -791,6 +814,7 @@
           "codes": [
             "server.unavailable",
             "server.busy",
+            "signing.not_set_up",
             "wasm.execution_error",
             "outcome_too_large",
             "definition.tooDeep"
@@ -1389,7 +1413,7 @@
     },
     {
       "name": "PdfTrustPolicySummary",
-      "description": "The trust policy a verify report placed its signers and timestamp authorities under (an addition of this host, which other hosts need not send).",
+      "description": "The trust policy a verify report placed its signers and timestamp authorities under.",
       "properties": [
         {
           "name": "name",
@@ -1401,7 +1425,7 @@
         {
           "name": "revocationChecking",
           "type": "boolean",
-          "description": "Whether revocation was checked (the JDK's PKIX revocation checker).",
+          "description": "Whether revocation was checked.",
           "nullable": false,
           "example": null
         },
@@ -1513,6 +1537,30 @@
       ]
     },
     {
+      "name": "PdfTimestampVerdict",
+      "description": "A signature's RFC 3161 token, checked; the members named here, among the others the report carries.",
+      "properties": [
+        {
+          "name": "time",
+          "type": "string",
+          "description": "The token's time, ISO 8601; empty when it cannot be read.",
+          "nullable": false,
+          "example": null
+        },
+        {
+          "name": "verified",
+          "type": "boolean",
+          "description": "Whether the token counts: it is over this signature and its own signature holds.",
+          "nullable": false,
+          "example": null
+        }
+      ],
+      "required": [
+        "time",
+        "verified"
+      ]
+    },
+    {
       "name": "PdfSignatureVerdict",
       "description": "One signature of a verify report, checked and placed; the members named here, among the others the report carries.",
       "properties": [
@@ -1575,7 +1623,21 @@
         {
           "name": "trustedAt",
           "type": "string",
-          "description": "The instant (ISO 8601) the chain to an anchor was judged at; only for a trusted chain, and optional (an addition of this host, which other hosts need not send).",
+          "description": "The instant (ISO 8601) the chain to an anchor was judged at; null unless trust is trusted.",
+          "nullable": true,
+          "example": null
+        },
+        {
+          "name": "certification",
+          "type": "string",
+          "description": "What the signature certifies the file against: noChanges, formFilling or annotations; null for a signature that certifies nothing.",
+          "nullable": true,
+          "example": "noChanges"
+        },
+        {
+          "name": "timestamp",
+          "type": "ref:PdfTimestampVerdict",
+          "description": "Its RFC 3161 token, checked; null when it carries none.",
           "nullable": true,
           "example": null
         },
@@ -1597,13 +1659,22 @@
       "required": [
         "field",
         "value",
+        "digestMatches",
+        "certificateMatches",
+        "coversDocument",
         "intact",
-        "trust"
+        "trust",
+        "signingTime",
+        "trustedAt",
+        "certification",
+        "timestamp",
+        "laterRevisions",
+        "certificationState"
       ]
     },
     {
       "name": "PdfVerifyReport",
-      "description": "A verify report (POST /pdf/verify): the file's hash and size, each signature, the document key, the program's warnings, the embedded files (attachments) and, optionally, the trust policy (an addition of this host, which other hosts need not send).",
+      "description": "A verify report (POST /pdf/verify): the file's hash and size, each signature, the document key, the program's warnings and the trust policy; the members named here, among the others the report carries.",
       "properties": [
         {
           "name": "sha256",
@@ -1658,7 +1729,11 @@
       "required": [
         "sha256",
         "bytes",
-        "signatures"
+        "signatures",
+        "documentId",
+        "documentIdSource",
+        "warnings",
+        "trustPolicy"
       ]
     }
   ],

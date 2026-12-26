@@ -291,7 +291,7 @@ configurable.
 | `datum.pdf.signing.tsa.url` / `timeout` / `bearer_token` / `basic_user` / `basic_password` | none / `10 s` | a named timestamp server for seals (the client sends credentials only to that URL) |
 | `datum.pdf.signing.tsa.policy` | none | the `reqPolicy` object identifier every request to that server asks for; a value that is no object identifier is refused |
 | `datum.pdf.seal.enabled` / `layouts` / `certify` / `timestamp` / `reason` / `location` / `visible` | `false` / all / `noChanges` / `true` | the seal on PDFs the application issues; `certify` is `noChanges`, `formFill`, `annotate` or `none` |
-| `datum.pdf.seal.posted_answers` | `false` | seal PDFs of posted, unstored answers with the server's key too (off: a throwaway certificate seals them) |
+| `datum.pdf.seal.posted_answers` | `false` | the seal preset on `POST /pdf` and `/pdf/fill`, whose answers are posted and not stored: on, the server's key makes it; off, a throwaway certificate does. `POST /pdf/sign` always uses the server's key |
 | `datum.bindings.default` | `datum` | the design-system binding a form route without an override is drawn by: an id of the catalog (the bundles' `datum` and the `catalog` entries below). An id the catalog does not list stops the start. A dark Datum form is the element's `scheme` attribute, not a binding |
 | `datum.bindings.routes` | none | per-route overrides, form key to binding id. The host knows a form's binding from here, never from the definition; `host.json`'s `bindings` publishes the table to the page glue (`DatumHost.binding(element, { formKey })`) |
 | `datum.bindings.catalog` | none | bindings the application registers on its pages, by id, each with a `label` and the `pdf_theme` a PDF of its routes prints under. The bundles' `datum` suggests `datum-pdf`, the engine's own |
@@ -303,7 +303,7 @@ configurable.
 | `datum.tsa.policy` | none | the issuing policy OID, **required** while the server is on (the start stops without it; use an OID your organisation owns); a value that is no valid policy OID stops the start |
 | `datum.tsa.accuracy` / `max_request_size` | `1 s` / `16KiB` | the stated accuracy (at most 60 s), the largest request (at most 1 MiB) |
 | `datum.tsa.accepted_policies` | none | further policy OIDs a request may ask for with `reqPolicy`; the issuing policy is always accepted |
-| `datum.tsa.flood.limit` / `window` / `failed_keys` | `1000` / `1 h` / `10` | tokens per window per client (per address under open access, where an IPv6 client is counted by its /64 prefix), `0` turns it off; wrong client keys one address (an IPv6 client by its /64 prefix) may present per window before it is answered 429 (`0` turns the lock off) |
+| `datum.tsa.flood.limit` / `window` / `failed_keys` | `1000` / `1 h` / `10` | tokens per window per client (per address under open access, where an IPv6 client is counted by its /64 prefix), `0` turns it off; wrong client keys one address (an IPv6 client by its /64 prefix) may present per window; past it every request from that address is 429 until the window ends, whatever key it carries (`0` turns the lock off) |
 | `datum.tsa.signer.type` / `pkcs12_file` / `pkcs12_password` / `friendly_name` / `key_password` / `key_file` / `cert_file` | `PKCS12` / none | the signing key, read once at start |
 | `datum.tsa.signer.self_signed` | `false` | a throwaway certificate made at start: development only; naming a key file as well is refused |
 | `datum.tsa.retired_certificates` | none | PEM locations of earlier certificates, served on `/tsa/certificates` |
@@ -825,7 +825,7 @@ dependencies -> admission (415) -> address limit (429) -> body (413, 400) -> thr
 | Stage | Hook | Refusal on the wire |
 |---|---|---|
 | admission, address limit, throttle, availability | `throttle` | 415, 429 `flood` (the address limit, before the body is read), 413, 400 `bad_document`, 429 `flood`, 503 `server.unavailable` / `server.busy` (only busy carries `Retry-After`) |
-| the answers | the receiver's pre-checks and validators (PDF mode) | 422 `submission.rejected`, the pre-check's own code; a run that gave no verdict: 503 `wasm.execution_error`, `outcome_too_large` or `definition.tooDeep`, no `Retry-After` |
+| the answers | the receiver's pre-checks and validators (PDF mode) | 422 `submission.rejected`, the pre-check's own code; 409 `form.outdated` for another version of the form; a run that gave no verdict: 503 `wasm.execution_error`, `outcome_too_large` or `definition.tooDeep`, no `Retry-After` |
 | the layout | | 404 `layout.notFound` (a layout id the definition lacks, or a template whose source is not inline base64), 400 `layout.notTemplate` (a fill of a layout that is not a template) |
 | customize | `pdf_request_customizers` | its kind: 403, 409, 422; a throw: 500 `internal` |
 | the program | the PDF kernel (`pdf_middleware`) | its refusal by its word: 404 `layout.notFound`; 422 `template`, `render_limit`, `unknown_component`, `conformance` or `attachment_budget`; 500 `signature` for a seal it would not make; any other word 500 `internal`; a run that gave no answer: 503 `wasm.execution_error` or `outcome_too_large`, no `Retry-After` |
@@ -834,14 +834,15 @@ dependencies -> admission (415) -> address limit (429) -> body (413, 400) -> thr
 | the effect, events | `PdfRenderedEvent` | 200 `application/pdf` with `X-Page-Count`, `X-Datum-Layout`, `X-Datum-Pdf-Theme` (the PDF theme the route's binding suggests, when it suggests one; a render call's or a layout's own theme still outranks it in the drawing), `X-Signed-By`, `X-Signature-Field` |
 
 A refused PDF costs no signature, no timestamp and no serial, and announces no `PdfRenderedEvent`. The body of the three
-printing routes is `{document, layoutId?}` (`layoutId` is required for a fill); `POST /pdf/verify` takes the raw
+printing routes is `{document, layoutId?, locale?, options?}` and nothing else (`layoutId` is required for a fill, `options` holds
+`fonts`, `compact`, `tagged` and `pdfa`; [the wire](../site/docs/wire.md) has each); `POST /pdf/verify` takes the raw
 `application/pdf` bytes up to `datum.runtime.verify_max_bytes` and answers the verify report: each signature with its
 trust word, the document id, the warnings and the policy. `intact` asks for the digest, the binding and the value, and also
 that nothing follows the signature, or that its certification permits what does and every later signature it rests on is
 intact (Spring Boot asks for the first three alone). So a file signed twice reads `intact: false` for the first signature:
 its `laterRevisions` says what followed, and `certificationState` whether a certification still holds (`kept`, `allowed`,
 `broken` or `changed`; null for a signature that certifies nothing). A file that is not a PDF is 400 `pdf.notAPdf` (it costs no
-throttle check and no run), an unreadable one 400 `pdf.unreadable`. `GET /server/certificate` answers the server's chain
+run), an unreadable one 400 `pdf.unreadable`. `GET /server/certificate` answers the server's chain
 as PEM text, 404 `certificate.notFound` without a key.
 
 Which key seals: `render` and `fill` of posted answers use the throwaway "Datum test seal" unless
@@ -863,7 +864,7 @@ answers: a PDF prints those as stored.
 ### Timestamp server: `POST /tsa`
 
 ```
-cookie (403) -> media type (415) -> client key (401) -> failed-key lock and flood (429) -> size (413) -> query -> customizers -> time source -> serial -> sign -> log -> TimestampIssuedEvent -> 200
+cookie (403) -> media type (415) -> failed-key lock (429) -> client key (401) -> flood (429) -> size (413) -> query -> customizers -> time source -> serial -> sign -> log -> TimestampIssuedEvent -> 200
 ```
 
 The admission gate runs on the headers before the body is read, and a refusal before the service is plain text. The
@@ -871,7 +872,7 @@ media type is `application/timestamp-query` (or the older `application/timestamp
 `application/timestamp-reply`. The client key is a Bearer token or the password of a Basic credential, matched by its
 SHA-256 against `datum.tsa.clients` (or your client store); no key, an unknown one and a revoked one are the same 401
 with a `WWW-Authenticate` challenge. A wrong key presented counts toward `datum.tsa.flood.failed_keys` per address (an IPv6 client is counted by its /64
-prefix); past it the address is 429 for the rest of the window, and a right key is never locked out. Imprints are SHA-256, SHA-384 or
+prefix); past it every request from the address is 429 for the rest of the window, whatever key it carries and with none. Imprints are SHA-256, SHA-384 or
 SHA-512. A rejection is a DER `TimeStampResp` (400, or 503 with `Retry-After`: the timestamp server writes its own DER answers, outside the JSON answer table) whose text echoes no request byte, no header,
 no cookie and no key. Every answer is `Cache-Control: no-store`. `GET /tsa/certificate` answers the signing chain as PEM, leaf first
 (`?format=der` answers the leaf alone as `application/pkix-cert`) and `GET /tsa/certificates` the current chain and then the
@@ -1645,8 +1646,8 @@ What each capability needs from the application under test:
 | `data-sources` | `datum.web.api.endpoints.data_sources` and a TEST-ONLY provider of the kit's two sources: `datum_core.testing.data_sources.ContractDataSources()` in `data_sources` |
 | `problem-details` | a test deployment of its own with `datum.web.api.problem_details` and `datum.web.api.endpoints.definition` |
 | `builder` | `datum.builder.enabled`, a writable repository, and `routers.builder(datum, dependencies=[...])` with a dependency that lets the test person build and refuses the others (401 or 403, any body); the kit names the form a person may build (`--build-form`) |
-| `pdf` | the `pdf` extra, `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify`; the seal tests also need a signing key (`datum.pdf.signing.*`) and `--pdf-signing`; the per-route test (PDF-06) needs the fixture form and its copy (`fixture-form-b.json`) in `datum.forms.locations`, `datum.bindings.*` routing the copy to a binding whose PDF theme is the kit's `datum-host-check-pdf` (its object is `fixture-pdf-theme.json` of `fixtures --out`, under `datum.bindings.pdf_themes`) and the fixture form to another, the assets router, and `--pdf-bindings`; they are skipped, not passed, without it |
-| `tsa` | `datum.tsa.enabled`, a signer, and `datum.tsa.access` / `allow_memory_stores` as the deployment needs |
+| `pdf` | the `pdf` extra, `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify`; the seal tests also need a signing key (`datum.pdf.signing.*`) and `--pdf-signing`; the per-route test (PDF-06) needs the fixture form and its copy (`fixture-form-b.json`) in `datum.forms.locations`, `datum.bindings.*` routing the copy to a binding whose PDF theme is the kit's `datum-host-check-pdf` (its object is `fixture-pdf-theme.json` of `fixtures --out`, under `datum.bindings.pdf_themes`) and the fixture form to another, the assets router, and `--pdf-bindings`; the layouts test (PDF-11) needs `fixture-pdf-layouts-form.json` in `datum.forms.locations` and `--pdf-layouts`; they are skipped, not passed, without it |
+| `tsa` | `datum.tsa.enabled`, a signer, and `datum.tsa.access` / `allow_memory_stores` as the deployment needs; with `access=clients`, `--tsa-client-key` with a key whose hash is in `datum.tsa.clients` (TSA-06 then ends with the kit's address locked out) |
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form through `rules_providers` (`RuleModule("datum-tck-hardening", "1", <the file's text>)`), with `DATUM_RUNTIME__VALIDATION__MEMORY=512MiB`; never in a deployment people use |
 | `runtime-down` | a test deployment started with `DATUM_RUNTIME__PROGRAMS__SANDBOX=<dir>/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false`: the runtime refuses the program with `abi_mismatch` and every submission is 503 |
 | `flood` | both limits set low enough to exceed: the per-form throttle (the kit posts at most 120 times; `DATUM_WEB__THROTTLE__LIMIT=30`) and the address limit (FLD-02 posts up to 400 times; `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200`); it runs last because it spends the request budget |

@@ -451,7 +451,7 @@ datum:
 | `datum.pdf.seal.enabled`, `.layouts`, `.certify`, `.reason`, `.location`, `.visible` | Turn the seal on, limit it to some layouts, and set what the signature says. |
 | `datum.pdf.seal.timestamp` | Ask for a timestamp token over each seal. It needs a [timestamp source](/timestamps#on-a-built-host); without one the start warns. |
 | `datum.pdf.signing.trust-anchors`, `.retired-certificates` | Anchors the verify route builds a chain to, and the certificates the seal key replaced. |
-| `datum.pdf.seal.posted-answers` | Seal the PDFs of posted, unstored answers with the real key. Off, a throwaway test certificate seals them. |
+| `datum.pdf.seal.posted-answers` | Seal the PDFs of posted, unstored answers (`/pdf` and `/pdf/fill`) with the real key. Off, a throwaway test certificate seals them. `/pdf/sign` always uses the real key. |
 
 Where the seal gets its timestamps, a server you name or the host's own, is on [Timestamp server](/timestamps). Every property is on [Spring Boot properties](/spring-boot-properties#pdf).
 

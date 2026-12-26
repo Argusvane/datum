@@ -1,12 +1,12 @@
 import { constants, inflateSync } from "node:zlib";
 
 /**
- * The fill colours a PDF sets (`r g b rg`, each component 0 to 1), read from its bytes: the text outside streams and
- * every stream, inflated when it is Flate-compressed (a page's content stream is, as the PDF program writes it). The
- * per-route binding case (PDF-06) looks for its fixture theme's text colour here: what the PDF was drawn under, not
- * what a header says. The Java kit's PdfContract reads a PDF the same way (PdfColours).
+ * What a PDF draws, read from its bytes: the text outside streams and every stream, inflated when it is
+ * Flate-compressed (a page's content stream is, as the PDF program writes it). The per-route binding case (PDF-06)
+ * looks for its fixture theme's text colour here, the fill case (PDF-11) for the answer: what the PDF holds, not what a
+ * header says. The Java kit's PdfContract reads a PDF the same way (PdfColours).
  */
-export function fillColours(pdf: Uint8Array): [number, number, number][] {
+function contentsOf(pdf: Uint8Array): string[] {
   const bytes = Buffer.from(pdf.buffer, pdf.byteOffset, pdf.byteLength);
   const texts: string[] = [bytes.toString("latin1")];
   const opening = /(?<!end)stream\r?\n/g;
@@ -23,10 +23,25 @@ export function fillColours(pdf: Uint8Array): [number, number, number][] {
     }
     opening.lastIndex = end;
   }
+  return texts;
+}
+
+/** Whether the PDF shows `text` (Latin-1) in one piece: a string, literal or hexadecimal, before the operator `Tj`. */
+export function showsText(pdf: Uint8Array, text: string): boolean {
+  const hex = Buffer.from(text, "latin1").toString("hex").toUpperCase();
+  return contentsOf(pdf).some((content) =>
+    [...content.matchAll(/(?:\(([^()\\]*)\)|<([0-9A-Fa-f]*)>)\s*Tj/g)].some(
+      ([, literal, digits]) => literal === text || digits?.toUpperCase() === hex
+    )
+  );
+}
+
+/** The fill colours a PDF sets (`r g b rg`, each component 0 to 1). */
+export function fillColours(pdf: Uint8Array): [number, number, number][] {
   const found: [number, number, number][] = [];
   const number = "(-?(?:\\d+\\.?\\d*|\\.\\d+))";
   const op = new RegExp(`(?<![\\w.])${number}\\s+${number}\\s+${number}\\s+rg(?![\\w])`, "g");
-  for (const text of texts) {
+  for (const text of contentsOf(pdf)) {
     for (const hit of text.matchAll(op)) {
       found.push([Number(hit[1]), Number(hit[2]), Number(hit[3])]);
     }

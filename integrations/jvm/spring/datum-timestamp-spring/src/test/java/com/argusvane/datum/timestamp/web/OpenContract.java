@@ -6,6 +6,7 @@ import com.argusvane.datum.timestamp.TimestampRefusal;
 import com.argusvane.datum.web.monitoring.DatumHealthContributors;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import org.bouncycastle.tsp.TimeStampResponse;
@@ -44,6 +45,10 @@ public abstract class OpenContract extends TsaContract {
 
         Reply failed = post(com.argusvane.datum.timestamp.TimestampQuery.forData(TsaTestBeans.FAILING));
         assertThat(failed.status()).isEqualTo(503);
+        assertThat(failed.headers().getFirst("Retry-After"))
+                .as("datum.web.api.busy-retry-after")
+                .isEqualTo("5");
+        assertThat(refused.headers().getFirst("Retry-After")).isNull();
         TimeStampResponse failure = parse(failed);
         assertThat(failure.getFailInfo().intValue()).isEqualTo(org.bouncycastle.asn1.cmp.PKIFailureInfo.systemFailure);
         assertThat(failure.getStatusString()).doesNotContain("secret").doesNotContain("policy service");
@@ -221,22 +226,17 @@ public abstract class OpenContract extends TsaContract {
     }
 
     @Test
-    void aConfiguredClientsKeyIsRecognisedAndLogged() {
-        int before = events.issued.size();
-        Reply reply = stamp("Authorization", "Bearer " + KEY_ONE);
+    void anOpenServerReadsNoKeyRightOrWrong() {
+        for (String key : List.of(KEY_ONE, "dtsa_not-a-key")) {
+            int before = events.issued.size();
+            Reply reply = stamp("Authorization", "Bearer " + key);
 
-        assertThat(reply.status()).isEqualTo(200);
-        assertThat(events.issued).hasSize(before + 1);
-        assertThat(events.issued.get(before).client()).isEqualTo(HASH_ONE.substring(0, 12));
-    }
-
-    @Test
-    void aWrongKeyIs401EvenWhenTheServerIsOpen() {
-        Reply reply = stamp("Authorization", "Bearer dtsa_not-a-key");
-
-        assertThat(reply.status()).isEqualTo(401);
-        assertThat(reply.headers().getFirst("WWW-Authenticate"))
-                .isEqualTo("Bearer realm=\"timestamp server\", Basic realm=\"timestamp server\"");
+            assertThat(reply.status()).as(reply.text()).isEqualTo(200);
+            assertThat(events.issued).hasSize(before + 1);
+            assertThat(events.issued.get(before).client())
+                    .as("counted by its address")
+                    .isNull();
+        }
     }
 
     // ------------------------------------------------------------------ certificates
@@ -245,13 +245,14 @@ public abstract class OpenContract extends TsaContract {
     void theCertificateIsServedAsPemChainAndAsDer() throws Exception {
         Reply pem = get(path() + "/certificate");
         assertThat(pem.status()).isEqualTo(200);
-        assertThat(pem.type()).isEqualTo("application/pem-certificate-chain");
+        assertThat(pem.type()).isEqualTo("application/x-pem-file");
         assertThat(pem.headers().getFirst("Content-Disposition"))
                 .isEqualTo("inline; filename=\"timestamp-server.pem\"");
         assertThat(pem.headers().getFirst("Cache-Control")).isEqualTo("no-cache");
         assertThat(pem.headers().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
         assertThat(pem.text()).startsWith("-----BEGIN CERTIFICATE-----\n");
 
+        assertThat(get(path() + "/certificate?format=DER").type()).isEqualTo("application/pkix-cert");
         Reply der = get(path() + "/certificate?format=der");
         assertThat(der.status()).isEqualTo(200);
         assertThat(der.type()).isEqualTo("application/pkix-cert");

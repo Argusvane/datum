@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, TypedDict, Unpack
 
 from datum_core.aio._runner import AsyncRunner
 from datum_core.builder import BuilderOutcome, BuilderService, LocaleChanges, Malformed
-from datum_core.config.models import LogLevel
+from datum_core.config.models import LogLevel, PdfFonts
 from datum_core.forms import (
     DataSourceOutcome,
     DataSourceRequest,
@@ -36,10 +36,13 @@ from datum_core.throttle import AsyncLimitsThrottle, Deny, LimitsThrottle
 from datum_core.timestamp.protocols import HTTP_CHANNEL, TimestampChannel, TimestampGrant
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from datum_core.pdf.outcomes import PdfOutcome, VerifyOutcome
     from datum_core.pdf.service import PdfService
     from datum_core.timestamp.authority import TimestampAnswer, TimestampAuthority
     from datum_core.timestamp.query import TimestampQuery
+    from datum_sandbox.json import JsonValue
 
 _PUBLISHING_MODES = frozenset({SubmissionMode.SUBMIT.value, SubmissionMode.VALIDATE.value})
 """The modes whose address-limit refusal publishes an event, and so goes through the runner."""
@@ -347,12 +350,23 @@ class AsyncPdfService:
         context: SubmissionContext,
         *,
         layout_id: str | None = None,
+        locale: str | None = None,
+        fonts: PdfFonts | None = None,
+        options: "Mapping[str, JsonValue] | None" = None,
         choice_options: ChoiceOptions | None = None,
     ) -> "PdfOutcome":
         """Print posted answers (see `PdfService.render`)."""
         return await self._runner.run(
             functools.partial(
-                self._service.render, form, document, context, layout_id=layout_id, choice_options=choice_options
+                self._service.render,
+                form,
+                document,
+                context,
+                layout_id=layout_id,
+                locale=locale,
+                fonts=fonts,
+                options=options,
+                choice_options=choice_options,
             )
         )
 
@@ -363,12 +377,23 @@ class AsyncPdfService:
         context: SubmissionContext,
         *,
         layout_id: str,
+        locale: str | None = None,
+        fonts: PdfFonts | None = None,
+        options: "Mapping[str, JsonValue] | None" = None,
         choice_options: ChoiceOptions | None = None,
     ) -> "PdfOutcome":
         """Fill a template layout with posted answers (see `PdfService.fill`)."""
         return await self._runner.run(
             functools.partial(
-                self._service.fill, form, document, context, layout_id=layout_id, choice_options=choice_options
+                self._service.fill,
+                form,
+                document,
+                context,
+                layout_id=layout_id,
+                locale=locale,
+                fonts=fonts,
+                options=options,
+                choice_options=choice_options,
             )
         )
 
@@ -379,12 +404,23 @@ class AsyncPdfService:
         context: SubmissionContext,
         *,
         layout_id: str | None = None,
+        locale: str | None = None,
+        fonts: PdfFonts | None = None,
+        options: "Mapping[str, JsonValue] | None" = None,
         choice_options: ChoiceOptions | None = None,
     ) -> "PdfOutcome":
         """Print posted answers and sign them with the server's key (see `PdfService.sign`)."""
         return await self._runner.run(
             functools.partial(
-                self._service.sign, form, document, context, layout_id=layout_id, choice_options=choice_options
+                self._service.sign,
+                form,
+                document,
+                context,
+                layout_id=layout_id,
+                locale=locale,
+                fonts=fonts,
+                options=options,
+                choice_options=choice_options,
             )
         )
 

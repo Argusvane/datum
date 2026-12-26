@@ -27,6 +27,9 @@ import java.util.Set;
  *                         reply set is echoed as the header on every write, one token per {@link Who}
  * @param pdfBindings      whether the host routes the two fixture forms ({@link TckFixtures#FORM}, {@link TckFixtures#FORM_B}) to
  *                         bindings with different PDF themes ({@code datum.bindings.*}) and has both installed: the per-route case
+ * @param pdfLayouts       whether the host has the kit's PDF layouts fixture ({@link TckFixtures#PDF_LAYOUTS_FORM}) installed
+ * @param tsaClientKey     a client key of a timestamp server for clients only ({@code datum.tsa.access=clients}), or null
+ *                         for an open one
  */
 public record HostTarget(
         String baseUrl,
@@ -42,7 +45,9 @@ public record HostTarget(
         Set<Capability> capabilities,
         RequestDecorator decorator,
         Csrf csrf,
-        boolean pdfBindings) {
+        boolean pdfBindings,
+        boolean pdfLayouts,
+        String tsaClientKey) {
 
     /**
      * The cookie-token CSRF recipe, as the Node kit's {@code --csrf}: the token is the cookie the host sets (any reply, or a
@@ -181,7 +186,9 @@ public record HostTarget(
                 capabilities,
                 decorator,
                 null,
-                false);
+                false,
+                false,
+                null);
     }
 
     /** A host at {@code baseUrl} with every default path and nothing else declared. */
@@ -213,6 +220,8 @@ public record HostTarget(
         builder.decorator = decorator;
         builder.csrf = csrf;
         builder.pdfBindings = pdfBindings;
+        builder.pdfLayouts = pdfLayouts;
+        builder.tsaClientKey = tsaClientKey;
         return builder;
     }
 
@@ -238,6 +247,8 @@ public record HostTarget(
         private RequestDecorator decorator = RequestDecorator.NONE;
         private Csrf csrf;
         private boolean pdfBindings;
+        private boolean pdfLayouts;
+        private String tsaClientKey;
 
         private Builder(String baseUrl) {
             this.baseUrl = baseUrl;
@@ -310,6 +321,18 @@ public record HostTarget(
             return this;
         }
 
+        /** Whether the host has the PDF layouts fixture form installed (the layouts case). */
+        public Builder pdfLayouts(boolean pdfLayouts) {
+            this.pdfLayouts = pdfLayouts;
+            return this;
+        }
+
+        /** A client key of a timestamp server for clients only; null (the default) for an open server. */
+        public Builder tsaClientKey(String tsaClientKey) {
+            this.tsaClientKey = tsaClientKey;
+            return this;
+        }
+
         public HostTarget build() {
             return new HostTarget(
                     baseUrl,
@@ -325,7 +348,9 @@ public record HostTarget(
                     capabilities,
                     decorator,
                     csrf,
-                    pdfBindings);
+                    pdfBindings,
+                    pdfLayouts,
+                    tsaClientKey);
         }
     }
 }

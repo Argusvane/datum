@@ -261,11 +261,13 @@ def test_ten_wrong_keys_from_one_address_are_401_and_the_eleventh_is_429_for_an_
     assert is_plain_text(locked)
 
 
-def test_the_lockout_does_not_lock_a_legitimate_key_out_and_is_per_address() -> None:
+def test_the_lockout_holds_for_every_request_of_the_address_whatever_its_key_and_for_no_other_address() -> None:
     rig = Rig(access="clients")
     for n in range(12):
         rig.admit(bearer(f"dtsa_wrong{n}"))
-    assert isinstance(rig.admit(bearer()), Admitted)
+    assert refused(rig.admit(bearer())).status == 429, "the right key"
+    assert refused(rig.admit({})).status == 429, "no key"
+    assert isinstance(rig.admit(bearer(), address="198.51.100.9"), Admitted)
     other = rig.admit(bearer("dtsa_wrong"), address="198.51.100.9")
     assert refused(other).status == 401
 
@@ -285,6 +287,18 @@ def test_the_lockout_ends_with_its_window_and_retry_after_is_what_remains() -> N
     assert header(refused(rig.admit(bearer("dtsa_w2"))), "Retry-After") == "500"
     rig.seconds.at += 600
     assert refused(rig.admit(bearer("dtsa_w3"))).status == 401
+
+
+def test_the_lockout_window_opens_at_the_first_wrong_key_and_forgets_them_all_together() -> None:
+    rig = Rig(access="clients", flood={"failed_keys": 10, "window": 12})
+    early = [refused(rig.admit(bearer(f"dtsa_e{n}"))).status for n in range(5)]
+    rig.seconds.at += 8
+    late = [refused(rig.admit(bearer(f"dtsa_l{n}"))).status for n in range(5)]
+    assert early + late == [401] * 10
+    assert header(refused(rig.admit(bearer())), "Retry-After") == "4"
+    rig.seconds.at += 4
+    assert [refused(rig.admit(bearer(f"dtsa_n{n}"))).status for n in range(9)] == [401] * 9
+    assert isinstance(rig.admit(bearer()), Admitted), "the right key, under the limit again"
 
 
 # -- step 4: the flood rule --------------------------------------------------------------------------------------------
@@ -353,15 +367,15 @@ def test_the_size_step_is_after_the_flood_step_so_an_oversized_request_is_counte
     assert refused(rig.admit({"Content-Length": "11"})).status == 429
 
 
-def test_the_retry_after_is_clamped_to_an_hour_whatever_the_window() -> None:
+def test_the_retry_after_is_the_rest_of_the_window_however_long_the_window_is() -> None:
     rig = Rig(access="clients", flood={"window": 7200, "limit": 1, "failed_keys": 1})
     assert refused(rig.admit(bearer("dtsa_w0"))).status == 401
     locked = refused(rig.admit(bearer("dtsa_w1")))
     assert locked.status == 429
-    assert header(locked, "Retry-After") == "3600"
+    assert header(locked, "Retry-After") == "7200"
     rig = Rig(flood={"window": 7200, "limit": 1})
     assert isinstance(rig.admit(), Admitted)
-    assert header(refused(rig.admit()), "Retry-After") == "3600"
+    assert header(refused(rig.admit()), "Retry-After") == "7200"
 
 
 def test_a_chunked_body_over_the_cap_is_refused_by_the_gate_as_413() -> None:

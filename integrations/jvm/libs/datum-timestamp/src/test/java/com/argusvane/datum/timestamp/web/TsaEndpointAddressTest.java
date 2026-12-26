@@ -71,7 +71,7 @@ class TsaEndpointAddressTest {
         TsaEndpoint endpoint = endpoint(
                 TsaSettings.defaults().toBuilder()
                         .access(TsaSettings.Access.CLIENTS)
-                        .failedKeysPerHour(2)
+                        .failedKeys(2)
                         .build(),
                 new Counting());
         assertThat(List.of(
@@ -93,6 +93,7 @@ class TsaEndpointAddressTest {
                 flood,
                 new TsaCertificates(keys, List.of()),
                 settings,
+                java.time.Duration.ofSeconds(5),
                 event -> {},
                 Set.of());
     }

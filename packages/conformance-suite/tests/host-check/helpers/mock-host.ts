@@ -49,6 +49,12 @@ export interface MockHostOptions {
   builderEnabled?: boolean;
   /** The cookie-token CSRF recipe: GET / sets XSRF-TOKEN; writes need X-XSRF-TOKEN equal to the cookie. */
   csrf?: boolean;
+  /**
+   * The PDF routes: absent, they are off. "up" answers a print or a verify 400 (the flood cases send no other) and
+   * counts each to its own limit, "down" 503 server.unavailable, as a host whose program was refused. Both count an
+   * address before the body is read.
+   */
+  pdf?: "up" | "down";
   /** Replaces an answer: return true when it wrote one. */
   fault?: (request: SeenRequest, response: ServerResponse) => boolean;
 }
@@ -202,6 +208,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
   let receipts = 0;
   const limit = options.floodLimit ?? 30;
   let submits = 0;
+  const pdfs = { "/api/pdf": 0, "/api/pdf/verify": 0 };
   let addressed = 0;
   const addressLimit = options.addressLimit ?? 200;
   const version = options.fixtureVersion ?? "1";
@@ -384,6 +391,21 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         };
         json(response, 200, { items: Object.entries(told).map(([value, label]) => ({ value, label })) });
       }
+      return;
+    }
+    if (method === "POST" && options.pdf !== undefined && (path === "/api/pdf" || path === "/api/pdf/verify")) {
+      const wanted = path === "/api/pdf" ? "application/json" : "application/pdf";
+      if (headers["content-type"] !== wanted) {
+        error(response, 415, "unsupported_media_type");
+        return;
+      }
+      addressed += 1;
+      if (addressLimit > 0 && addressed > addressLimit) error(response, 429, "flood", { "Retry-After": "60" });
+      // A print that does not parse names no form, so only the address counts it.
+      else if (body.toString() !== "{" && (pdfs[path] += 1) > limit)
+        error(response, 429, "flood", { "Retry-After": "60" });
+      else if (options.pdf === "down") error(response, 503, "server.unavailable");
+      else error(response, 400, path === "/api/pdf" ? "bad_document" : "pdf.notAPdf");
       return;
     }
     if (

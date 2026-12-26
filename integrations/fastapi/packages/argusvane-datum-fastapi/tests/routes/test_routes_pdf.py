@@ -380,6 +380,42 @@ def test_a_fill_of_an_inline_template_is_filled_and_a_generated_layout_is_not_a_
         assert (bad.status_code, bad.json()["errors"][0]["code"]) == (400, "layout.notTemplate")
 
 
+def test_default_names_the_derived_layout_of_a_form_that_declares_none_on_render_and_sign(
+    served: tuple[TestClient, Parts],
+) -> None:
+    client, parts = served
+    for path in ("/api/pdf", "/api/pdf/sign"):
+        reply = client.post(path, json={"document": envelope(), "layoutId": "default"})
+        assert reply.status_code == 200, path
+        assert reply.headers["x-datum-layout"] == "default"
+    assert "layoutId" not in parts.program.requests("document")[0]
+    fill = client.post("/api/pdf/fill", json={"document": envelope(), "layoutId": "default"})
+    assert (fill.status_code, fill.json()["errors"][0]["code"]) == (404, "layout.notFound")
+
+
+def test_the_locale_and_the_options_reach_the_program(served: tuple[TestClient, Parts]) -> None:
+    client, parts = served
+    options = {"fonts": "standard", "compact": True, "tagged": False, "pdfa": False}
+    reply = client.post("/api/pdf", json={"document": envelope(), "locale": "fr-CA", "options": options})
+    assert reply.status_code == 200
+    (request,) = parts.program.requests("document")
+    assert request["locale"] == "fr-CA"
+    assert {name: request["options"][name] for name in ("compact", "tagged", "pdfa")} == {
+        "compact": True,
+        "tagged": False,
+        "pdfa": False,
+    }
+    assert "fonts" not in request["options"]
+
+
+@pytest.mark.parametrize("path", ["/api/pdf", "/api/pdf/fill", "/api/pdf/sign"])
+def test_any_other_member_is_400_bad_document_and_runs_nothing(served: tuple[TestClient, Parts], path: str) -> None:
+    client, parts = served
+    reply = client.post(path, json={"document": envelope(), "layoutId": "t1", "template": {"data": "JVBERg=="}})
+    assert (reply.status_code, reply.json()["errors"][0]["code"]) == (400, "bad_document")
+    assert parts.program.ops() == []
+
+
 def test_an_unknown_layout_is_404_layout_not_found_on_every_guarded_route(served: tuple[TestClient, Parts]) -> None:
     client, parts = served
     for path in ("/api/pdf", "/api/pdf/fill", "/api/pdf/sign"):
@@ -405,11 +441,10 @@ def test_answers_the_server_refuses_are_not_printed_422_with_the_codes(served: t
 
 
 @pytest.mark.parametrize("path", ["/api/pdf", "/api/pdf/fill", "/api/pdf/sign"])
-def test_a_valid_but_stale_version_is_422_form_outdated_and_never_a_pdf(pki: DocumentPki, path: str) -> None:
-    """The pdf operations list no 409 and their 422 is open, so a stale version is 422."""
+def test_a_valid_but_stale_version_is_409_form_outdated_and_never_a_pdf(pki: DocumentPki, path: str) -> None:
     for client, parts in serving(pki, form=pdf_definition(template_layout("t1"))):
         reply = client.post(path, json={"document": envelope(version="2"), "layoutId": "t1"})
-        assert (reply.status_code, reply.json()["errors"][0]["code"]) == (422, "form.outdated")
+        assert (reply.status_code, reply.json()["errors"][0]["code"]) == (409, "form.outdated")
         assert [item["code"] for item in reply.json()["errors"]] == ["form.outdated"]
         assert "etag" not in reply.headers
         assert parts.program.ops() == []

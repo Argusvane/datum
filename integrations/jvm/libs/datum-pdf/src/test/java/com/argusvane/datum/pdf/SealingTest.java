@@ -1009,10 +1009,10 @@ class SealingTest {
                                 definition(), values(), "en", "copy", PdfOptions.defaults(), PdfService.SealMode.TEST)
                         .seal())
                 .isNull();
-        // TEST_FORCE seals whatever the preset says, with the throwaway key.
+        // FORCE seals whatever the preset says, with the server's key.
         PdfResult forced = off.renderSubmission(
-                definition(), values(), "en", "copy", PdfOptions.defaults(), PdfService.SealMode.TEST_FORCE);
-        assertThat(forced.seal().test()).isTrue();
+                definition(), values(), "en", "copy", PdfOptions.defaults(), PdfService.SealMode.FORCE);
+        assertThat(forced.seal().test()).isFalse();
         assertThat(runtime.requests("document")
                         .get(1)
                         .path("signature")
@@ -1036,7 +1036,7 @@ class SealingTest {
                                 .isEqualTo(
                                         "The test PDF is not sealed: the server has no PDF signing key (datum.pdf.signing.*)."));
         assertThatThrownBy(() -> keyless.renderSubmission(
-                        definition(), values(), "en", "copy", PdfOptions.defaults(), PdfService.SealMode.TEST_FORCE))
+                        definition(), values(), "en", "copy", PdfOptions.defaults(), PdfService.SealMode.FORCE))
                 .isInstanceOf(PdfUnavailableException.class);
     }
 }

@@ -20,6 +20,7 @@ import com.argusvane.datum.sandbox.protocol.PdfKernel;
 import com.argusvane.datum.sandbox.protocol.RunSlots;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
 import com.argusvane.datum.timestamp.Timestamper;
+import java.nio.charset.StandardCharsets;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -88,6 +89,9 @@ public final class PdfService {
     /** {@code env.producer} of a submission's PDF: this host's name. */
     public static final String PRODUCER = "Datum for Spring Boot";
 
+    /** What a PDF starts with. */
+    private static final String PDF_HEADER = "%PDF-";
+
     /** Warning codes the log is told of, the ones an operator should see: a template's scripts, an overflow, a collection mapping. */
     public static final Set<String> LOGGED_WARNINGS = Set.of(
             "template.javascript_open_action",
@@ -102,7 +106,7 @@ public final class PdfService {
     public enum SealMode {
         /** The preset decides (and a layout's own block), with the server's key: a stored submission's PDF. */
         PRESET,
-        /** Sealed with the server's key whatever the preset says: an explicit sign request for a stored submission. */
+        /** Sealed with the server's key whatever the preset says: an explicit sign request. */
         FORCE,
         /** Never with the server's key: a template the caller posted (its pages are the caller's). */
         NEVER,
@@ -111,16 +115,14 @@ public final class PdfService {
          * key: answers that were never submitted (the dry run's). No timestamp is asked for, the
          * reason is {@value TestSeal#REASON}, and the result's {@link PdfSeal#test()} is true.
          */
-        TEST,
-        /** As {@link #FORCE}, with a throwaway {@link TestSeal} certificate as {@link #TEST}. */
-        TEST_FORCE;
+        TEST;
 
         boolean forced() {
-            return this == FORCE || this == TEST_FORCE;
+            return this == FORCE;
         }
 
         boolean test() {
-            return this == TEST || this == TEST_FORCE;
+            return this == TEST;
         }
     }
 
@@ -460,7 +462,7 @@ public final class PdfService {
 
     /**
      * {@link #renderSubmission(ObjectNode, ObjectNode, String, String, PdfOptions)} under a seal mode: {@link SealMode#TEST}
-     * (or {@link SealMode#TEST_FORCE}) for answers that were never submitted, which a throwaway {@link TestSeal}
+     * for answers that were never submitted, which a throwaway {@link TestSeal}
      * certificate seals and never the server's key; {@link SealMode#FORCE} is {@link #signSubmission}.
      */
     public PdfResult renderSubmission(
@@ -485,13 +487,13 @@ public final class PdfService {
             SealMode mode) {
         Objects.requireNonNull(definition, "definition");
         Objects.requireNonNull(mode, "mode");
+        PdfOptions given = options == null ? PdfOptions.defaults() : options;
+        ObjectNode request = requests.submissionRequest(definition, values, locale, layoutId, given);
         if (mode.forced() && signer == null) {
-            // A forced seal is an explicit sign request: refused at once on a server that signs no PDFs, as
+            // A forced seal is an explicit sign request: refused before a run on a server that signs no PDFs, as
             // signSubmission, rather than delivered unsealed.
             throw new PdfUnavailableException("This server has no PDF signing key (datum.pdf.signing.*).");
         }
-        PdfOptions given = options == null ? PdfOptions.defaults() : options;
-        ObjectNode request = requests.submissionRequest(definition, values, locale, layoutId, given);
         ObjectNode prepared = requests.prepareDocument(request, given);
         return sealing.issue(prepared, definition, given, mode);
     }
@@ -755,7 +757,7 @@ public final class PdfService {
      * @throws PdfException {@code pdf.notAPdf} (400) for a file that is not a PDF; {@code pdf.unreadable} (400) for
      *     one the program refuses to read (encrypted, unparseable, too many signatures), the kernel's code and message
      *     on {@link PdfException#kernelCode()} and {@link PdfException#kernelMessage()}; the file is the caller's, so
-     *     a refusal to read it is a 400, where other kernel refusals are 500
+     *     a refusal to read it is a 400 whatever the kernel's code
      */
     public PdfVerification verify(byte[] pdf) {
         return observer.observed("verify", null, () -> verifyObserved(pdf));
@@ -818,32 +820,12 @@ public final class PdfService {
     }
 
     /**
-     * Whether the first kilobyte starts with {@code %PDF-} after leading whitespace (space, tab, line ends, NUL, VT):
-     * readers find a header there, so a file with a few bytes in front is still read; anything else is refused 400
-     * before a run.
+     * Whether {@code %PDF-} starts within the first kilobyte: readers find a header there, so a file with bytes in front
+     * of it is still read; anything else is refused 400 before a run.
      */
     static boolean looksLikePdf(byte[] bytes) {
-        int at = 0;
-        int end = Math.min(bytes.length, 1024);
-        while (at < end
-                && (bytes[at] == ' '
-                        || bytes[at] == '\t'
-                        || bytes[at] == '\n'
-                        || bytes[at] == '\r'
-                        || bytes[at] == 0
-                        || bytes[at] == 0x0b)) {
-            at++;
-        }
-        byte[] magic = {'%', 'P', 'D', 'F', '-'};
-        if (end - at < magic.length) {
-            return false;
-        }
-        for (int i = 0; i < magic.length; i++) {
-            if (bytes[at + i] != magic[i]) {
-                return false;
-            }
-        }
-        return true;
+        int head = Math.min(bytes.length, 1024 + PDF_HEADER.length() - 1);
+        return new String(bytes, 0, head, StandardCharsets.ISO_8859_1).contains(PDF_HEADER);
     }
 
     // ------------------------------------------------------------------------------------------------- definitions

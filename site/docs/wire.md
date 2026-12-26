@@ -15,7 +15,7 @@ The host pages say which setting switches each route on: [Spring Boot](/spring-b
 | Error body | `{ "errors": [ { "field": "fullName", "code": "...", "message": "..." } ] }`. `field` is the component id and is absent when the error belongs to no component; on `catalog.invalid` it is a [JSON Pointer](#put-api-forms-key-translations). `message` is text for a person: a hook's own, the form's wording for a broken rule, or a short sentence of the host's. It is absent when there is none, and a client must not depend on it. A 500 carries neither `field` nor `message`, and a run that failed carries no `message`. |
 | Problem details | With `datum.web.api.problem-details` (Spring) or `datum.web.api.problem_details` (FastAPI) on, an error is `application/problem+json` instead: `type` (`about:blank`), `title`, `status`, `detail` and `code` (the first error's), the same `errors` list and, on a 500 only, `correlationId`. |
 | Codes, never sandbox text | A code is stable and meant for a machine. The text of a failure in the sandbox or a rule never reaches a reply; it goes to the host's log. The one exception is a definition the builder is [refused](#what-a-refusal-says): its author is told what the kernel says is wrong. |
-| Retry-After | Whole seconds. 429 carries the throttle's own wait. Of the 503s only `server.busy` carries it, as `datum.web.api.busy-retry-after` (5 seconds by default). |
+| Retry-After | Whole seconds. 429 carries the throttle's own wait. Of the 503s only `server.busy` carries it, as `datum.web.api.busy-retry-after` (5 seconds by default), and so does the [timestamp route's](/timestamps#post-tsa) own 503. |
 | Correlation | A 500 is named in the host's log by the request id (`X-Request-ID` by default). In problem-details mode the same id is the 500's `correlationId`. The header's name is `datum.web.api.correlation-header` (Spring) or `datum.web.api.correlation_header` (FastAPI); a request without it gets an id of the host's own. |
 | Caching | The reply to a write, an author's copy and every error are `Cache-Control: no-store`. Definition replies carry the host's `forms.cache.definition` (`no-store` by default). |
 | Content negotiation | `Accept-Language` picks the locale a hook sees for a definition. |
@@ -199,29 +199,52 @@ Asks the sandbox a question about a definition. It is off by default and should 
 
 ## PDF
 
-All four routes read the answers in the posted `document` as a submission would, run them through the PDF program and answer the bytes. They are off by default. The three that print are guarded by the application's security; verify and the certificate are public.
+The three routes that print judge the answers in the posted `document` as a submission would, keep nothing, and answer the PDF program's file. Verify reports on a file you send. All are off by default. The three that print are guarded by the application's security; verify and the certificate are public.
 
 ### POST /api/pdf, /api/pdf/fill, /api/pdf/sign
 
 Request body, `application/json`:
 
 ```json
-{ "document": { "…": "the envelope, as for a submission" }, "layoutId": "summary" }
+{
+  "document": { "…": "the envelope, as for a submission" },
+  "layoutId": "summary",
+  "locale": "fr",
+  "options": { "fonts": "standard", "tagged": true }
+}
 ```
 
-`layoutId` is optional on render and sign, and required on fill, where it names a template layout. The body holds no other member that matters; others are ignored. `/pdf` renders, `/pdf/fill` writes the answers into the layout's fillable template, and `/pdf/sign` renders and seals with the server's key.
+| Member | Meaning |
+|---|---|
+| `document` | Required. The envelope, as for a submission. |
+| `layoutId` | The layout to print, at most 128 characters. Required on fill, where it names a template layout. Optional on render and sign: without it the form's definition chooses. `default` is the layout made for a form that declares none. |
+| `locale` | The language to print in: letters, digits and hyphens, at most 32. Without it, the document's own. |
+| `options.fonts` | The font pack: `default`, `standard` or `all`. Without it, `datum.pdf.fonts`. |
+| `options.compact` | `true` for a smaller file that takes longer to write. |
+| `options.tagged` | `true` or `false` in place of the layout's `accessibility.tagged`. |
+| `options.pdfa` | The [PDF/A](/pdf#pdf-a) level to declare (`2b`, `2u`, `2a`, `3b`, `3u` or `3a`), or `false` for an ordinary PDF whatever the layout says. |
+
+Every member but `document` may be left out or null. Any other member, in the body or in `options`, is 400 `bad_document`.
+
+- `/pdf` renders.
+- `/pdf/fill` writes the answers into the layout's fillable template. The template comes from the form or the host, never from the request.
+- `/pdf/sign` renders and always seals with the server's key.
+
+With `datum.pdf.seal.enabled` on, the files of `/pdf` and `/pdf/fill` are sealed too. That seal is made with a throwaway test certificate, because the answers were posted and not stored, unless `datum.pdf.seal.posted-answers` (`posted_answers` on FastAPI) lets the server's key vouch for them.
 
 | Status | Meaning |
 |---|---|
-| 200 | `application/pdf`, `Cache-Control: no-store`. Headers: `X-Page-Count`; `X-Datum-Layout` when a layout was printed; `X-Datum-Pdf-Theme` when the form's binding suggests a PDF theme; `X-Signed-By` and `X-Signature-Field` when the file is signed. Header values are percent-encoded UTF-8. |
+| 200 | `application/pdf`, `Cache-Control: no-store`. Headers: `X-Page-Count`; `X-Datum-Layout`, the layout that was printed (`default` when the program had to make one, which it also does for a layout it cannot use); `X-Datum-Pdf-Theme` when the form's binding suggests a PDF theme; `X-Signed-By` (the signing certificate's common name) and `X-Signature-Field` when the file is signed. Header values are percent-encoded UTF-8: every byte but a letter, a digit and `-._~`, so a space is `%20`. |
 | 400 | `bad_document`; `bad_request` for a `Content-Length` that is not a whole number; `layout.notTemplate` on fill when the layout is not a template. |
 | 403 | `access.denied`, or a hook refusal. |
 | 404 | `form.notFound` or `layout.notFound`. |
+| 409 | `form.outdated`: the document was made for a version of the form the host does not have. A hook may refuse with 409 too. |
 | 413, 415, 429 | As above. |
-| 422 | The answers were refused, with the submission's codes; or the program refused the form: `template`, `render_limit`, `unknown_component`, `conformance`, `attachment_budget`; or `form.outdated`. |
-| 503 | `server.busy` (with `Retry-After`), `server.unavailable` or `signing.not_set_up`. A run that gave no answer is a 503 too, with the run's own code (`wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a form nested too deep) and no `Retry-After`. |
+| 422 | The answers were refused, with the submission's codes; or the program refused the form: `template`, `render_limit`, `unknown_component`, `conformance`, `attachment_budget`. |
+| 500 | `signature` when a seal could not be made; `internal`. |
+| 503 | `server.busy` (with `Retry-After`); `server.unavailable`, which `/pdf/sign` also answers when the host holds no signing key; `signing.not_set_up` for a document signed with a passkey on a host that cannot check one. A run that gave no answer is a 503 too, with the run's own code (`wasm.execution_error`, `outcome_too_large`, or `definition.tooDeep` for a form nested too deep) and no `Retry-After`. |
 
-A program refusal with any other word, such as `signature` or `font`, is a 500 `internal`; the cause is in the host's log.
+A program refusal with any other word, such as `font`, is a 500 `internal`; the cause is in the host's log.
 
 ### POST /api/pdf/verify
 
@@ -229,8 +252,8 @@ The request body is the PDF itself, `Content-Type: application/pdf`, up to `datu
 
 | Status | Body |
 |---|---|
-| 200 | The report, below. |
-| 400 | `pdf.notAPdf` (the bytes are not a PDF) or `pdf.unreadable`. |
+| 200 | The report, below, `Cache-Control: no-store`. |
+| 400 | `pdf.notAPdf` (no `%PDF-` in the first 1,024 bytes), or `pdf.unreadable` (it starts as a PDF and the program cannot read it). |
 | 413, 415, 429 | As above. |
 | 503 | `server.busy` (with `Retry-After`), `server.unavailable`, or a failed run: `wasm.execution_error` or `outcome_too_large`, with no `Retry-After`. |
 
@@ -238,11 +261,11 @@ The report holds:
 
 - `sha256` and `bytes` of the file.
 - `signatures`, one entry per signature.
-- `documentId` and `documentIdSource` (`signed` or `current`).
-- `warnings`.
+- `documentId` and `documentIdSource` (`signed` or `current`), both null when the file carries no document key.
+- `warnings`, a list of texts.
 - `trustPolicy` (`name`, `revocationChecking`, `validationTime`).
 
-Each signature carries:
+Each signature carries every member below; one that has nothing to say is null. A host may add members of its own.
 
 | Member | Meaning |
 |---|---|
@@ -254,7 +277,9 @@ Each signature carries:
 | `intact` | Digest, binding and value all hold. The hosts differ on a signature that something follows: see below. |
 | `trust` | `site` (the server's own key), `site_retired`, `trusted` (a configured anchor, or a chain from one to a certificate that may sign documents), `self_signed` or `unknown`. A signature that is not intact is always `unknown`. |
 | `signingTime` | The signer's claim, ISO 8601, or null. |
-| `trustedAt` | When the chain was judged, for a trusted chain. |
+| `trustedAt` | When the chain was judged, ISO 8601, for a signature whose `trust` is `trusted`; null for any other. |
+| `certification` | What the signature certifies the file against: `noChanges`, `formFilling` or `annotations`. Null for a signature that certifies nothing. |
+| `timestamp` | The signature's RFC 3161 token, or null: `time` (ISO 8601, empty when it cannot be read) and `verified` (the token is over this signature and its own signature holds). |
 | `laterRevisions` | What the updates after the signature changed, or null when it covers the whole file or they could not be judged: `revisions` (how many), `changes` (each with `ref`, `kind` and `detail`), `permitted` (whether the certification permits all of them, null for a signature that certifies nothing) and `reliedOnSignatures` (`field` and `byteRange` of each later signature that judgement rests on). |
 | `certificationState` | Whether a certification still holds: `kept` (nothing follows it), `allowed` (it permits what follows), `broken` (it does not, or a later signature it rests on does not hold), `changed` (what follows could not be judged, never a pass). Null for a signature that certifies nothing. |
 
@@ -262,7 +287,7 @@ Spring Boot reads `intact` from the digest, the binding and the value alone, wha
 
 ### GET /api/server/certificate
 
-The server's signing certificate chain, PEM, signer first. 404 `certificate.notFound` when the host holds no signing key. The page reads it so that a viewer can tell the site's own signature.
+The server's signing certificate chain, PEM (`application/x-pem-file`), signer first, `Cache-Control: no-cache`. 404 `certificate.notFound` when the host holds no signing key. The page reads it so that a viewer can tell the site's own signature.
 
 ## Builder
 

@@ -71,6 +71,20 @@ public final class TckFixtures {
     public static final String PDF_THEME = RESOURCES + "fixture-pdf-theme.json";
 
     /**
+     * The PDF layouts fixture's form ({@link PdfContract}), one required text field {@code name} and three layouts:
+     * {@link #LAYOUT_GENERATED} is drawn by the program, {@link #LAYOUT_TEMPLATE} fills a small PDF that has a text field
+     * {@code Name}, and {@link #LAYOUT_BROKEN} names a template that starts as a PDF and holds none.
+     */
+    public static final String PDF_LAYOUTS_FORM = "datum-host-check-layouts";
+
+    public static final String LAYOUT_GENERATED = "summary";
+    public static final String LAYOUT_TEMPLATE = "paper";
+    public static final String LAYOUT_BROKEN = "broken";
+
+    /** The PDF layouts fixture as a class-path resource, the Node kit's {@code pdf-layouts-form.json} byte for byte. */
+    public static final String PDF_LAYOUTS_FORM_RESOURCE = RESOURCES + "pdf-layouts-form.json";
+
+    /**
      * The host context fixture's form ({@link HostContextContract}): {@code name} required, and {@code admin_note} required
      * and shown only when {@code host.role = "admin"}, one journey {@code main} of one page {@code p1} holding both.
      */
