@@ -1,7 +1,9 @@
 import type { Probe, ProbeContext, ProbeOutcome } from "./case.js";
 import {
   checked,
+  ECHO_SOURCE,
   envelope,
+  FAILING_SOURCE,
   FORM,
   HOST_CONTEXT_FORM,
   HOST_CONTEXT_VERSION,
@@ -134,6 +136,48 @@ export const DRY_RUN_SWITCH = postRouteSwitch(
   "the dry-run route",
   "datum.web.api.endpoints.test"
 );
+
+/** The authoring question, `POST /inspect` (off unless asked for, and an author's). */
+export const INSPECT_ROUTE = postRouteSwitch(
+  "inspect-route",
+  "/inspect",
+  "the inspect route",
+  "datum.web.api.endpoints.inspect"
+);
+
+/**
+ * The data source route is on and the kit's TEST-ONLY provider is wired: the echo source answers. A 404
+ * without a Datum code is a route that is off; 404 data_source.notFound is a host without the provider.
+ */
+export const DATA_SOURCE_ROUTE: Probe = {
+  id: "data-source-route",
+  checks: `GET <api>/data-sources/${ECHO_SOURCE} answers 200 (the route is on and the kit's TEST-ONLY provider is wired)`,
+  async run(context: ProbeContext): Promise<ProbeOutcome> {
+    let reply;
+    try {
+      reply = await context.probe("GET", context.api(`/data-sources/${ECHO_SOURCE}`));
+    } catch (error) {
+      if (error instanceof TransportError)
+        return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+      throw error;
+    }
+    if (reply.status === 200) return { status: "ok", message: "the kit's data sources answer" };
+    const code = datumCode(reply);
+    if (reply.status === 404 && code === "") {
+      return {
+        status: "missing",
+        message: `the data source route is off (GET ${reply.path} -> 404 without a Datum error code): switch it on for this test deployment (Spring Boot: datum.web.api.endpoints.data-sources=true) or leave data-sources out of --capabilities`
+      };
+    }
+    if (reply.status === 404) {
+      return {
+        status: "missing",
+        message: `the kit's data sources are not wired (GET ${reply.path} -> 404 ${code}): add a TEST-ONLY provider for ${ECHO_SOURCE} and ${FAILING_SOURCE} to this test deployment`
+      };
+    }
+    return { status: "unknown", message: `GET ${reply.path} -> ${reply.status}; the cases will tell` };
+  }
+};
 
 /**
  * The definition route answers a form that does not exist with Datum's 404 form.notFound, not a router's

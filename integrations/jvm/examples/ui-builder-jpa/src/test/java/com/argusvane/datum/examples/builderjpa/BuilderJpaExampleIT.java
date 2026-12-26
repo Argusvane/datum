@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.argusvane.datum.starter.test.DatumTck;
 import com.argusvane.datum.tck.AssetsContract;
 import com.argusvane.datum.tck.BuilderContract;
+import com.argusvane.datum.tck.ConventionsContract;
 import com.argusvane.datum.tck.HostTarget;
 import java.io.IOException;
 import java.net.URI;
@@ -37,7 +38,7 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @SpringBootTest(classes = BuilderJpaApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class BuilderJpaExampleIT implements BuilderContract, AssetsContract {
+class BuilderJpaExampleIT implements BuilderContract, ConventionsContract, AssetsContract {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String FORM = "/api/forms/intake";

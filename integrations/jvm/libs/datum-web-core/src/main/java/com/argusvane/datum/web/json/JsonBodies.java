@@ -1,6 +1,7 @@
 package com.argusvane.datum.web.json;
 
 import com.argusvane.datum.core.RequestTooLargeException;
+import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.web.error.BadRequestException;
 import com.argusvane.datum.web.error.UnsupportedMediaTypeException;
 import java.io.ByteArrayOutputStream;
@@ -27,8 +28,9 @@ public final class JsonBodies {
     private JsonBodies() {}
 
     /**
-     * Refuses any Content-Type but JSON with 415: {@code application/json} or a {@code +json} type, with no
-     * charset or UTF-8 (JSON is UTF-8; another charset would be read as the wrong text).
+     * Refuses any Content-Type but {@code application/json} with 415 (a {@code +json} type such as
+     * {@code application/problem+json} names another format). Letter case and parameters are ignored, except a
+     * charset other than UTF-8, which would be read as the wrong text.
      *
      * @throws UnsupportedMediaTypeException when the type is missing or not JSON
      */
@@ -38,7 +40,7 @@ public final class JsonBodies {
         }
         String[] parts = contentType.split(";");
         String type = parts[0].strip().toLowerCase(Locale.ROOT);
-        if (!type.equals("application/json") && !(type.startsWith("application/") && type.endsWith("+json"))) {
+        if (!type.equals("application/json")) {
             throw new UnsupportedMediaTypeException();
         }
         for (int i = 1; i < parts.length; i++) {
@@ -90,10 +92,11 @@ public final class JsonBodies {
     }
 
     /**
-     * Parses a body as one JSON value with the Datum mapper.
+     * Parses a body as one JSON value with the Datum mapper: every JSON route's one reading.
      *
-     * @throws BadRequestException ({@code bad_document}) for text that is not JSON as the mapper reads it:
-     *         invalid UTF-8, trailing tokens, nesting past 256, a number or string past its limit
+     * @throws BadRequestException ({@code bad_document}) for text that is not strict JSON: invalid UTF-8, a byte order
+     *         mark, trailing tokens, a key repeated in one object, nesting past 256, a number or string past its limit,
+     *         a number JSON cannot write back (1e999) or an unpaired UTF-16 surrogate escape
      */
     public static JsonNode parse(DatumJsonMapper json, byte[] body) {
         String text;
@@ -113,6 +116,13 @@ public final class JsonBodies {
         try {
             JsonNode node = json.mapper().readTree(text);
             if (node == null || node.isMissingNode()) {
+                throw new BadRequestException("The submission is not JSON.");
+            }
+            // What Jackson reads and strict JSON refuses.
+            if (StrictJson.holdsNonFiniteNumber(node)) {
+                throw new BadRequestException("The submission holds a number outside the range of a number.");
+            }
+            if (StrictJson.holdsUnpairedSurrogate(node)) {
                 throw new BadRequestException("The submission is not JSON.");
             }
             return node;

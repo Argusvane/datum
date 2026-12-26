@@ -136,13 +136,13 @@ public final class FormsOperations {
                 @Parameter(
                         name = "locale",
                         in = ParameterIn.QUERY,
-                        description = "A locale code such as fr-CA.",
+                        description = "A locale code such as fr-CA; without a usable one, the negotiated language.",
                         schema = @Schema(type = "string")),
                 @Parameter(
                         name = "form",
                         in = ParameterIn.QUERY,
                         description =
-                                "The form being filled; the application's security may read it (the per-form recipe).",
+                                "The form being filled: the data source provider gets it, and the application's security may read it (the per-form recipe).",
                         schema = @Schema(type = "string"))
             },
             responses = {

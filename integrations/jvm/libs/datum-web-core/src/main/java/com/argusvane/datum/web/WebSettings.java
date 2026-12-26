@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * The root {@code datum.*} settings, {@code datum.enabled} and {@code datum.web.*}, as one framework-free value
@@ -43,13 +44,15 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
      * @param problemDetails answer errors as RFC 9457 problem details with the same codes
      * @param endpoints      per-endpoint switches ({@code submissions}, {@code validate}, {@code definition}, ...); a name that is not set is off
      * @param busyRetryAfter the {@code Retry-After} a {@code server.busy} 503 carries (whole seconds, 1 s to 1 h; null: 5 s)
+     * @param correlationHeader the request header that names a request in the log entry of a 500 (null: {@code X-Request-ID})
      */
     public record Api(
             String path,
             long maxBodyBytes,
             boolean problemDetails,
             Map<String, Boolean> endpoints,
-            Duration busyRetryAfter) {
+            Duration busyRetryAfter,
+            String correlationHeader) {
 
         /** {@code /api}. */
         public static final String DEFAULT_PATH = "/api";
@@ -66,6 +69,12 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
 
         /** The {@code Retry-After} of a busy answer: five seconds, as the slot wait is a couple of seconds. */
         public static final Duration DEFAULT_BUSY_RETRY_AFTER = Duration.ofSeconds(5);
+
+        /** The header a proxy or a gateway commonly names a request in. */
+        public static final String DEFAULT_CORRELATION_HEADER = "X-Request-ID";
+
+        /** A header name (RFC 9110 token). */
+        private static final Pattern HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
 
         /** The longest {@code Retry-After} a busy answer may carry. */
         public static final Duration MAX_BUSY_RETRY_AFTER = Duration.ofHours(1);
@@ -92,10 +101,23 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
                         "datum.web.api.busy-retry-after is " + busyRetryAfter
                                 + "; it must be whole seconds from 1 s to 1 h.");
             }
+            correlationHeader = correlationHeader == null ? DEFAULT_CORRELATION_HEADER : correlationHeader;
+            if (!HEADER_NAME.matcher(correlationHeader).matches()) {
+                throw new DatumConfigurationException(
+                        "datum.web.api.correlation-header",
+                        "datum.web.api.correlation-header is \"" + correlationHeader
+                                + "\"; it must be an HTTP header name.");
+            }
         }
 
         public static Api defaults() {
-            return new Api(DEFAULT_PATH, DEFAULT_MAX_BODY_BYTES, false, Map.of(), DEFAULT_BUSY_RETRY_AFTER);
+            return new Api(
+                    DEFAULT_PATH,
+                    DEFAULT_MAX_BODY_BYTES,
+                    false,
+                    Map.of(),
+                    DEFAULT_BUSY_RETRY_AFTER,
+                    DEFAULT_CORRELATION_HEADER);
         }
 
         /**
@@ -119,6 +141,7 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
             private boolean problemDetails = Api.this.problemDetails;
             private Map<String, Boolean> endpoints = Api.this.endpoints;
             private Duration busyRetryAfter = Api.this.busyRetryAfter;
+            private String correlationHeader = Api.this.correlationHeader;
 
             private Builder() {}
 
@@ -147,8 +170,13 @@ public record WebSettings(boolean enabled, Api api, Assets assets, Csrf csrf, Th
                 return this;
             }
 
+            public Builder correlationHeader(String value) {
+                this.correlationHeader = value;
+                return this;
+            }
+
             public Api build() {
-                return new Api(path, maxBodyBytes, problemDetails, endpoints, busyRetryAfter);
+                return new Api(path, maxBodyBytes, problemDetails, endpoints, busyRetryAfter, correlationHeader);
             }
         }
     }

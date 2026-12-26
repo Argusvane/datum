@@ -134,18 +134,18 @@ def test_the_default_cache_control_is_no_store(client: TestClient) -> None:
     assert client.get(f"/api/forms/{FORM}/definition").headers["cache-control"] == "no-store"
 
 
-def test_the_public_route_has_no_public_parameter_so_the_authors_copy_is_never_served(client: TestClient) -> None:
-    """`public` is not a parameter; asking for it gets the public copy, byte for byte.
-
-    The spellings of `public=false` are the one exception: the public route yields them, so
-    without the builder router they are the application's 404 (`test_routes_author_copy.py`).
-    """
+def test_a_public_parameter_other_than_true_or_false_is_400_bad_request_naming_it(client: TestClient) -> None:
+    """`public=true` is the public copy; `public=false` is the builder's (`test_routes_author_copy.py`)."""
     plain = client.get(f"/api/forms/{FORM}/definition")
-    for value in ("0", "true", "maybe"):
-        reply = client.get(f"/api/forms/{FORM}/definition", params={"public": value})
-        assert reply.status_code == 200, value
-        assert reply.content == plain.content, value
-        assert "server-secret" not in reply.text
+    explicit = client.get(f"/api/forms/{FORM}/definition", params={"public": "true"})
+    assert (explicit.status_code, explicit.content) == (200, plain.content)
+    for query in ("public=0", "public=maybe", "public=", "public=TRUE", "public=true&public=true"):
+        reply = client.get(f"/api/forms/{FORM}/definition?{query}")
+        assert reply.status_code == 400, query
+        assert reply.json()["errors"] == [
+            {"field": "public", "code": "bad_request", "message": "public is not valid"}
+        ], query
+        assert reply.headers["cache-control"] == "no-store"
 
 
 def test_an_application_dependency_that_refuses_with_403_reaches_the_wire_untouched() -> None:
@@ -225,6 +225,16 @@ def test_the_provider_is_asked_with_the_id_the_form_the_locale_and_the_rest_of_t
     assert (first.source_id, first.form_key, first.locale) == ("countries", FORM, "fr")
     assert dict(first.query) == {"region": "north"}  # `locale` and `form` are the route's own, not passed on twice
     assert (second.form_key, second.locale, dict(second.query)) == (None, "de", {})  # the negotiated locale
+
+
+@pytest.mark.parametrize("locale", ["!!bad", "<b>", "f", "fr_CA", ""])
+def test_a_locale_that_is_no_locale_code_gives_way_to_the_negotiated_one(locale: str) -> None:
+    countries = Countries()
+    with TestClient(app_of(make_datum(data_sources=[countries]))) as client:
+        headers = {"Accept-Language": "fr-CA"}
+        reply = client.get("/api/data-sources/countries", params={"locale": locale}, headers=headers)
+    assert reply.status_code == 200
+    assert [asked.locale for asked in countries.asked] == ["fr-CA"]
 
 
 def test_an_unknown_data_source_is_404_data_source_not_found(client: TestClient) -> None:

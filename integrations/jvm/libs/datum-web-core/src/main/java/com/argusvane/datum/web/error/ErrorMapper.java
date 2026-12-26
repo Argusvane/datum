@@ -4,12 +4,15 @@ import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.core.hooks.HookProblem;
 import com.argusvane.datum.core.hooks.HookRefusedException;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
+import com.argusvane.datum.web.WebSettings;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +29,8 @@ import org.slf4j.LoggerFactory;
  * {@code server.busy} carries; {@code bad_document} 413, ...). The web framework's own request errors map to
  * the same body shape by status ({@link #forStatus}: {@code unsupported_media_type} 415, {@code method_not_allowed}
  * 405 with {@code Allow}, ...), through the {@link FrameworkErrors} the binding passes in. Anything else is a 500
- * {@code internal}: the cause is logged with a correlation id, which the answer carries in
+ * {@code internal}: the cause is logged with a correlation id (the request's own, from the header
+ * {@code datum.web.api.correlation-header} names, or a new one), which the answer carries in
  * {@code X-Datum-Correlation-Id}, and the message never leaves the server.
  *
  * <p>Framework-free (integrations/jvm/README.md "Libraries and bindings"): no binding
@@ -42,6 +46,9 @@ public final class ErrorMapper {
 
     /** The header a 500 names its log entry in. */
     public static final String CORRELATION_HEADER = "X-Datum-Correlation-Id";
+
+    /** The ids a request may name itself with; anything else is not repeated in a log or an answer. */
+    private static final Pattern REQUEST_ID = Pattern.compile("[A-Za-z0-9._-]{1,64}");
 
     private static final Logger LOG = LoggerFactory.getLogger("datum.web");
 
@@ -80,10 +87,11 @@ public final class ErrorMapper {
     private final List<ErrorTranslator> translators;
     private final FrameworkErrors framework;
     private final String busyRetryAfter;
+    private final String correlationHeader;
 
     /** A mapper that knows no framework exception (each one is a 500). */
     public ErrorMapper(boolean problemDetails, List<ErrorTranslator> translators) {
-        this(problemDetails, translators, FrameworkErrors.NONE, null);
+        this(problemDetails, translators, FrameworkErrors.NONE, null, null);
     }
 
     /**
@@ -91,25 +99,40 @@ public final class ErrorMapper {
      * @param framework      asked after the Datum exceptions, before a failure becomes a 500
      * @param busyRetryAfter the {@code Retry-After} of a {@code server.busy} answer (whole seconds, at least 1); null: 5 s
      *                       ({@code datum.web.api.busy-retry-after})
+     * @param correlationHeader the request header a 500's log entry is named by; null: {@code X-Request-ID}
+     *                       ({@code datum.web.api.correlation-header})
      */
     public ErrorMapper(
             boolean problemDetails,
             List<ErrorTranslator> translators,
             FrameworkErrors framework,
-            java.time.@Nullable Duration busyRetryAfter) {
+            java.time.@Nullable Duration busyRetryAfter,
+            @Nullable String correlationHeader) {
         long seconds = busyRetryAfter == null ? DEFAULT_BUSY_RETRY_SECONDS : busyRetryAfter.toSeconds();
         if (seconds < 1) {
             throw new IllegalArgumentException(
                     "The busy Retry-After must be at least one second, not " + busyRetryAfter + ".");
         }
         this.busyRetryAfter = Long.toString(seconds);
+        this.correlationHeader =
+                correlationHeader == null ? WebSettings.Api.DEFAULT_CORRELATION_HEADER : correlationHeader;
         this.problemDetails = problemDetails;
         this.translators = translators == null ? List.of() : List.copyOf(translators);
         this.framework = framework == null ? FrameworkErrors.NONE : framework;
     }
 
-    /** The answer for {@code failure}. Never throws. */
+    /** {@link #map(Throwable, UnaryOperator)} outside a request: a 500 gets a new correlation id. */
     public ErrorResponse map(Throwable failure) {
+        return map(failure, name -> null);
+    }
+
+    /**
+     * The answer for {@code failure}. Never throws.
+     *
+     * @param requestHeader reads a header of the request by name, or null when it has none: a 500 is logged under the
+     *                      request's own id
+     */
+    public ErrorResponse map(Throwable failure, UnaryOperator<@Nullable String> requestHeader) {
         try {
             for (ErrorTranslator translator : translators) {
                 Optional<ErrorResponse> answer = translator.translate(failure);
@@ -124,10 +147,10 @@ public final class ErrorMapper {
             if (known.isPresent()) {
                 return known.get();
             }
-            return internal(failure);
+            return internal(failure, requestHeader);
         } catch (RuntimeException broken) {
             LOG.error("The Datum error mapper itself failed.", broken);
-            return internal(failure);
+            return internal(failure, requestHeader);
         }
     }
 
@@ -266,8 +289,16 @@ public final class ErrorMapper {
         return build(400, BadRequestException.BAD_DOCUMENT, message, List.of(), Map.of(), Map.of());
     }
 
-    private ErrorResponse internal(Throwable failure) {
-        String id = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    /** The request's own id when the correlation header holds a plain one, else 12 random hex digits. */
+    private String correlationId(UnaryOperator<@Nullable String> requestHeader) {
+        String named = requestHeader.apply(correlationHeader);
+        return named != null && REQUEST_ID.matcher(named).matches()
+                ? named
+                : UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+    }
+
+    private ErrorResponse internal(Throwable failure, UnaryOperator<@Nullable String> requestHeader) {
+        String id = correlationId(requestHeader);
         // The id the client gets in X-Datum-Correlation-Id is a field too, so support finds the entry from what a user
         // reports.
         LOG.atError()

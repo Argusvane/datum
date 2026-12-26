@@ -1,10 +1,11 @@
 """The builder wire gate: the conformance kit against `builder_app.py` under uvicorn.
 
-Boot D: `datum-host-check --capabilities forms,assets,builder --builder-enabled --build-form datum-security-suite
---person-header X-Persona=person --other-person-header X-Persona=other` (BLD-01..14, with FRM-01..03 and AST-01..05 as
-regressions: the public copy stays redacted while the author's route is claimed, the builder files follow the switch).
-The second boot has the builder off: AST-04's builder-off branch passes and a save is the application's 404. Each boot
-is fresh (BLD writes the stored fixture; the repository is memory), with no CSRF middleware and no `--csrf`.
+Boot D: `datum-host-check --capabilities conventions,forms,assets,builder --builder-enabled --build-form
+datum-security-suite --person-header X-Persona=person --other-person-header X-Persona=other` (BLD-01..14, CNV-01..05,
+with FRM-01..03, FRM-06..08 and AST-01..06 as regressions: the public copy stays redacted while the author's route is
+claimed, the builder files follow the switch). The second boot has the builder off: AST-04's builder-off branch passes
+and a save is the application's 404. Each boot is fresh (BLD writes the stored fixture; the repository is memory), with
+no CSRF middleware and no `--csrf`.
 
 Needs node, the built kit, uvicorn and the real engine; skipped with a reason when any is missing. Serial: the boot is a
 subprocess (markers `server` and `runtime`).
@@ -157,7 +158,7 @@ def test_boot_d_the_builder_cases_pass_with_the_forms_and_assets_regressions(fix
             "--endpoint",
             f"http://127.0.0.1:{port}",
             "--capabilities",
-            "forms,assets,builder",
+            "conventions,forms,assets,builder",
             "--builder-enabled",
             "--build-form",
             FORM,
@@ -169,14 +170,19 @@ def test_boot_d_the_builder_cases_pass_with_the_forms_and_assets_regressions(fix
         text = report_text(done, out)
     for case in (
         *(f"BLD-{number:02d}" for number in range(1, 15)),
+        *(f"CNV-{number:02d}" for number in range(1, 6)),
         "FRM-01",
         "FRM-02",
         "FRM-03",
+        "FRM-06",
+        "FRM-07",
+        "FRM-08",
         "AST-01",
         "AST-02",
         "AST-03",
         "AST-04",
         "AST-05",
+        "AST-06",
     ):
         assert passed(text, case), case
 

@@ -2,22 +2,22 @@
 
 Every host answers the same routes with the same bodies, statuses and codes. This page is that contract: what to send, what comes back, and what each refusal means. The Spring Boot and FastAPI hosts both hold to it, and [`datum-host-check`](/conformance#datum-host-check) tests a host against it. A host you write yourself should too.
 
-The host pages say which setting switches each route on: [Spring Boot](/spring-boot#switching-routes-on) and [FastAPI](/fastapi#switching-routers-on). Every route is off by default, and a route that is off answers the framework's own 404.
+The host pages say which setting switches each route on: [Spring Boot](/spring-boot#switching-routes-on) and [FastAPI](/fastapi#switching-routers-on). Every route is off by default. A route that is off answers as the framework answers any path it does not serve: its own 404, or its own 405 when the same path is served for another method. Those replies are the framework's, in its own format.
 
 ## Conventions
 
 | Topic | Rule |
 |---|---|
 | Base paths | `/api` for the form, submission, builder and PDF routes. `/api/webauthn` for passkeys. The [timestamp server](/timestamps#the-routes) has its own base, `/tsa`, and its own page. Each base can be moved by a setting; `host.json` tells the page where they are. |
-| Request bodies | `application/json` (parameters such as `; charset=utf-8` and letter case are ignored). Any other type is 415 `unsupported_media_type`. The two exceptions are the PDF verify route, which takes `application/pdf`, and the [timestamp route](/timestamps#post-tsa), which takes a timestamp query. |
-| Body limits | A JSON body larger than the host's limit is 413 `bad_document`, refused from `Content-Length` before a byte is read and again while counting a chunked body. The limit is `datum.web.api.max-body-size` (1 MiB by default), `datum.builder.max-definition-size` for the builder, and `datum.runtime.verify-max-bytes` for a PDF upload. |
-| Strict JSON | A body that is not one JSON value, is nested deeper than 256 levels, holds a number JSON cannot carry or a lone surrogate, is 400 `bad_document`. The reply never echoes any of it. |
-| Error body | `{ "errors": [ { "field": "fullName", "code": "...", "message": "..." } ] }`. `field` is the component id and is absent when the error belongs to no component; on `catalog.invalid` it is a [JSON Pointer](#put-api-forms-key-translations). `message` is text for a person: a hook's own, or the form's wording from the sandbox. It is absent when there is none. A 500 carries neither `field` nor `message`. |
-| Problem details | With `datum.web.api.problem-details` (Spring) or `datum.web.api.problem_details` (FastAPI) on, an error is `application/problem+json` instead: `type` (`about:blank`), `title`, `status`, `detail` and `code` (the first error's), `correlationId` and the same `errors` list. |
-| Codes, never sandbox text | A code is stable and meant for a machine. Text from the sandbox or a rule never reaches a reply; it goes to the host's log. The one exception is a definition the builder is [refused](#what-a-refusal-says): its author is told what the kernel says is wrong. |
+| Request bodies | `application/json` (letter case and parameters are ignored, but a `charset` must be UTF-8). Any other type, `application/*+json` included, is 415 `unsupported_media_type`. The two exceptions are the PDF verify route, which takes `application/pdf`, and the [timestamp route](/timestamps#post-tsa), which takes a timestamp query. |
+| Body limits | A JSON body larger than the host's limit is 413 `bad_document`, refused from `Content-Length` before a byte is read and again while counting a chunked body. A `Content-Length` that is not a whole number is 400 (the web server may refuse it before Datum sees the request). The limit is `datum.web.api.max-body-size` (1 MiB by default), `datum.builder.max-definition-size` for the builder, and `datum.runtime.verify-max-bytes` for a PDF upload. |
+| Strict JSON | A body is 400 `bad_document` when it is not exactly one JSON value, is not valid UTF-8 or starts with a byte order mark, names a member twice in one object, is nested deeper than 256 levels, or holds a number JSON cannot carry (`1e999`) or a lone surrogate. The reply never echoes any of it. |
+| Error body | `{ "errors": [ { "field": "fullName", "code": "...", "message": "..." } ] }`. `field` is the component id and is absent when the error belongs to no component; on `catalog.invalid` it is a [JSON Pointer](#put-api-forms-key-translations). `message` is text for a person: a hook's own, the form's wording for a broken rule, or a short sentence of the host's. It is absent when there is none, and a client must not depend on it. A 500 carries neither `field` nor `message`, and a run that failed carries no `message`. |
+| Problem details | With `datum.web.api.problem-details` (Spring) or `datum.web.api.problem_details` (FastAPI) on, an error is `application/problem+json` instead: `type` (`about:blank`), `title`, `status`, `detail` and `code` (the first error's), the same `errors` list and, on a 500 only, `correlationId`. |
+| Codes, never sandbox text | A code is stable and meant for a machine. The text of a failure in the sandbox or a rule never reaches a reply; it goes to the host's log. The one exception is a definition the builder is [refused](#what-a-refusal-says): its author is told what the kernel says is wrong. |
 | Retry-After | Whole seconds. 429 carries the throttle's own wait. Of the 503s only `server.busy` carries it, as `datum.web.api.busy-retry-after` (5 seconds by default). |
-| Correlation | A 500 is named in the host's log by the request id (`X-Request-ID` by default). In problem-details mode the same id is the reply's `correlationId`. |
-| Caching | Writes and author's copies are `Cache-Control: no-store`. Definition replies carry the host's `forms.cache.definition` (`no-store` by default). |
+| Correlation | A 500 is named in the host's log by the request id (`X-Request-ID` by default). In problem-details mode the same id is the 500's `correlationId`. The header's name is `datum.web.api.correlation-header` (Spring) or `datum.web.api.correlation_header` (FastAPI); a request without it gets an id of the host's own. |
+| Caching | The reply to a write, an author's copy and every error are `Cache-Control: no-store`. Definition replies carry the host's `forms.cache.definition` (`no-store` by default). |
 | Content negotiation | `Accept-Language` picks the locale a hook sees for a definition. |
 | Access | Who may call a route is the application's security. The hosts add no access policy, no CORS headers and no CSRF check of their own. |
 
@@ -25,9 +25,9 @@ The host pages say which setting switches each route on: [Spring Boot](/spring-b
 
 | Status | Code | When |
 |---|---|---|
-| 400 | `bad_document` | The body is not usable JSON, or is not the shape the route reads (for a submission: not an object, or members besides the ones listed below). |
+| 400 | `bad_document` | The body is not usable JSON, or is not the shape the route reads (for a submission: not an object, or members besides the ones listed below). A builder body that is JSON but no form definition is a 422, since the body is the definition itself. |
 | 400 | `bad_request` | A path or query parameter is not valid. `field` names it. |
-| 403 | `access.denied` | The application's security refused the caller. |
+| 403 | `access.denied` | The application's security refused the caller. The code is there when the application uses the host's handler for its refusals (`DatumSecurityResponses` on Spring Boot, `access_errors` on FastAPI) or a Datum hook refused; other security answers in its own format. |
 | 413 | `bad_document` | The body is over the limit. |
 | 415 | `unsupported_media_type` | The `Content-Type` is not accepted. |
 | 422 | various | The request was understood and refused. The `errors` say why. |
@@ -56,16 +56,18 @@ A refusal early in the list never reaches a later step. On those routes every re
 
 ### GET /api/forms/{key}/definition
 
-The form's definition as the page draws it, with the rules marked `server-secret` taken out. `key` is a form id, or `id@version` for one version.
+The form's definition as the page draws it, with the rules marked `server-secret` taken out. `key` is a form id, or `id@version` for one version. `?public=false` asks for the author's copy, with every rule: it is for someone who may build, always `no-store`, and a 404 while the builder is off. The parameter takes `true` or `false`.
 
 | Part | Content |
 |---|---|
 | Request | `If-None-Match` is honoured. |
-| 200 | The definition JSON. Headers: `ETag` (the SHA-256 of the definition, in quotes) and `Cache-Control`. |
+| 200 | The definition JSON. Headers: `ETag` (the SHA-256 of the definition's canonical JSON, in quotes) and `Cache-Control`. |
 | 304 | The `ETag` matched. |
-| 400 | `bad_request`. The key is not a form key. |
+| 400 | `bad_request`, with `field: "public"`. The parameter is neither `true` nor `false`. |
 | 403 | `access.denied`. |
-| 404 | `form.notFound`. |
+| 404 | `form.notFound`. No such form or version, or the key is not a form key. |
+| 422 | `definition.tooDeep`. The stored definition is nested too deep to serve. |
+| 503 | `server.unavailable` or `server.busy`. |
 
 ### GET /api/forms/{key}/translations
 
@@ -79,7 +81,7 @@ The host's translation catalogue for the form, in the shape the builder saves it
 
 ### GET /api/data-sources/{id}
 
-The options of a data source a form names. Query parameters: `locale` (defaults to the negotiated language), `form` (the form key, so a hook can decide whether that form may read the source) and any others, which are passed to the provider.
+The options of a data source a form names. Query parameters: `locale` (a language tag such as `fr-CA`; when it is missing or is no language tag, the negotiated language is used), `form` (the form key, so a hook can decide whether that form may read the source) and any others. The provider gets the locale, the form key and the other parameters. Replies are `Cache-Control: private, no-cache`.
 
 | Status | Body |
 |---|---|
@@ -443,7 +445,7 @@ Served by the UI starter, outside the endpoint catalogue.
 |---|---|
 | `GET /datum/assets/host.json` | JSON, `Cache-Control: no-cache`. See below. |
 | `GET /datum/assets/datum-host.js` | The page glue, `no-cache`. See [Server hosts](/server-hosts#the-page-glue). |
-| `GET /datum/assets/{buildId}/{path}` | A bundle file. `ETag` is the file's SHA-256, `Cache-Control` is immutable and long-lived, and a matching `If-None-Match` is 304. An unknown build id or path is 404. |
+| `GET /datum/assets/{buildId}/{path}` | A bundle file. `ETag` is the file's SHA-256 (a host may send it as a weak tag, `W/"..."`, to a request that accepts compression), `Cache-Control` is immutable and long-lived, and a matching `If-None-Match` is 304. An unknown build id or path is 404. |
 
 `host.json` holds:
 
@@ -454,7 +456,7 @@ Served by the UI starter, outside the endpoint catalogue.
 | `apiBase` | The base of the API routes. |
 | `csrf` | `headerName`, `cookieName` and `metaName`: where the page finds the CSRF token and which header carries it back. |
 | `bindings` | `default`, `routes` (a form key to a binding id) and `catalog` (`id`, `label`, `pdfTheme?`): which design-system binding draws each form. |
-| `paths` | Where optional capabilities live, such as `webauthn`. Absent when none is on. |
+| `paths` | Where optional capabilities live, such as `webauthn` and `tsa`. Absent when none is on. |
 
 ## Management routes (FastAPI)
 
@@ -462,7 +464,10 @@ The FastAPI host also ships probes:
 
 - `GET /livez` answers while the process does, with no body.
 - `GET /readyz` is 200 when the runtime is up and 503 otherwise, with no body.
-- `GET /health` and `GET /info` report the runtime and the stores.
+- `GET /health` reports the runtime and the stores: 200 when all are up, 503 with the same report when one is down.
+- `GET /info` reports the versions and the settings the host runs with.
 - `POST /recheck` (off unless `datum.web.management.recheck`) runs the runtime check again.
 
-Spring Boot serves the same through the `datum` actuator endpoint.
+`/health`, `/info` and `/recheck` stand behind the dependencies the application gives the management router; the two probes answer anyone.
+
+Spring Boot serves the same through its actuator: the health endpoint and its groups for liveness, readiness and the stores, `info.datum` on the info endpoint, and the `datum` endpoint, where a read is the status and the settings and a write runs the check again.

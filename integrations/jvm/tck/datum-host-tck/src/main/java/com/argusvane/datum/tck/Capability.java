@@ -15,11 +15,26 @@ public enum Capability {
     /** The dry-run route {@code POST /submissions/test} is on ({@code datum.web.api.endpoints.test=true}). */
     SUBMISSIONS_TEST,
 
+    /** The authoring question {@code POST /inspect} is on ({@code datum.web.api.endpoints.inspect=true}): a test deployment's, or restricted. */
+    INSPECT,
+
+    /**
+     * The reading rules of every JSON write route the other named capabilities bring: submissions, dry run, inspect, PDF
+     * and builder ({@link ConventionsContract}). Alone it asserts nothing.
+     */
+    CONVENTIONS,
+
     /** The flood limits, per form and per address: the contract posts until it is refused, so it runs last and only when asked for. */
     FLOOD,
 
     /** The definition reads of the fixture form ({@code GET /forms/{key}/definition}). */
     FORMS,
+
+    /**
+     * The data source route is on and a TEST-ONLY provider answers the kit's two sources
+     * ({@link TckFixtures#ECHO_SOURCE}, {@link TckFixtures#FAILING_SOURCE}). A test deployment only.
+     */
+    DATA_SOURCES,
 
     /** Story two: the versioned assets, {@code host.json} and the glue. */
     ASSETS,
@@ -44,6 +59,9 @@ public enum Capability {
 
     /** A runtime that could not prove its program: every submission is 503. */
     RUNTIME_DOWN,
+
+    /** Problem details are on ({@code datum.web.api.problem-details=true}): errors are {@code application/problem+json}. */
+    PROBLEM_DETAILS,
 
     /**
      * The host judges {@code host.} rules with a context it works out itself: the kit's host context fixture

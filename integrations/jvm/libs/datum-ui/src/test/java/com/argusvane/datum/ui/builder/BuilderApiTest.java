@@ -468,8 +468,7 @@ class BuilderApiTest {
                     .replaceFirst("\"configuration\":\\{\\}", "\"configuration\":{\"max\":1e999}");
             assertThat(text).contains("1e999");
             ErrorResponse response = refused(() -> put(bytes(text), null, null));
-            assertThat(response.status()).isEqualTo(422);
-            assertThat(kernelCodes(response)).containsExactly("definition.number.nonFinite");
+            assertThat(response.status()).isEqualTo(400);
             assertThat(kernel.checks()).isEmpty();
             assertNothingStored();
         }
@@ -593,12 +592,10 @@ class BuilderApiTest {
         }
 
         @Test
-        void theLocaleHeaderComesBeforeTheNumberCheckAndTheKernel() {
-            String text = DatumJson.mapper()
-                    .writeValueAsString(BuilderFixtures.base())
-                    .replaceFirst("\"configuration\":\\{\\}", "\"configuration\":{\"max\":1e999}");
-            assertThat(refused(() -> put(bytes(text), null, "{")).status()).isEqualTo(400);
-            assertThat(refused(() -> put(bytes(text), null, null)).status()).isEqualTo(422);
+        void theLocaleHeaderComesBeforeTheKernel() {
+            assertThat(refused(() -> put(bytes(BuilderFixtures.base()), null, "{"))
+                            .status())
+                    .isEqualTo(400);
             assertThat(kernel.checks()).isEmpty();
         }
 

@@ -2,6 +2,7 @@ package com.argusvane.datum.springweb.contract;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.core.canonical.CanonicalJson;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
@@ -37,7 +38,8 @@ public abstract class AbstractWebContract {
         }
     }
 
-    protected abstract Reply get(String path);
+    /** @param headers names and values in turn */
+    protected abstract Reply get(String path, String... headers);
 
     protected abstract Reply post(String path, String contentType, byte[] body);
 
@@ -97,6 +99,11 @@ public abstract class AbstractWebContract {
         assertThat(unknown.code()).isEqualTo("internal");
         assertThat(unknown.headers().getFirst("X-Datum-Correlation-Id")).hasSize(12);
         assertThat(unknown.text()).doesNotContain("secret");
+        // The request's own id names the log entry.
+        assertThat(get("/test/throw/unknown", "X-Request-ID", "req-42")
+                        .headers()
+                        .getFirst("X-Datum-Correlation-Id"))
+                .isEqualTo("req-42");
     }
 
     @Test
@@ -140,6 +147,21 @@ public abstract class AbstractWebContract {
     }
 
     @Test
+    void aVersionedFilesTagIsItsSha256AndAMatchIs304() {
+        // The tag is weak for a request that accepts compression, as WebTestClient's own client asks for.
+        String[] identity = {"Accept-Encoding", "identity"};
+        Reply form = get("/datum/assets/testbuild1/datum-form.js", identity);
+        String etag = form.headers().getFirst("ETag");
+        assertThat(etag).isEqualTo("\"" + CanonicalJson.sha256Hex(form.body()) + "\"");
+        Reply same = get("/datum/assets/testbuild1/datum-form.js", "If-None-Match", etag);
+        assertThat(same.status()).isEqualTo(304);
+        assertThat(same.body()).isEmpty();
+        assertThat(get("/datum/assets/testbuild1/datum-form.js", "If-None-Match", "\"other\"")
+                        .status())
+                .isEqualTo(200);
+    }
+
+    @Test
     void wrongBuildMissingOmittedAndWithheldFilesAre404() {
         assertThat(get("/datum/assets/otherbuild/datum-form.js").status()).isEqualTo(404);
         assertThat(get("/datum/assets/testbuild1/nope.js").status()).isEqualTo(404);
@@ -156,10 +178,10 @@ public abstract class AbstractWebContract {
     }
 
     @Test
-    void hostJsonIsNotCachedAndNamesTheBuild() {
+    void hostJsonIsRevalidatedAndNamesTheBuild() {
         Reply host = get("/datum/assets/host.json");
         assertThat(host.status()).isEqualTo(200);
-        assertThat(host.headers().getFirst("Cache-Control")).contains("no-store");
+        assertThat(host.headers().getFirst("Cache-Control")).isEqualTo("no-cache");
         JsonNode body = host.json();
         assertThat(body.get("buildId").asString()).isEqualTo("testbuild1");
         assertThat(body.get("assetsBase").asString()).isEqualTo("/datum/assets/testbuild1");

@@ -114,7 +114,7 @@ def assets(
     async def asset(request: Request, build_id: str, path: str) -> Response:
         found = _catalog(datum).find(build_id, path)
         if found is None:
-            raise HTTPException(status_code=ASSET_NOT_FOUND)
+            raise HTTPException(status_code=ASSET_NOT_FOUND, headers={"Cache-Control": "no-store"})
         headers = found.cache_headers(cache_period)
         verdict = evaluate_conditional(request.method, request.headers, found.etag)
         early = conditional_answer(

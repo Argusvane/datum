@@ -252,7 +252,7 @@ class AssetServiceTest {
         assertThat(host.status()).isEqualTo(200);
         assertThat(host.headers())
                 .containsEntry("Content-Type", "application/json")
-                .containsEntry("Cache-Control", "no-store");
+                .containsEntry("Cache-Control", "no-cache");
         assertThat(host.body()).isEqualTo(service.hostJson());
         AssetReply glue = service.glueReply();
         assertThat(glue.headers())

@@ -66,9 +66,7 @@ import com.argusvane.datum.submissions.spi.ThrottleKey;
 import com.argusvane.datum.submissions.spi.ValidationScope;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -454,39 +452,9 @@ public final class SubmissionService {
 
     // ------------------------------------------------------------------------------------------ the document's values
 
-    /**
-     * Whether a parsed value holds a number JSON cannot write back: any number whose double is not finite, so a
-     * BigInteger or BigDecimal past the range of a double counts as an infinity. Iterative; the nesting is bounded by the
-     * mapper's limit or by the caller's tree.
-     */
+    /** Whether a parsed value holds a number JSON cannot write back, as {@link StrictJson} reads it. */
     public static boolean hasNonFiniteNumber(JsonNode value) {
-        Deque<JsonNode> stack = new ArrayDeque<>();
-        stack.push(value);
-        while (!stack.isEmpty()) {
-            JsonNode node = stack.pop();
-            if (node.isContainer()) {
-                for (JsonNode child : node.values()) {
-                    stack.push(child);
-                }
-            } else if (node.isNumber() && !Double.isFinite(asDouble(node))) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * A number as a double, with a BigInteger or BigDecimal past the range of one as an infinity (Jackson 3's own
-     * {@code doubleValue()} throws for those rather than answering).
-     */
-    private static double asDouble(JsonNode number) {
-        if (number.isBigInteger()) {
-            return number.bigIntegerValue().doubleValue();
-        }
-        if (number.isBigDecimal()) {
-            return number.decimalValue().doubleValue();
-        }
-        return number.doubleValue();
+        return StrictJson.holdsNonFiniteNumber(value);
     }
 
     /**

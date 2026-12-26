@@ -45,7 +45,7 @@ function target(url: string, extra: Record<string, string> = {}): HostTarget {
 const reply =
   (status: number, type: string, body: string, headers: Record<string, string> = {}): Handler =>
   (_request, _body, response) => {
-    response.writeHead(status, { "Content-Type": type, ...headers });
+    response.writeHead(status, { "Content-Type": type, "Cache-Control": "no-store", ...headers });
     response.end(body);
   };
 
@@ -97,13 +97,13 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     }
   });
 
-  it("applies the never-5xx rule to every reply: a 500 fails, a typed 503 does not, an untyped 503 does", async () => {
+  it("fails a server error on any reply: a 500 fails, a typed 503 does not, an untyped 503 does", async () => {
     let next: Handler = reply(500, "application/json", '{"errors":[{"code":"internal"}]}');
     const host = await serve((request, body, response) => next(request, body, response));
     const http = new HostHttp(target(host.url));
     try {
       await expect(http.get("/datum/assets/x")).rejects.toThrow(
-        /never-5xx rule: GET \/datum\/assets\/x -> 500: a server error that is not a typed 503/
+        /wire rule: GET \/datum\/assets\/x -> 500: a server error that is not a typed 503/
       );
       next = reply(503, "application/json", '{"errors":[{"code":"server.unavailable"}]}', { "Retry-After": "5" });
       expect((await http.postJson("/api/submissions", "{}")).code()).toBe("server.unavailable");
@@ -125,6 +125,68 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     } finally {
       http.close();
     }
+  });
+
+  it("reads the errors list and Cache-Control of every reply: an error and a write are no-store, an entry holds text", async () => {
+    let next: Handler = reply(200, "application/json", "{}", { "Cache-Control": "no-cache" });
+    const host = await serve((request, body, response) => next(request, body, response));
+    const http = new HostHttp(target(host.url));
+    const refused = (body: string, headers: Record<string, string> = {}): Handler =>
+      reply(400, "application/json", body, headers);
+    try {
+      expect((await http.get("/api/forms/a/definition")).status).toBe(200);
+      await expect(http.postJson("/api/submissions", "{}")).rejects.toThrow(
+        /wire rule: POST \/api\/submissions -> 200: a write's reply is not Cache-Control: no-store/
+      );
+      expect((await http.postJson("/elsewhere", "{}")).status).toBe(200);
+      next = refused('{"errors":[{"code":"bad_request"}]}', { "Cache-Control": "no-cache" });
+      await expect(http.get("/api/forms/a/definition")).rejects.toThrow(/an error is not Cache-Control: no-store/);
+      next = refused('{"errors":[{"code":"bad_request","field":"public","message":"Say true or false."}]}', {
+        "Cache-Control": "private, No-Store"
+      });
+      expect((await http.get("/api/forms/a/definition")).code()).toBe("bad_request");
+      for (const [body, problem] of [
+        ['{"errors":[]}', "the errors list is empty"],
+        ['{"errors":[{"message":"x"}]}', "errors[0] has no code"],
+        ['{"errors":[{"code":"a","field":null}]}', "errors[0].field is null, not text"],
+        ['{"errors":[{"code":"a","message":" "}]}', 'errors[0].message is " ", not text'],
+        ['{"errors":[{"code":"a","rule":"r"}]}', "errors[0] has the member rule"]
+      ] as const) {
+        next = refused(body);
+        await expect(http.get("/api/forms/a/definition")).rejects.toThrow(problem);
+      }
+    } finally {
+      http.close();
+    }
+  });
+
+  it("sends a body chunked, without a Content-Length, when a case asks for it", async () => {
+    const lengths: unknown[] = [];
+    const host = await serve((request, body, response) => {
+      lengths.push([request.headers["content-length"], request.headers["transfer-encoding"], body.length]);
+      reply(200, "application/json", "{}")(request, body, response);
+    });
+    const http = new HostHttp(target(host.url));
+    try {
+      await http.send("POST", "/api/submissions", { contentType: "application/json", body: "{}" });
+      await http.send("POST", "/api/submissions", { contentType: "application/json", body: "{}", chunked: true });
+    } finally {
+      http.close();
+    }
+    expect(lengths).toEqual([
+      ["2", undefined, 2],
+      [undefined, "chunked", 2]
+    ]);
+  });
+
+  const WIRE_RULES = join(
+    REPO_ROOT,
+    "integrations/jvm/tck/datum-host-tck/src/main/java/com/argusvane/datum/tck/WireRules.java"
+  );
+  it.skipIf(!existsSync(WIRE_RULES))("types the same 503 codes as the Java kit's WireRules", () => {
+    const list = /TYPED_503_CODES = Set\.of\(([^)]+)\)/.exec(readFileSync(WIRE_RULES, "utf8"))?.[1] ?? "";
+    const codes = [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1] as string);
+    expect(codes.sort()).toEqual([...TYPED_503_CODES].sort());
   });
 
   const CATALOG = join(REPO_ROOT, "integrations/shared/endpoint-catalog.json");
@@ -277,7 +339,7 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
         response.end("<html></html>");
         return;
       }
-      response.writeHead(200, { "Content-Type": "application/json" });
+      response.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       response.end("{}");
     });
     const http = new HostHttp(

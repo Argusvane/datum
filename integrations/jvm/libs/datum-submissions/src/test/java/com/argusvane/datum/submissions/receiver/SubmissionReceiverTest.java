@@ -18,6 +18,7 @@ import com.argusvane.datum.forms.DefinitionService;
 import com.argusvane.datum.forms.FormNotFoundException;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.datasource.DataSourceProvider;
+import com.argusvane.datum.forms.datasource.DataSourceRequest;
 import com.argusvane.datum.forms.snapshot.InMemoryDefinitionSnapshotStore;
 import com.argusvane.datum.sandbox.protocol.RuleModule;
 import com.argusvane.datum.sandbox.protocol.SandboxException;
@@ -96,7 +97,7 @@ class SubmissionReceiverTest {
     private static DataSourceProvider source(java.util.function.Supplier<List<OptionItem>> items) {
         return new DataSourceProvider() {
             @Override
-            public List<OptionItem> items(String id, String locale, Principal principal) {
+            public List<OptionItem> items(DataSourceRequest request) {
                 return items.get();
             }
 

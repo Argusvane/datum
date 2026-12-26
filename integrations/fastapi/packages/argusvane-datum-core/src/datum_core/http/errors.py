@@ -26,8 +26,12 @@ from datum_core.forms.outcomes import (
 from datum_core.hooks import HookRefusedError, HookRefusedKind
 from datum_core.http.answer import HttpAnswer
 from datum_core.loggers import ROOT
+from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol._errors import DatumError
 from datum_sandbox.wasi import EngineBusyError
+
+_INTERNAL: Final = 500
+"""The one status whose text never reaches the client, and whose request the log names."""
 
 DEFAULT_RESPONSE_DESCRIPTION: Final = "a Datum refusal; the codes are the catalog's"
 """The description of the `default` response every Datum operation documents."""
@@ -37,6 +41,8 @@ _LOG: Final = logging.getLogger(ROOT)
 JSON: Final = "application/json"
 PROBLEM_JSON: Final = "application/problem+json"
 RETRY_AFTER: Final = "Retry-After"
+NO_STORE: Final = "no-store"
+"""The `Cache-Control` of every refusal and of every answer to a write."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,8 +130,9 @@ def _listed_row(status: int, code: str) -> AnswerRow:
     raise KeyError(f"no row lists {status} {code!r}")
 
 
-def _item(code: str, field: str | None, message: str | None) -> dict[str, str]:
-    item = {} if field is None else {"field": field}
+def error_item(code: str, field: str | None, message: str | None) -> dict[str, JsonValue]:
+    """Return one entry of `errors`: `field` and `message` are absent, never null, when there is none."""
+    item: dict[str, JsonValue] = {} if field is None else {"field": field}
     item["code"] = code
     if message is not None:
         item["message"] = message
@@ -153,16 +160,16 @@ def errors_answer(
 
     The default body is `{"errors":[{field?, code, message?}, ...]}`; with `problem_details` it is RFC 9457
     `application/problem+json` (`type`, `title`, `status`, `detail`, `code`, `correlationId`, `errors`), where `code`
-    and `detail` are the first item's. A row that lists `Retry-After` needs `retry_after` in whole seconds and a row
-    that does not refuses one; `etag` is accepted where the row lists `ETag`. A 500 never carries `field` or `message`
-    (nothing a caller passes can reach the client), and the correlation id reaches the client only as `correlationId`
-    in problem mode. An empty `items` is a `ValueError`.
+    and `detail` are the first item's. Every one is `Cache-Control: no-store`. A row that lists `Retry-After` needs
+    `retry_after` in whole seconds and a row that does not refuses one; `etag` is accepted where the row lists `ETag`. A
+    500 never carries `field` or `message` (nothing a caller passes can reach the client), and the correlation id
+    reaches the client only as `correlationId` of a 500 in problem mode. An empty `items` is a `ValueError`.
     """
     if not items:
         raise ValueError("an error answer carries at least one item")
     rows = [_row_for(status, code) for _, code, _ in items]
     row = rows[0]
-    headers = {"Content-Type": PROBLEM_JSON if problem_details else JSON}
+    headers = {"Content-Type": PROBLEM_JSON if problem_details else JSON, "Cache-Control": NO_STORE}
     if RETRY_AFTER in row.headers:
         if retry_after is None or type(retry_after) is not int or retry_after < 0:
             raise ValueError(f"{status} {items[0][1]} needs Retry-After in whole seconds")
@@ -173,19 +180,37 @@ def errors_answer(
         if "ETag" not in row.headers:
             raise ValueError(f"{status} {items[0][1]} does not carry an ETag")
         headers["ETag"] = etag
-    if status == 500:  # noqa: PLR2004 -- the one status whose text never reaches the client
+    if status == _INTERNAL:
         items = [(None, code, None) for _, code, _ in items]
-    bodies = [_item(code, field, message) for field, code, message in items]
+    bodies = [error_item(code, field, message) for field, code, message in items]
     if not problem_details:
         return HttpAnswer(status, headers, _dump({"errors": bodies}))
-    document: dict[str, Any] = {"type": "about:blank", "title": row.title, "status": status}
-    if items[0][2] is not None:
-        document["detail"] = items[0][2]
-    document["code"] = items[0][1]
-    if correlation_id is not None:
+    return HttpAnswer(status, headers, _dump(problem_document(status, row.title, items, bodies, correlation_id)))
+
+
+def problem_document(
+    status: int,
+    title: str,
+    items: Sequence[ErrorItem],
+    bodies: Sequence[JsonValue],
+    correlation_id: str | None,
+) -> dict[str, JsonValue]:
+    """Return the RFC 9457 document: `code` and `detail` are the first item's, `detail` its code when it has no text.
+
+    `correlationId` names a log entry, and only a 500 has one.
+    """
+    _, code, message = items[0]
+    document: dict[str, JsonValue] = {
+        "type": "about:blank",
+        "title": title,
+        "status": status,
+        "detail": code if message is None else message,
+        "code": code,
+    }
+    if correlation_id is not None and status == _INTERNAL:
         document["correlationId"] = correlation_id
-    document["errors"] = bodies
-    return HttpAnswer(status, headers, _dump(document))
+    document["errors"] = list(bodies)
+    return document
 
 
 def error_answer(
@@ -326,9 +351,9 @@ def datum_error_answer(
 
 _ERROR_ITEM: Final[dict[str, Any]] = {
     "type": "object",
-    "description": "One error: the component id it belongs to (null when none), a stable code, and host-worded text.",
+    "description": "One error: the component id it belongs to, a stable code, and host-worded text.",
     "properties": {
-        "field": {"type": ["string", "null"], "description": "The component id, or null."},
+        "field": {"type": "string", "description": "The component id, or the parameter's name. Absent when none."},
         "code": {"type": "string", "description": "Stable machine code, for example form.outdated."},
         "message": {
             "type": "string",
@@ -339,7 +364,7 @@ _ERROR_ITEM: Final[dict[str, Any]] = {
 }
 _ERRORS_BODY: Final[dict[str, Any]] = {
     "type": "object",
-    "description": "An error answer: {errors:[{field, code, message?}]}.",
+    "description": "An error answer: {errors:[{field?, code, message?}]}.",
     "properties": {"errors": {"type": "array", "items": _ERROR_ITEM}},
     "required": ["errors"],
 }

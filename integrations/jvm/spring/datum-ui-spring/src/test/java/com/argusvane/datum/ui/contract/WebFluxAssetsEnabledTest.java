@@ -1,8 +1,11 @@
 package com.argusvane.datum.ui.contract;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.argusvane.datum.ui.UiTestApp;
 import java.net.URI;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
@@ -31,6 +34,24 @@ class WebFluxAssetsEnabledTest extends AbstractAssetsContract {
                 .baseUrl("http://localhost:" + port)
                 .codecs(codecs -> codecs.defaultCodecs().maxInMemorySize(32 * 1024 * 1024))
                 .build();
+    }
+
+    private String tag(String acceptEncoding) {
+        return client.get()
+                .uri(assets.assetUrl("datum-form.js"))
+                .header(HttpHeaders.ACCEPT_ENCODING, acceptEncoding)
+                .exchange()
+                .returnResult(Void.class)
+                .getResponseHeaders()
+                .getETag();
+    }
+
+    /** As on MVC ({@code MvcAssetsCompressionTest}): a weak tag, which a server may compress, of the same hash. */
+    @Test
+    void theTagIsWeakForARequestThatTakesACompressedAnswer() {
+        String strong = tag("identity");
+        assertThat(strong).matches("\"[0-9a-f]{64}\"");
+        assertThat(tag("gzip, br")).isEqualTo("W/" + strong);
     }
 
     @Override

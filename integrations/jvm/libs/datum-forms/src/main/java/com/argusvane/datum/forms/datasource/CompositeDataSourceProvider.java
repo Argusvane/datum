@@ -2,7 +2,6 @@ package com.argusvane.datum.forms.datasource;
 
 import com.argusvane.datum.core.contracts.sandbox.OptionItem;
 import com.argusvane.datum.forms.DataSourceNotFoundException;
-import java.security.Principal;
 import java.util.List;
 import java.util.Objects;
 
@@ -48,8 +47,8 @@ public final class CompositeDataSourceProvider implements DataSourceProvider {
     }
 
     @Override
-    public List<OptionItem> items(String id, String locale, Principal principal) {
-        return owner(id).items(id, locale, principal);
+    public List<OptionItem> items(DataSourceRequest request) {
+        return owner(request.sourceId()).items(request);
     }
 
     @Override
@@ -72,8 +71,8 @@ public final class CompositeDataSourceProvider implements DataSourceProvider {
     }
 
     @Override
-    public List<String> allowed(String id, List<String> candidates, String locale, Principal principal) {
-        return owner(id).allowed(id, candidates, locale, principal);
+    public List<String> allowed(DataSourceRequest request, List<String> candidates) {
+        return owner(request.sourceId()).allowed(request, candidates);
     }
 
     private DataSourceProvider owner(String id) {

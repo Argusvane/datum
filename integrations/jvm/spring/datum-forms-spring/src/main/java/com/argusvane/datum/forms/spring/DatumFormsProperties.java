@@ -49,8 +49,8 @@ public record DatumFormsProperties(
     /**
      * {@code datum.forms.cache.*}: the caching headers of the definition endpoint.
      *
-     * @param definition The Cache-Control of a definition answer (the current definition, or a full copy). The
-     *     default is no-store: a definition can change at any save.
+     * @param definition The Cache-Control of the public copy of the current definition. The default is no-store: a
+     *     definition can change at any save. The author's copy (public=false) is always no-store.
      * @param snapshot The Cache-Control of the PUBLIC copy of a version asked by hash (sha256 parameter). Unset
      *     follows {@code definition} (no-store). Opt in to a cacheable value only when the read routes are
      *     unauthenticated: a shared cache may then keep the answer, and the kernel can change a public copy's

@@ -10,14 +10,16 @@ import com.argusvane.datum.forms.FormKeys;
 import com.argusvane.datum.forms.FormNotFoundException;
 import com.argusvane.datum.forms.FormsSettings;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
+import com.argusvane.datum.forms.datasource.DataSourceRequest;
 import com.argusvane.datum.forms.translation.StoredCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
 import com.argusvane.datum.web.EntityTags;
-import com.argusvane.datum.web.error.BadRequestException;
+import com.argusvane.datum.web.error.BadParameterException;
 import com.argusvane.datum.web.json.DatumJsonMapper;
 import java.security.Principal;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -54,6 +56,8 @@ public final class FormsApi {
 
     private static final String JSON_TYPE = "application/json";
 
+    private static final String NO_STORE = "no-store";
+
     private final DefinitionService definitions;
     private final FormDefinitionRepository repository;
     private final TranslationCatalogStore translations;
@@ -86,7 +90,8 @@ public final class FormsApi {
     /**
      * The author's copy withheld ({@link AuthorCopy#WITHHELD}): a facade that is not told the builder is on never serves it.
      *
-     * @param definitionCacheControl {@code datum.forms.cache.definition}: the current definition, and any full (non-public) copy
+     * @param definitionCacheControl {@code datum.forms.cache.definition}: the public copy of the current definition (the author's
+     *                               copy is always {@code no-store})
      * @param snapshotCacheControl   {@code datum.forms.cache.snapshot}: the public copy of a version asked by hash (the hash names
      *                               the bytes, so a shared cache may keep them)
      */
@@ -173,16 +178,15 @@ public final class FormsApi {
         boolean publicCopy = switch (publicParam == null ? "true" : publicParam) {
             case "true" -> true;
             case "false" -> false;
-            default -> throw new BadRequestException("bad_request", "The public parameter is true or false.");
+            default -> throw new BadParameterException("public", "The public parameter is true or false.");
         };
         if (!publicCopy && !authorCopy.served()) {
             // The author's copy is the builder's read: with the builder off the request answers as a route this host
             // does
             // not serve, before the key is looked at or a repository asked, so it tells nothing about which forms
-            // exist. It
-            // carries the definition answers' Cache-Control (no-store by default), so no cache keeps it for when the
-            // builder is on.
-            return new FormsReply(404, Map.of("Cache-Control", definitionCacheControl), null);
+            // exist.
+            // No cache keeps it for when the builder is on.
+            return new FormsReply(404, Map.of("Cache-Control", NO_STORE), null);
         }
         if (!FormKeys.isValid(key) || (sha256 != null && !SHA256.matcher(sha256).matches())) {
             throw sha256 == null ? new FormNotFoundException(key) : new FormNotFoundException(key, sha256);
@@ -215,18 +219,21 @@ public final class FormsApi {
                         definition, new DefinitionRequest(key, storedSha256, sha256 == null, principal, locale))
                 : definition;
         String etag = DefinitionService.hash(served);
+        // The author's copy is for one person: no cache keeps it, whatever the public copy's header is.
         // A public copy asked by hash gets the snapshot header (unset: the definition header, no-store). The
-        // application opts in
-        // to a cacheable one only when its read routes are open: a shared cache may then keep the answer, and the
-        // kernel can
-        // change the public copy's bytes under the same hash (an upgrade), so "immutable" is the application's call,
-        // not ours.
-        // The current definition changes with every save and a full copy is for the author only: both keep the
-        // definition header.
+        // application
+        // opts in to a cacheable one only when its read routes are open: a shared cache may then keep the answer, and
+        // the kernel can change the public copy's bytes under the same hash (an upgrade), so "immutable" is the
+        // application's call, not ours. The current definition changes with every save and keeps the definition header.
         // With customizers the copy can differ per principal or locale: never the shareable header.
-        String cacheControl = publicCopy && sha256 != null && !definitions.customizesPublicCopies()
-                ? snapshotCacheControl
-                : definitionCacheControl;
+        String cacheControl;
+        if (!publicCopy) {
+            cacheControl = NO_STORE;
+        } else if (sha256 != null && !definitions.customizesPublicCopies()) {
+            cacheControl = snapshotCacheControl;
+        } else {
+            cacheControl = definitionCacheControl;
+        }
         if (EntityTags.matchesAny(ifNoneMatch, etag)) {
             return notModified(etag, cacheControl);
         }
@@ -248,17 +255,25 @@ public final class FormsApi {
     }
 
     /**
-     * {@code GET /data-sources/{id}?locale=&form=}: {@code {items: [...]}} as the provider returns them.
+     * {@code GET /data-sources/{id}?locale=&form=&...}: {@code {items: [...]}} as the provider returns them.
      *
-     * @param locale a locale code, anything else reads as "" (the application's default)
+     * @param parameters the request's query parameters: {@code locale} (a locale code; absent or anything else, the
+     *     negotiated one stands), {@code form} (the form key) and any others, which the provider gets as they are
+     * @param negotiated the request's locale as the web framework resolved it, or null for the application's default
      * @param principal who is asking, or null: the provider's call takes it (its own work, not an access decision)
      */
-    public FormsReply dataSource(String id, String locale, Principal principal) {
+    public FormsReply dataSource(String id, Map<String, String> parameters, Locale negotiated, Principal principal) {
         if (!FormKeys.isValid(id)) {
             throw new DataSourceNotFoundException(id);
         }
-        String code = locale != null && TranslationCatalog.isLocale(locale) ? locale : "";
-        java.util.List<OptionItem> items = dataSources.items(id, code, principal);
+        Map<String, String> query = new LinkedHashMap<>(parameters);
+        String locale = query.remove("locale");
+        String form = query.remove("form");
+        if (locale == null || !TranslationCatalog.isLocale(locale)) {
+            String tag = negotiated == null ? "" : negotiated.toLanguageTag();
+            locale = TranslationCatalog.isLocale(tag) ? tag : "";
+        }
+        List<OptionItem> items = dataSources.items(new DataSourceRequest(id, form, locale, query, principal));
         ObjectNode body = JsonNodeFactory.instance.objectNode();
         ArrayNode list = body.putArray("items");
         for (OptionItem item : items) {

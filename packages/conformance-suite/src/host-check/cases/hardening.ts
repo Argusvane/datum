@@ -13,7 +13,7 @@ import {
   delivered
 } from "../fixtures.js";
 import type { Reply } from "../http.js";
-import { has } from "../json.js";
+import { has, path } from "../json.js";
 import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } from "../preflight.js";
 
 /**
@@ -56,13 +56,18 @@ const RUN_FAILED = new Set(["wasm.execution_error", "outcome_too_large"]);
 
 /**
  * Refused, with the status its code means: a failed run's code is a 503 without Retry-After (only
- * server.busy carries one); a verdict the kernel reached (validator.failed) is a 422. Never a 200,
+ * server.busy carries one) and without a message; a verdict the kernel reached (validator.failed) is a 422. Never a 200,
  * never a 500. The body names a Datum code and never carries the guest's answer (under 64 KiB).
  */
 function refused(reply: Reply, attack: string): void {
   const code = reply.isJson() ? reply.code() : "";
   if (RUN_FAILED.has(code)) {
     expectStatus(reply, 503, `${attack}: a run that failed is the server's 503 (${HINT})`);
+    check(
+      !has(path(reply.json(), "errors", 0), "message"),
+      () =>
+        `${attack}: a failed run has no text for a person, and the run's own goes to the host's log: ${reply.describe()}`
+    );
     check(
       reply.header("retry-after") === undefined,
       () => `${attack}: only server.busy carries Retry-After, got ${reply.describe()}`

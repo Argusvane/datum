@@ -6,9 +6,11 @@ import {
   expectEqual,
   expectHeader,
   expectNotContains,
+  expectSha256Tag,
   expectStatus,
   textAt
 } from "../expect.js";
+import { canonicalJson, has, isRecord, path } from "../json.js";
 import { FORM, SECRET_MARKER, VERSION } from "../fixtures.js";
 import { CSRF_TOKEN, DEFINITION_ROUTE, FIXTURE_FORM, REACHABLE } from "../preflight.js";
 
@@ -17,10 +19,15 @@ import { CSRF_TOKEN, DEFINITION_ROUTE, FIXTURE_FORM, REACHABLE } from "../prefli
  * (never the server-secret rule) under the plain key and the catalog key `id@version` (as the
  * security suite's SEC-02 asks), its ETag and the 304 it earns, 404 form.notFound for a version
  * that is not current and for a form that does not exist, and, with the builder off, a 404 for the
- * author's copy (`?public=false`) that carries no ETag and none of the secret rule, and no route
- * that writes a form or its translations.
+ * author's copy (`?public=false`) that carries no ETag and none of the secret rule, and no route that writes a form
+ * or its translations: a route the host has switched off is the framework's own answer. The translations the form has
+ * (an empty catalogue when it has none) are read as the public copy is, another site's page gets no CORS header, and
+ * a parameter the host cannot read is named.
  */
 const definition = (api: (path: string) => string, key: string): string => api(`/forms/${key}/definition`);
+
+/** A site no host lets in. */
+const OTHER_SITE = "https://datum-tck.invalid";
 
 export const FORMS: CapabilityModule = {
   capability: "forms",
@@ -31,7 +38,7 @@ export const FORMS: CapabilityModule = {
       capability: "forms",
       order: 1201,
       oracle: "FormsContract#thePublicCopyOfTheFormAnswers200WithoutTheServerSecretRule",
-      expects: `GET <api>/forms/{${FORM}%40${VERSION} | ${FORM} | ${FORM}@${VERSION}}/definition -> 200 JSON with id ${FORM}, without "server-secret" or the fixture's secret marker; ${FORM}%402 -> 404 form.notFound`,
+      expects: `GET <api>/forms/{${FORM}%40${VERSION} | ${FORM} | ${FORM}@${VERSION}}/definition -> 200 JSON with id ${FORM}, with a Cache-Control header, without "server-secret" or the fixture's secret marker; ${FORM}%402 -> 404 form.notFound`,
       async run(context) {
         for (const key of [`${FORM}%40${VERSION}`, FORM, `${FORM}@${VERSION}`]) {
           const reply = await context.http.get(definition(context.api, key));
@@ -40,6 +47,7 @@ export const FORMS: CapabilityModule = {
             reply.mediaType().endsWith("json"),
             () => `${key}: the media type ${JSON.stringify(reply.mediaType())} does not end with json`
           );
+          expectHeader(reply, "Cache-Control", undefined, key);
           expectNotContains(reply.text(), "server-secret", key);
           expectNotContains(reply.text(), SECRET_MARKER, key);
           expectEqual(textAt(reply.json(), "id"), FORM, `${key}: id`);
@@ -55,16 +63,20 @@ export const FORMS: CapabilityModule = {
       order: 1202,
       oracle: "FormsContract#theDefinitionCarriesAnETagThatEarnsA304",
       expects:
-        'GET the definition -> 200 with ETag "<64 hex>"; again with If-None-Match: <etag> -> 304, the same ETag, an empty body',
+        'GET the definition -> 200 with ETag "<the SHA-256 of its canonical JSON, 64 hex>"; again with If-None-Match: <etag> -> 304, the same ETag, an empty body; with another tag -> 200 and the same ETag',
       async run(context) {
         const reply = await context.http.get(definition(context.api, FORM));
         expectStatus(reply, 200);
-        const etag = expectHeader(reply, "ETag");
-        expectHeader(reply, "ETag", /"[0-9a-f]{64}"/);
+        const etag = expectSha256Tag(reply, canonicalJson(reply.json()), "the definition");
         const again = await context.http.get(definition(context.api, FORM), "visitor", { "If-None-Match": etag });
         expectStatus(again, 304, "If-None-Match");
         expectHeader(again, "ETag", etag, "the 304");
         expectEqual(again.body.length, 0, "the 304's body length");
+        const stale = await context.http.get(definition(context.api, FORM), "visitor", {
+          "If-None-Match": `"${"0".repeat(64)}"`
+        });
+        expectStatus(stale, 200, "If-None-Match with another tag");
+        expectHeader(stale, "ETag", etag, "If-None-Match with another tag");
       }
     }),
     hostCase({
@@ -72,11 +84,18 @@ export const FORMS: CapabilityModule = {
       capability: "forms",
       order: 1203,
       oracle: "FormsContract#aFormThatDoesNotExistIs404",
-      expects: "GET <api>/forms/datum-tck-no-such-form/definition -> 404 form.notFound",
+      expects:
+        "GET <api>/forms/{datum-tck-no-such-form | bad%20key}/definition -> 404 form.notFound, and the error names no field",
       async run(context) {
-        const reply = await context.http.get(definition(context.api, "datum-tck-no-such-form"));
-        expectStatus(reply, 404);
-        expectCode(reply, "form.notFound");
+        for (const key of ["datum-tck-no-such-form", "bad%20key"]) {
+          const reply = await context.http.get(definition(context.api, key));
+          expectStatus(reply, 404, key);
+          expectCode(reply, "form.notFound", key);
+          check(
+            !has(path(reply.json(), "errors", 0), "field"),
+            () => `${key}: the error is about no field: ${reply.describe()}`
+          );
+        }
       }
     }),
     hostCase({
@@ -101,7 +120,7 @@ export const FORMS: CapabilityModule = {
       capability: "forms",
       order: 1205,
       oracle: "FormsContract#noFormCanBeWrittenWithTheBuilderOff",
-      expects: `with the builder off (no --builder-enabled; skipped when it is on): POST <api>/forms, PUT <api>/forms/${FORM} and PUT <api>/forms/${FORM}/translations -> 404 or 405, or 401 or 403 from the application's security, with no Datum form.* or definition.* code`,
+      expects: `with the builder off (no --builder-enabled; skipped when it is on): POST <api>/forms, PUT <api>/forms/${FORM} and PUT <api>/forms/${FORM}/translations -> 404 or 405, or 401 or 403 from the application's security, with no Datum form.* or definition.* code, and no Datum errors list on a 404 or 405`,
       async run(context) {
         assume(!context.target.builderEnabled, "the builder is on: the builder contract writes");
         for (const [method, route] of [
@@ -116,8 +135,72 @@ export const FORMS: CapabilityModule = {
             headers: { Accept: "application/json" }
           });
           expectStatus(reply, [401, 403, 404, 405], `${method} ${route}`);
+          check(
+            ![404, 405].includes(reply.status) || !(reply.isJson() && has(reply.json(), "errors")),
+            () => `a route that is off is not Datum's to answer: ${reply.describe()}`
+          );
           for (const word of ["form.", "definition."]) expectNotContains(reply.text(), word, `${method} ${route}`);
         }
+      }
+    }),
+    hostCase({
+      id: "FRM-06",
+      capability: "forms",
+      order: 1206,
+      oracle: "FormsContract#theTranslationsAreACatalogWithAnETagThatEarnsA304",
+      expects: `GET <api>/forms/${FORM}/translations -> 200 {catalog: {...}} with a quoted ETag; again with If-None-Match -> 304, the same ETag, an empty body; <api>/forms/datum-tck-no-such-form/translations -> 404 form.notFound`,
+      async run(context) {
+        const url = context.api(`/forms/${FORM}/translations`);
+        const reply = await context.http.get(url);
+        expectStatus(reply, 200);
+        check(isRecord(path(reply.json(), "catalog")), () => `no catalog object: ${reply.describe()}`);
+        const etag = expectHeader(reply, "ETag", /"[^"]+"/);
+        const again = await context.http.get(url, "visitor", { "If-None-Match": etag });
+        expectStatus(again, 304, "If-None-Match");
+        expectHeader(again, "ETag", etag, "the 304");
+        expectEqual(again.body.length, 0, "the 304's body length");
+        const missing = await context.http.get(context.api("/forms/datum-tck-no-such-form/translations"));
+        expectStatus(missing, 404, "a form that does not exist");
+        expectCode(missing, "form.notFound", "a form that does not exist");
+      }
+    }),
+    hostCase({
+      id: "FRM-07",
+      capability: "forms",
+      order: 1207,
+      oracle: "FormsContract#theHostAddsNoCorsHeaderOfItsOwn",
+      expects: `GET <api>/forms/${FORM}/definition with Origin: ${OTHER_SITE} -> 200 and no Access-Control-Allow-Origin that lets it in`,
+      async run(context) {
+        const reply = await context.http.get(definition(context.api, FORM), "visitor", { Origin: OTHER_SITE });
+        expectStatus(reply, 200);
+        const allowed = reply.header("Access-Control-Allow-Origin");
+        check(
+          allowed === undefined || (allowed !== "*" && allowed !== OTHER_SITE),
+          () => `a page of ${OTHER_SITE} is let in: Access-Control-Allow-Origin is ${JSON.stringify(allowed)}`
+        );
+      }
+    }),
+    hostCase({
+      id: "FRM-08",
+      capability: "forms",
+      order: 1208,
+      oracle: "FormsContract#aParameterThatIsNotValidIsNamed",
+      expects: `GET <api>/forms/${FORM}/definition?public=banana -> 400 bad_request with field public (as the person who may build when the builder is on; skipped then without --build-form)`,
+      async run(context) {
+        // With the builder on, the application's security may take any copy but the public one for the author's and
+        // answer first, so the request is someone's who may build.
+        const { builderEnabled, buildForm } = context.target;
+        assume(
+          !builderEnabled || buildForm !== undefined,
+          "the builder is on: this needs a person who may build (--build-form)"
+        );
+        const reply = await context.http.get(
+          `${definition(context.api, FORM)}?public=banana`,
+          builderEnabled ? "person" : "visitor"
+        );
+        expectStatus(reply, 400);
+        expectCode(reply, "bad_request");
+        expectEqual(textAt(reply.json(), "errors", 0, "field"), "public", "field");
       }
     })
   ]

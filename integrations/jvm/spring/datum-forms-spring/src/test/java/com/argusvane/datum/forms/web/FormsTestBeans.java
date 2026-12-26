@@ -8,6 +8,7 @@ import com.argusvane.datum.forms.FormDefinitionRepository;
 import com.argusvane.datum.forms.FormStoreReadOnlyException;
 import com.argusvane.datum.forms.SavedForm;
 import com.argusvane.datum.forms.datasource.DataSourceProvider;
+import com.argusvane.datum.forms.datasource.DataSourceRequest;
 import com.argusvane.datum.sandbox.protocol.SandboxService;
 import com.argusvane.datum.springweb.mvc.DatumRequestMatchers;
 import com.argusvane.datum.springweb.mvc.DatumSecurityResponses;
@@ -16,7 +17,6 @@ import com.argusvane.datum.springweb.webflux.DatumServerSecurityResponses;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -201,16 +201,22 @@ public class FormsTestBeans {
         return new DataSourceProvider() {
             @Override
             public boolean exists(String id) {
-                return List.of("colours", "slow", "broken").contains(id);
+                return List.of("colours", "asked", "slow", "broken").contains(id);
             }
 
             @Override
-            public List<OptionItem> items(String id, String locale, Principal principal) {
+            public List<OptionItem> items(DataSourceRequest request) {
+                String id = request.sourceId();
                 switch (id) {
                     case "slow" -> sleep();
                     case "broken" -> throw new IllegalStateException("the provider's own SECRET failure");
                     case "colours" -> {
-                        return List.of(item("red", "Red [" + locale + "]"), item("blue", "Blue"));
+                        return List.of(item("red", "Red [" + request.locale() + "]"), item("blue", "Blue"));
+                    }
+                    case "asked" -> {
+                        return List.of(item(
+                                "asked",
+                                request.locale() + " " + request.formKey() + " " + new TreeMap<>(request.query())));
                     }
                     default -> throw new DataSourceNotFoundException(id);
                 }

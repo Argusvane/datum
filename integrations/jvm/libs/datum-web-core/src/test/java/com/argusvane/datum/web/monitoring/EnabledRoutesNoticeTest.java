@@ -53,7 +53,7 @@ class EnabledRoutesNoticeTest {
     void enabledRoutesAreListedWithTheirMethodPathAndSwitch() {
         WebSettings settings = new WebSettings(
                 true,
-                new WebSettings.Api("/v1", 1024, false, Map.of("submissions", true, "validate", true), null),
+                new WebSettings.Api("/v1", 1024, false, Map.of("submissions", true, "validate", true), null, null),
                 WebSettings.Assets.defaults(),
                 null,
                 null,

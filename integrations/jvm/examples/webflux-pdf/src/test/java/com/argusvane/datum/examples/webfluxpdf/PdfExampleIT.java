@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.argusvane.datum.starter.test.DatumTck;
 import com.argusvane.datum.tck.AssetsContract;
+import com.argusvane.datum.tck.ConventionsContract;
 import com.argusvane.datum.tck.FormsContract;
 import com.argusvane.datum.tck.HostTarget;
 import com.argusvane.datum.tck.PdfContract;
@@ -34,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Story four end to end with the REAL runtime on a real Netty port: the application boots with the Endive runtime
  * (the starter brings it), proves both programs, and prints, fills, seals and verifies PDFs over HTTP, sealing with
  * the development key store the setup script makes. The script is run here as a user runs it (keytool from this JDK),
- * so the example's documented setup is what is tested. The wire contract of the PDF routes, the assets, the forms reads
+ * so the example's documented setup is what is tested. The wire contract of the PDF routes, the reading of a body, the assets, the forms reads
  * and the timestamp server is the host test kit's (the kit's fixture form is added to the example's
  * forms for this test); what is this example's own (receipts, the PDF bundle, the actuator) is tested here.
  */
@@ -47,7 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
             "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION
         })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class PdfExampleIT implements PdfContract, AssetsContract, FormsContract, TsaContract {
+class PdfExampleIT implements PdfContract, ConventionsContract, AssetsContract, FormsContract, TsaContract {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Path STORE_DIR = makeKeyStore();

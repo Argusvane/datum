@@ -41,7 +41,10 @@ public class DatumWebFluxExceptionHandler implements WebExceptionHandler {
                 || !routes.matches(exchange.getRequest().getPath().pathWithinApplication())) {
             return Mono.error(failure);
         }
-        return write(exchange, errors.map(failure), json);
+        return write(
+                exchange,
+                errors.map(failure, name -> exchange.getRequest().getHeaders().getFirst(name)),
+                json);
     }
 
     /** Writes an {@link ErrorResponse} to the exchange (also for handlers that map an error themselves). */

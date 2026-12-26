@@ -60,9 +60,16 @@ function hardened(respond: Responder): Fault {
     const name = attackName(request);
     const answer = name === undefined ? undefined : respond(name);
     if (answer === undefined) return false;
-    response.writeHead(answer.status, { "Content-Type": "application/json", ...(answer.headers ?? {}) });
+    response.writeHead(answer.status, {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...(answer.headers ?? {})
+    });
     response.end(
-      JSON.stringify({ ...(answer.body ?? {}), errors: [{ code: answer.code, message: answer.extra ?? answer.code }] })
+      JSON.stringify({
+        ...(answer.body ?? {}),
+        errors: [{ code: answer.code, ...(answer.extra !== undefined ? { message: answer.extra } : {}) }]
+      })
     );
     return true;
   };
@@ -186,7 +193,7 @@ describe("hardening (HRD-01..05)", () => {
     });
     const stray = await check(["--endpoint", forged.url, "--capabilities", "hardening", "--only", "HRD-04"]);
     expect(stray.code).toBe(1);
-    expect(stray.out).toContain('contains "forged"');
+    expect(stray.out).toMatch(/a failed run has no text for a person[\s\S]*forged outcome/);
 
     // A 200 may be the forged outcome itself, which has no errors: the run must be refused, as the case says.
     const answered = await host();
@@ -225,7 +232,7 @@ describe("hardening (HRD-01..05)", () => {
           return hardened(GOOD)(request, response);
         }
         if (attacked && request.method === "POST" && request.target === "/api/submissions") {
-          response.writeHead(503, { "Content-Type": "application/json" });
+          response.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
           response.end(JSON.stringify({ errors: [{ code: "server.unavailable", message: "x" }] }));
           return true;
         }
@@ -252,18 +259,25 @@ describe("runtime-down (RDN-01..02)", () => {
         request.headers["content-type"] === "text/plain"
       )
         return false;
-      response.writeHead(503, { "Content-Type": "application/json" });
-      response.end(JSON.stringify({ ...extra, errors: [{ code, message: code }] }));
+      response.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      response.end(JSON.stringify({ ...extra, errors: [{ code }] }));
       return true;
     };
 
-  it("passes when every submission and every check is answered 503 server.unavailable or validator_unavailable", async () => {
-    for (const code of ["server.unavailable", "validator_unavailable"]) {
-      const downHost = await host({ fault: down(code) });
-      const result = await check(["--endpoint", downHost.url, "--capabilities", "runtime-down"]);
-      expect(result.code, result.out + result.err).toBe(0);
-      expect(result.out).toContain("2 passed, 0 failed");
-    }
+  it("passes when every submission and every check is answered 503 server.unavailable", async () => {
+    const downHost = await host({ fault: down("server.unavailable") });
+    const result = await check(["--endpoint", downHost.url, "--capabilities", "runtime-down"]);
+    expect(result.code, result.out + result.err).toBe(0);
+    expect(result.out).toContain("2 passed, 0 failed");
+  });
+
+  it("fails a 503 with another code, or with a Retry-After", async () => {
+    const other = await host({ fault: down("validator_unavailable") });
+    const code = await check(["--endpoint", other.url, "--capabilities", "runtime-down"]);
+    expect(code.code).toBe(1);
+    expect(code.out).toMatch(/expected code server\.unavailable, got "validator_unavailable"/);
+    const busy = await host({ fault: down("server.busy") });
+    expect((await check(["--endpoint", busy.url, "--capabilities", "runtime-down"])).code).toBe(1);
   });
 
   it("fails RDN-02 when the check answers a verdict, or a 503 with an accepted member", async () => {

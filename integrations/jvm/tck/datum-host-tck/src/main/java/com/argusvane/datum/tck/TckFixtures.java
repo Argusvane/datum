@@ -89,6 +89,19 @@ public final class TckFixtures {
      */
     public static final String TEST_ROLE_HEADER = "X-Datum-Test-Role";
 
+    /**
+     * The data source the TEST-ONLY provider answers with what it was told ({@link DataSourcesContract}): one item each
+     * for {@code locale}, {@code form} and {@code q}, the name as the value and what the request said (or the empty
+     * string) as the label.
+     */
+    public static final String ECHO_SOURCE = "datum-tck-echo";
+
+    /** The data source whose provider fails, with an error whose text holds {@link #SOURCE_MARKER}. */
+    public static final String FAILING_SOURCE = "datum-tck-fails";
+
+    /** The text of {@link #FAILING_SOURCE}'s error, which no reply carries. */
+    public static final String SOURCE_MARKER = "ZZSOURCEZZ";
+
     /** The answer that makes the hostile module loop forever. */
     public static final String LOOP = "datum-tck-loop";
 
@@ -118,6 +131,41 @@ public final class TckFixtures {
             return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * The canonical JSON text of a value (RFC 8785): members sorted by UTF-16 code unit, no white space. A definition's
+     * {@code ETag} is the SHA-256 of this text. Numbers are written plainly, which is what the RFC asks for the whole
+     * numbers and short decimals a definition holds.
+     */
+    static String canonicalJson(JsonNode value) {
+        if (value.isObject()) {
+            java.util.TreeMap<String, JsonNode> members = new java.util.TreeMap<>();
+            value.properties().forEach(member -> members.put(member.getKey(), member.getValue()));
+            java.util.StringJoiner out = new java.util.StringJoiner(",", "{", "}");
+            members.forEach((name, member) -> out.add(JSON.writeValueAsString(name) + ":" + canonicalJson(member)));
+            return out.toString();
+        }
+        if (value.isArray()) {
+            java.util.StringJoiner out = new java.util.StringJoiner(",", "[", "]");
+            value.forEach(item -> out.add(canonicalJson(item)));
+            return out.toString();
+        }
+        if (value.isNumber()) {
+            java.math.BigDecimal number = value.decimalValue();
+            return number.signum() == 0 ? "0" : number.stripTrailingZeros().toPlainString();
+        }
+        return JSON.writeValueAsString(value);
+    }
+
+    /** The {@code ETag} that names these bytes: their SHA-256 in lower-case hex, in quotes. */
+    static String sha256Tag(byte[] content) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(content);
+            return "\"" + java.util.HexFormat.of().formatHex(digest) + "\"";
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 

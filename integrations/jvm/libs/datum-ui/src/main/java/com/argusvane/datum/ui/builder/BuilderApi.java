@@ -12,7 +12,6 @@ import com.argusvane.datum.forms.translation.StoredCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalog;
 import com.argusvane.datum.forms.translation.TranslationCatalogStore;
 import com.argusvane.datum.forms.web.FormsReply;
-import com.argusvane.datum.sandbox.protocol.StrictJson;
 import com.argusvane.datum.web.EntityTags;
 import com.argusvane.datum.web.error.BadRequestException;
 import com.argusvane.datum.web.json.DatumJsonMapper;
@@ -49,12 +48,12 @@ import tools.jackson.databind.node.ObjectNode;
  * <ol>
  *   <li>413 the body is over {@code datum.builder.max-definition-size} (checked again on the bytes);
  *   <li>409 {@code form.outdated}: {@code If-Match} names a hash that is not the current definition's;
- *   <li>400 {@code bad_document}: not strict JSON (an unpaired surrogate escape included);
+ *   <li>400 {@code bad_document}: not strict JSON (a number JSON cannot write and an unpaired surrogate escape
+ *       included);
  *   <li>501 {@code forms.readOnly}: a repository that never saves ({@link FormDefinitionRepository#readOnly});
  *   <li>422 {@code definition.refused}: the host's own reading of the shape ({@link DefinitionShape}), then the
  *       id that must stay the form's ({@code definition.id.mismatch});
  *   <li>400 {@code bad_document}: the {@code X-Datum-Locale-Changes} header is not valid;
- *   <li>422 {@code definition.refused}: a number JSON cannot write ({@code definition.number.nonFinite});
  *   <li>the application's {@code BuilderSaveCustomizer}s: a refusal answers 422 {@code definition.refused}
  *       with its problems as findings, or 403 / 409 with the errors body by its kind;
  *   <li>the kernel's check: 422 {@code definition.refused} with the kernel's codes, 422
@@ -385,25 +384,13 @@ public final class BuilderApi {
         }
     }
 
-    /**
-     * The body as JSON, refused 400 for what is not strict JSON: the web module's reading (UTF-8, one value, the
-     * nesting, number and string caps), then the refusals Jackson does not make ({@link StrictJson}: an unpaired
-     * UTF-16 surrogate escape in a string or key, a byte order mark). Without the second, a lone surrogate reached
-     * the sandbox request, could not be written there and answered 503 as if the server were down.
-     */
+    /** The body as strict JSON ({@link JsonBodies#parse}), refused 400 with this route's own words. */
     private JsonNode decode(byte[] body, String notJson) {
-        JsonNode node;
         try {
-            node = JsonBodies.parse(json, body);
+            return JsonBodies.parse(json, body);
         } catch (BadRequestException e) {
             throw new BadRequestException(notJson, e);
         }
-        try {
-            StrictJson.decode(body);
-        } catch (StrictJson.NotJsonException e) {
-            throw new BadRequestException(notJson, e);
-        }
-        return node;
     }
 
     /**

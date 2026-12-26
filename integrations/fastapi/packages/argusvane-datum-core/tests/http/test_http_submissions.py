@@ -329,7 +329,15 @@ def test_problem_details_mode_answers_application_problem_json_with_the_same_sta
     assert reply.status == 404
     assert reply.headers["Content-Type"] == "application/problem+json"
     assert (document["status"], document["code"]) == (404, "form.notFound")
-    assert document["correlationId"] == "abc-123"
+    assert document["detail"] == "form.notFound"
+    assert "correlationId" not in document  # it names a log entry, and only a 500 has one
+
+
+def test_every_answer_is_no_store() -> None:
+    for outcome in samples():
+        assert answer(outcome).headers["Cache-Control"] == "no-store", type(outcome).__name__
+    teapot = answer(refused("quota.exceeded"), pre_check_statuses=lambda _: 418)
+    assert (teapot.status, teapot.headers["Cache-Control"]) == (418, "no-store")
 
 
 def samples() -> list[SubmissionOutcome]:

@@ -131,7 +131,8 @@ public final class DatumWebAutoConfiguration {
                 settings.api().problemDetails(),
                 translators.orderedStream().toList(),
                 SpringFrameworkErrors.INSTANCE,
-                settings.api().busyRetryAfter());
+                settings.api().busyRetryAfter(),
+                settings.api().correlationHeader());
     }
 
     /**

@@ -3,6 +3,7 @@ package com.argusvane.datum.springweb.mvc;
 import com.argusvane.datum.web.error.ErrorMapper;
 import com.argusvane.datum.web.error.ErrorResponse;
 import com.argusvane.datum.web.json.DatumJsonMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.MediaType;
@@ -31,8 +32,8 @@ public class DatumMvcExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<byte[]> handle(Exception failure) {
-        return entity(errors.map(failure), json);
+    public ResponseEntity<byte[]> handle(Exception failure, HttpServletRequest request) {
+        return entity(errors.map(failure, request::getHeader), json);
     }
 
     /** An {@link ErrorResponse} as a response entity (also for controllers that map an error themselves). */

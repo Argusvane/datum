@@ -112,8 +112,8 @@ export function targetFrom(properties: ReadonlyMap<string, string>): HostTarget 
     if (value === undefined) return fallback;
     if (value === "" && !emptyAllowed) {
       // HostTck lets an empty value through. Here the API and WebAuthn paths are also where the
-      // never-5xx rule's "a JSON route answers JSON" half applies, and an empty one would switch that
-      // half off for every reply without a word; the Spring host cannot mount them at the root anyway
+      // wire rule "a JSON route answers JSON" applies, and an empty one would switch that
+      // rule off for every reply without a word; the Spring host cannot mount them at the root anyway
       // (WebSettings.normalise turns a blank path into the default). A usage error instead.
       throw new TargetError(
         `datum.tck.${key} must not be empty: give the path the host mounts it under (default ${fallback})`

@@ -2,11 +2,14 @@ package com.argusvane.datum.web.assets;
 
 import com.argusvane.datum.core.assets.AssetManifest;
 import com.argusvane.datum.core.assets.HostBindings;
+import com.argusvane.datum.core.canonical.CanonicalJson;
+import com.argusvane.datum.web.EntityTags;
 import com.argusvane.datum.web.WebSettings;
 import com.argusvane.datum.web.monitoring.DatumCapabilities;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URL;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -14,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,6 +60,7 @@ public final class AssetService {
     private final AtomicReference<Set<String>> omitted = new AtomicReference<>();
     private final DatumCapabilities capabilities;
     private final HostBindings bindings;
+    private final Map<String, String> etags = new ConcurrentHashMap<>();
     private volatile byte[] glue;
 
     /**
@@ -98,15 +103,30 @@ public final class AssetService {
         return settings.assets().path();
     }
 
-    /** {@code GET {assets}/host.json}: JSON, never stored by a cache (it names the current build). */
+    /** {@code GET {assets}/host.json}: JSON, revalidated on every use (it names the current build). */
     public AssetReply hostJsonReply() {
-        return new AssetReply(200, Map.of("Content-Type", "application/json", "Cache-Control", "no-store"), hostJson());
+        return new AssetReply(200, Map.of("Content-Type", "application/json", "Cache-Control", "no-cache"), hostJson());
     }
 
     /** {@code GET {assets}/datum-host.js}: the glue, revalidated on every use (its URL carries no build id). */
     public AssetReply glueReply() {
         return new AssetReply(
                 200, Map.of("Content-Type", "text/javascript;charset=UTF-8", "Cache-Control", "no-cache"), glue());
+    }
+
+    /**
+     * The {@code ETag} of a versioned file: the SHA-256 of its bytes, in quotes. A file is read for it once.
+     *
+     * @param file where the resource handler found it
+     */
+    public String etag(URL file) {
+        return etags.computeIfAbsent(file.toExternalForm(), key -> {
+            try (InputStream in = file.openStream()) {
+                return EntityTags.of(CanonicalJson.sha256Hex(in.readAllBytes()));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
     }
 
     /**

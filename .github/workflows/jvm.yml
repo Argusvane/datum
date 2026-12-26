@@ -242,18 +242,18 @@ jobs:
           set -o pipefail
           integrations/jvm/mvnw -B -ntp -q -f integrations/jvm/pom.xml -pl tck/datum-host-tck dependency:build-classpath -Dmdep.outputFile="$RUNNER_TEMP/tck.classpath" -Dmdep.includeScope=runtime
           java -cp "integrations/jvm/tck/datum-host-tck/target/classes:$(cat "$RUNNER_TEMP/tck.classpath")" com.argusvane.datum.tck.HostTck \
-            datum.tck.base-url=http://localhost:18081 datum.tck.capabilities=submissions,submissions-test,forms,assets,flood | tee jvm-reports/host-tck.txt
+            datum.tck.base-url=http://localhost:18081 datum.tck.capabilities=submissions,submissions-test,conventions,forms,assets,flood | tee jvm-reports/host-tck.txt
 
       # The Node kit (datum-host-check, the cross-host wire gate) over the same capabilities, on its own
       # fresh boot. Exit 0 passed, 1 a case failed, 2 a usage error or a named capability that asserted
       # nothing, 3 inconclusive (a switch or the fixture form missing), 4 an internal error.
       - name: Host check (Node kit), ui example
-        run: node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18082 --capabilities submissions,submissions-test,forms,assets,flood --out jvm-reports/host-check-ui
+        run: node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18082 --capabilities submissions,submissions-test,conventions,forms,assets,flood --out jvm-reports/host-check-ui
 
       # The test-only deployments of the submissions example, each booted fresh: the hostile rule module
       # registered for the fixture form (datum.example.hardening-rules, validation memory raised so the
-      # 40 MiB answer meets the output caps), and the stale sandbox program with fail-fast off.
-      - name: Host check (Node kit), hardening and runtime-down
+      # 40 MiB answer meets the output caps; problem details on, for the case that reads them), and the stale sandbox program with fail-fast off.
+      - name: Host check (Node kit), hardening, problem details and runtime-down
         run: |
           jar="$(ls integrations/jvm/examples/submissions/target/*-exec.jar)"
           kit="$RUNNER_TEMP/host-check-fixtures"
@@ -275,15 +275,15 @@ jobs:
             curl -fsS "http://localhost:$1/actuator/health" > /dev/null
           }
           switches=(--datum.web.api.endpoints.submissions=true --datum.web.api.endpoints.validate=true)
-          setsid nohup java -jar "$jar" --server.port=18083 "${switches[@]}" --datum.example.hardening-rules="$kit/hardening-rules.js" --datum.runtime.validation.memory=512MB > jvm-reports/submissions-hardening.log 2>&1 &
+          setsid nohup java -jar "$jar" --server.port=18083 "${switches[@]}" --datum.example.hardening-rules="$kit/hardening-rules.js" --datum.runtime.validation.memory=512MB --datum.web.api.endpoints.definition=true --datum.web.api.problem-details=true > jvm-reports/submissions-hardening.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18084 "${switches[@]}" --datum.runtime.fail-fast=false --datum.runtime.programs.sandbox="file:$kit/stale-program.js" > jvm-reports/submissions-runtime-down.log 2>&1 &
           wait_healthy 18083
           wait_up 18084
-          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18083 --capabilities hardening --out jvm-reports/host-check-hardening
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18083 --capabilities hardening,problem-details --out jvm-reports/host-check-hardening
           node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18084 --capabilities runtime-down --out jvm-reports/host-check-runtime-down
 
       # The submissions example under its host-check profile (HostCheckConfiguration, application-host-check.yml): the
-      # dry run on, the kit's host context fixture served, the hostile rule module registered and a test-only
+      # dry run, inspect and data source routes on, the kit's host context fixture and data sources served, the hostile rule module registered and a test-only
       # HostContextProvider. One fresh boot runs the capabilities that profile prepares, host-context among them;
       # flood (the ui boot above) and runtime-down (the boot above) keep their own boots. The profile has no default
       # for the fixture directory, so a boot without it fails; see the example's README.
@@ -298,7 +298,7 @@ jobs:
             sleep 2
           done
           curl -fsS "http://localhost:18089/actuator/health" > /dev/null
-          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18089 --capabilities submissions,submissions-test,forms,hardening,host-context --out jvm-reports/host-check-submissions-context
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18089 --capabilities submissions,submissions-test,inspect,conventions,forms,data-sources,hardening,host-context --out jvm-reports/host-check-submissions-context
 
       # The four other examples, each booted fresh from its own jar and held to the Node kit once (a kit run spends
       # the address's request budget, and the passkeys, builder and PDF cases write records, so no boot is reused).
@@ -310,7 +310,7 @@ jobs:
           setsid nohup java -jar "$jar" --server.port=18085 > jvm-reports/ui-builder-jpa.log 2>&1 &
           for i in $(seq 1 90); do curl -fsS "http://localhost:18085/datum/assets/host.json" > /dev/null && break; sleep 2; done
           curl -fsS "http://localhost:18085/datum/assets/host.json" > /dev/null
-          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18085 --capabilities builder,assets --builder-enabled --build-form intake \
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18085 --capabilities builder,conventions,assets --builder-enabled --build-form intake \
             --person-header "Authorization=Basic $(printf 'author:author' | base64)" --other-person-header "Authorization=Basic $(printf 'viewer:viewer' | base64)" \
             --csrf cookie:XSRF-TOKEN:X-XSRF-TOKEN --out jvm-reports/host-check-ui-builder-jpa
 
@@ -331,7 +331,7 @@ jobs:
             > jvm-reports/webflux-pdf.log 2>&1 &
           for i in $(seq 1 90); do curl -fsS "http://localhost:18086/datum/assets/host.json" > /dev/null && break; sleep 2; done
           curl -fsS "http://localhost:18086/datum/assets/host.json" > /dev/null
-          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18086 --capabilities submissions,forms,assets,pdf,tsa --builder-enabled --pdf-signing --pdf-bindings --out jvm-reports/host-check-webflux-pdf
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18086 --capabilities submissions,conventions,forms,assets,pdf,tsa --builder-enabled --pdf-signing --pdf-bindings --out jvm-reports/host-check-webflux-pdf
 
       - name: Host check (Node kit), tsa-server
         run: |

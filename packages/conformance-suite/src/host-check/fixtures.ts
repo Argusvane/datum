@@ -59,6 +59,16 @@ export const TEST_ROLE_HEADER = "X-Datum-Test-Role";
 /** The marker of the fixture's server-secret rule, which a public copy never carries. */
 export const SECRET_MARKER = "ZZSECRETZZ";
 
+/**
+ * The data source the TEST-ONLY provider answers with what it was told (DataSourcesContract): one item each for `locale`,
+ * `form` and `q`, the name as the value and what the request said (or the empty string) as the label.
+ */
+export const ECHO_SOURCE = "datum-tck-echo";
+/** The data source whose provider fails, with an error whose text holds {@link SOURCE_MARKER}. */
+export const FAILING_SOURCE = "datum-tck-fails";
+/** The text of {@link FAILING_SOURCE}'s error, which no reply carries. */
+export const SOURCE_MARKER = "ZZSOURCEZZ";
+
 /** The answer that makes the hostile module loop forever. */
 export const LOOP = "datum-tck-loop";
 /** The answer that makes it take memory without bound. */

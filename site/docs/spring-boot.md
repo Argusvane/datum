@@ -272,7 +272,7 @@ Each of these is optional and replaces its default. The routes, bodies and codes
 |---|---|
 | `SubmissionHandler` | Stores the accepted submission and returns the receipt |
 | `FormDefinitionRepository` | Where forms live; the default is read-only over `datum.forms.locations` |
-| `DefinitionSnapshotStore`, `TranslationCatalogStore`, `DataSourceProvider` | The versions a submission is judged against, by hash; the host's translation catalogue for a form; option lists a form loads |
+| `DefinitionSnapshotStore`, `TranslationCatalogStore`, `DataSourceProvider` | The versions a submission is judged against, by hash; the host's translation catalogue for a form; option lists a form loads, given the form, the locale, the query and who asks |
 | `SubmissionThrottle` | One limit across instances |
 | `PdfSigner`, `PdfFonts`, `PdfTemplateSource` | The PDF seal key, fonts and template bytes |
 | `Timestamper`, `PdfTrustPolicy` | Where the PDF seal gets its timestamps; which anchors, revocation checking and validation time decide that a signer is `trusted` |
@@ -480,6 +480,7 @@ Expose what you need, for example `management.endpoints.web.exposure.include=hea
 - **Actuator.** `/actuator/datum` reports the runtime and the settings it runs with and, on `POST`, rechecks it without a restart.
 - **Meters.** They include `datum.runs`, `datum.submissions` and `datum.throttled`.
 - **Observations.** With an `ObservationRegistry` Datum reports `datum.submission`, `datum.sandbox.run`, `datum.pdf.run`, `datum.pdf` and `datum.tsa.issue`, and no answer, byte or digest is ever a tag.
+- **Correlation.** A 500 is named in the log by the request's `X-Request-ID`, or an id of the host's own; `datum.web.api.correlation-header` names another header.
 - **OpenAPI.** With springdoc every enabled route is documented, one group per capability, such as `datum-forms`, `datum-submissions` and `datum-pdf`.
 
 ## Testing

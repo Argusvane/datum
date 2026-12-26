@@ -1,5 +1,6 @@
 package com.argusvane.datum.springweb.webflux;
 
+import com.argusvane.datum.springweb.config.AssetTags;
 import com.argusvane.datum.web.assets.AssetReply;
 import com.argusvane.datum.web.assets.AssetService;
 import java.util.List;
@@ -8,6 +9,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.reactive.config.ResourceHandlerRegistry;
@@ -23,8 +25,8 @@ import reactor.core.scheduler.Schedulers;
 
 /**
  * The versioned asset files on WebFlux's own resource handler (framework-first), the reactive twin of
- * {@code MvcAssetResources}: the framework finds and writes the file, sets its media type, validators and the
- * immutable {@code Cache-Control} of the registration; the Datum gate ({@link AssetService#gate}) decides, as a
+ * {@code MvcAssetResources}: the framework finds and writes the file, sets its media type, the
+ * {@code ETag} (the file's SHA-256, {@link AssetTags}) and the immutable {@code Cache-Control} of the registration; the Datum gate ({@link AssetService#gate}) decides, as a
  * {@link ResourceResolver} first in the chain, what may be asked for, on exactly the string the framework resolves.
  *
  * <p>The same class is a {@link WebFilter} (after Spring Security's chain) that runs the gate on the raw request URI and
@@ -59,6 +61,7 @@ public final class WebFluxAssetResources implements WebFluxConfigurer, WebFilter
                 .addResourceLocations(AssetService.RESOURCE_LOCATION)
                 .setCacheControl(
                         CacheControl.maxAge(service.cachePeriod()).cachePublic().immutable())
+                .setEtagGenerator(resource -> AssetTags.of(service, resource))
                 .resourceChain(false)
                 .addResolver(new Gate(service, scheduler));
     }
@@ -118,6 +121,8 @@ public final class WebFluxAssetResources implements WebFluxConfigurer, WebFilter
                 ResourceResolverChain chain) {
             return service.gate(requestPath)
                     .map(file -> Mono.defer(() -> chain.resolveResource(exchange, file, locations))
+                            .map(found -> AssetTags.marked(
+                                    found, exchange.getRequest().getHeaders().getFirst(HttpHeaders.ACCEPT_ENCODING)))
                             .subscribeOn(scheduler))
                     .orElse(Mono.empty());
         }

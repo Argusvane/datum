@@ -4,7 +4,8 @@ The unredacted copy is reachable only through the privileged builder factory, th
 route class whose `matches()` accepts the `public=false` query; the public forms route's matcher yields that query, so
 the order the two routers are included in never matters. The public copy is never served for a `public=false` spelling:
 once the builder claims the query the application's dependencies run first (401 or 403 before anything is read), and
-without the builder (or with its switch off) the query is the application's own 404.
+without the builder (or with its switch off) the query is the application's own 404. A `public` that is neither one
+`true` nor one `false` is the public route's 400, whoever asks.
 """
 
 from typing import Any
@@ -31,19 +32,26 @@ from datum_fastapi import routers
 PATH = f"/api/forms/{FORM}/definition"
 CLAIMED = [
     "public=false",
-    "public=FALSE",
-    "public=False",
-    "public=false&public=false",
-    "public=true&public=false",
-    "public=false&public=true",
     "public=%66alse",
     "public=fa%6cse",
-    "public=%46ALSE",
     "locale=fr&public=false",
     "public=false&locale=fr",
 ]
-OPEN = ["", "public=true", "public=0", "locale=fr", "other=false", "public%5B%5D=false"]
-DOUBTFUL = ["public=", "public=no", "public=falsey", "public=false%20", "public=%20false", "Public=false"]
+OPEN = ["", "public=true", "locale=fr", "other=false", "public%5B%5D=false", "Public=false"]
+REFUSED = [
+    "public=",
+    "public=0",
+    "public=no",
+    "public=falsey",
+    "public=false%20",
+    "public=%20false",
+    "public=FALSE",
+    "public=False",
+    "public=%46ALSE",
+    "public=false&public=false",
+    "public=true&public=false",
+    "public=false&public=true",
+]
 NOT_FOUND = {"detail": "Not Found"}
 
 
@@ -100,7 +108,7 @@ def test_the_include_order_changes_neither_answer_for_any_spelling() -> None:
         parts = secret_parts()
         results[builder_first] = {}
         with TestClient(app_with(parts, builder_first=builder_first)) as client:
-            for query in (*CLAIMED, *OPEN, *DOUBTFUL):
+            for query in (*CLAIMED, *OPEN, *REFUSED):
                 for who in ({}, OTHER, PERSON):
                     reply = get(client, query, **who)
                     results[builder_first][f"{query}|{sorted(who.items())}"] = (reply.status_code, reply.text)
@@ -115,7 +123,7 @@ def test_the_two_matchers_partition_the_queries_so_exactly_one_route_takes_a_req
         for r in routers.builder(datum, dependencies=[]).routes
         if getattr(r, "path", "") == "/api/forms/{key}/definition"
     )
-    for query in (*CLAIMED, *OPEN, *DOUBTFUL):
+    for query in (*CLAIMED, *OPEN, *REFUSED):
         scope = {
             "type": "http",
             "method": "GET",
@@ -152,14 +160,28 @@ def test_an_unknown_form_is_404_for_the_person_and_still_401_for_a_visitor(query
 
 
 # -- the spellings in doubt never leak --------------------------------------------------------------------------------
+@pytest.mark.parametrize("builder", [False, True], ids=["no builder", "builder"])
+@pytest.mark.parametrize("query", REFUSED)
+def test_an_unreadable_public_value_is_400_naming_the_parameter_for_everyone(query: str, builder: bool) -> None:
+    parts = secret_parts()
+    with TestClient(app_with(parts, builder=builder)) as client:
+        replies = [get(client, query), get(client, query, **PERSON)]
+    for reply in replies:
+        assert reply.status_code == 400
+        error = reply.json()["errors"][0]
+        assert (error["code"], error["field"]) == ("bad_request", "public")
+    assert parts.sandbox.public_copies == 0
+    assert TRACE == []
+
+
 @pytest.mark.parametrize("builder_first", [False, True], ids=["forms first", "builder first"])
-@pytest.mark.parametrize("query", [*CLAIMED, *OPEN, *DOUBTFUL])
+@pytest.mark.parametrize("query", [*CLAIMED, *OPEN, *REFUSED])
 def test_whatever_the_spelling_a_visitor_never_sees_the_unredacted_copy(query: str, builder_first: bool) -> None:
     parts = secret_parts()
     with TestClient(app_with(parts, builder_first=builder_first)) as client:
         reply = get(client, query)
     assert MARKER not in reply.text
-    assert reply.status_code in {200, 401}
+    assert reply.status_code == (401 if query in CLAIMED else 400 if query in REFUSED else 200)
 
 
 @pytest.mark.parametrize("query", OPEN)
@@ -226,16 +248,14 @@ def test_the_claim_adds_no_middleware_no_handler_and_no_app_state() -> None:
         assert dict(vars(app.state)) == state
 
 
-def test_the_author_copy_route_is_absent_from_the_openapi_document_and_the_public_one_has_no_public_parameter() -> None:
+def test_the_openapi_document_holds_the_author_copy_only_as_the_public_parameter_of_the_public_route() -> None:
     parts = secret_parts()
     with TestClient(app_with(parts)) as client:
         document = client.get("/openapi.json").json()
     operation = document["paths"][PATH.replace(FORM, "{key}")]
     assert list(operation) == ["get"]
     assert operation["get"]["operationId"] == "getFormDefinition"
-    names = [p["name"] for p in operation["get"]["parameters"]]
-    assert "key" in names
-    assert "public" not in names
+    assert {"key", "public"} <= {p["name"] for p in operation["get"]["parameters"]}
     assert "public=" not in str(document)
 
 

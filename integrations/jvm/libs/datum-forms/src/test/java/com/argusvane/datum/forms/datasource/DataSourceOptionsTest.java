@@ -59,9 +59,10 @@ class DataSourceOptionsTest {
         }
 
         @Override
-        public List<OptionItem> items(String id, String locale, Principal principal) {
-            asked.add("items:" + id + ":" + locale);
-            principals.add(principal);
+        public List<OptionItem> items(DataSourceRequest request) {
+            String id = request.sourceId();
+            asked.add("items:" + id + ":" + request.locale());
+            principals.add(request.principal());
             if (sleepMillis > 0) {
                 try {
                     Thread.sleep(sleepMillis);
@@ -91,13 +92,14 @@ class DataSourceOptionsTest {
         }
 
         @Override
-        public List<String> allowed(String id, List<String> candidates, String locale, Principal principal) {
+        public List<String> allowed(DataSourceRequest request, List<String> candidates) {
+            String id = request.sourceId();
             asked.add("allowed:" + id + ":" + candidates);
-            principals.add(principal);
+            principals.add(request.principal());
             if (allowedOverride != null) {
                 return allowedOverride;
             }
-            return DataSourceProvider.super.allowed(id, candidates, locale, principal);
+            return DataSourceProvider.super.allowed(request, candidates);
         }
     }
 
@@ -274,7 +276,7 @@ class DataSourceOptionsTest {
                         Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
                 .isInstanceOf(DataSourceUnavailableException.class)
                 .hasRootCauseInstanceOf(java.util.concurrent.TimeoutException.class);
-        assertThatThrownBy(() -> options.items("countries", "en", null))
+        assertThatThrownBy(() -> options.items(new DataSourceRequest("countries", null, "en", null)))
                 .isInstanceOf(DataSourceUnavailableException.class);
     }
 
@@ -365,7 +367,7 @@ class DataSourceOptionsTest {
         assertThat(none.snapshotFor(
                         Fixtures.parse(DEFINITION), null, true, Fixtures.parse("{\"country\":\"ca\"}"), "en"))
                 .isEmpty();
-        assertThatThrownBy(() -> none.items("countries", "en", null))
+        assertThatThrownBy(() -> none.items(new DataSourceRequest("countries", null, "en", null)))
                 .isInstanceOfSatisfying(
                         DataSourceNotFoundException.class,
                         e -> assertThat(e.httpStatus()).isEqualTo(404));
@@ -376,11 +378,12 @@ class DataSourceOptionsTest {
         FakeProvider provider = provider();
         DataSourceOptions options = options(provider, Duration.ofSeconds(5));
 
-        assertThat(options.items("countries", null, ALICE))
+        assertThat(options.items(new DataSourceRequest("countries", null, null, ALICE)))
                 .extracting(OptionItem::value)
                 .containsExactly("ca", "us", "mx");
         assertThat(provider.asked).containsExactly("items:countries:");
-        assertThatThrownBy(() -> options.items("nope", "en", null)).isInstanceOf(DataSourceNotFoundException.class);
+        assertThatThrownBy(() -> options.items(new DataSourceRequest("nope", null, "en", null)))
+                .isInstanceOf(DataSourceNotFoundException.class);
     }
 
     @Test
@@ -398,7 +401,8 @@ class DataSourceOptionsTest {
     void aProviderThatThrowsADatumExceptionOnPurposeIsNotTurnedInto503() {
         DataSourceProvider provider = new DataSourceProvider() {
             @Override
-            public List<OptionItem> items(String id, String locale, Principal principal) {
+            public List<OptionItem> items(DataSourceRequest request) {
+                String id = request.sourceId();
                 throw new DataSourceNotFoundException(id);
             }
 
@@ -410,7 +414,8 @@ class DataSourceOptionsTest {
         executor = newExecutor(2);
         DataSourceOptions options = new DataSourceOptions(provider, Duration.ofSeconds(2), executor);
 
-        assertThatThrownBy(() -> options.items("nope", "en", null)).isInstanceOf(DataSourceNotFoundException.class);
+        assertThatThrownBy(() -> options.items(new DataSourceRequest("nope", null, "en", null)))
+                .isInstanceOf(DataSourceNotFoundException.class);
     }
 
     @Test
@@ -418,8 +423,8 @@ class DataSourceOptionsTest {
         FakeProvider provider = new FakeProvider().with("countries", "ca");
         DataSourceProvider nullAllowed = new DataSourceProvider() {
             @Override
-            public List<OptionItem> items(String id, String locale, Principal principal) {
-                return provider.items(id, locale, principal);
+            public List<OptionItem> items(DataSourceRequest request) {
+                return provider.items(request);
             }
 
             @Override
@@ -428,7 +433,7 @@ class DataSourceOptionsTest {
             }
 
             @Override
-            public List<String> allowed(String id, List<String> candidates, String locale, Principal principal) {
+            public List<String> allowed(DataSourceRequest request, List<String> candidates) {
                 return null;
             }
         };
@@ -453,8 +458,8 @@ class DataSourceOptionsTest {
             }
 
             @Override
-            public List<OptionItem> items(String id, String locale, Principal principal) {
-                return provider.items(id, locale, principal);
+            public List<OptionItem> items(DataSourceRequest request) {
+                return provider.items(request);
             }
         };
         executor = newExecutor(2);
@@ -512,19 +517,20 @@ class DataSourceOptionsTest {
             }
 
             @Override
-            public List<OptionItem> items(String id, String locale, Principal principal) {
-                return backing.items(id, locale, principal);
+            public List<OptionItem> items(DataSourceRequest request) {
+                return backing.items(request);
             }
         };
         DataSourceOptions options = new DataSourceOptions(seen, Duration.ofSeconds(2), named);
-        assertThat(options.items("countries", "en", null)).isNotEmpty();
+        assertThat(options.items(new DataSourceRequest("countries", null, "en", null)))
+                .isNotEmpty();
         assertThat(thread.get()).isEqualTo("app-pool-thread");
 
         java.util.concurrent.Executor refusing = task -> {
             throw new java.util.concurrent.RejectedExecutionException("full");
         };
-        assertThatThrownBy(() ->
-                        new DataSourceOptions(seen, Duration.ofSeconds(2), refusing).items("countries", "en", null))
+        assertThatThrownBy(() -> new DataSourceOptions(seen, Duration.ofSeconds(2), refusing)
+                        .items(new DataSourceRequest("countries", null, "en", null)))
                 .isInstanceOf(com.argusvane.datum.forms.DataSourceUnavailableException.class);
     }
 

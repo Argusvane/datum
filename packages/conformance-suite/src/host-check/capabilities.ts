@@ -6,7 +6,10 @@
 export const CAPABILITY_ORDER = [
   "submissions",
   "submissions-test",
+  "inspect",
+  "conventions",
   "forms",
+  "data-sources",
   "assets",
   "builder",
   "pdf",
@@ -14,6 +17,7 @@ export const CAPABILITY_ORDER = [
   "passkeys",
   "hardening",
   "runtime-down",
+  "problem-details",
   "host-context",
   "flood"
 ] as const;
@@ -33,14 +37,31 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
       "POST /submissions/test reports the golden values; a bare document and any member beside the document refused (400)",
     needs: "the dry-run route switched on (Spring Boot: datum.web.api.endpoints.test=true)"
   },
+  inspect: {
+    holds: "POST /inspect answers the program's answer about a posted definition",
+    needs:
+      "the inspect route switched on (Spring Boot: datum.web.api.endpoints.inspect=true; FastAPI: DATUM_WEB__API__ENDPOINTS__INSPECT=true). It is an author's route: a test deployment only, unless it is restricted"
+  },
+  conventions: {
+    holds:
+      "the reading rules of every JSON write route the other named capabilities bring (submissions, submissions-test, inspect, pdf, builder): only application/json in UTF-8 (415), strict JSON that is never echoed and an object (400 bad_document), the body limit with a Content-Length and chunked (413), judged after the type and before the parse; the author's copy is no-store",
+    needs:
+      "at least one of those capabilities in the same run, and the default body limit of 1 MiB; with builder also --build-form and the person's headers"
+  },
   forms: {
     holds:
-      "the public copy of the fixture form under its key and the catalog key id@version, its ETag and the 304, 404 form.notFound",
+      "the public copy of the fixture form under its key and the catalog key id@version, its ETag (the SHA-256 of the canonical JSON) and the 304, 404 form.notFound, 400 bad_request naming a parameter that is not valid; its translations as {catalog} with their own ETag; no CORS header of the host's own; a route that is off is the framework's 404 or 405",
     needs: "the fixture form installed"
+  },
+  "data-sources": {
+    holds:
+      "a data source's items; the locale (Accept-Language, or ?locale before it), the form and every other parameter reach the provider; 404 data_source.notFound; 503 data_source.unavailable without a word of the cause",
+    needs:
+      "the data source route switched on, and a TEST deployment that wires a TEST-ONLY provider for datum-tck-echo (one item each for locale, form and q: the name as the value, what the request said as the label) and datum-tck-fails (an error whose text holds ZZSOURCEZZ)"
   },
   assets: {
     holds:
-      "host.json, the immutable bundles under the build id, the glue, the builder's files following the builder switch, no path out of the assets",
+      "host.json with the bases, the CSRF names and the bindings, the immutable bundles under the build id with their SHA-256 as the ETag and the 304, the glue, the builder's files following the builder switch, no path out of the assets",
     needs: "--builder-enabled when the host serves the builder"
   },
   builder: {
@@ -76,6 +97,11 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
     needs:
       "a TEST deployment started with the stale program (stale-program.js) as its sandbox program and fail-fast off"
   },
+  "problem-details": {
+    holds: "a refusal as application/problem+json with the same errors list, and no correlationId but on a 500",
+    needs:
+      "a TEST deployment with problem details on (Spring Boot: datum.web.api.problem-details=true; FastAPI: DATUM_WEB__API__PROBLEM_DETAILS=true)"
+  },
   "host-context": {
     holds:
       "the host judges host. rules with a context it works out itself, never one the client writes: with X-Datum-Test-Role: admin the check (journey and page scope) and the delivery refuse a missing admin_note; user accepts; no header (no context) accepts and the dry run lists admin_note in visibilitySkipped; a document that forges the context is read as the user's and stores no forged answer",
@@ -84,7 +110,7 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   },
   flood: {
     holds:
-      "429 flood with Retry-After, from the per-form limit and from the address limit (which counts a body that does not parse); always last because it spends the request budget",
+      "429 flood with Retry-After in whole seconds, from the per-form limit and from the address limit (which counts a body before it is read, and never one of the wrong Content-Type or a GET); always last because it spends the request budget",
     needs:
       "a low per-form limit (the kit posts at most 120 times) and an address limit above a whole kit run's other traffic and below 400 (Spring Boot: datum.web.throttle.limit=30, datum.web.throttle.address-limit=200; FastAPI: DATUM_WEB__THROTTLE__LIMIT=30, DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200)"
   }

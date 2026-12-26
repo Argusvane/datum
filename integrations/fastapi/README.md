@@ -58,8 +58,8 @@ Static checks run from this directory: `uv run --frozen --no-sync ruff check .`,
 ### Running the host check
 
 `examples/submissions/host_check_app.py` is TEST WIRING for `datum-host-check`, never for production: it adds the dry-run
-route, a host context provider that trusts the `X-Datum-Test-Role` header for the `datum-host-context` form, and the kit's
-hostile rule module for the fixture form. It refuses to start without `HOST_CHECK_TEST_WIRING=yes-this-is-a-test-deployment`.
+route, a host context provider that trusts the `X-Datum-Test-Role` header for the `datum-host-context` form, the kit's two
+data sources and its hostile rule module for the fixture form. It refuses to start without `HOST_CHECK_TEST_WIRING=yes-this-is-a-test-deployment`.
 
 `datum-host-check` below is not on your path until you build it. Build it once from the
 repository root: `npm run setup -- engine packages/quickjs-wasm-host packages/pdf-kernel packages/submissions packages/conformance-suite` (the suite builds through `file:` links to the first four), then `npm run conformance-suite:build`. Then run it from
@@ -71,23 +71,25 @@ export HOST_CHECK_TEST_WIRING=yes-this-is-a-test-deployment
 export DATUM_FORMS__LOCATIONS='["kit/fixture-form.json","kit/fixture-host-context-form.json"]'
 export DATUM_WEB__API__ENDPOINTS__SUBMISSIONS=true DATUM_WEB__API__ENDPOINTS__VALIDATE=true DATUM_WEB__API__ENDPOINTS__TEST=true
 export DATUM_WEB__API__ENDPOINTS__DEFINITION=true DATUM_WEB__ASSETS__ENABLED=true DATUM_RUNTIME__VALIDATION__MEMORY=512MiB
+export DATUM_WEB__API__ENDPOINTS__INSPECT=true DATUM_WEB__API__ENDPOINTS__DATA_SOURCES=true
 # the flood cases: FLD-01 passes the per-form limit, FLD-02 the address limit (above the rest of the run, below 400)
 export DATUM_WEB__THROTTLE__LIMIT=30 DATUM_WEB__THROTTLE__ADDRESS_LIMIT=200
 # optional: trace every run and keep the failed ones (personal data: an owner-only scratch directory, off after debugging)
 # export DATUM_RUNTIME__DIAGNOSTICS__TRACE=all DATUM_RUNTIME__DIAGNOSTICS__CAPTURE__ENABLED=true
 # export DATUM_RUNTIME__DIAGNOSTICS__CAPTURE__DIRECTORY="$PWD/kit/captures"
 uv run --frozen --no-sync --package datum-example-submissions uvicorn host_check_app:app --port 8765 &
-datum-host-check --endpoint http://127.0.0.1:8765 --capabilities submissions,submissions-test,forms,assets,hardening,host-context,flood
+datum-host-check --endpoint http://127.0.0.1:8765 --capabilities submissions,submissions-test,inspect,conventions,forms,data-sources,assets,hardening,host-context,flood
 ```
 
 The `runtime-down` capability needs its own process: the same module started with
-`DATUM_RUNTIME__PROGRAMS__SANDBOX=kit/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false` (no test, assets or memory
-settings needed), checked with `--capabilities runtime-down`. Boot a fresh process for each run (the flood case spends the
-request budget).
+`DATUM_RUNTIME__PROGRAMS__SANDBOX=kit/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false` (no test, assets or
+memory settings needed), checked with `--capabilities runtime-down`. So does `problem-details`: the same module with
+`DATUM_WEB__API__PROBLEM_DETAILS=true` and the definition route, checked with `--capabilities problem-details`. Boot a
+fresh process for each run (the flood case spends the request budget).
 
 `npm run fastapi:host-run` (from the repository root; `integrations/fastapi/scripts/host-run.mjs`) does the boot, the wait
 and the stop in one command, on Linux and macOS: it starts the app in its own process group, waits until the port answers,
-runs the check, always stops the app, and exits with the check's code. CI's two host-check steps use it:
+runs the check, always stops the app, and exits with the check's code. CI's host-check steps use it:
 
 ```sh
 npm run fastapi:host-run -- --port 8765 --path /datum/assets/host.json --cwd integrations/fastapi -- \

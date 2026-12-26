@@ -106,18 +106,18 @@ public final class SubmissionsApi {
         }
         JsonNode parsed = JsonBodies.parse(json, body);
         if (!parsed.isObject()) {
-            throw new BadRequestException("bad_request", "The request is an object with a form or a definition.");
+            throw new BadRequestException("The request is an object with a form or a definition.");
         }
         JsonNode form = parsed.get("form");
         JsonNode definition = parsed.get("definition");
         if ((form == null) == (definition == null)
                 || (form != null && !form.isString())
                 || (definition != null && !definition.isObject())) {
-            throw new BadRequestException("bad_request", "Name one form by key, or give one definition object.");
+            throw new BadRequestException("Name one form by key, or give one definition object.");
         }
         JsonNode opNode = parsed.get("op");
         if (opNode != null && (!opNode.isString() || !INSPECT_OPS.contains(opNode.stringValue()))) {
-            throw new BadRequestException("bad_request", "The op is inspect or public.");
+            throw new BadRequestException("The op is inspect or public.");
         }
         String op = opNode == null ? "inspect" : opNode.stringValue();
         String key = form == null ? null : form.stringValue();

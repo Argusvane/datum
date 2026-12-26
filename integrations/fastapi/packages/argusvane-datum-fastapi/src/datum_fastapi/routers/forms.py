@@ -2,9 +2,9 @@
 
 Three routes of the catalog's 24, each on its own switch: `getFormDefinition` and `getFormTranslations` on
 `datum.web.api.endpoints.definition`, `getDataSourceItems` on `datum.web.api.endpoints.data_sources`. The public
-definition route serves only the public copy: it has no `public` parameter, and its route class (`PublicCopyRoute`)
-yields every `public=false` spelling, so the unredacted author's copy is reachable only through the privileged builder
-factory, behind its `dependencies`; without that router the query is the application's own 404.
+definition route serves only the public copy: its route class (`PublicCopyRoute`) yields `public=false`, so the
+unredacted author's copy is reachable only through the privileged builder factory, behind its `dependencies`; without
+that router the query is the application's own 404. Any other `public` but a single `true` is 400 `bad_request`.
 
 A route reads its answer from the async services (the runner bounds the worker threads), writes what `datum_core.http`
 builds, and lets `DatumRoute` map everything it raises. This module holds no status code, no wire code and no JSON call.
@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
+from datum_core.builder import is_locale_code
 from datum_core.forms import (
     DataSourceNotFound,
     DataSourceRequest,
@@ -26,7 +27,7 @@ from datum_core.forms import (
     TranslationsServed,
     Unavailable,
 )
-from datum_core.http import conditional_answer, evaluate_conditional, outcome_answer
+from datum_core.http import bad_request_answer, conditional_answer, evaluate_conditional, outcome_answer
 from datum_fastapi.openapi import add_group_document
 from datum_fastapi.routers._factory import Dependencies, capability_router, catalog_route
 from datum_fastapi.routing import PublicCopyRoute, route_class_for, write
@@ -77,6 +78,8 @@ def forms(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies = 
             principal: Annotated[object, Depends(datum.principal)],
             locale: Annotated[str, Depends(datum.locale)],
         ) -> Response:
+            if request.query_params.getlist("public") not in ([], ["true"]):
+                return write(bad_request_answer("public", problem_details=api.problem_details))
             outcome = await datum.async_definitions.read(key, principal=principal, locale=locale)
             if isinstance(outcome, Served):
                 return representation(request, outcome.body, outcome.etag)
@@ -112,7 +115,7 @@ def forms(datum: "Datum", *, prefix: str = "/api", dependencies: Dependencies = 
             asked = DataSourceRequest(
                 source_id=id,
                 form_key=form,
-                locale=locale or negotiated,
+                locale=locale if locale is not None and is_locale_code(locale) else negotiated,
                 query=MappingProxyType({k: v for k, v in request.query_params.items() if k not in _OWN_QUERY}),
                 principal=principal,
             )

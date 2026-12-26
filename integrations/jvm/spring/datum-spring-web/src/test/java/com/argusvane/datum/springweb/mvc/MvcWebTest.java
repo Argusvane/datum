@@ -11,6 +11,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 @SpringBootTest(
@@ -28,11 +29,13 @@ class MvcWebTest extends AbstractWebContract {
     MockMvc mvc;
 
     @Override
-    protected Reply get(String path) {
+    protected Reply get(String path, String... headers) {
         try {
-            return reply(mvc.perform(MockMvcRequestBuilders.get(URI.create(path)))
-                    .andReturn()
-                    .getResponse());
+            MockHttpServletRequestBuilder request = MockMvcRequestBuilders.get(URI.create(path));
+            for (int i = 0; i < headers.length; i += 2) {
+                request.header(headers[i], headers[i + 1]);
+            }
+            return reply(mvc.perform(request).andReturn().getResponse());
         } catch (Exception e) {
             throw new AssertionError(e);
         }

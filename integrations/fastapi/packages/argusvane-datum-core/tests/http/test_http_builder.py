@@ -438,7 +438,7 @@ def test_a_refusal_in_problem_mode_has_the_problem_fields_the_errors_and_the_ker
     assert (document["type"], document["status"], document["code"]) == ("about:blank", 422, "pattern.risky")
     assert [item["code"] for item in document["errors"]] == ["pattern.risky", "component.id.duplicate"]
     assert [item["where"] for item in document["kernel"]] == ["rules:fx:visibleWhen", "root > content > dup"]
-    assert document["correlationId"] == "cid-1"
+    assert "correlationId" not in document
 
 
 def test_too_deep_and_too_costly_are_422_with_their_own_code_and_one_error() -> None:
@@ -669,11 +669,11 @@ def test_a_failed_if_match_is_never_a_412_even_with_a_true_if_none_match() -> No
     assert reply.status == 409
 
 
-def test_the_answer_follows_the_error_mode_and_names_the_correlation_id_only_in_problem_mode() -> None:
+def test_the_answer_follows_the_error_mode_and_names_no_correlation_id() -> None:
     reply = if_match_answer({"If-Match": f'"{OTHER}"'}, ETAG, problem_details=True, correlation_id="cid-3")
     assert reply is not None
     assert reply.headers["Content-Type"].startswith("application/problem+json")
-    assert body(reply)["correlationId"] == "cid-3"
+    assert "correlationId" not in body(reply)
     assert body(reply)["code"] == "form.outdated"
 
 

@@ -7,8 +7,8 @@ import com.argusvane.datum.core.contracts.sandbox.OptionItem;
 import com.argusvane.datum.forms.DataSourceNotFoundException;
 import com.argusvane.datum.forms.datasource.DataSourceOptions;
 import com.argusvane.datum.forms.datasource.DataSourceProvider;
+import com.argusvane.datum.forms.datasource.DataSourceRequest;
 import com.argusvane.datum.forms.translation.InMemoryTranslationCatalogStore;
-import java.security.Principal;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -38,9 +38,9 @@ class FormsPdfDocumentSourcesTest {
         }
 
         @Override
-        public List<OptionItem> items(String id, String locale, Principal principal) {
+        public List<OptionItem> items(DataSourceRequest request) {
             return List.of(new OptionItem(
-                    "ca", JsonNodeFactory.instance.stringNode("Canada (" + locale + ")"), null, null, null));
+                    "ca", JsonNodeFactory.instance.stringNode("Canada (" + request.locale() + ")"), null, null, null));
         }
     };
 
@@ -71,11 +71,12 @@ class FormsPdfDocumentSourcesTest {
                 }
 
                 @Override
-                public List<OptionItem> items(String id, String locale, Principal principal) {
+                public List<OptionItem> items(DataSourceRequest request) {
+                    String id = request.sourceId();
                     if ("towns".equals(id)) {
                         throw failure;
                     }
-                    return COUNTRIES.items(id, locale, principal);
+                    return COUNTRIES.items(request);
                 }
             };
             assertThat(snapshot(townsFail)).as(failure.toString()).isEqualTo(snapshot(COUNTRIES));

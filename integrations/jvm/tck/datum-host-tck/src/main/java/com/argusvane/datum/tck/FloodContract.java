@@ -2,6 +2,7 @@ package com.argusvane.datum.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 
@@ -16,11 +17,12 @@ import org.junit.jupiter.api.Test;
  *       on Spring Boot).</li>
  *   <li>FLD-02 ({@code Order.DEFAULT + 9001}): the address limit. It posts a body that does not parse until the host
  *       refuses, at most 400 times. The per-form limit cannot count such a body (its key names the form, which only the
- *       parsed body gives), so a host without the address limit answers 400 {@code bad_document} every time. The kit runs
- *       from one address, so a host sets the address limit above the rest of a whole kit run and low enough for 400
- *       tries to reach it: {@code datum.web.throttle.address-limit=200} on Spring Boot. A full kit run posts about 60
- *       counted requests before FLD-02 with the per-form limit at 30 (the submissions and dry-run contracts about 25,
- *       FLD-01 at most 31), and even at the most FLD-01 may post (120) it stays under 200.</li>
+ *       parsed body gives), so a host without the address limit answers 400 {@code bad_document} every time. A request of
+ *       the wrong {@code Content-Type} is not counted, one over the body limit is, and a read is never throttled. The kit
+ *       runs from one address, so a host sets the address limit above the rest of a whole kit run and low enough for 400
+ *       tries to reach it: {@code datum.web.throttle.address-limit=200} on Spring Boot. A full kit run posts about 130
+ *       counted requests before FLD-02 with the per-form limit at 30 (the conventions contract 15 for each JSON write
+ *       route, FLD-01 at most 31).</li>
  * </ul>
  */
 public interface FloodContract extends HostContract {
@@ -38,7 +40,7 @@ public interface FloodContract extends HostContract {
             }
         }
         assertThat(last.status()).as(last.toString()).isEqualTo(429);
-        assertThat(last.header("Retry-After")).isPresent();
+        assertThat(last.header("Retry-After").orElse("")).as("whole seconds").matches("[0-9]+");
         assertThat(last.code()).isEqualTo("flood");
     }
 
@@ -46,9 +48,19 @@ public interface FloodContract extends HostContract {
     @Test
     @Order(Order.DEFAULT + 9001)
     default void aBodyThatDoesNotParseIsCountedBeforeTheParse() {
+        for (int i = 0; i < 400; i++) {
+            Reply wrongType =
+                    http().post(target().api("/submissions"), "text/plain", "{".getBytes(StandardCharsets.UTF_8));
+            assertThat(wrongType.status()).as("text/plain: " + wrongType).isEqualTo(415);
+        }
         Reply last = null;
         for (int i = 0; i < 400; i++) {
             last = http().postJson(target().api("/submissions"), "{");
+            if (i == 0) {
+                assertThat(last.status())
+                        .as("the first body that does not parse, after 400 of the wrong type: " + last)
+                        .isEqualTo(400);
+            }
             if (last.status() == 429) {
                 break;
             }
@@ -58,7 +70,13 @@ public interface FloodContract extends HostContract {
                         "after 400 bodies that do not parse (a host without the address limit answers 400 bad_document every time): "
                                 + last)
                 .isEqualTo(429);
-        assertThat(last.header("Retry-After")).isPresent();
+        assertThat(last.header("Retry-After").orElse("")).as("whole seconds").matches("[0-9]+");
         assertThat(last.code()).isEqualTo("flood");
+        Reply huge = http().postJson(target().api("/submissions"), "{" + " ".repeat(1024 * 1024 + 15));
+        assertThat(huge.status())
+                .as("a body over the limit from an address over its own: " + huge)
+                .isEqualTo(429);
+        Reply read = http().get(target().api("/forms/" + TckFixtures.FORM + "/definition"));
+        assertThat(read.status()).as("only POST routes are throttled: " + read).isNotEqualTo(429);
     }
 }

@@ -57,6 +57,9 @@ public interface HardeningContract extends HostContract {
             assertThat(reply.header("Retry-After"))
                     .as("only server.busy carries Retry-After: " + reply)
                     .isEmpty();
+            assertThat(reply.json().path("errors").path(0).has("message"))
+                    .as("a failed run has no text for a person, and the run's own goes to the host's log: " + reply)
+                    .isFalse();
         } else {
             assertThat(reply.status())
                     .as("a verdict the kernel reached is a 422: " + reply)

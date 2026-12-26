@@ -208,7 +208,15 @@ def test_a_500_never_echoes_a_message_it_was_given() -> None:
         document = body(answer)
         assert document["errors"] == [{"code": "internal"}]
         if problem_details:
-            assert "detail" not in document
+            assert document["detail"] == "internal"
+
+
+def test_every_refusal_is_no_store_in_both_modes() -> None:
+    for problem_details in (False, True):
+        for status, code in ((400, "bad_document"), (404, "form.notFound"), (415, "unsupported_media_type")):
+            answer = error_answer(status, code, problem_details=problem_details)
+            assert answer.headers["Cache-Control"] == "no-store", (status, problem_details)
+        assert internal_answer(problem_details=problem_details).headers["Cache-Control"] == "no-store"
 
 
 def test_the_answer_is_a_frozen_record() -> None:
@@ -260,15 +268,20 @@ def test_non_ascii_text_stays_valid_json_and_a_lone_surrogate_in_a_message_does_
 
 def test_problem_mode_bytes_follow_the_catalog_property_order() -> None:
     order = [p["name"] for p in {s["name"]: s for s in catalog()["schemas"]}["ProblemDetail"]["properties"]]
+    failed = internal_answer(problem_details=True, correlation_id="c1")
+    assert list(json.loads(failed.body)) == order
+    assert failed.body == (
+        b'{"type":"about:blank","title":"Internal Server Error","status":500,"detail":"internal",'
+        b'"code":"internal","correlationId":"c1","errors":[{"code":"internal"}]}'
+    )
     answer = error_answer(503, "server.busy", retry_after=5, message="Busy.", problem_details=True, correlation_id="c1")
-    assert list(json.loads(answer.body)) == order
     assert answer.body == (
         b'{"type":"about:blank","title":"Service Unavailable","status":503,"detail":"Busy.",'
-        b'"code":"server.busy","correlationId":"c1","errors":[{"code":"server.busy","message":"Busy."}]}'
+        b'"code":"server.busy","errors":[{"code":"server.busy","message":"Busy."}]}'
     )
     bare = error_answer(404, "form.notFound", problem_details=True)
     assert bare.body == (
-        b'{"type":"about:blank","title":"Not Found","status":404,"code":"form.notFound",'
+        b'{"type":"about:blank","title":"Not Found","status":404,"detail":"form.notFound","code":"form.notFound",'
         b'"errors":[{"code":"form.notFound"}]}'
     )
 
@@ -317,7 +330,7 @@ def test_errors_answer_is_byte_exact_for_three_items_and_refuses_none() -> None:
     )
     assert errors_answer(400, items, problem_details=True, correlation_id="c1").body == (
         b'{"type":"about:blank","title":"Bad Request","status":400,"detail":"A.","code":"bad_request",'
-        b'"correlationId":"c1","errors":[{"field":"a","code":"bad_request","message":"A."},{"code":"bad_request"},'
+        b'"errors":[{"field":"a","code":"bad_request","message":"A."},{"code":"bad_request"},'
         b'{"field":"c","code":"bad_request","message":"C."}]}'
     )
     with pytest.raises(ValueError, match="at least one"):

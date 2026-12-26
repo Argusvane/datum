@@ -50,6 +50,59 @@ class KitTest {
         assertThat(Der.contains(query, new byte[] {9, 9, 9})).isFalse();
     }
 
+    private static List<String> problems(String method, String path, int status, String cacheControl, String body) {
+        Map<String, List<String>> headers =
+                cacheControl == null ? Map.of() : Map.of("Cache-Control", List.of(cacheControl));
+        return WireRules.problems(
+                HostTarget.of("http://host/app"),
+                method,
+                java.net.URI.create("http://host/app" + path),
+                new Reply(
+                        status,
+                        java.net.http.HttpHeaders.of(headers, (name, value) -> true),
+                        body.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void everyReplyMeetsTheWireRules() {
+        String busy = "{\"errors\":[{\"code\":\"server.busy\"}]}";
+        assertThat(problems("POST", "/api/submissions", 503, "no-store", busy)).isEmpty();
+        assertThat(problems("POST", "/api/submissions", 200, "private, No-Store", "{}"))
+                .isEmpty();
+        assertThat(problems("GET", "/api/forms/a/definition", 404, null, "<html>"))
+                .isEmpty();
+        assertThat(problems("GET", "/", 200, null, "<html>")).isEmpty();
+        assertThat(problems("POST", "/api/pdf", 200, "no-store", "%PDF-")).isEmpty();
+
+        assertThat(problems("POST", "/api/submissions", 500, "no-store", busy))
+                .containsExactly("a server error that is not a typed 503");
+        assertThat(problems("POST", "/api/submissions", 200, "no-store", "<html>"))
+                .containsExactly("the body is not JSON");
+        assertThat(problems("POST", "/api/submissions", 200, null, "{}"))
+                .containsExactly("a write's reply is not Cache-Control: no-store");
+        assertThat(problems("GET", "/datum/assets/x", 404, null, "{\"errors\":[{\"code\":\"not_found\"}]}"))
+                .containsExactly("an error is not Cache-Control: no-store");
+        assertThat(problems("GET", "/api/x", 400, "no-store", "{\"errors\":[]}"))
+                .containsExactly("the errors list is empty");
+        assertThat(problems(
+                        "GET",
+                        "/api/x",
+                        400,
+                        "no-store",
+                        "{\"errors\":[{\"message\":\"x\"},{\"code\":\"a\",\"field\":null,\"rule\":\"r\"}]}"))
+                .containsExactly(
+                        "errors[0] has no code",
+                        "errors[1].field is null, not text (it is left out when there is none)",
+                        "errors[1] has the member rule");
+    }
+
+    @Test
+    void theCanonicalTextSortsMembersAndWritesNumbersPlainly() {
+        assertThat(TckFixtures.canonicalJson(TckFixtures.JSON.readTree(
+                        "{ \"b\": [1.50, 10, 0, true, null], \"a\": {\"z\":\"\u00e9\\n\"} }")))
+                .isEqualTo("{\"a\":{\"z\":\"\u00e9\\n\"},\"b\":[1.5,10,0,true,null]}");
+    }
+
     @Test
     void aLongElementAndAPkiStatusAreRead() {
         // A TimeStampResp of a rejection: SEQUENCE { SEQUENCE { INTEGER 2 } }.

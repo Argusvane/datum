@@ -4,12 +4,16 @@ import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass
 
 import com.argusvane.datum.tck.run.AssetsRun;
 import com.argusvane.datum.tck.run.BuilderRun;
+import com.argusvane.datum.tck.run.ConventionsRun;
+import com.argusvane.datum.tck.run.DataSourcesRun;
 import com.argusvane.datum.tck.run.FloodRun;
 import com.argusvane.datum.tck.run.FormsRun;
 import com.argusvane.datum.tck.run.HardeningRun;
 import com.argusvane.datum.tck.run.HostContextRun;
+import com.argusvane.datum.tck.run.InspectRun;
 import com.argusvane.datum.tck.run.PasskeysRun;
 import com.argusvane.datum.tck.run.PdfRun;
+import com.argusvane.datum.tck.run.ProblemDetailsRun;
 import com.argusvane.datum.tck.run.RuntimeDownRun;
 import com.argusvane.datum.tck.run.SubmissionsDryRunRun;
 import com.argusvane.datum.tck.run.SubmissionsRun;
@@ -57,7 +61,10 @@ public final class HostTck {
     static {
         RUNS.put(Capability.SUBMISSIONS, SubmissionsRun.class);
         RUNS.put(Capability.SUBMISSIONS_TEST, SubmissionsDryRunRun.class);
+        RUNS.put(Capability.INSPECT, InspectRun.class);
+        RUNS.put(Capability.CONVENTIONS, ConventionsRun.class);
         RUNS.put(Capability.FORMS, FormsRun.class);
+        RUNS.put(Capability.DATA_SOURCES, DataSourcesRun.class);
         RUNS.put(Capability.ASSETS, AssetsRun.class);
         // The order is the Node kit's (datum-host-check, packages/conformance-suite): the builder before pdf, tsa,
         // passkeys.
@@ -67,6 +74,7 @@ public final class HostTck {
         RUNS.put(Capability.PASSKEYS, PasskeysRun.class);
         RUNS.put(Capability.HARDENING, HardeningRun.class);
         RUNS.put(Capability.RUNTIME_DOWN, RuntimeDownRun.class);
+        RUNS.put(Capability.PROBLEM_DETAILS, ProblemDetailsRun.class);
         RUNS.put(Capability.HOST_CONTEXT, HostContextRun.class);
         // Last: it spends the address's request budget.
         RUNS.put(Capability.FLOOD, FloodRun.class);

@@ -286,6 +286,8 @@ class OperationDoc:
     """The JSON schema of a raw request body, or `None` for a route that takes none or one that is not JSON."""
     if_match: bool = False
     """Whether the operation takes the catalog's `If-Match` header parameter (the builder's two saves)."""
+    parameters: tuple[Mapping[str, Any], ...] = ()
+    """Parameters the route reads from the request itself, so FastAPI cannot see them in its signature."""
     request_content: Mapping[str, Any] | None = None
     """The whole `content` of a raw request body that is not JSON (the timestamp query, a PDF), replacing `request`."""
     replies: Mapping[int, Mapping[str, Any]] = field(default_factory=dict[int, Mapping[str, Any]])
@@ -316,10 +318,29 @@ _TRANSLATIONS_BODY: Final = {
     JSON: {
         "schema": {
             "type": "object",
-            "properties": {"catalog": {"type": "object", "additionalProperties": True}},
+            "properties": {
+                "catalog": {
+                    "type": "object",
+                    "description": "By locale, then kind (`form`, `components`, ...), then owner.",
+                    "additionalProperties": {
+                        "type": "object",
+                        "additionalProperties": {"type": "object", "additionalProperties": True},
+                    },
+                }
+            },
             "required": ["catalog"],
         }
     }
+}
+_PUBLIC_PARAMETER: Final = {
+    "name": "public",
+    "in": "query",
+    "required": False,
+    "description": (
+        "`true`, the default, is the public copy. `false` is the author's copy, which only the form builder's routes "
+        "serve: without them it is 404. Anything else is 400 bad_request naming `public`."
+    ),
+    "schema": {"type": "boolean", "default": True},
 }
 _ITEMS_BODY: Final = {
     JSON: {
@@ -658,13 +679,14 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
             "customizers have run. `key` is the form id, or `id@version` for the current version. Answers 304 for a "
             "matching `If-None-Match`."
         ),
+        parameters=(_PUBLIC_PARAMETER,),
         success=_DEFINITION_BODY,
     ),
     "getFormTranslations": OperationDoc(
         summary="Read a form's translations",
         description=(
-            "Returns the form's translation catalog (locale, then kind, then owner, then property segments) as "
-            '`{"catalog": catalog}`, with a strong ETag. Answers 304 for a matching `If-None-Match`.'
+            "Returns the form's translations as `{catalog}` (locale, then kind, then owner, then property segments), "
+            "with a strong ETag. Answers 304 for a matching `If-None-Match`."
         ),
         success=_TRANSLATIONS_BODY,
     ),
@@ -672,7 +694,8 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
         summary="Read the items of a data source",
         description=(
             "Returns the items the application's data-source provider offers for the id, optionally for a locale "
-            "and a form. The providers share one deadline (`datum.forms.data_sources.timeout`)."
+            "and a form. Without a `locale`, or with one that is no locale code, the provider gets the negotiated "
+            "language. The providers share one deadline (`datum.forms.data_sources.timeout`)."
         ),
         success=_ITEMS_BODY,
     ),
@@ -1090,8 +1113,9 @@ def operation_options(datum: Datum, operation_id: str) -> dict[str, Any]:
         options["openapi_extra"] = {
             "requestBody": {"required": True, "content": copy.deepcopy(dict(doc.request_content))}
         }
-    if doc.if_match:
-        options.setdefault("openapi_extra", {})["parameters"] = [copy.deepcopy(IF_MATCH_PARAMETER)]
+    parameters = (*doc.parameters, *((IF_MATCH_PARAMETER,) if doc.if_match else ()))
+    if parameters:
+        options.setdefault("openapi_extra", {})["parameters"] = [copy.deepcopy(dict(item)) for item in parameters]
     return options
 
 

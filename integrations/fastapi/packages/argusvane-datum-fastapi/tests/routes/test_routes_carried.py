@@ -154,6 +154,7 @@ def test_the_500_body_is_exactly_the_problem_document_with_the_correlation_id_in
         "type": "about:blank",
         "title": "Internal Server Error",
         "status": 500,
+        "detail": "internal",
         "code": "internal",
         "correlationId": "req-1",
         "errors": [{"code": "internal"}],
