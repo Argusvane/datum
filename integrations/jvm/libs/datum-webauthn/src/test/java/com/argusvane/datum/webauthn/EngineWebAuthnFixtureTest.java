@@ -165,12 +165,18 @@ class EngineWebAuthnFixtureTest {
                 signature.get("webauthn"), SignedText.digest(text), origins, rpId, spki, algorithm, false);
         assertThat(verdict.valid()).as(String.valueOf(verdict.reason())).isTrue();
 
-        // Without the statement, or with an answer changed, it does not verify.
+        // Without the statement, with an answer changed, or on another form or version, it does not verify.
         ObjectNode changed = (ObjectNode) delivered.deepCopy();
         ((ObjectNode) changed.get("submission").get("values")).put("fullName", "Someone else");
+        ObjectNode otherForm = (ObjectNode) delivered.deepCopy();
+        ((ObjectNode) otherForm.get("versionContext").get("form")).put("id", "another-form");
+        ObjectNode otherVersion = (ObjectNode) delivered.deepCopy();
+        ((ObjectNode) otherVersion.get("versionContext").get("form")).put("version", "2.0.0");
         for (String other : List.of(
                 SignedText.text(delivered, scope, statement == null ? "A statement." : null),
-                SignedText.text(changed, scope, statement))) {
+                SignedText.text(changed, scope, statement),
+                SignedText.text(otherForm, scope, statement),
+                SignedText.text(otherVersion, scope, statement))) {
             assertThat(verifier.verifyAssertion(
                                     signature.get("webauthn"),
                                     SignedText.digest(other),

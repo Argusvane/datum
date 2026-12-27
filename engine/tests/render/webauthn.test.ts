@@ -304,13 +304,13 @@ describe("the WebAuthn signing provider and its verifier", () => {
     const signed = { ...envelope, signatures: [{ signature: "x", algorithm: "y", signedAt: 1, participantId: "p" }] };
     expect(signedCanonicalOf(signed)).toBe(signedCanonicalOf(envelope));
     expect(signedCanonicalOf(envelope)).toBe(
-      '{"document":{"submission":{"locale":"en","values":{"alpha":{"a":1,"b":2},"zeta":"z"}},"versionContext":{"client":{"rendererVersion":"1","runtimeVersion":"1","schemaVersion":"1"},"form":{"id":"intake","version":"3"}}},"statement":null}'
+      '{"document":{"submission":{"locale":"en","values":{"alpha":{"a":1,"b":2},"zeta":"z"}},"versionContext":{"client":{"rendererVersion":"1","runtimeVersion":"1","schemaVersion":"1"},"form":{"id":"intake","version":"3"}}},"form":{"id":"intake","version":"3"},"statement":null}'
     );
     expect(signedCanonicalOf(envelope, "submission")).toBe(
-      '{"document":{"locale":"en","values":{"alpha":{"a":1,"b":2},"zeta":"z"}},"statement":null}'
+      '{"document":{"locale":"en","values":{"alpha":{"a":1,"b":2},"zeta":"z"}},"form":{"id":"intake","version":"3"},"statement":null}'
     );
     expect(signedCanonicalOf(envelope, "values")).toBe(
-      '{"document":{"alpha":{"a":1,"b":2},"zeta":"z"},"statement":null}'
+      '{"document":{"alpha":{"a":1,"b":2},"zeta":"z"},"form":{"id":"intake","version":"3"},"statement":null}'
     );
     const wrapper: SignedSubmissionDocument = {
       format: normalizeSigningFormat({ placement: "wrapper" }),
@@ -318,6 +318,20 @@ describe("the WebAuthn signing provider and its verifier", () => {
       signatures: []
     };
     expect(signedCanonicalOf(wrapper, "values")).toBe(signedCanonicalOf(envelope, "values"));
+    // The form and its version are signed under every scope, so no two forms share a signed text.
+    for (const scope of ["envelope", "submission", "values"] as const) {
+      for (const form of [
+        { id: "consent", version: "3" },
+        { id: "intake", version: "4" }
+      ]) {
+        const moved = { ...envelope, versionContext: { ...envelope.versionContext, form } };
+        expect(signedCanonicalOf(moved, scope)).not.toBe(signedCanonicalOf(envelope, scope));
+      }
+    }
+    // A delivered document may name no form: a null is signed in its place, and nothing throws.
+    expect(signedCanonicalOf({ submission: envelope.submission } as never, "values")).toContain(
+      '"form":{"id":null,"version":null}'
+    );
     expect(normalizeSigningFormat({ scope: "bogus", placement: "wrapper" })).toEqual({
       scope: "envelope",
       placement: "wrapper",
@@ -445,10 +459,10 @@ describe("the signed text in RFC 8785, and the signing statement", () => {
 
   it("writes JCS", () => {
     expect(signedCanonicalOf(envelope, "values")).toBe(
-      '{"document":{"10":3,"2":4,"Text2":"c","a-b":1,"a_b":2,"text1":"b","text_1":"a"},"statement":null}'
+      '{"document":{"10":3,"2":4,"Text2":"c","a-b":1,"a_b":2,"text1":"b","text_1":"a"},"form":{"id":"intake","version":"3"},"statement":null}'
     );
     expect(signedCanonicalOf(envelope, "values")).toBe(
-      canonicalizeJcs({ document: envelope.submission.values, statement: null })
+      canonicalizeJcs({ document: envelope.submission.values, form: envelope.versionContext.form, statement: null })
     );
   });
 
@@ -464,13 +478,17 @@ describe("the signed text in RFC 8785, and the signing statement", () => {
     expect(readSigningFormat("jcs")).toBeUndefined();
   });
 
-  it("always signs {document, statement}: a statement or null, and an empty one is none", () => {
+  it("always signs {document, form, statement}: a statement or null, and an empty one is none", () => {
     const statement = "I confirm these answers are true.";
     const text = signedCanonicalOf(envelope, "submission", statement);
-    expect(text).toBe(canonicalizeJcs({ document: envelope.submission, statement }));
-    expect(text).toBe(`{"document":${canonicalizeJcs(envelope.submission)},"statement":${JSON.stringify(statement)}}`);
+    expect(text).toBe(
+      canonicalizeJcs({ document: envelope.submission, form: { id: "intake", version: "3" }, statement })
+    );
+    expect(text).toBe(
+      `{"document":${canonicalizeJcs(envelope.submission)},"form":{"id":"intake","version":"3"},"statement":${JSON.stringify(statement)}}`
+    );
     expect(signedCanonicalOf(envelope, "submission")).toBe(
-      `{"document":${canonicalizeJcs(envelope.submission)},"statement":null}`
+      `{"document":${canonicalizeJcs(envelope.submission)},"form":{"id":"intake","version":"3"},"statement":null}`
     );
     expect(signedCanonicalOf(envelope, "submission", "")).toBe(signedCanonicalOf(envelope, "submission"));
     // Domain separation: a statement over X is never the text of no statement over {document: X, statement}.

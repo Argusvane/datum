@@ -51,6 +51,8 @@ import tools.jackson.databind.node.ObjectNode;
             "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION + ","
                     + DatumTck.FIXTURE_FORM_B_LOCATION,
             "datum.webauthn.forms.datum-security-suite-b.mode=required",
+            // The answers alone, the scope that says the least of the form a signature was made for.
+            "datum.webauthn.forms.datum-security-suite-b.scope=values",
             "datum.webauthn.forms.datum-security-suite-b.statement=I confirm that these answers are mine.",
             "datum.webauthn.forms.datum-security-suite-b.user-verification=required",
             "datum.web.throttle.limit=100",

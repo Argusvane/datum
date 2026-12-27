@@ -621,14 +621,23 @@ public interface PasskeysContract extends HostContract {
 
     /** The form's document with this name among the answers. */
     private static ObjectNode answers(String name) {
+        return answers(name, TckFixtures.FORM_B, TckFixtures.VERSION);
+    }
+
+    private static ObjectNode answers(String name, String form, String version) {
         ObjectNode values = TckFixtures.controlValues("CTL-01");
         values.put("name", name);
-        return TckFixtures.envelope(TckFixtures.FORM_B, TckFixtures.VERSION, values);
+        return TckFixtures.envelope(form, version, values);
     }
 
     /** That document signed by {@code passkey} as the form's settings say, but for {@code over}. */
     private static ObjectNode sign(
             JsonNode signing, SoftwareAuthenticator passkey, String name, Map<String, Object> over) {
+        return sign(signing, passkey, answers(name), over);
+    }
+
+    private static ObjectNode sign(
+            JsonNode signing, SoftwareAuthenticator passkey, ObjectNode unsigned, Map<String, Object> over) {
         Map<String, Object> options = new LinkedHashMap<>();
         options.put("scope", signing.path("scope").asString());
         options.put("placement", signing.path("placement").asString());
@@ -637,7 +646,7 @@ public interface PasskeysContract extends HostContract {
         if ("".equals(options.get("statement"))) {
             options.remove("statement");
         }
-        return passkey.signSubmission(answers(name), options);
+        return passkey.signSubmission(unsigned, options);
     }
 
     private static ObjectNode sign(JsonNode signing, SoftwareAuthenticator passkey, String name) {
@@ -1104,5 +1113,31 @@ public interface PasskeysContract extends HostContract {
     private static ObjectNode signedAt(JsonNode signing, SoftwareAuthenticator passkey, Instant at) {
         passkey.clock = Clock.fixed(at, ZoneOffset.UTC);
         return sign(signing, passkey, "Kit Twelve");
+    }
+
+    @Test
+    @Order(1622)
+    default void aSignatureMadeForAnotherFormIsRefused() {
+        JsonNode signing = deliveryBlock();
+        SoftwareAuthenticator passkey = registered(signing);
+        String form = TckFixtures.FORM_B;
+        String version = TckFixtures.VERSION;
+        // The good document has the lowest counter and is sent after the refused ones.
+        ObjectNode own = madeFor(signing, passkey, form, version);
+        deliver(madeFor(signing, passkey, TckFixtures.FORM, version))
+                .assertRefused(422, "signature.invalid", "made for another form");
+        deliver(madeFor(signing, passkey, form, version + ".1"))
+                .assertRefused(422, "signature.invalid", "made for another version of the form");
+        taken(own, "made for the form");
+    }
+
+    /** The signing form's document, under a signature made for this form and version. */
+    private static ObjectNode madeFor(JsonNode signing, SoftwareAuthenticator passkey, String form, String version) {
+        ObjectNode document = sign(signing, passkey, answers("Kit Thirteen", form, version), Map.of());
+        JsonNode envelope = document.has("payload") ? document.get("payload") : document;
+        ((ObjectNode) envelope.path("versionContext").path("form"))
+                .put("id", TckFixtures.FORM_B)
+                .put("version", TckFixtures.VERSION);
+        return document;
     }
 }

@@ -148,7 +148,7 @@ describe("submission service hardening", () => {
     await service.register(form("f", "2"), { signing: { mode: "optional", scope: "values" } }, { open: true });
     const format = normalizeSigningFormat({ scope: "values", placement: "wrapper" });
     const [signature] = await provider.sign({
-      canonical: signedCanonicalOf(env("f", "1") as never, "values"),
+      canonical: signedCanonicalOf(env("f", "2") as never, "values"),
       participants: [],
       modeId: "m",
       format

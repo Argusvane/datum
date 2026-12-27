@@ -1,13 +1,13 @@
 # Signing a form with a passkey
 
-A form can have the person sign their answers with a passkey or a security key when they submit. The signature is made with WebAuthn, the browser's own standard, so there is nothing to install and no certificate to issue. It proves that the holder of that passkey sent exactly these answers: change one answer afterwards and the signature no longer verifies.
+A form can have the person sign their answers with a passkey or a security key when they submit. The signature is made with WebAuthn, the browser's own standard, so there is nothing to install and no certificate to issue. It proves that the holder of that passkey sent exactly these answers to this form: change one answer afterwards, or send the signature with another form, and it no longer verifies.
 
 This is a signature over the submission, not over a PDF. To sign a PDF, with the server's certificate or the person's own, see [Signing](/signing).
 
 ## How it works
 
 1. **Register, once.** The person makes a passkey for your site. The browser keeps the private key, and your server keeps the public key.
-2. **Sign, at submit.** A submission is the answers as canonical JSON, so the same answers always give the same bytes. The passkey signs a hash of those bytes before the form sends them. The person sees the browser's own prompt: a fingerprint, a face, a PIN or a touch of the key.
+2. **Sign, at submit.** A submission is the answers as canonical JSON, with the form's key and version, so the same answers to the same form always give the same bytes. The passkey signs a hash of those bytes before the form sends them. The person sees the browser's own prompt: a fingerprint, a face, a PIN or a touch of the key.
 3. **Verify, on the server.** The server recomputes the bytes from what arrived and checks the signature against the public key it registered.
 
 Nothing is delivered unsigned: a submit that should be signed and cannot be is refused in the page.
@@ -84,7 +84,7 @@ The form signs with a provider the page gives it. Three settings on the element 
 
 | Setting | Values | Effect |
 |---|---|---|
-| `signing-scope` | `envelope` (default), `submission`, `values` | What is signed: the whole envelope, its submission block, or the answers alone |
+| `signing-scope` | `envelope` (default), `submission`, `values` | What is signed: the whole envelope, its submission block, or the answers alone. The form's key and version are signed with each |
 | `signing-placement` | `embedded` (default), `wrapper` | Whether the signatures sit inside the envelope or beside it |
 | `sign-with` | a provider id | The provider every submit signs with. An id with no provider refuses the submit |
 
@@ -224,7 +224,7 @@ What is hashed depends on `format.scope`, and each is written as RFC 8785 canoni
 - Its `submission` block.
 - Its `values`.
 
-That part is always wrapped as `{ "document": <that part>, "statement": <the words> }`, with `"statement": null` when there are no words, so a signature with a statement is never the same text as one without. The SHA-256 of that text is the challenge the authenticator signed.
+That part is always wrapped as `{ "document": <that part>, "form": { "id": …, "version": … }, "statement": <the words> }`. `form` is the envelope's `versionContext.form`, in every scope: a signature made for one form, or for one version of it, does not verify on another, even when the answers are the same. `"statement"` is `null` when there are no words, so a signature with a statement is never the same text as one without. The SHA-256 of that text is the challenge the authenticator signed.
 
 ## What the server checks
 
@@ -267,7 +267,7 @@ if (!verdicts.length || !verdicts.every((verdict) => verdict.valid)) reject();
 | `participantId`, `credentialId`, `algorithm` | Who signed, with which credential. `participantId`, `algorithm` and the signature's `signedAt` are labels the signature does not cover: anyone who relays the document can change them, so never decide on them alone |
 | `format`, `statement` | The scope and placement the signature was made under, and the words it covers |
 
-A signature made under a scope `expectedScope` does not allow is invalid (`checks.scope` false). The default allows `envelope` only: a `values` or `submission` signature names no form or version, so it would verify on a submission of any form whose answers match. Pass the scope your form signs under (`signing-scope`) when it is not `envelope`. With `expectedStatement`, a signature that covers other words, or none, is invalid (`checks.statement` false); without it any statement is accepted and reported in `statement` for you to judge.
+A signature made under a scope `expectedScope` does not allow is invalid (`checks.scope` false). The default allows `envelope` only. Every scope covers the form, its version and the answers, but what a narrower one leaves out can change unnoticed: the client's versions under `submission`, and the language and the journey too under `values`. Pass the scope your form signs under (`signing-scope`) when it is not `envelope`. With `expectedStatement`, a signature that covers other words, or none, is invalid (`checks.statement` false); without it any statement is accepted and reported in `statement` for you to judge.
 
 A signature whose format is missing or unreadable is invalid. So is one whose credential `publicKeyFor` returns nothing for: the credential is not registered, and the key archived in the signature does not stand in. When `publicKeyFor` gives a key without an `algorithm`, the key's type says it (RSA RS256, EC ES256). Without `publicKeyFor`, the key archived in the signature is used (`key: "archived"`), which proves only that the signer holds that key, not that it is the person's registered one; a host that trusts only its own keys requires `key: "registered"`.
 

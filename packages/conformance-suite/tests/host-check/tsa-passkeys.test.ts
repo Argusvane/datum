@@ -384,7 +384,8 @@ describe("passkeys", () => {
       "PKY-18:SKIP",
       "PKY-19:SKIP",
       "PKY-20:SKIP",
-      "PKY-21:SKIP"
+      "PKY-21:SKIP",
+      "PKY-22:SKIP"
     ]);
   });
 
@@ -427,7 +428,8 @@ describe("passkeys", () => {
       "PKY-18:SKIP",
       "PKY-19:SKIP",
       "PKY-20:SKIP",
-      "PKY-21:SKIP"
+      "PKY-21:SKIP",
+      "PKY-22:SKIP"
     ]);
   });
 

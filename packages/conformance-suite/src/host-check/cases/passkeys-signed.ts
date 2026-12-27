@@ -12,7 +12,7 @@ import {
   type SignOptions
 } from "../crypto/software-authenticator.js";
 import { assume, check, expectEqual, expectRefusal, expectSet, expectStatus, textAt } from "../expect.js";
-import { controlValues, delivered, envelopeFor, FORM_B, VERSION } from "../fixtures.js";
+import { controlValues, delivered, envelopeFor, FORM, FORM_B, VERSION } from "../fixtures.js";
 import type { Reply } from "../http.js";
 import { asBoolean, isRecord, path, shown, type JsonValue } from "../json.js";
 import type { Who } from "../target.js";
@@ -120,8 +120,13 @@ interface Signer {
   signing: unknown;
   /** The form's document with this name among the answers. */
   answers(name: string): Record<string, JsonValue>;
-  /** That document signed by `passkey` as the form's settings say, but for `over`. */
-  sign(passkey: SoftwareAuthenticator, name: string, over?: Partial<SignOptions>): Promise<Record<string, JsonValue>>;
+  /** That document (or one of another form or version) signed by `passkey` as the form's settings say, but for `over`. */
+  sign(
+    passkey: SoftwareAuthenticator,
+    name: string,
+    over?: Partial<SignOptions>,
+    form?: { id: string; version: string }
+  ): Promise<Record<string, JsonValue>>;
   deliver(document: Record<string, JsonValue>, who?: Who, headers?: Record<string, string>): Promise<Reply>;
 }
 
@@ -135,8 +140,8 @@ async function signer(context: CaseContext): Promise<Signer> {
   const url = context.api("/submissions");
   const typed = await context.http.send("POST", url, { contentType: "text/plain", body: "{}", who: "person" });
   assume(!routeIsOff(typed), "the submissions route is off");
-  const answers = (name: string): Record<string, JsonValue> =>
-    envelopeFor(FORM_B, VERSION, { ...controlValues("CTL-01"), name });
+  const answers = (name: string, id: string = FORM_B, version: string = VERSION): Record<string, JsonValue> =>
+    envelopeFor(id, version, { ...controlValues("CTL-01"), name });
   const [scope, placement, statement] = ["scope", "placement", "statement"].map((key) => textAt(signing, key)) as [
     string,
     string,
@@ -145,7 +150,8 @@ async function signer(context: CaseContext): Promise<Signer> {
   return {
     signing,
     answers,
-    sign: (passkey, name, over = {}) => passkey.sign(answers(name), { scope, placement, statement, ...over }),
+    sign: (passkey, name, over = {}, form = { id: FORM_B, version: VERSION }) =>
+      passkey.sign(answers(name, form.id, form.version), { scope, placement, statement, ...over }),
     deliver: (document, who = "person", headers = {}) =>
       context.http.send("POST", url, {
         contentType: "application/json",
@@ -624,6 +630,34 @@ const CASES: readonly HostCase[] = [
       }
       const inside = await sign(passkey, "Kit Twelve", { at: Date.now() - span / 2 });
       expectStatus(await deliver(inside), 200, "inside the window");
+    }
+  }),
+  hostCase({
+    id: "PKY-22",
+    capability: "passkeys",
+    order: 1622,
+    oracle: "PasskeysContract#aSignatureMadeForAnotherFormIsRefused",
+    expects:
+      "whatever the signing block's scope (values, the answers alone, is the one to run it with): a real signature over the same answers, made for the kit's datum-security-suite or for another version of the signing form, and delivered on a document of the signing form -> 422 signature.invalid; one made for the signing form and its version, before those and sent after them -> 200",
+    async run(context) {
+      const { signing, sign, deliver } = await signer(context);
+      const passkey = await registered(context, signing);
+      /** The signing form's document, under a signature made for this form and version. */
+      const madeFor = async (id: string, version: string): Promise<Record<string, JsonValue>> => {
+        const document = await sign(passkey, "Kit Thirteen", {}, { id, version });
+        const envelope = (document["payload"] ?? document) as Record<string, JsonValue>;
+        const versions = envelope["versionContext"] as Record<string, JsonValue>;
+        envelope["versionContext"] = { ...versions, form: { id: FORM_B, version: VERSION } };
+        return document;
+      };
+      const own = await madeFor(FORM_B, VERSION);
+      for (const [what, id, version] of [
+        ["made for another form", FORM, VERSION],
+        ["made for another version of the form", FORM_B, `${VERSION}.1`]
+      ] as const) {
+        expectRefusal(await deliver(await madeFor(id, version)), 422, "signature.invalid", what);
+      }
+      expectStatus(await deliver(own), 200, "made for the form");
     }
   })
 ];

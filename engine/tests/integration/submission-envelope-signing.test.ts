@@ -38,8 +38,11 @@ function form(): FormDefinition {
   return { id: "f1", version: "2", schemaVersion: "1", root, localization: { defaultLocale: "en" } };
 }
 
+/** The form a signature is made for, as the signed text names it. */
+const FORM = { id: "f1", version: "2" };
+
 const clientCtx = () => ({
-  form: { id: "f1", version: "2" },
+  form: FORM,
   client: { runtimeVersion: "1.0.0", rendererVersion: "1.0.0", schemaVersion: "1" }
 });
 
@@ -173,10 +176,10 @@ describe("signing by name and the signing format", () => {
       trigger: { componentId: "send" },
       format: { scope: "envelope", placement: "embedded" }
     });
-    // The canonical the provider saw is the envelope without signatures, sorted, wrapped as {document, statement}.
+    // The canonical the provider saw is the envelope without signatures, sorted, wrapped as {document, form, statement}.
     const { signatures: _s, ...unsigned } = result.canonicalSubmission!;
     expect((seen[0] as { canonical: string }).canonical).toBe(
-      `{"document":${serializeCanonicalSubmission(unsigned)},"statement":null}`
+      `{"document":${serializeCanonicalSubmission(unsigned)},"form":${JSON.stringify(FORM)},"statement":null}`
     );
     expect((seen[0] as { canonical: string }).canonical).not.toContain("signatures");
   });
@@ -264,7 +267,9 @@ describe("signing by name and the signing format", () => {
       digest: "sha-256",
       canonicalization: "jcs"
     });
-    expect(seen[0]).toBe(JSON.stringify({ document: wrapped.canonicalSubmission!.submission.values, statement: null }));
+    expect(seen[0]).toBe(
+      JSON.stringify({ document: wrapped.canonicalSubmission!.submission.values, form: FORM, statement: null })
+    );
     // Per call: the submission block, embedded.
     const embedded = await runtime.submit("signed", clientCtx(), {
       signing: { scope: "submission", placement: "embedded" }
@@ -279,6 +284,7 @@ describe("signing by name and the signing format", () => {
     expect(seen[1]).toBe(
       JSON.stringify({
         document: { locale: "en", values: embedded.canonicalSubmission!.submission.values },
+        form: FORM,
         statement: null
       })
     );
@@ -330,7 +336,9 @@ describe("signing by name and the signing format", () => {
     const result = await runtime.submit("signed", clientCtx());
     expect(result.accepted).toBe(true);
     expect(seen[0]?.statement).toBe(statement);
-    expect(seen[0]?.canonical).toBe(`{"document":{"name":"Ada"},"statement":${JSON.stringify(statement)}}`);
+    expect(seen[0]?.canonical).toBe(
+      `{"document":{"name":"Ada"},"form":${JSON.stringify(FORM)},"statement":${JSON.stringify(statement)}}`
+    );
     expect(result.signatures?.[0]?.statement).toBe(statement);
     expect(result.signatures?.[0]?.format).toEqual({
       scope: "values",
@@ -342,7 +350,7 @@ describe("signing by name and the signing format", () => {
     await runtime.submit("signed", clientCtx(), { signing: { statement: "Other words." } });
     expect(seen[1]?.canonical).toContain('"statement":"Other words."');
     const bare = await runtime.submit("signed", clientCtx(), { signing: { statement: "" } });
-    expect(seen[2]?.canonical).toBe('{"document":{"name":"Ada"},"statement":null}');
+    expect(seen[2]?.canonical).toBe(`{"document":{"name":"Ada"},"form":${JSON.stringify(FORM)},"statement":null}`);
     expect(seen[2]?.statement).toBeUndefined();
     expect(bare.signatures?.[0]?.statement).toBeUndefined();
   });

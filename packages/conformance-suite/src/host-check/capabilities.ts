@@ -93,7 +93,7 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
     holds:
       "the signing block, who may ask for a challenge, the challenge's shape, the register refusals in order, a person's list, 404 for another person's passkey, and what a form asks of the signature on a delivery: one, over the form's scope and statement, by a passkey the host knows; then, with a software passkey of the kit's own, a registration, the check route, and submissions signed, changed, replayed and signed without user verification",
     needs:
-      "--signing-form <key> and --person-header / --other-person-header for two signed-in people (--csrf when the host checks a cookie token); PKY-09 and PKY-14 to PKY-21 need datum-security-suite-b (fixture-form-b.json) as the signing form and the submissions and validate routes on, else they are skipped; --webauthn-origin when the host's is not the endpoint's; --passkey-owners and --signing-window for what Spring Boot checks beside"
+      "--signing-form <key> and --person-header / --other-person-header for two signed-in people (--csrf when the host checks a cookie token); PKY-09 and PKY-14 to PKY-22 need datum-security-suite-b (fixture-form-b.json) as the signing form and the submissions and validate routes on, else they are skipped; --webauthn-origin when the host's is not the endpoint's; --passkey-owners and --signing-window for what Spring Boot checks beside"
   },
   hardening: {
     holds:

@@ -76,9 +76,9 @@ See [Your own server](/server-programs).
 
 A signature covers a different text:
 
-- It is the envelope, its submission block or its `values` alone (the `signing-scope`), written in the form RFC 8785 defines (JSON Canonicalization Scheme).
+- It is the envelope, its submission block or its `values` alone (the `signing-scope`), always with the form's key and version, written in the form RFC 8785 defines (JSON Canonicalization Scheme).
 - `signatures` never enters the signed text, so a verifier gets the same bytes from an embedded or a wrapped document.
-- It is always wrapped as `{ "document": <that part>, "statement": <the signing statement, or null> }`, so a signature with a statement never covers the same text as one without.
+- It is always wrapped as `{ "document": <that part>, "form": { "id", "version" }, "statement": <the signing statement, or null> }`. `form` is the envelope's `versionContext.form` in every scope, so a signature made for another form or version does not verify. `statement` is there without one too, so a signature with a statement never covers the same text as one without.
 - `canonicalizeJcs` and `signedCanonicalOf` are exported from `datum-form.js` for a page that verifies in the browser; see [JavaScript exports](/exports).
 
 ### Signed submissions sent twice

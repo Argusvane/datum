@@ -85,11 +85,12 @@ export function serializeCanonicalSubmission(submission: CanonicalSubmission): s
  * last) does not matter.
  *
  * Written in RFC 8785 (`"jcs"`), always as the canonical
- * `{ "document": <the scoped part>, "statement": <the statement, or null> }`: the words the
- * signer agreed to are signed with the answers, and a signature with a statement can never be
- * the same text as one without (the statement is `null` when there is none, so a document
- * that itself has `document` and `statement` keys is still wrapped a level down). An empty
- * statement is none.
+ * `{ "document": <the scoped part>, "form": { "id", "version" }, "statement": <the statement, or null> }`.
+ * `form` is the one the envelope names, in every scope, so a signature made for one form, or for
+ * one version of it, is no signature of another whose answers match. The words the signer agreed
+ * to are signed with the answers, and a signature with a statement can never be the same text as
+ * one without (the statement is `null` when there is none, so a document that itself has
+ * `document` and `statement` keys is still wrapped a level down). An empty statement is none.
  */
 export function signedCanonicalOf(
   document: CanonicalSubmission | SignedSubmissionDocument,
@@ -104,8 +105,13 @@ export function signedCanonicalOf(
   } else if (scope === "submission") {
     part = unsigned.submission;
   }
-  const words = signingStatementOf(statement);
-  return canonicalizeJcs({ document: part, statement: words ?? null });
+  // Read from a delivered document too, which may name no form: a null is signed in its place.
+  const form = (unsigned.versionContext as Partial<SubmissionVersionContext> | undefined)?.form;
+  return canonicalizeJcs({
+    document: part,
+    form: { id: form?.id ?? null, version: form?.version ?? null },
+    statement: signingStatementOf(statement) ?? null
+  });
 }
 
 /**

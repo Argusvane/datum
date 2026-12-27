@@ -67,8 +67,8 @@ export interface EnvelopeSignatureReport {
   placement: "embedded" | "wrapper" | "none";
   format: SubmissionSigningFormat;
   /**
-   * SHA-256 hex of the bytes the (first) signature covers: its format's scope in RFC 8785, with
-   * its statement; for an unsigned envelope, or a first signature whose format is unreadable,
+   * SHA-256 hex of the bytes the (first) signature covers: its format's scope, the form's id
+   * and version, and its statement, in RFC 8785; for an unsigned envelope, or a first signature whose format is unreadable,
    * the whole envelope in RFC 8785.
    */
   scopedDigest: string;

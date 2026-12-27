@@ -69,7 +69,7 @@ describe("the signature cases against the TypeScript submissions service", () =>
 });
 
 /** The cases from PKY-10 on, which sign with the kit's own passkey. */
-const SIGNED = Array.from({ length: 12 }, (_none, at) => `PKY-${at + 10}`);
+const SIGNED = Array.from({ length: 13 }, (_none, at) => `PKY-${at + 10}`);
 const OWNERS: PasskeyHostOptions = {
   signing: { mode: "required", statement: STATEMENT },
   userVerification: "required",
@@ -131,7 +131,8 @@ describe("the cases signed with the kit's passkey against the TypeScript submiss
     ["PKY-17", 2],
     ["PKY-18", 3],
     ["PKY-20", 3],
-    ["PKY-21", 2]
+    ["PKY-21", 2],
+    ["PKY-22", 2]
   ] as const)("%s fails a host that takes any one of the %i requests it refuses", async (id, refusals) => {
     const taking = async (which: number): Promise<{ result: HostRun; seen: number }> => {
       let seen = 0;

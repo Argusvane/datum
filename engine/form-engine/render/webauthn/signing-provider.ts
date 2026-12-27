@@ -128,9 +128,9 @@ export interface VerifyWebAuthnSubmissionOptions {
   requireUserVerification?: boolean;
   /**
    * The scope (or scopes) a signature must have been made under; default `"envelope"`, the scope
-   * that covers the form, its version and the answers together. A signature under another scope
-   * is invalid (`checks.scope` false): a `"values"` signature names no form, so it would verify
-   * on a submission of any form whose answers match.
+   * that covers the whole document. A signature under another scope is invalid (`checks.scope`
+   * false): a `"values"` signature covers the form and the answers but not, say, the locale they
+   * were given in, so a document changed there would still verify.
    */
   expectedScope?: SubmissionSigningScope | readonly SubmissionSigningScope[];
   /**

@@ -30,7 +30,7 @@
         },
         {
           "value": "values",
-          "description": "The answers only."
+          "description": "The answers only. The form's key and version are covered too, as in every scope."
         }
       ]
     },

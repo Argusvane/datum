@@ -1373,8 +1373,9 @@ export class DatumFormElement extends HTMLElementBase {
    * `submission` or `values`) — and `placement` — the signatures inside the envelope
    * (`embedded`) or the envelope inside a signed document (`wrapper`, delivered as
    * `datum-submit`'s `signed`). Also the `signing-scope` / `signing-placement` attributes.
-   * `statement` is the words the signer agrees to: signed with the document as
-   * `{ document, statement }` and recorded on each signature; a property only.
+   * `statement` is the words the signer agrees to: signed with the document, and
+   * with the form's id and version in every scope, as `{ document, form, statement }`, and
+   * recorded on each signature; a property only.
    */
   public get signing(): SubmissionSigningOptions | undefined {
     return this.signingValue;
