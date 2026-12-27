@@ -28,6 +28,7 @@ from datum_core.hooks import HookProblem
 from datum_core.http.admission import Refused
 from datum_core.http.answer import HttpAnswer
 from datum_core.http.errors import ANSWER_ROWS
+from datum_core.http.messages import HOST_MESSAGES, host_message
 from datum_core.http.pdf import (
     PDF_PROGRAM_ROWS,
     PEM_MEDIA_TYPE,
@@ -526,6 +527,9 @@ ROWS: list[tuple[Any, int, str | None]] = [
 def test_each_outcome_answers_its_status_and_code(outcome: Any, status: int, code: str | None) -> None:
     answer = pdf_answer(outcome, retry_after=9)
     assert (answer.status, code_of(answer)) == (status, code)
+    if status != 422:  # a 422's findings say their own words
+        assert code is not None
+        assert body_of(answer)["errors"][0].get("message") == HOST_MESSAGES[(status, code)]
     if status == 429 or code == "server.busy":
         assert answer.headers["Retry-After"] == ("7" if status == 429 else "9")
     else:
@@ -570,6 +574,8 @@ def test_a_program_refusal_answers_by_its_word_and_never_carries_the_programs_te
     with caplog.at_level(logging.DEBUG, logger="datum.pdf"):
         answer = pdf_answer(PdfKernelError(word, "SECRET-PROGRAM-WORDS /opt/fonts"), retry_after=5)
     assert (answer.status, code_of(answer)) == (status, code)
+    assert body_of(answer)["errors"][0].get("message") == host_message(status, code)
+    assert status == 500 or host_message(status, code)
     assert "SECRET-PROGRAM-WORDS" not in answer.body.decode()
     assert "Retry-After" not in answer.headers
     assert any(word in record.getMessage() for record in caplog.records if record.name == "datum.pdf")

@@ -62,11 +62,12 @@ from datum_core.http.errors import (
     error_answer,
     errors_answer,
     internal_answer,
+    log_refusal,
 )
 from datum_core.http.submissions import RUN_CODES, submission_answer
 from datum_core.http.timestamp import PEM_MEDIA_TYPE
 from datum_core.loggers import PDF
-from datum_core.submissions import Outdated, Reject, Throttled, TooLarge, Unavailable
+from datum_core.submissions import Reject, Throttled, TooLarge, Unavailable
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import PdfKernelError
 
@@ -172,8 +173,8 @@ class PdfRequestBody:
 
 
 # -- admission ---------------------------------------------------------------------------------------------------------
-def _refuse(status: int, code: str, message: str, *, problem_details: bool) -> Refused:
-    return Refused(error_answer(status, code, message=message, problem_details=problem_details))
+def _refuse(code: str, *, problem_details: bool) -> Refused:
+    return Refused(error_answer(400, code, problem_details=problem_details))
 
 
 def _check_headers(
@@ -192,7 +193,8 @@ def _check_headers(
     if length is None:
         return None
     if not (length.isascii() and length.isdigit()):
-        return _refuse(400, "bad_request", "The Content-Length is not a whole number.", problem_details=problem_details)
+        log_refusal(400, "bad_request", "the Content-Length is not a whole number")
+        return _refuse("bad_request", problem_details=problem_details)
     if len(length) > MAX_LENGTH_DIGITS or int(length) > max_bytes:
         return refuse_too_large(problem_details=problem_details)
     return None
@@ -234,11 +236,12 @@ def parse_pdf_request(
     try:
         return _request_of(parsed, layout_required=layout_required)
     except _BadShapeError as error:
-        return _refuse(400, "bad_document", str(error), problem_details=problem_details)
+        log_refusal(400, "bad_document", str(error))
+        return _refuse("bad_document", problem_details=problem_details)
 
 
 class _BadShapeError(Exception):
-    """A body that is not a print request, in words of the host's own (nothing the caller sent)."""
+    """A body that is not a print request, in words of the host's own (nothing the caller sent) for the log."""
 
 
 def _request_of(parsed: JsonValue, *, layout_required: bool) -> PdfRequestBody:
@@ -423,8 +426,6 @@ def pdf_answer(  # noqa: PLR0911 - one arm per outcome variant
             return errors_answer(422, [(item.field, item.code, item.message or None) for item in errors], **modes)
         case PdfKernelError():
             return _program_refusal(outcome, modes)
-        case Outdated():
-            return error_answer(409, "form.outdated", **modes)
         case Unavailable(code):
             return _unavailable(code, retry_after, modes)
         case _:

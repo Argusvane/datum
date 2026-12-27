@@ -1516,9 +1516,10 @@ is expected to exit on that error.
   unprotected is `dependencies=[]` in your source. The timestamp router takes none: the server has its own client-key
   rule. On a privileged router your dependencies run before Datum's own guard, so a caller you refuse gets your 401 or 403
   before any existence check, body read or kernel run, and never learns the server's state.
-- **`access_errors(datum)`** is the opt-in handler that gives your own 403 the catalog's `access.denied` body, so one client
-  code path reads every refusal: `FastAPI(exception_handlers=access_errors(datum))`. Only 403 is mapped (the catalog has no
-  401 row; its `WWW-Authenticate` challenge is yours); the headers your exception set are kept.
+- **`access_errors(datum)`** gives your own 401 the body `unauthorized` and your own 403 the body `access.denied`, each
+  with the host's sentence, so one client code path reads every refusal:
+  `FastAPI(exception_handlers=access_errors(datum))`. You opt in by registering it. The headers your exception set are
+  kept, a 401's `WWW-Authenticate` challenge among them.
 - **The author's copy and the builder.** The definition with its server-secret rules is reachable only through
   `routers.builder`, behind its dependencies; the public route never serves it, whatever the `public` parameter's spelling.
   Without the builder router `?public=false` is the application's 404. The builder's files are withheld from the asset route
@@ -1656,7 +1657,7 @@ What each capability needs from the application under test:
 | `inspect` | `datum.web.api.endpoints.inspect`, on the same router |
 | `conventions` | nothing of its own: it sends its bodies to the JSON write routes of the other capabilities you name |
 | `data-sources` | `datum.web.api.endpoints.data_sources` and a TEST-ONLY provider of the kit's two sources: `datum_core.testing.data_sources.ContractDataSources()` in `data_sources` |
-| `problem-details` | a test deployment of its own with `datum.web.api.problem_details` and `datum.web.api.endpoints.definition` |
+| `problem-details` | a test deployment of its own with `datum.web.api.problem_details`, `datum.web.api.endpoints.definition` and `datum.web.api.endpoints.submissions` |
 | `builder` | `datum.builder.enabled`, a writable repository, and `routers.builder(datum, dependencies=[...])` with a dependency that lets the test person build and refuses the others (401 or 403, any body); the kit names the form a person may build (`--build-form`) |
 | `builder-read-only` | a test deployment with `datum.builder.enabled`, `datum.web.api.endpoints.definition`, `routers.builder` included and the default repository, which reads `datum.forms.locations` and cannot save; `--build-form` |
 | `pdf` | the `pdf` extra, `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify`; the seal tests also need a signing key (`datum.pdf.signing.*`) and `--pdf-signing`; the per-route test (PDF-06) needs the fixture form and its copy (`fixture-form-b.json`) in `datum.forms.locations`, `datum.bindings.*` routing the copy to a binding whose PDF theme is the kit's `datum-host-check-pdf` (its object is `fixture-pdf-theme.json` of `fixtures --out`, under `datum.bindings.pdf_themes`) and the fixture form to another, the assets router, and `--pdf-bindings`; the layouts tests (PDF-11, PDF-16, PDF-17) need `fixture-pdf-layouts-form.json` and `fixture-pdf-chosen-layouts-form.json` in `datum.forms.locations` and `--pdf-layouts`; they are skipped, not passed, without it. Give `--pdf-seal` when `datum.pdf.seal.enabled` is on: a host with no key then has to refuse every print (503) |
@@ -1696,7 +1697,7 @@ builder's routes to anyone over the default repository, which cannot save, check
 The `runtime-down` capability needs its own process: the same module started with
 `DATUM_RUNTIME__PROGRAMS__SANDBOX=kit/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false` (no test, assets or
 memory settings needed), checked with `--capabilities runtime-down`. So does `problem-details`: the same module with
-`DATUM_WEB__API__PROBLEM_DETAILS=true` and the definition route, checked with `--capabilities problem-details`. Boot a
+`DATUM_WEB__API__PROBLEM_DETAILS=true` and the definition and submissions routes, checked with `--capabilities problem-details`. Boot a
 fresh process for each run (the flood case spends the request budget).
 
 ### The security suite

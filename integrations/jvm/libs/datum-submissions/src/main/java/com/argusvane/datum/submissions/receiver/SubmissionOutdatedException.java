@@ -1,9 +1,6 @@
 package com.argusvane.datum.submissions.receiver;
 
 import com.argusvane.datum.forms.FormOutdatedException;
-import com.argusvane.datum.web.error.ErrorDetails;
-import com.argusvane.datum.web.error.ErrorItem;
-import java.util.List;
 
 /**
  * The document was answered on a version of the form that is no longer current: 409 {@code form.outdated}
@@ -16,17 +13,11 @@ import java.util.List;
  * Nothing goes in the body either: the security suite's wire rule (SEC-05) allows nothing beside {@code errors}
  * in a refusal of a POST.
  */
-public class SubmissionOutdatedException extends FormOutdatedException implements ErrorDetails {
+public class SubmissionOutdatedException extends FormOutdatedException {
 
     private static final long serialVersionUID = 1L;
 
     public SubmissionOutdatedException(String currentSha256) {
         super(currentSha256);
-    }
-
-    @Override
-    public List<ErrorItem> errorItems() {
-        return List.of(new ErrorItem(
-                null, "form.outdated", "This form changed while it was open. Reload it: your answers are kept."));
     }
 }

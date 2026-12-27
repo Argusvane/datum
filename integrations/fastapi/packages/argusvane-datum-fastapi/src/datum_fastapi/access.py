@@ -1,16 +1,16 @@
-"""`access_errors`: the opt-in handler that gives the application's own 403 the catalog's `access.denied` body.
+"""`access_errors`: the opt-in handlers that give the application's own 401 and 403 Datum's error body.
 
 Datum adds no authentication and registers no handler of its own: an application dependency's 401 or 403 reaches the
-wire as FastAPI writes it (`{"detail": ...}`). An application that wants its 403 in Datum's error format, so one
+wire as FastAPI writes it (`{"detail": ...}`). An application that wants its refusals in Datum's error format, so one
 client code path reads every refusal, registers this itself:
 
     app = FastAPI(exception_handlers=access_errors(datum))
 
 or `for status, handler in access_errors(datum).items(): app.add_exception_handler(status, handler)`. The mapping is
-keyed by status code, which Starlette accepts for `HTTPException`. Only 403 is mapped: the catalog has a row for
-`access.denied` and none for a 401, whose `WWW-Authenticate` challenge belongs to the application. The headers the
-application put on its exception are kept. Built on: Starlette's status-keyed handlers are the mechanism; there
-is nothing to add.
+keyed by status code, which Starlette accepts for `HTTPException`. A 401 is `unauthorized` and a 403 `access.denied`,
+each with the host's sentence and never the application's own words. The headers the application put on its exception
+are kept, the `WWW-Authenticate` challenge of a 401 among them. Built on: Starlette's status-keyed handlers are the
+mechanism; there is nothing to add.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
@@ -29,14 +29,21 @@ type AccessHandler = Callable[[Request, Exception], Awaitable[Response]]
 
 
 def access_errors(datum: Datum) -> Mapping[int, AccessHandler]:
-    """Return the handlers to register: status 403 answers `access.denied` in the configured error format."""
+    """Return the handlers to register: 401 answers `unauthorized`, 403 `access.denied`, in the configured format."""
     problem_details = datum.config.web.api.problem_details
 
-    async def denied(request: Request, error: Exception) -> Response:  # noqa: ARG001 - the handler signature
-        answer = error_answer(HTTPStatus.FORBIDDEN, "access.denied", problem_details=problem_details)
-        headers = dict(answer.headers)
-        if isinstance(error, HTTPException) and error.headers:
-            headers = {**error.headers, **headers}
-        return Response(content=answer.body, status_code=answer.status, headers=headers)
+    def handler(status: HTTPStatus, code: str) -> AccessHandler:
+        answer = error_answer(status, code, problem_details=problem_details)
 
-    return {HTTPStatus.FORBIDDEN.value: denied}
+        async def refused(request: Request, error: Exception) -> Response:  # noqa: ARG001 - the handler signature
+            headers = dict(answer.headers)
+            if isinstance(error, HTTPException) and error.headers:
+                headers = {**error.headers, **headers}
+            return Response(content=answer.body, status_code=answer.status, headers=headers)
+
+        return refused
+
+    return {
+        HTTPStatus.UNAUTHORIZED.value: handler(HTTPStatus.UNAUTHORIZED, "unauthorized"),
+        HTTPStatus.FORBIDDEN.value: handler(HTTPStatus.FORBIDDEN, "access.denied"),
+    }

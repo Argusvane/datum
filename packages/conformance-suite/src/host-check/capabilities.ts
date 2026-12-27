@@ -107,9 +107,10 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
       "a TEST deployment started with the stale program (stale-program.js) as its sandbox program and fail-fast off"
   },
   "problem-details": {
-    holds: "a refusal as application/problem+json with the same errors list, and no correlationId but on a 500",
+    holds:
+      "a refusal as application/problem+json with the same errors list and the code's sentence as its detail, and no correlationId but on a 500",
     needs:
-      "a TEST deployment with problem details on (Spring Boot: datum.web.api.problem-details=true; FastAPI: DATUM_WEB__API__PROBLEM_DETAILS=true)"
+      "a TEST deployment with problem details on and the definition and submissions routes on (Spring Boot: datum.web.api.problem-details=true; FastAPI: DATUM_WEB__API__PROBLEM_DETAILS=true)"
   },
   "host-context": {
     holds:

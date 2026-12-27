@@ -18,6 +18,7 @@ from submissions_support import body_for, bus, envelope, journey_check, wrapped
 
 from datum_core.hooks import HookFindings, HookProblem
 from datum_core.http import ANSWER_ROWS, submission_answer
+from datum_core.http.messages import HOST_MESSAGES
 from datum_core.submissions import (
     Accepted,
     Checked,
@@ -319,5 +320,7 @@ def test_a_stale_dry_run_is_outdated_and_answers_409_form_outdated() -> None:
     assert isinstance(outcome, Outdated)
     reply = submission_answer(outcome, retry_after=5)
     assert reply.status == 409
-    assert json.loads(reply.body) == {"errors": [{"code": "form.outdated"}]}
+    assert json.loads(reply.body) == {
+        "errors": [{"code": "form.outdated", "message": HOST_MESSAGES[(409, "form.outdated")]}]
+    }
     assert parts.sandbox.validations == []

@@ -945,7 +945,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
         "/api/submissions",
         (body) => body.includes('"form":{"id":"datum-security-suite"}'),
         409,
-        coded("form.outdated")
+        coded("form.outdated", 409)
       ),
       message: /no version: expected HTTP 400/
     },
@@ -1036,7 +1036,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       name: "a huge dry run answered 400",
       caseId: "DRY-06",
       capabilities: "submissions-test",
-      fault: answers("/api/submissions/test", (body) => body.length > 1024 * 1024, 400, coded("bad_document")),
+      fault: answers("/api/submissions/test", (body) => body.length > 1024 * 1024, 400, coded("bad_document", 400)),
       message: /a huge body: expected HTTP 413/
     },
     {
@@ -1069,7 +1069,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
           !body.includes('"c39"') &&
           body.length < 1024 * 1024,
         400,
-        coded("bad_document")
+        coded("bad_document", 400)
       ),
       message: /check: expected HTTP 200/
     },
@@ -1081,7 +1081,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
         "/api/inspect",
         (body) => body === '{"op":"inspect","form":"datum-security-suite"}',
         400,
-        coded("bad_document")
+        coded("bad_document", 400)
       ),
       message: /a form the host serves: expected HTTP 200/
     },
@@ -1119,7 +1119,7 @@ describe("datum-host-check against a broken host: one fault at a time fails the 
       name: "a definition nested too deep answered 400",
       caseId: "INS-05",
       capabilities: "inspect",
-      fault: answers("/api/inspect", (body) => body.includes('"c39"'), 400, coded("bad_document")),
+      fault: answers("/api/inspect", (body) => body.includes('"c39"'), 400, coded("bad_document", 400)),
       message: /a definition nested too deep: expected HTTP 422/
     },
     {
@@ -1407,10 +1407,53 @@ describe("the exit codes", () => {
     const detailed = await host({ problemDetails: true });
     const passed = await check(["--endpoint", detailed.url, "--capabilities", "problem-details"]);
     expect(passed.code, passed.out).toBe(0);
+    // An application whose security takes every copy but the public one for the author's, and answers first.
+    const guarded = await host({
+      problemDetails: true,
+      builderEnabled: true,
+      fault: (request, response) => {
+        if (!/[?&]public=(?!true$)/.test(request.target)) return false;
+        response.writeHead(401);
+        response.end();
+        return true;
+      }
+    });
+    const visited = await check([
+      "--endpoint",
+      guarded.url,
+      "--capabilities",
+      "problem-details",
+      "--builder-enabled",
+      "--build-form",
+      "intake"
+    ]);
+    expect(visited.code, visited.out).toBe(0);
     const plain = await host();
     const failed = await check(["--endpoint", plain.url, "--capabilities", "problem-details"]);
     expect(failed.code).toBe(1);
     expect(failed.out).toMatch(/the media type: expected "application\/problem\+json"/);
+    // A detail of the host's own, over an errors list that says the sentence.
+    const worded = await host({
+      problemDetails: true,
+      fault: (request, response) => {
+        if (request.target !== "/api/submissions") return false;
+        response.writeHead(400, { "Content-Type": "application/problem+json", "Cache-Control": "no-store" });
+        response.end(
+          JSON.stringify({
+            type: "about:blank",
+            title: "Bad Request",
+            status: 400,
+            detail: "not JSON",
+            code: "bad_document",
+            errors: [errorEntry(400, "bad_document")]
+          })
+        );
+        return true;
+      }
+    });
+    const detail = await check(["--endpoint", worded.url, "--capabilities", "problem-details"]);
+    expect([...detail.out.matchAll(/^FAIL (\S+)/gm)].map((match) => match[1])).toEqual(["PRB-02"]);
+    expect(detail.out).toMatch(/400 bad_document: detail/);
   });
 
   it("2 when a named capability asserted nothing (every case skipped by its assumption), and nothing is sent for it", async () => {
@@ -1477,7 +1520,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(138);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(139);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");

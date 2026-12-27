@@ -31,6 +31,8 @@ from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol._errors import DatumError
 from datum_sandbox.wasi import EngineBusyError
 
+_UNPROCESSABLE: Final = 422
+"""The status that lists what is wrong with the content."""
 _INTERNAL: Final = 500
 """The one status whose text never reaches the client, and whose request the log names."""
 
@@ -68,6 +70,7 @@ ANSWER_ROWS: Final[tuple[AnswerRow, ...]] = (
     AnswerRow(
         400, "Bad Request", ("bad_document", "bad_request", "layout.notTemplate", "pdf.notAPdf", "pdf.unreadable")
     ),
+    AnswerRow(401, "Unauthorized", ("unauthorized",)),
     AnswerRow(403, "Forbidden", ("access.denied",)),
     AnswerRow(403, "Forbidden", open_codes=True),
     AnswerRow(404, "Not Found", ("form.notFound", "data_source.notFound", "layout.notFound", "certificate.notFound")),
@@ -167,7 +170,8 @@ def errors_answer(
     `retry_after` in whole seconds and a row that does not refuses one; `etag` is accepted where the row lists `ETag`. A
     500 never carries `field` or `message` (nothing a caller passes can reach the client), and only a 500 carries the
     correlation id: as `X-Datum-Correlation-Id`, and as `correlationId` in problem mode. An item with no message has the
-    host's sentence for its code (`host_message`), when there is one. An empty `items` is a `ValueError`.
+    host's sentence for its code (`host_message`), when there is one, but on a 422: its items are findings of a form's
+    rules and of hooks, whose codes are the application's to choose. An empty `items` is a `ValueError`.
     """
     if not items:
         raise ValueError("an error answer carries at least one item")
@@ -187,7 +191,7 @@ def errors_answer(
     if status == _INTERNAL:
         items = [(None, code, None) for _, code, _ in items]
         headers |= correlation_header(correlation_id)
-    else:
+    elif status != _UNPROCESSABLE:
         items = [
             (field, code, host_message(status, code) if message is None else message) for field, code, message in items
         ]
@@ -238,15 +242,23 @@ def error_answer(
     problem_details: bool = False,
     correlation_id: str | None = None,
 ) -> HttpAnswer:
-    """Return the answer the table gives (`status`, `code`): `errors_answer` with one item."""
+    """Return the answer the table gives (`status`, `code`): `errors_answer` with one item, in the host's sentence."""
     return errors_answer(
         status,
-        [(field, code, message)],
+        [(field, code, host_message(status, code) if message is None else message)],
         retry_after=retry_after,
         etag=etag,
         problem_details=problem_details,
         correlation_id=correlation_id,
     )
+
+
+def log_refusal(status: int, code: str, reason: str) -> None:
+    """Say at debug why a request was refused: the answer carries the code's fixed sentence only.
+
+    `reason` is in the host's own words, never what the caller sent.
+    """
+    _LOG.debug("a request was answered %d %s: %s", status, code, reason)
 
 
 def internal_answer(*, problem_details: bool = False, correlation_id: str | None = None) -> HttpAnswer:
@@ -264,7 +276,6 @@ def bad_request_answer(field: str, *, problem_details: bool = False, correlation
         400,
         "bad_request",
         field=field,
-        message=f"{field} is not valid",
         problem_details=problem_details,
         correlation_id=correlation_id,
     )

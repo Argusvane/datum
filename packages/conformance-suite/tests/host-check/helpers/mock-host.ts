@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   createServer,
+  STATUS_CODES,
   type IncomingHttpHeaders,
   type IncomingMessage,
   type Server,
@@ -114,8 +115,34 @@ export function errorEntry(status: number, code: string): { code: string; messag
   return message === undefined ? { code } : { code, message };
 }
 
-function error(response: ServerResponse, status: number, code: string, headers: Record<string, string> = {}): void {
-  json(response, status, { errors: [{ message: code, ...errorEntry(status, code) }] }, headers);
+/** The replies of a host with problem details on. */
+const problems = new WeakSet<ServerResponse>();
+
+function error(
+  response: ServerResponse,
+  status: number,
+  code: string,
+  headers: Record<string, string> = {},
+  field: { field?: string } = {}
+): void {
+  const entry = { message: code, ...field, ...errorEntry(status, code) };
+  if (!problems.has(response)) {
+    json(response, status, { errors: [entry] }, headers);
+    return;
+  }
+  json(
+    response,
+    status,
+    {
+      type: "about:blank",
+      title: STATUS_CODES[status],
+      status,
+      detail: entry.message,
+      code,
+      errors: [entry]
+    },
+    { ...headers, "Content-Type": "application/problem+json" }
+  );
 }
 
 /** What a reader that is not strict lets through ({@link MockHostOptions.readsLeniently}). */
@@ -420,6 +447,7 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
   const token = randomUUID();
 
   const server: Server = createServer((request, response) => {
+    if (options.problemDetails === true) problems.add(response);
     const chunks: Buffer[] = [];
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
     request.on("end", () => {
@@ -568,11 +596,11 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       const [id, at] = key.split("@");
       const publicParameter = new URLSearchParams(target.split("?")[1]).get("public");
       if (publicParameter !== null && publicParameter !== "true" && publicParameter !== "false") {
-        json(response, 400, { errors: [{ field: "public", code: "bad_request" }] });
+        error(response, 400, "bad_request", {}, { field: "public" });
         return;
       }
       if (new URLSearchParams(target.split("?")[1]).has("sha256")) {
-        json(response, 400, { errors: [{ field: "sha256", code: "bad_request" }] });
+        error(response, 400, "bad_request", {}, { field: "sha256" });
         return;
       }
       // The author's copy is the builder's: with the builder off the host answers 404 for any key.
@@ -585,22 +613,6 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
         return;
       }
       if (options.fixture === false || id !== FORM || (at !== undefined && at !== version)) {
-        if (options.problemDetails === true) {
-          json(
-            response,
-            404,
-            {
-              type: "about:blank",
-              title: "Not Found",
-              status: 404,
-              detail: HOST_MESSAGES["404 form.notFound"],
-              code: "form.notFound",
-              errors: [errorEntry(404, "form.notFound")]
-            },
-            { "Content-Type": "application/problem+json" }
-          );
-          return;
-        }
         error(response, 404, "form.notFound");
         return;
       }

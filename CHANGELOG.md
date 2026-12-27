@@ -16,7 +16,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   named or chosen by the answers, PDF-18 to what `intact` says of a signature that something follows, and PDF-19 to a
   warning for a timestamp that is not counted. PDF-07 and PDF-16 check more. `--pdf-layouts` now needs a second form
   installed, `fixture-pdf-chosen-layouts-form.json`
-  (`DatumTck.PDF_CHOSEN_LAYOUTS_FORM_LOCATION`). A host that passed before may fail. The case set is `2026.12.27-6`.
+  (`DatumTck.PDF_CHOSEN_LAYOUTS_FORM_LOCATION`). A host that passed before may fail.
 - `datum-host-check` and the Java host kit: a new case, PKY-22, delivers a real signature made for another form, and one
   made for another version, over the same answers; both must be 422 `signature.invalid`. Run it with a signing form whose
   scope is `values`. The kits sign with the new signature format, so a host of an earlier release fails the older
@@ -125,6 +125,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `--passkey-owners` and `--signing-window` say that a host has the two rules Spring Boot adds. A host of your own may
   fail them on its first run.
 - Java host kit: `SoftwareAuthenticator` is public in `datum-host-tck`, for a test of your own that signs a submission.
+- `datum-host-check` and the Java host kit hold every reply to more of the fixed sentences: `bad_document`,
+  `bad_request`, `unauthorized`, `form.outdated`, `signature.stale`, `forms.readOnly`, `definition.tooDeep`,
+  `definition.tooCostly` and the PDF program's refusals. The new case PRB-02 checks that a problem document's `detail`
+  and its first error's `message` are both that sentence; `problem-details` now needs the submissions route too. A host
+  of your own may fail them on its first run. The case set is `2026.12.27-7`.
 - FastAPI: every 500 carries `X-Datum-Correlation-Id`, the id its log entry has, as on Spring Boot, with problem details
   on or off.
 
@@ -172,6 +177,26 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   form or data source you asked for, and FastAPI now sends a message where it sent none. A run that failed
   (`wasm.execution_error`, `outcome_too_large`, `definition.tooDeep` as a 503) has a sentence now too. Your own hooks',
   pre-checks' and validators' words are unchanged. To word them yourself, use an error translator.
+- **FastAPI and Spring Boot (breaking for code that reads `message`): an outdated form (409), a request that cannot be
+  read (400), a value that is not allowed (400 `bad_request`), a missing sign-in (401), a form repository that cannot save
+  (501), a definition nested too deep or too costly to check (422) and a layout the PDF program refuses (422) say one
+  fixed sentence too**, the same on both hosts. What was wrong in your request, such as the version you asked about, is no
+  longer in the reply: `field` still names a parameter, an outdated form still carries its `ETag`, and the detail goes to
+  the log at debug (on FastAPI, the logger `datum`). With problem details on, `detail` is the same sentence.
+- FastAPI and Spring Boot: a save refused for its form id (`definition.id.mismatch`, `definition.id.invalid`) or a number
+  JSON cannot write, and each problem of a translation catalogue (`catalog.invalid`), say the same fixed sentence on both.
+  Spring Boot's no longer repeat the id or the key: `field` and `kernel[].where` say where. The host kits check them
+  (BLD-07, BLD-14).
+- The sentence of a 503 fits every route: "The site cannot do this right now. Try again later." It spoke of submissions
+  on pages where nothing is submitted. A busy server says "The site is busy right now. Try again in a moment."
+- `@argusvane/datum-submissions`: `errorResponse` gives each error the same sentence as the hosts, in `message`. It sent
+  the code alone.
+- FastAPI (breaking): `access_errors` answers your application's 401 as well as its 403, as `unauthorized`, and keeps its
+  `WWW-Authenticate` header. Register only the 403 if your own 401 body should stay.
+- Java (breaking for code that calls them): `ErrorMapper.badDocument()` takes no argument, and
+  `SubmissionOutdatedException` is no longer an `ErrorDetails`.
+- Builder on a host's page: a save refused because the form changed elsewhere shows the page's own advice (download this
+  copy, then reload), not the server's sentence, which says to reload.
 - FastAPI: the translations of a form are always `Cache-Control: no-cache`, as on Spring Boot. They followed
   `datum.forms.cache.definition`, so a browser asked for the whole catalogue each time by default, or missed a new
   translation when you had set a longer time.
@@ -509,6 +534,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - The two hosts read a doubtful PDF signature the same way. One that names an RSA algorithm over an elliptic-curve key,
   or the reverse, is `invalid` (FastAPI said `unchecked`). One that gives the identifier of a key type,
   `1.2.840.10045.2.1`, as its algorithm is `unchecked` (Spring Boot tried each digest).
+- Spring Boot: a 400 for a body that cannot be read has a `message` in its error, as its problem details did.
 - FastAPI: a timestamp token the PDF program refuses costs the timestamp, not the PDF, as on Spring Boot. It was a 500.
 - Spring Boot: a 500 that is not `internal` (`signature`, a seal that could not be made) carries
   `X-Datum-Correlation-Id` and is logged under that id. It had neither. A 500 the web framework raises itself on a Datum

@@ -54,7 +54,9 @@ from datum_core.http.errors import (
     errors_answer,
     hook_refusal_answer,
     internal_answer,
+    log_refusal,
 )
+from datum_core.http.messages import host_message
 from datum_core.loggers import ROOT
 from datum_core.stores import CatalogView
 from datum_sandbox.json import BadDocumentError, JsonValue, read
@@ -139,9 +141,11 @@ def builder_answer(  # noqa: PLR0911, PLR0912 - one arm per outcome variant
         case CatalogSaved(_, etag, catalog, saved_at):
             body: dict[str, JsonValue] = {"catalog": _catalog(catalog), "savedAt": _instant(saved_at)}
             return HttpAnswer(200, {"Content-Type": JSON, _ETAG: etag, "Cache-Control": NO_STORE}, _dump(body))
-        case Outdated(current_sha256, _):
+        case Outdated(current_sha256, current_version):
+            log_refusal(409, "form.outdated", f"the stored form is another copy, of version {current_version!r}")
             return _refusal(_row(Outdated), modes, etag=f'"{current_sha256}"')
         case CatalogOutdated(current_etag):
+            log_refusal(409, "form.outdated", "the stored translations are another copy")
             return _refusal(_row(CatalogOutdated), modes, etag=current_etag)
         case Refused():
             return _refused(outcome, modes)
@@ -151,7 +155,8 @@ def builder_answer(  # noqa: PLR0911, PLR0912 - one arm per outcome variant
             return _plain(Exists, modes)
         case NotFound():
             return _plain(NotFound, modes)
-        case Malformed():
+        case Malformed(reason):
+            log_refusal(400, "bad_document", reason)
             return _plain(Malformed, modes)
         case TooLarge():
             return _plain(TooLarge, modes)
@@ -210,8 +215,18 @@ def _kernel(problems: Sequence[HookProblem]) -> list[JsonValue]:
     return [{"code": problem.code, "where": problem.field or _KERNEL_FINDING_WHERE} for problem in problems]
 
 
-def _items(problems: Sequence[HookProblem]) -> list[ErrorItem]:
-    return [(None, problem.code, problem.message or None) for problem in problems]
+def _items(problems: Sequence[HookProblem], status: int) -> list[ErrorItem]:
+    """Return one item a problem, in the host's sentence for its code when there is one, else in its own words.
+
+    Words the host's sentence takes the place of (which limit a definition is over, and where) go to the log.
+    """
+    items: list[ErrorItem] = []
+    for problem in problems:
+        sentence = host_message(status, problem.code)
+        if sentence is not None and problem.message and problem.message != sentence:
+            log_refusal(status, problem.code, repr(problem.message))
+        items.append((None, problem.code, sentence or problem.message or None))
+    return items
 
 
 # -- refusals ---------------------------------------------------------------------------------------------------------
@@ -253,7 +268,7 @@ def _refused(outcome: Refused, modes: dict[str, Any]) -> HttpAnswer:
             (None, "catalog.invalid", None)
         ]
     else:
-        items = _items(outcome.errors) or [(None, outcome.code, None)]
+        items = _items(outcome.errors, status) or [(None, outcome.code, host_message(status, outcome.code))]
     reply = errors_answer(status, items, **modes)
     if outcome.code in _KERNEL_LIST_CODES:
         reply = _with(reply, {"kernel": _kernel(outcome.errors)})

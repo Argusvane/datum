@@ -107,7 +107,7 @@ class TranslationCatalogTest {
                 .singleElement()
                 .satisfies(p -> {
                     assertThat(p.path()).isEqualTo("/fr-CA/components/fullName/label");
-                    assertThat(p.message()).contains("must be text");
+                    assertThat(p.message()).isEqualTo("A translation is text.");
                 });
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"x y\":{}}")))
                 .singleElement()
@@ -117,7 +117,7 @@ class TranslationCatalogTest {
                 });
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"fr\":{\"fields\":{}}}")))
                 .singleElement()
-                .satisfies(p -> assertThat(p.message()).contains("not a kind"));
+                .satisfies(p -> assertThat(p.message()).startsWith("A kind is form, components"));
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"fr\":{\"form\":{\"a/b~c\":1}}}")))
                 .singleElement()
                 .satisfies(p -> assertThat(p.path()).isEqualTo("/fr/form/a~1b~0c"));
@@ -127,7 +127,7 @@ class TranslationCatalogTest {
         assertThat(TranslationCatalog.problems(
                         Fixtures.node("{\"fr\":{\"components\":{\"a\":{\"constructor\":\"x\"}}}}")))
                 .singleElement()
-                .satisfies(p -> assertThat(p.message()).contains("not a usable key"));
+                .satisfies(p -> assertThat(p.message()).isEqualTo("This name cannot be a key of a catalog."));
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"fr\":{\"form\":{\"title\":\"ok\",\"blank\":\" \"}}}")))
                 .isEmpty();
     }
@@ -156,7 +156,7 @@ class TranslationCatalogTest {
         String bigText = "x".repeat(TranslationCatalog.MAX_TEXT_BYTES + 1);
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"fr\":{\"form\":{\"title\":\"" + bigText + "\"}}}")))
                 .singleElement()
-                .satisfies(p -> assertThat(p.message()).contains("longer than 16384 bytes"));
+                .satisfies(p -> assertThat(p.message()).contains("at most 16384 bytes"));
 
         StringBuilder deep = new StringBuilder("\"leaf\"");
         for (int i = 0; i < TranslationCatalog.MAX_NESTING + 2; i++) {
@@ -164,7 +164,7 @@ class TranslationCatalogTest {
         }
         assertThat(TranslationCatalog.problems(Fixtures.node("{\"fr\":{\"form\":" + deep + "}}")))
                 .singleElement()
-                .satisfies(p -> assertThat(p.message()).contains("nested more than 12 levels"));
+                .satisfies(p -> assertThat(p.message()).contains("nests at most 12 levels"));
 
         StringBuilder many = new StringBuilder("{\"fr\":{\"form\":{");
         for (int i = 0; i <= TranslationCatalog.MAX_ENTRIES; i++) {
@@ -200,7 +200,7 @@ class TranslationCatalogTest {
                 .first()
                 .satisfies(p -> {
                     assertThat(p.path()).isEqualTo("/title/fr");
-                    assertThat(p.message()).contains("not a kind");
+                    assertThat(p.message()).startsWith("A kind is form, components");
                 });
         // The first offence comes first even after a valid locale.
         assertThat(TranslationCatalog.problems(

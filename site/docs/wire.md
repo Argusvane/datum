@@ -29,6 +29,7 @@ The host pages say which setting switches each route on: [Spring Boot](/spring-b
 |---|---|---|
 | 400 | `bad_document` | The body is not usable JSON, or is not the shape the route reads (for a submission: not an object, or members besides the ones listed below). A builder body that is JSON but no form definition is a 422, since the body is the definition itself. |
 | 400 | `bad_request` | A path or query parameter is not valid. `field` names it. |
+| 401 | `unauthorized` | The application's security wants a sign-in first. The code is there when the application uses the host's handler, as for a 403. |
 | 403 | `access.denied` | The application's security refused the caller. The code is there when the application uses the host's handler for its refusals (`DatumSecurityResponses` on Spring Boot, `access_errors` on FastAPI) or a Datum hook refused; other security answers in its own format. |
 | 413 | `bad_document` | The body is over the limit. |
 | 415 | `unsupported_media_type` | The `Content-Type` is not accepted. |
@@ -439,7 +440,7 @@ A translations write has steps 1 to 6, then the catalogue's own check (422).
 
 A 422 on a create or a save has `errors`, one `{ "code", "message" }` for each problem, and `kernel`, one `{ "code", "where" }` for each, in the same order. `where` is the place in the definition: `definition`, `definition.id`, `root > content > name` for a component, or `rules:name:visibleWhen` for a rule. The one refusal without `kernel` is `definition.tooCostly`, which has no place to name.
 
-This is the one place where a message may carry the kernel's own words, which may quote the rule or the pattern that is wrong. Its reader is the author who wrote the rule.
+This is the one place where a message may carry the kernel's own words, which may quote the rule or the pattern that is wrong. Its reader is the author who wrote the rule. `definition.tooDeep` and `definition.tooCostly` have the [host's sentence](/codes#what-a-host-says-with-a-code) as their message, and the place that is too deep is in `kernel`.
 
 | Code | When |
 |---|---|
@@ -482,7 +483,7 @@ Replaces the form's translation catalogue. The body is `{ "catalog": { ... } }` 
 | 200 | `{ "catalog", "savedAt" }`, with the new `ETag`. `catalog` is what was stored: keys sorted, blank texts left out. |
 | 404, 403 | `form.notFound`, `access.denied`. |
 | 409 | `form.outdated`, with the catalogue's current `ETag`. |
-| 422 | `catalog.invalid`, one error per problem, 200 at most. `field` is the JSON Pointer of what is wrong, such as `/fr/components/name/label`; it is absent when the problem is the whole catalogue. |
+| 422 | `catalog.invalid`, one error per problem, 200 at most. `field` is the JSON Pointer of what is wrong, such as `/fr/components/name/label`; it is absent when the problem is the whole catalogue. `message` is a fixed sentence for the kind of problem, the same on every host, and repeats nothing of the catalogue. |
 | 400, 413, 415 | `bad_document` and `unsupported_media_type`. |
 
 A catalogue holds at most 64 languages and 10,000 texts. A text is at most 16 KiB, a key at most 190 UTF-16 units (as JavaScript counts a text: an emoji is two), and keys nest at most 12 levels below the form or the owner of a text.

@@ -39,7 +39,7 @@ public final class SpringFrameworkErrors implements ErrorMapper.FrameworkErrors 
             return Optional.of(mapper.forStatus(framework.getStatusCode().value(), headers, failure));
         }
         if (failure instanceof HttpMessageNotReadableException) {
-            return Optional.of(mapper.badDocument("The submission is not JSON."));
+            return Optional.of(mapper.badDocument());
         }
         return Optional.empty();
     }

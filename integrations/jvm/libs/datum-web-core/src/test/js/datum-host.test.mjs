@@ -277,13 +277,13 @@ test("builder() refuses by status: 409 tells the page, 422 lists the errors, not
     routes: {
       "GET api/forms/intake/definition?public=false": json(200, DEFINITION, { ETag: '"h1"' }),
       "GET api/forms/intake/translations": json(404, {}),
-      "PUT api/forms/intake": json(409, { errors: [{ code: "form.outdated", message: "Changed elsewhere." }] })
+      "PUT api/forms/intake": json(409, { errors: [{ code: "form.outdated", message: "The host's sentence." }] })
     }
   });
   const element = fakeElement();
   const status = { textContent: "", dataset: {} };
   const handle = await stale.DatumHost.builder(element, { formKey: "intake", status });
-  await assert.rejects(() => handle.save(), /Changed elsewhere/);
+  await assert.rejects(() => handle.save(), /changed elsewhere since this page loaded\. Download this copy/);
   assert.equal(element.events.at(-1).name, "datum-host-outdated");
   assert.equal(status.dataset.kind, "error");
   assert.equal(handle.sha256(), "h1");

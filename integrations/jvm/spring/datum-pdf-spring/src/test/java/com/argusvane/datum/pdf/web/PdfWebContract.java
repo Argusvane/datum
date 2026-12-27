@@ -354,7 +354,7 @@ abstract class PdfWebContract {
         String envelope = PdfWebTestBeans.ENVELOPE.replace("\"<b>x</b>\"", "1e999");
         Reply reply = post("/pdf", "{\"document\":" + envelope + "}");
         assertThat(reply.status()).as(reply.text()).isEqualTo(400);
-        assertThat(reply.text()).contains("outside the range of a number");
+        assertThat(reply.text()).contains("The request could not be read: it is not what this address takes.");
         assertThat(probe().requests()).isEmpty();
     }
 

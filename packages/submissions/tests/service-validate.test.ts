@@ -15,6 +15,7 @@ import {
 
 import {
   InMemorySubmissionStore,
+  SubmissionServiceError,
   SUBMISSION_ROUTES,
   createKernelValidator,
   createProgramHostValidator,
@@ -30,6 +31,7 @@ import {
   type SubmissionSettings,
   type SubmissionValidator
 } from "../src/index.js";
+import { refused } from "./setup/host-sentences.js";
 
 /**
  * Checking answers without keeping them: `validate` gives `receive`'s verdict — the
@@ -634,7 +636,7 @@ describe("the validate route", () => {
       scope: "page",
       pageId: "self"
     });
-    const refused: Array<[string, unknown]> = [
+    const malformed: Array<[string, unknown]> = [
       ["no body", null],
       ["a list", []],
       ["the bare envelope", document],
@@ -646,7 +648,7 @@ describe("the validate route", () => {
       ["a page check without a page", { document, scope: "page" }],
       ["a page check with an empty page", { document, scope: "page", pageId: "" }]
     ];
-    for (const [name, body] of refused) {
+    for (const [name, body] of malformed) {
       let error: unknown;
       try {
         parseValidateRequest(body);
@@ -654,7 +656,7 @@ describe("the validate route", () => {
         error = reason;
       }
       expect(error, name).toMatchObject({ code: "bad_document" });
-      expect(errorResponse(error), name).toEqual({ status: 400, body: { errors: [{ code: "bad_document" }] } });
+      expect(errorResponse(error), name).toEqual(refused(400, "bad_document"));
     }
   });
 
@@ -674,7 +676,7 @@ describe("the validate route", () => {
           (reason: unknown) => reason
         );
         expect(error, code).toMatchObject({ code });
-        expect(errorResponse(error), code).toEqual({ status: 503, body: { errors: [{ code }] } });
+        expect(errorResponse(error), code).toEqual(refused(503, code));
       }
       expect((await store.listRecords()).total, code).toBe(0);
     }
@@ -689,10 +691,32 @@ describe("the validate route", () => {
         (reason: unknown) => reason
       );
     expect(error).toBeInstanceOf(TypeError);
-    expect(errorResponse(error)).toEqual({ status: 503, body: { errors: [{ code: "server.unavailable" }] } });
+    expect(errorResponse(error)).toEqual(refused(503, "server.unavailable"));
     expect(statusOf({ code: "server.unavailable" })).toBe(503);
     // Anything else is no refusal the service knows.
     expect(errorResponse(new Error("boom"))).toBeUndefined();
+  });
+
+  it("says the host's sentence for a refusal, never the error's own words", () => {
+    for (const [own, status, code] of [
+      ["unknown_form", 404, "form.notFound"],
+      ["bad_document", 400, "bad_document"],
+      ["payload_too_large", 413, "bad_document"],
+      ["version_superseded", 409, "form.outdated"],
+      ["signature.stale", 409, "signature.stale"],
+      ["validator_unavailable", 503, "validator_unavailable"],
+      ["signing.not_set_up", 503, "signing.not_set_up"],
+      ["wasm.execution_error", 503, "wasm.execution_error"],
+      ["definition.tooDeep", 503, "definition.tooDeep"],
+      ["outcome_too_large", 503, "outcome_too_large"]
+    ] as const) {
+      expect(errorResponse(new SubmissionServiceError(own, 'form "secret"')), own).toEqual(refused(status, code));
+    }
+    // A code the codes page has no sentence for goes alone.
+    expect(errorResponse(new SubmissionServiceError("not_extractable", "secret"))).toEqual({
+      status: 422,
+      body: { errors: [{ code: "not_extractable" }] }
+    });
   });
 
   it("answers a delivery as 200 with the receipt, or 422 with the record's errors", async () => {
@@ -764,7 +788,7 @@ describe("the validate route", () => {
           () => undefined,
           (reason: unknown) => reason
         );
-        expect(errorResponse(error), code).toEqual({ status, body: { errors: [{ code }] } });
+        expect(errorResponse(error), code).toEqual(refused(status, code));
       }
     }
   });

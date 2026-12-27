@@ -382,7 +382,7 @@ app.include_router(routers.builder(datum, dependencies=[Depends(require_author)]
 app.include_router(routers.management(datum, dependencies=[Depends(require_operator)]))
 ```
 
-- **403 body.** `FastAPI(exception_handlers=access_errors(datum))` gives your 403 the catalog's `access.denied` body.
+- **401 and 403 bodies.** `FastAPI(exception_handlers=access_errors(datum))` gives your 401 the body `unauthorized` and your 403 the body `access.denied`. The headers of your exception stay, such as `WWW-Authenticate`.
 - **Caller and language.** `Datum(principal=..., locale=...)` take dependencies that name the caller and the language for the hooks. A data source reads the caller from `request.principal`, so a list can differ by person. The list route runs your `principal` dependency: one that refuses anonymous callers refuses them there too.
 - **Proxy.** Behind a proxy let the ASGI server decide `request.client` (uvicorn's `--proxy-headers`), because the throttle never reads `X-Forwarded-For` itself.
 - **CSRF.** FastAPI has no CSRF protection of its own and Datum adds none, but the JSON endpoints accept `application/json` only.

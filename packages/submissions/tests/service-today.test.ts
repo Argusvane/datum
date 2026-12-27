@@ -9,6 +9,7 @@ import {
   errorResponse,
   type SubmissionValidator
 } from "../src/index.js";
+import { refused } from "./setup/host-sentences.js";
 
 /**
  * The day `today()` and `age()` read is the host's (`today`), and it must be a real calendar date
@@ -100,7 +101,7 @@ describe("SubmissionService: the host's today is a real calendar date", () => {
     expect(checked).toBeInstanceOf(HostContextError);
     expect(checked).toBeInstanceOf(TypeError);
     expect((checked as HostContextError).message).toContain("YYYY-MM-DD");
-    expect(errorResponse(checked)).toEqual({ status: 503, body: { errors: [{ code: "server.unavailable" }] } });
+    expect(errorResponse(checked)).toEqual(refused(503, "server.unavailable"));
 
     const delivered = await service.receive({ document: envelope() }).catch((error: unknown) => error);
     expect(delivered).toBeInstanceOf(HostContextError);

@@ -1,7 +1,8 @@
-"""`access_errors`: the opt-in 403 handler an application registers itself."""
+"""`access_errors`: the opt-in 401 and 403 handlers an application registers itself."""
 
 from typing import Any
 
+import pytest
 from datum_fakes import StubRepository, StubRuntime, StubSandbox, config, definition, refusing, runtime_of, sandbox_of
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -67,16 +68,22 @@ def test_the_headers_the_application_put_on_its_exception_are_kept() -> None:
         assert client.get(PATH).headers["x-why"] == "scope"
 
 
-def test_a_401_is_left_to_the_application() -> None:
-    datum, _ = make()
-    assert set(access_errors(datum)) == {403}
+@pytest.mark.parametrize("problem_details", [False, True])
+def test_a_401_is_unauthorized_and_keeps_the_challenge(problem_details: bool) -> None:
+    datum, _ = make(config(web={"api": {"problem_details": problem_details}}))
     app = FastAPI(exception_handlers=dict(access_errors(datum)))  # type: ignore[arg-type]
-    app.include_router(routers.forms(datum, dependencies=[Depends(refusing(401, "who"))]))
+
+    def challenge() -> None:
+        raise HTTPException(401, "who", headers={"WWW-Authenticate": "Bearer"})
+
+    app.include_router(routers.forms(datum, dependencies=[Depends(challenge)]))
     with TestClient(app) as client:
         reply = client.get(PATH)
-    assert (reply.status_code, reply.json()) == (401, {"detail": "who refused"})
+    assert (reply.status_code, reply.headers["www-authenticate"]) == (401, "Bearer")
+    assert reply.json()["errors"] == [{"code": "unauthorized", "message": "Sign in to do this."}]
+    assert "who" not in reply.text
 
 
 def test_including_the_routers_registers_no_handler() -> None:
     _, app = make()
-    assert 403 not in app.exception_handlers
+    assert not {401, 403} & app.exception_handlers.keys()

@@ -44,10 +44,12 @@ final class WireRules {
 
     /**
      * The one sentence an entry carries for its status and code, the same on every host: the table of site/docs/codes.md
-     * ("What a host says with a code") and the Node kit's {@code HOST_MESSAGES}. {@code 403 access.denied} is not here:
-     * an application's own security or hook may word that one.
+     * ("What a host says with a code") and the Node kit's {@code HOST_MESSAGES}. {@code 401 unauthorized} and
+     * {@code 403 access.denied} are not here: an application's own security, or a hook, may word those.
      */
     static final Map<String, String> HOST_MESSAGES = Map.ofEntries(
+            Map.entry("400 bad_document", "The request could not be read: it is not what this address takes."),
+            Map.entry("400 bad_request", "The request has a value that is not allowed."),
             Map.entry("400 layout.notTemplate", "The layout to fill is not a template layout."),
             Map.entry("400 pdf.notAPdf", "The file is not a PDF."),
             Map.entry("400 pdf.unreadable", "The PDF cannot be read for verification."),
@@ -60,16 +62,34 @@ final class WireRules {
             Map.entry(
                     "409 form.exists",
                     "A form with this id exists already: open it to change it, or give this one another id."),
+            Map.entry("409 form.outdated", "The form has changed since it was loaded. Reload it and try again."),
+            Map.entry(
+                    "409 signature.stale",
+                    "The form's signing settings have changed since it was loaded. Reload it and sign again."),
             Map.entry("413 bad_document", "The body is larger than the limit."),
             Map.entry("415 unsupported_media_type", "The Content-Type is not supported."),
+            Map.entry(
+                    "422 definition.id.mismatch",
+                    "The form's id must stay the key it is saved under, because every submission carries it. Change it back in the Identity section."),
+            Map.entry("422 definition.number.nonFinite", "The definition has a number that JSON cannot write."),
+            Map.entry("422 definition.tooDeep", "The definition is nested too deep."),
+            Map.entry(
+                    "422 definition.tooCostly",
+                    "The definition is too large or too complex to check in the time the server allows. Split it into smaller forms, or remove components, options or long paths."),
+            Map.entry("422 template", "The form's PDF layout cannot be used."),
+            Map.entry("422 render_limit", "The PDF would have more pages than its layout allows."),
+            Map.entry("422 unknown_component", "The form has a component that cannot be drawn in a PDF."),
+            Map.entry("422 conformance", "The PDF cannot meet the PDF/A level it is to have."),
+            Map.entry("422 attachment_budget", "The uploaded files cannot be put in the PDF."),
             Map.entry("429 flood", "Too many requests. Try again later."),
-            Map.entry("503 server.busy", "The site is busy checking other submissions. Try again in a moment."),
-            Map.entry("503 server.unavailable", "Submissions cannot be checked right now. Try again later."),
-            Map.entry("503 validator_unavailable", "Submissions cannot be checked right now. Try again later."),
+            Map.entry("501 forms.readOnly", "This server cannot save forms: its form repository is read-only."),
+            Map.entry("503 server.busy", "The site is busy right now. Try again in a moment."),
+            Map.entry("503 server.unavailable", "The site cannot do this right now. Try again later."),
+            Map.entry("503 validator_unavailable", "The answers cannot be checked right now. Try again later."),
             Map.entry("503 data_source.unavailable", "The data source is not available right now."),
             Map.entry("503 signing.not_set_up", "Passkeys are not set up on this site."),
-            Map.entry("503 wasm.execution_error", "The form could not be processed: the run did not finish."),
-            Map.entry("503 outcome_too_large", "The form could not be processed: its result is too large."),
+            Map.entry("503 wasm.execution_error", "The request could not be processed: the run did not finish."),
+            Map.entry("503 outcome_too_large", "The request could not be processed: its result is too large."),
             Map.entry("503 definition.tooDeep", "The form could not be processed: it is nested too deep."));
 
     private static final Set<Integer> NON_JSON_TOLERATED = Set.of(401, 403, 404, 405, 413);

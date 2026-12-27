@@ -116,7 +116,7 @@ class ErrorMapperTest {
                     each.forStatus(404, Map.of()),
                     each.accessDenied(),
                     each.unauthorized(null),
-                    each.badDocument("no"))) {
+                    each.badDocument())) {
                 String text = new String(answer.bodyBytes(JSON));
                 assertThat(text).as(text).doesNotContain("\"field\"");
             }
@@ -178,7 +178,7 @@ class ErrorMapperTest {
         assertThat(budget.headers()).doesNotContainKey("Retry-After");
         assertThat(code(budget)).isEqualTo("wasm.execution_error");
         assertThat(body(budget).get("errors").get(0).get("message").asString())
-                .isEqualTo("The form could not be processed: the run did not finish.");
+                .isEqualTo("The request could not be processed: the run did not finish.");
         assertThat(new String(budget.bodyBytes(JSON))).doesNotContain("SECRET");
         assertThat(code(mapper.map(failure("outcomeTooLarge")))).isEqualTo("outcome_too_large");
         assertThat(mapper.map(failure("outcomeTooLarge")).status()).isEqualTo(503);
@@ -240,9 +240,11 @@ class ErrorMapperTest {
         assertThat(code(mapper.forStatus(403, Map.of()))).isEqualTo("forbidden");
         assertThat(code(mapper.forStatus(404, Map.of()))).isEqualTo("not_found");
         assertThat(code(mapper.forStatus(409, Map.of()))).isEqualTo("http.409");
-        ErrorResponse unreadable = mapper.badDocument("The submission is not JSON.");
+        ErrorResponse unreadable = mapper.badDocument();
         assertThat(unreadable.status()).isEqualTo(400);
         assertThat(code(unreadable)).isEqualTo("bad_document");
+        assertThat(body(unreadable).get("errors").get(0).get("message").asString())
+                .isEqualTo(HostMessages.of(400, "bad_document"));
     }
 
     /**
@@ -359,7 +361,21 @@ class ErrorMapperTest {
         assertThat(body(own).get("errors").toString())
                 .isEqualTo("[{\"code\":\"server.unavailable\",\"message\":\"Closed for the night.\"},"
                         + "{\"code\":\"validator_unavailable\",\"message\":\""
-                        + "Submissions cannot be checked right now. Try again later.\"}]");
+                        + "The answers cannot be checked right now. Try again later.\"}]");
+    }
+
+    /** A 422 lists findings, whose codes a form's rules and hooks choose: none is given a sentence of the host's. */
+    @Test
+    void aFindingOfA422KeepsItsCodeAlone() {
+        ErrorResponse answer =
+                mapper.map(com.argusvane.datum.core.hooks.HookRefusedException.invalid("template", null));
+        assertThat(answer.status()).isEqualTo(422);
+        assertThat(body(answer).get("errors").toString()).isEqualTo("[{\"code\":\"template\"}]");
+        // The PDF program's own refusal of that code has one.
+        assertThat(body(mapper.map(new DatumException("template", 422, "SECRET")))
+                        .toString())
+                .isEqualTo("{\"errors\":[{\"code\":\"template\",\"message\":\""
+                        + "The form's PDF layout cannot be used.\"}]}");
     }
 
     static final class OwnWords extends DatumException implements ErrorDetails {
@@ -384,7 +400,9 @@ class ErrorMapperTest {
                 mapper.map(new BadParameterException("public", "The public parameter is true or false."));
         assertThat(answer.status()).isEqualTo(400);
         assertThat(code(answer)).isEqualTo("bad_request");
-        assertThat(body(answer).get("errors").get(0).get("field").asString()).isEqualTo("public");
+        assertThat(body(answer).get("errors").toString())
+                .isEqualTo("[{\"field\":\"public\",\"code\":\"bad_request\",\"message\":\""
+                        + "The request has a value that is not allowed.\"}]");
     }
 
     @Test

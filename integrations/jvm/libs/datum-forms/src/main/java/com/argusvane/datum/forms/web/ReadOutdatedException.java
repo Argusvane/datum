@@ -18,7 +18,7 @@ final class ReadOutdatedException extends FormOutdatedException implements Error
 
     @Override
     public List<ErrorItem> errorItems() {
-        return List.of(new ErrorItem(null, code(), getMessage()));
+        return List.of();
     }
 
     @Override

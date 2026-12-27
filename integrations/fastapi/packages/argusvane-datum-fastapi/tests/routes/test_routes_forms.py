@@ -143,7 +143,7 @@ def test_a_public_parameter_other_than_true_or_false_is_400_bad_request_naming_i
         reply = client.get(f"/api/forms/{FORM}/definition?{query}")
         assert reply.status_code == 400, query
         assert reply.json()["errors"] == [
-            {"field": "public", "code": "bad_request", "message": "public is not valid"}
+            {"field": "public", "code": "bad_request", "message": "The request has a value that is not allowed."}
         ], query
         assert reply.headers["cache-control"] == "no-store"
 

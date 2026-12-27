@@ -214,6 +214,30 @@ const WIRE_CODES: Readonly<Record<string, string>> = {
   payload_too_large: "bad_document"
 };
 
+/**
+ * The one sentence a refusal carries for its status and code, the same as every server host's: the rows of
+ * site/docs/codes.md ("What a host says with a code") a service refusal can be. Fixed text, so nothing a caller sent is
+ * ever in it. A code that is not here goes without a message.
+ */
+const SENTENCES: Readonly<Record<string, string>> = {
+  "400 bad_document": "The request could not be read: it is not what this address takes.",
+  "404 form.notFound": "There is no such form.",
+  "409 form.outdated": "The form has changed since it was loaded. Reload it and try again.",
+  "409 signature.stale": "The form's signing settings have changed since it was loaded. Reload it and sign again.",
+  "413 bad_document": "The body is larger than the limit.",
+  "503 server.unavailable": "The site cannot do this right now. Try again later.",
+  "503 validator_unavailable": "The answers cannot be checked right now. Try again later.",
+  "503 signing.not_set_up": "Passkeys are not set up on this site.",
+  "503 wasm.execution_error": "The request could not be processed: the run did not finish.",
+  "503 outcome_too_large": "The request could not be processed: its result is too large.",
+  "503 definition.tooDeep": "The form could not be processed: it is nested too deep."
+};
+
+function refusal(status: number, code: string): WireResponse {
+  const message = SENTENCES[`${status} ${code}`];
+  return { status, body: { errors: [message === undefined ? { code } : { code, message }] } };
+}
+
 /** A status and the JSON body a route answers with. */
 export interface WireResponse {
   status: number;
@@ -222,18 +246,18 @@ export interface WireResponse {
 
 /**
  * What a route answers when the service threw: a {@link SubmissionServiceError} under its status
- * and the code the wire has for it (`{ errors: [{ code }] }`: `form.notFound`, `form.outdated`,
- * the run's own code for a failed run), and a host context the
+ * and the code the wire has for it (`{ errors: [{ code, message? }] }`: `form.notFound`, `form.outdated`,
+ * the run's own code for a failed run) with the host's sentence for that code, never the error's own text, and a host context the
  * host got wrong ({@link HostContextError}, a programming error the service throws as a `TypeError`)
  * as 503 `server.unavailable`, never a 500. Anything else is no refusal the service knows: a 500 the
  * host should log, and the caller is given `undefined` so it can rethrow or log the cause itself.
  */
 export function errorResponse(error: unknown): WireResponse | undefined {
   if (error instanceof SubmissionServiceError) {
-    return { status: statusOf(error), body: { errors: [{ code: WIRE_CODES[error.code] ?? error.code }] } };
+    return refusal(statusOf(error), WIRE_CODES[error.code] ?? error.code);
   }
   if (error instanceof HostContextError) {
-    return { status: statusOf(error), body: { errors: [{ code: error.code }] } };
+    return refusal(statusOf(error), error.code);
   }
   return undefined;
 }

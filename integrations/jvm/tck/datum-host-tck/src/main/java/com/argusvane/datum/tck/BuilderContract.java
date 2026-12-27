@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Order;
@@ -340,7 +341,11 @@ public interface BuilderContract extends HostContract {
         assertThat(read.header("ETag")).isEqualTo(created.header("ETag"));
 
         definition.put("id", id + "/x");
-        assertRefused(write("POST", forms, definition.toString(), Map.of()), "definition.id.invalid", "definition.id");
+        Reply slashed = write("POST", forms, definition.toString(), Map.of());
+        assertRefused(slashed, "definition.id.invalid", "definition.id");
+        assertThat(message(slashed))
+                .isEqualTo(
+                        "A new form's id is 1 to 128 letters, digits, dots, hyphens or underscores: it is the form's address.");
     }
 
     @Test
@@ -624,19 +629,54 @@ public interface BuilderContract extends HostContract {
     default void whatIsNotACatalogueIs422WithAPointerToEachProblem() {
         Reply before = loadCatalog();
         JsonNode two = refuseCatalog("{\"catalog\":{\"qaa\":{\"form\":{\"a/b\":7},\"tck-kind\":{}}}}");
-        Set<String> fields = new TreeSet<>();
-        two.forEach(error -> fields.add(error.path("field").asString()));
-        assertThat(two.size()).as(two.toString()).isEqualTo(2);
-        assertThat(fields).containsExactly("/qaa/form/a~1b", "/qaa/tck-kind");
+        expectProblems(
+                two,
+                Map.of(
+                        "/qaa/form/a~1b",
+                        "A translation is text.",
+                        "/qaa/tck-kind",
+                        "A kind is form, components, chrome, journeys, pdf or texts."));
+        JsonNode shapes = refuseCatalog("{\"not a locale\":{},\"qaa\":7,\"qab\":{\"components\":7},"
+                + "\"qac\":{\"components\":{\"a\":7,\"constructor\":{}}},\"qad\":{\"form\":7}}");
+        expectProblems(
+                shapes,
+                Map.of(
+                        "/not a locale",
+                        "A top-level key is not a locale code (a language and optional subtags).",
+                        "/qaa",
+                        "A locale holds an object of kinds.",
+                        "/qab/components",
+                        "A kind holds an object of owner ids.",
+                        "/qac/components/a",
+                        "An owner holds an object of property keys.",
+                        "/qac/components/constructor",
+                        "This name cannot be a key of a catalog.",
+                        "/qad/form",
+                        "A branch of the catalog is an object of keys."));
         refuseCatalog("{\"catalog\":{\"qaa\":{\"form\":{\"title\":\"x\"}}},\"other\":1}");
-        refuseForm(nested(13), "/qaa/form" + "/k".repeat(13));
-        refuseForm(texts(0).put("k".repeat(191), "x"), "/qaa/form/" + "k".repeat(191));
-        refuseForm(texts(0).put(EMOJI.repeat(96), "x"), "/qaa/form/" + EMOJI.repeat(96));
-        refuseForm(texts(0).put("t", "x".repeat(16385)), "/qaa/form/t");
+        String longKey = "A key is at most 190 characters.";
+        refuseForm(
+                nested(13),
+                "/qaa/form" + "/k".repeat(13),
+                "A catalog nests at most 12 levels below the form or an owner.");
+        refuseForm(texts(0).put("k".repeat(191), "x"), "/qaa/form/" + "k".repeat(191), longKey);
+        refuseForm(texts(0).put(EMOJI.repeat(96), "x"), "/qaa/form/" + EMOJI.repeat(96), longKey);
+        refuseForm(
+                texts(0).put("t", "x".repeat(16385)),
+                "/qaa/form/t",
+                "A translation is at most 16384 bytes of UTF-8 text.");
         ObjectNode many = TckFixtures.JSON.createObjectNode();
         many.putObject("qaa").set("form", texts(10001));
-        for (String body : new String[] {"[]", spoken(65).toString(), many.toString()}) {
-            JsonNode whole = refuseCatalog(body);
+        Map<String, String> bodies = Map.of(
+                "[]",
+                "A catalog is an object of locale codes.",
+                spoken(65).toString(),
+                "A catalog holds at most 64 locales.",
+                many.toString(),
+                "A catalog holds at most 10000 texts.");
+        for (Map.Entry<String, String> body : bodies.entrySet()) {
+            JsonNode whole = refuseCatalog(body.getKey());
+            assertThat(whole.path(0).path("message").asString()).isEqualTo(body.getValue());
             assertThat(whole.size()).as(whole.toString()).isEqualTo(1);
             assertThat(whole.path(0).has("field")).as(whole.toString()).isFalse();
         }
@@ -655,12 +695,22 @@ public interface BuilderContract extends HostContract {
         });
     }
 
-    private void refuseForm(ObjectNode texts, String field) {
+    /** The errors are exactly these, each a field and its sentence. */
+    private static void expectProblems(JsonNode errors, Map<String, String> sentences) {
+        Map<String, String> found = new TreeMap<>();
+        errors.forEach(error ->
+                found.put(error.path("field").asString(), error.path("message").asString()));
+        assertThat(errors.size()).as(errors.toString()).isEqualTo(sentences.size());
+        assertThat(found).containsExactlyEntriesOf(new TreeMap<>(sentences));
+    }
+
+    private void refuseForm(ObjectNode texts, String field, String sentence) {
         ObjectNode catalog = TckFixtures.JSON.createObjectNode();
         catalog.putObject("qaa").set("form", texts);
         JsonNode errors = refuseCatalog(catalog.toString());
         assertThat(errors.size()).as(errors.toString()).isEqualTo(1);
         assertThat(errors.path(0).path("field").asString()).isEqualTo(field);
+        assertThat(errors.path(0).path("message").asString()).isEqualTo(sentence);
     }
 
     /** One text below this many levels of objects. */
