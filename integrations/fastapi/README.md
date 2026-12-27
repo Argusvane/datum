@@ -81,6 +81,10 @@ uv run --frozen --no-sync --package datum-example-submissions uvicorn host_check
 datum-host-check --endpoint http://127.0.0.1:8765 --capabilities submissions,submissions-test,inspect,conventions,forms,data-sources,assets,hardening,host-context,flood
 ```
 
+`builder-read-only` needs its own process too: the same module with `DATUM_BUILDER__ENABLED=true` and the definition route, which opens the
+builder's routes to anyone over the default repository, which cannot save, checked with
+`--capabilities builder-read-only --build-form datum-security-suite`.
+
 The `runtime-down` capability needs its own process: the same module started with
 `DATUM_RUNTIME__PROGRAMS__SANDBOX=kit/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false` (no test, assets or
 memory settings needed), checked with `--capabilities runtime-down`. So does `problem-details`: the same module with

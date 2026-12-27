@@ -76,6 +76,14 @@ class KitTest {
         assertThat(problems("GET", "/", 200, null, "<html>")).isEmpty();
         assertThat(problems("POST", "/api/pdf", 200, "no-store", "%PDF-")).isEmpty();
 
+        // The one 501 of the wire: a form repository that cannot save.
+        String readOnly = "{\"errors\":[{\"code\":\"forms.readOnly\"}]}";
+        assertThat(problems("POST", "/api/forms", 501, "no-store", readOnly)).isEmpty();
+        assertThat(problems("POST", "/api/forms", 501, "no-store", "{\"errors\":[{\"code\":\"a\"}]}"))
+                .containsExactly("a server error that is not a typed 503");
+        assertThat(problems("POST", "/api/forms", 500, "no-store", readOnly))
+                .containsExactly("a server error that is not a typed 503");
+
         assertThat(problems("POST", "/api/submissions", 500, "no-store", busy))
                 .containsExactly("a server error that is not a typed 503");
         assertThat(problems("POST", "/api/submissions", 200, "no-store", "<html>"))

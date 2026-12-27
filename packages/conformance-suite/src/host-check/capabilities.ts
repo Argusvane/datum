@@ -12,6 +12,7 @@ export const CAPABILITY_ORDER = [
   "data-sources",
   "assets",
   "builder",
+  "builder-read-only",
   "pdf",
   "tsa",
   "passkeys",
@@ -69,6 +70,12 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
     holds: "only someone who may build saves, If-Match and 409, the kernel's 422s, id rules, 409 form.exists",
     needs:
       "--build-form <key> and --person-header / --other-person-header for an author and a viewer (--csrf when the host checks a cookie token)"
+  },
+  "builder-read-only": {
+    holds:
+      "over a form repository that cannot save: the builder's reads answer as ever; every create and save is 501 forms.readOnly and stores nothing; 404, 415, 413, 409 and 400 are refused before it, and what would be 422, 409 form.exists or a language-changes 400 is not reached; a translations write is stored, since the catalogue has a store of its own",
+    needs:
+      "a TEST deployment whose form repository cannot save, with the builder and the definition route on; --build-form <key> and --person-header for someone who may build (--csrf when the host checks a cookie token)"
   },
   pdf: {
     holds:

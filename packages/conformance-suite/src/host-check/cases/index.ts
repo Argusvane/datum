@@ -2,6 +2,7 @@ import { CAPABILITY_ORDER, type Capability } from "../capabilities.js";
 import type { CapabilityModule, HostCase } from "../case.js";
 import { ASSETS } from "./assets.js";
 import { BUILDER } from "./builder.js";
+import { BUILDER_READ_ONLY } from "./builder-read-only.js";
 import { CONVENTIONS } from "./conventions.js";
 import { DATA_SOURCES } from "./data-sources.js";
 import { FLOOD } from "./flood.js";
@@ -27,6 +28,7 @@ export const MODULES: readonly CapabilityModule[] = [
   DATA_SOURCES,
   ASSETS,
   BUILDER,
+  BUILDER_READ_ONLY,
   PDF,
   TSA,
   PASSKEYS,

@@ -13,7 +13,8 @@ import tools.jackson.databind.JsonNode;
  * (packages/conformance-suite, {@code src/host-check/http.ts}) rule for rule:
  *
  * <ul>
- *   <li>any 5xx but a typed 503 (a Datum error body whose code is one of {@link #TYPED_503_CODES}) is a failure;</li>
+ *   <li>any 5xx but a read-only repository's 501 {@code forms.readOnly} and a typed 503 (a Datum error body whose code
+ *       is one of {@link #TYPED_503_CODES}) is a failure;</li>
  *   <li>on a JSON route (under the API or WebAuthn path; a PDF route and the certificate route answer a file when they succeed) the body is JSON,
  *       except the empty 204 and 304, the 404, 405 and 413 a router or proxy may answer in its own format, and the 401
  *       and 403 of the application's own security;</li>
@@ -87,7 +88,8 @@ final class WireRules {
         if (reply.status() >= 500) {
             String code =
                     body == null ? "" : body.path("errors").path(0).path("code").asString();
-            if (reply.status() != 503 || !TYPED_503_CODES.contains(code)) {
+            boolean readOnly = reply.status() == 501 && code.equals("forms.readOnly");
+            if (!readOnly && (reply.status() != 503 || !TYPED_503_CODES.contains(code))) {
                 problems.add("a server error that is not a typed 503");
             }
         }

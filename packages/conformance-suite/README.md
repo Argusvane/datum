@@ -83,7 +83,7 @@ datum-security-check builder-cleanup --endpoint http://localhost:3000 --state-fi
 
 ## Host conformance (`datum-host-check`)
 
-The package's second command holds a host binding to the wire contract every Datum host answers: the statuses, codes, headers and bodies of the receiving routes, the definition reads, the assets, the flood limit, and (run B) the builder, PDF, timestamp, passkeys, hardening, runtime-down and host-context routes. It is the Node port of the Java host test kit `integrations/jvm/tck/datum-host-tck`, case for case (the Java kit is the oracle: same requests, same assertions, same skips), and needs only Node 22.
+The package's second command holds a host binding to the wire contract every Datum host answers: the statuses, codes, headers and bodies of the receiving routes, the definition reads, the assets, the flood limit, and (run B) the builder (writable and read-only), PDF, timestamp, passkeys, hardening, runtime-down and host-context routes. It is the Node port of the Java host test kit `integrations/jvm/tck/datum-host-tck`, case for case (the Java kit is the oracle: same requests, same assertions, same skips), and needs only Node 22.
 
 ```sh
 npm run build                                                      # also bundles dist/host-check.mjs

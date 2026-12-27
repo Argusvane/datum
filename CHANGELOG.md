@@ -12,6 +12,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Added
 
+- `datum-host-check` and the Java host kit: a new capability, `builder-read-only` (BRO-01 to BRO-04), checks a host
+  whose form repository cannot save: every create and save is 501 `forms.readOnly` and stores nothing, the reads answer
+  as ever and a translations write is stored. Both kits now accept that 501 among a reply's server errors. A
+  `switch` over the Java kit's `Capability` has a new constant to handle. The case set is `2026.12.27-2`.
 - `datum-host-check` and the Java host kit: 15 new cases hold every host to more of the wire contract. Four capabilities
   are new: `conventions` (content types, strict JSON, the size limit, on every write route you name), `inspect`,
   `data-sources` and `problem-details`. `forms` has FRM-06 to FRM-08 and `assets` AST-06, and older cases check more.
@@ -109,8 +113,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   a signed submission: taken once, refused when it was changed, replayed, made elsewhere or signed without the user
   verification the form asks for; a passkey that keeps no counter (always 0) signs as any other. Each case removes the
   passkeys it made. `--webauthn-origin` names the passkeys' origin when it is not the endpoint's, and
-  `--passkey-owners` and `--signing-window` say that a host has the two rules Spring Boot adds. The case set is
-  `2026.12.27-1`. A host of your own may fail them on its first run.
+  `--passkey-owners` and `--signing-window` say that a host has the two rules Spring Boot adds. A host of your own may
+  fail them on its first run.
 - Java host kit: `SoftwareAuthenticator` is public in `datum-host-tck`, for a test of your own that signs a submission.
 - FastAPI: every 500 carries `X-Datum-Correlation-Id`, the id its log entry has, as on Spring Boot, with problem details
   on or off.

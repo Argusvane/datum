@@ -40,25 +40,26 @@ import type { Who } from "../target.js";
  */
 type Definition = Record<string, unknown>;
 
-function formOf(context: CaseContext): string {
+export function formOf(context: CaseContext): string {
   const form = context.target.buildForm;
   if (form === undefined)
     throw new Error("--build-form is missing; the capability's assumption should have skipped the group");
   return form;
 }
 
-const NO_SUCH_FORM = "datum-tck-no-such-form";
+export const NO_SUCH_FORM = "datum-tck-no-such-form";
 
 /** One character, two UTF-16 units. */
 const EMOJI = "\u{1f600}";
-const CHANGES = "X-Datum-Locale-Changes";
+export const CHANGES = "X-Datum-Locale-Changes";
 const REMOVED = "X-Datum-Removed-Locales";
 
-const copyOf = (context: CaseContext, key: string): string => context.api(`/forms/${key}/definition?public=false`);
-const translationsOf = (context: CaseContext, key: string): string => context.api(`/forms/${key}/translations`);
+export const copyOf = (context: CaseContext, key: string): string =>
+  context.api(`/forms/${key}/definition?public=false`);
+export const translationsOf = (context: CaseContext, key: string): string => context.api(`/forms/${key}/translations`);
 
 /** A JSON write with the headers given. */
-function write(
+export function write(
   context: CaseContext,
   method: "POST" | "PUT",
   url: string,
@@ -75,7 +76,7 @@ function write(
 }
 
 /** `GET <api>/forms/{form}/translations` as the person: 200 with an ETag. */
-async function loadCatalog(context: CaseContext): Promise<Reply> {
+export async function loadCatalog(context: CaseContext): Promise<Reply> {
   const loaded = await context.http.get(translationsOf(context, formOf(context)), "person");
   expectStatus(loaded, 200, "the translations");
   expectHeader(loaded, "ETag", undefined, "the translations");
@@ -87,7 +88,7 @@ const languages = (count: number): string[] =>
   Array.from({ length: count }, (_, at) => `x${String.fromCharCode(97 + Math.floor(at / 26), 97 + (at % 26))}`);
 
 /** The names of an object's members, sorted. */
-const members = (value: unknown): string[] => (isRecord(value) ? Object.keys(value).sort() : []);
+export const members = (value: unknown): string[] => (isRecord(value) ? Object.keys(value).sort() : []);
 
 /** What a refusal refuses with: 422, the code first, one `kernel` place for each error, and a sentence. */
 function expectRefused(reply: Reply, code: string, where: string | undefined): void {
@@ -118,7 +119,7 @@ async function puttingBack(context: CaseContext, run: (loaded: Reply) => Promise
 }
 
 /** `GET <api>/forms/{form}/definition?public=false` as the person, 200 with an ETag (BuilderContract.load). */
-async function load(context: CaseContext): Promise<Reply> {
+export async function load(context: CaseContext): Promise<Reply> {
   const loaded = await context.http.get(context.api(`/forms/${formOf(context)}/definition?public=false`), "person");
   expectStatus(loaded, 200, "load");
   expectHeader(loaded, "ETag", undefined, "load");
@@ -126,7 +127,7 @@ async function load(context: CaseContext): Promise<Reply> {
 }
 
 /** An editable copy of the loaded definition (the cached parse is shared by the Reply). */
-function copy(reply: Reply): Definition {
+export function copy(reply: Reply): Definition {
   return structuredClone(reply.json()) as Definition;
 }
 
@@ -148,7 +149,7 @@ function put(
 }
 
 /** `root.children.content` (an array the cases add to). */
-function content(definition: Definition): unknown[] {
+export function content(definition: Definition): unknown[] {
   const found = path(definition, "root", "children", "content");
   check(
     Array.isArray(found),
@@ -168,7 +169,7 @@ function codes(reply: Reply): string[] {
  * answers 401/403 for the wrong persona headers, which is the run's set-up (--person-header), not the
  * host's wire contract.
  */
-const BUILD_FORM: Probe = {
+export const BUILD_FORM: Probe = {
   id: "build-form",
   checks:
     "GET <api>/forms/<build-form>/definition?public=false as the person answers 200 (the builder is on, the form is installed, the person may build)",

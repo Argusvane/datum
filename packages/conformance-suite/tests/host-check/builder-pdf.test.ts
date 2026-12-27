@@ -88,6 +88,18 @@ interface BuilderFaults {
     | "field-is-a-path"
     | "catalogue-without-limits"
     | "catalogue-too-shallow";
+  /**
+   * A form repository that cannot save: every create and save is 501 forms.readOnly, after the checks that come first.
+   * A text is the one rule of that broken.
+   */
+  readOnly?:
+    | true
+    | "writes-anyway"
+    | "stores-then-refuses"
+    | "changes-the-catalogue"
+    | "refuses-before-if-match"
+    | "refuses-after-the-shape"
+    | "refuses-translations";
 }
 
 interface Component {
@@ -201,7 +213,8 @@ function finding(form: Form): [code: string, where: string, message: string] | u
 
 /** A builder host: the person is "Basic person", the other person "Basic other". */
 async function builderHost(faults: BuilderFaults = {}): Promise<string> {
-  const { broken } = faults;
+  const { broken, readOnly } = faults;
+  const unable = err(501, "forms.readOnly");
   const forms = new Map<string, Form>([
     ["intake", { id: "intake", version: "1", schemaVersion: "1", root: { children: { content: [] } } } as Form]
   ]);
@@ -252,6 +265,7 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
         if (headers["if-none-match"] === tag) return { status: 304, headers: { ETag: tag }, body: "" };
         return ok(broken === "bare-translations" ? catalog : { catalog }, { ETag: tag });
       }
+      if (readOnly === "refuses-translations") return unable;
       if (!matches(headers["if-match"], tag, false)) return err(409, "form.outdated", { ETag: tag });
       const sent = JSON.parse(body.toString("utf8")) as Catalog & { catalog?: Catalog };
       const next: Catalog = Object.keys(sent).join() === "catalog" ? (sent.catalog as Catalog) : sent;
@@ -289,6 +303,29 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
       return headers["if-none-match"] === tag && broken !== "no-304"
         ? { status: 304, headers: { ETag: tag }, body: "" }
         : ok(form, { ETag: tag });
+    }
+
+    if (readOnly !== undefined && readOnly !== "writes-anyway") {
+      if (headers["content-type"] !== "application/json") return err(415, "unsupported_media_type");
+      if (body.length > 1_048_576) return err(413, "bad_document");
+      if (readOnly === "refuses-before-if-match") return unable;
+      if (method === "PUT" && !matches(headers["if-match"], tagOf(form), false))
+        return err(409, "form.outdated", { ETag: tagOf(form) });
+      let parsed: Form;
+      try {
+        parsed = JSON.parse(body.toString("utf8")) as Form;
+      } catch {
+        return err(400, "bad_document");
+      }
+      if (readOnly === "stores-then-refuses" && "root" in parsed) forms.set(parsed.id ?? "", parsed);
+      if (readOnly === "changes-the-catalogue") {
+        const removed = changesOf(headers["x-datum-locale-changes"])?.removed ?? [];
+        const kept = Object.entries(catalogs.get(key) ?? {}).filter(([code]) => !removed.includes(code));
+        catalogs.set(key, Object.fromEntries(kept));
+      }
+      if (readOnly === "refuses-after-the-shape" && !("root" in parsed))
+        return refused("definition.root.missing", "definition", "No root.");
+      return unable;
     }
 
     const sent = JSON.parse(body.toString("utf8")) as Form;
@@ -409,6 +446,36 @@ describe("BLD", () => {
     const result = await run(["--endpoint", url, "--capabilities", "builder", "--build-form", "intake"]);
     expect(result.code, result.out).toBe(3);
     expect(result.out).toContain("--person-header");
+  });
+});
+
+describe("BRO", () => {
+  const readOnlyArgs = (url: string): string[] =>
+    builderArgs(url).map((argument) => (argument === "builder" ? "builder-read-only" : argument));
+
+  it("passes every case against a host whose repository cannot save", async () => {
+    const result = await run(readOnlyArgs(await builderHost({ readOnly: true })));
+    expect(result.code, result.out).toBe(0);
+    expect(result.out).toContain("== builder-read-only: 4 passed, 0 failed, 0 skipped");
+  });
+
+  it.each([
+    [{ readOnly: true, broken: "no-304" }, "BRO-01"],
+    [{ readOnly: "writes-anyway" }, "BRO-02"],
+    [{ readOnly: "stores-then-refuses" }, "BRO-02"],
+    [{ readOnly: "changes-the-catalogue" }, "BRO-02"],
+    [{ readOnly: "refuses-before-if-match" }, "BRO-03"],
+    [{ readOnly: "refuses-after-the-shape" }, "BRO-03"],
+    [{ readOnly: "refuses-translations" }, "BRO-04"]
+  ] as const)("fails a host with %o on %s", async (faults, id) => {
+    const result = await run(readOnlyArgs(await builderHost(faults)));
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toContain(`FAIL ${id}`);
+  });
+
+  it("skips the whole group without --build-form (exit 2)", async () => {
+    const result = await run(["--endpoint", await builderHost(), "--capabilities", "builder-read-only"]);
+    expect(result.code, result.out).toBe(2);
   });
 });
 

@@ -37,6 +37,7 @@ const PORTED: Record<string, { contract: string; prefix: string }> = {
   "data-sources": { contract: "DataSourcesContract", prefix: "DAT" },
   assets: { contract: "AssetsContract", prefix: "AST" },
   builder: { contract: "BuilderContract", prefix: "BLD" },
+  "builder-read-only": { contract: "BuilderReadOnlyContract", prefix: "BRO" },
   pdf: { contract: "PdfContract", prefix: "PDF" },
   tsa: { contract: "TsaContract", prefix: "TSA" },
   passkeys: { contract: "PasskeysContract", prefix: "PKY" },
@@ -63,7 +64,7 @@ describe("the case catalogue", () => {
       );
       expect([...own].sort((a, b) => a.order - b.order)).toEqual(own);
     }
-    expect(ids.filter((id) => /^(SUB|DRY|INS|CNV|FRM|DAT|AST|BLD|PDF|FLD)-/.test(id))).toEqual([
+    expect(ids.filter((id) => /^(SUB|DRY|INS|CNV|FRM|DAT|AST|BLD|BRO|PDF|FLD)-/.test(id))).toEqual([
       "SUB-01",
       "SUB-02",
       "SUB-03",
@@ -132,6 +133,10 @@ describe("the case catalogue", () => {
       "BLD-12",
       "BLD-13",
       "BLD-14",
+      "BRO-01",
+      "BRO-02",
+      "BRO-03",
+      "BRO-04",
       "PDF-01",
       "PDF-02",
       "PDF-03",

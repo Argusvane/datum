@@ -112,6 +112,13 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
       );
       next = reply(503, "application/json", saying(503, "server.unavailable"), { "Retry-After": "5" });
       expect((await http.postJson("/api/submissions", "{}")).code()).toBe("server.unavailable");
+      // The one 501 of the wire: a form repository that cannot save.
+      next = reply(501, "application/json", saying(501, "forms.readOnly"));
+      expect((await http.postJson("/api/forms", "{}")).code()).toBe("forms.readOnly");
+      next = reply(501, "application/json", '{"errors":[{"code":"not_implemented"}]}');
+      await expect(http.postJson("/api/forms", "{}")).rejects.toThrow(/not a typed 503/);
+      next = reply(500, "application/json", '{"errors":[{"code":"forms.readOnly"}]}');
+      await expect(http.postJson("/api/forms", "{}")).rejects.toThrow(/not a typed 503/);
       next = reply(503, "text/html", "<html>Service Unavailable</html>");
       await expect(http.get("/datum/assets/x")).rejects.toThrow(CaseFailure);
       next = reply(502, "text/html", "<html>Bad Gateway</html>");
