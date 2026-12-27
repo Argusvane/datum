@@ -27,12 +27,12 @@ def problem_of(der: bytes, known: list[bytes]) -> str | None:
 @pytest.mark.parametrize("case", SHARED["cases"], ids=lambda case: case["name"])
 def test_every_case_names_the_shared_problem(case: dict[str, Any]) -> None:
     known = [base64.b64decode(item) for item in case["known"]]
-    assert problem_of(base64.b64decode(case["token"]), known) == case["problem"]
+    assert problem_of(base64.b64decode(case["der"]), known) == case["problem"]
 
 
 @pytest.mark.parametrize("flip", SHARED["flips"], ids=lambda flip: flip["name"])
 def test_every_flipped_bit_names_the_shared_problem(flip: dict[str, Any]) -> None:
-    der = base64.b64decode(flip["token"])
+    der = base64.b64decode(flip["der"])
     assert problem_of(der, []) is None
     assert len(flip["problems"]) == len(der) * 8
     differs: list[tuple[int, int, str | None, str | None]] = []

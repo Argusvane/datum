@@ -47,7 +47,7 @@ class SharedTokensTest {
             known.add((X509Certificate) CertificateFactory.getInstance("X.509")
                     .generateCertificate(new ByteArrayInputStream(bytes(certificate))));
         }
-        assertThat(problem(bytes(entry.get("token")), known))
+        assertThat(problem(bytes(entry.get("der")), known))
                 .isEqualTo(
                         entry.get("problem").isNull()
                                 ? null
@@ -57,7 +57,7 @@ class SharedTokensTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("flips")
     void everyFlippedBitNamesTheSharedProblem(String name, JsonNode entry) {
-        byte[] token = bytes(entry.get("token"));
+        byte[] token = bytes(entry.get("der"));
         String problems = entry.get("problems").stringValue();
         assertThat(problem(token, List.of())).isNull();
         assertThat(problems).hasSize(token.length * 8);

@@ -376,12 +376,12 @@ def b64(data: bytes) -> str:
 
 def fixture() -> dict[str, Any]:
     cases = [
-        {"name": name, "problem": problem, "token": b64(make()), "known": [b64(item) for item in known]}
+        {"name": name, "problem": problem, "der": b64(make()), "known": [b64(item) for item in known]}
         for name, problem, make, known in CASES
     ]
     rsa_token = token(certificate=RSA_LEAF, key=RSA_KEY, algorithm=RSA_ENCRYPTION, parameters=NULL)
     flips = [
-        {"name": name, "token": b64(der), "problems": flipped(der)}
+        {"name": name, "der": b64(der), "problems": flipped(der)}
         for name, der in (
             ("an ECDSA token", token()),
             ("an RSA token", rsa_token),
