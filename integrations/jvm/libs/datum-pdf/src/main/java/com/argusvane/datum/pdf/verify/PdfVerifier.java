@@ -41,11 +41,12 @@ import tools.jackson.databind.node.ObjectNode;
  * certificate is the one the signature names, the signed revision's details and what later revisions changed. The
  * signature value itself is checked here with {@code java.security} over the signed attributes and the signer's key
  * ({@link #checkValue}), which the program and the certificate must agree on. A signature is intact when those facts
- * hold and nothing follows it, or its certification permits what does and every signature that rests on is intact
- * itself ({@link #intact}); the signer is placed ({@link #trust}): this server's certificate (now, or a retired one), one
- * that chains to a trust anchor (PKIX, under the {@link PdfTrustPolicy}: its anchors, revocation checking and validation
- * time) and may sign documents ({@link DocumentSignerRules}), a self-signed one, or unknown. A signature that is not
- * intact vouches for no one: its signer is unknown, and its document key is not the file's.
+ * hold and nothing follows it, or its certification still holds ({@link #certificationState}), permits what does and
+ * every signature that rests on is intact itself ({@link #intact}); the signer is placed ({@link #trust}): this
+ * server's certificate (now, or a retired one), one that chains to a trust anchor (PKIX, under the
+ * {@link PdfTrustPolicy}: its anchors, revocation checking and validation time) and may sign documents
+ * ({@link DocumentSignerRules}), a self-signed one, or unknown. A signature that is not intact vouches for no one: its
+ * signer is unknown, and its document key is not the file's.
  *
  * <p>A timestamp is never taken on its word: rather than verify the TSA's signature from the pieces the program
  * reports (the signed attributes and the value), the token itself (the report's {@code token}) is read again with datum-timestamp's {@link TimestampToken} and checked as a whole by
@@ -245,10 +246,12 @@ public class PdfVerifier {
     /** A file's signatures, checked together (one's changes may rest on another) and placed. */
     private List<SignatureVerdict> signatures(List<ObjectNode> reports) {
         List<SignatureVerdict> checked = reports.stream().map(this::checked).toList();
-        List<Boolean> intact = intact(checked);
+        List<SignatureVerdict> followed =
+                checked.stream().map(one -> followed(one, checked)).toList();
+        List<Boolean> intact = intact(followed);
         List<SignatureVerdict> placed = new ArrayList<>();
-        for (int i = 0; i < checked.size(); i++) {
-            placed.add(placed(checked.get(i), reports.get(i), checked, intact.get(i)));
+        for (int i = 0; i < followed.size(); i++) {
+            placed.add(intact.get(i) ? placed(followed.get(i), reports.get(i)) : followed.get(i));
         }
         return placed;
     }
@@ -345,9 +348,8 @@ public class PdfVerifier {
                 null);
     }
 
-    /** A checked signature, with what follows it judged and, when it is intact, its signer placed. */
-    private SignatureVerdict placed(
-            SignatureVerdict checked, ObjectNode report, List<SignatureVerdict> all, boolean intact) {
+    /** A checked signature, with what follows it judged. */
+    private static SignatureVerdict followed(SignatureVerdict checked, List<SignatureVerdict> all) {
         // A later signature the program counted as a permitted change must hold itself: the program checks its
         // digest, never its value.
         boolean hold = laterSignaturesHold(checked, all);
@@ -357,16 +359,18 @@ public class PdfVerifier {
                 checked.changedAfter(),
                 checked.laterRevisions(),
                 hold);
-        if (!intact) {
-            return checked.judged(false, "unknown", hold, state, null);
-        }
+        return checked.followed(hold, state);
+    }
+
+    /** An intact signature, with its signer placed. */
+    private SignatureVerdict placed(SignatureVerdict checked, ObjectNode report) {
         X509Certificate certificate = signerCertificate(report);
         Instant at = chainTime(checked.timestamp(), report.get("timestamp"));
         String standing = trust(certificate, certificates(report.get("certificates")), at);
         // The time is the claim "a chain to an anchor held at this instant", so it is written only when one did:
         // a site signer, a self-signed or an unknown one had no chain judged, and a time there would be a false claim
         // (and would make two reports of the same file under the default policy differ).
-        return checked.judged(true, standing, hold, state, "trusted".equals(standing) ? at.toString() : null);
+        return checked.placed(standing, "trusted".equals(standing) ? at.toString() : null);
     }
 
     /** The certificate a report (a signature's or a timestamp's) names as its signer's, or null. */
@@ -383,7 +387,9 @@ public class PdfVerifier {
     /**
      * Whether each signature is intact: sound, and either nothing follows it or the program says its certification
      * permits what does and names the later signatures that rests on, each of them (by field and byte range) in the
-     * report and intact itself. So a signature that certifies nothing is not intact once anything follows it.
+     * report and intact itself. So a signature that certifies nothing is not intact once anything follows it, and
+     * neither is one whose certification is {@code broken}, though the program found no change it does not permit: bytes
+     * after {@code noChanges} that change no object, say.
      *
      * <p>A signature becomes intact only after every one it rests on has, so those that rest on each other never do.
      * The later signatures come last in a file, and the walk starts there.
@@ -422,7 +428,10 @@ public class PdfVerifier {
             return true;
         }
         SignatureVerdict.LaterRevisions later = signature.laterRevisions();
-        if (later == null || !Boolean.TRUE.equals(later.permitted()) || later.reliedOnSignatures() == null) {
+        if ("broken".equals(signature.certificationState())
+                || later == null
+                || !Boolean.TRUE.equals(later.permitted())
+                || later.reliedOnSignatures() == null) {
             return false;
         }
         for (SignatureVerdict.ReliedOn one : later.reliedOnSignatures()) {

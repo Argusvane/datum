@@ -448,8 +448,8 @@ datum:
 | Property | Does |
 |---|---|
 | `datum.pdf.signing.ssl-bundle` | The bundle holding the seal key and its chain. With `seal.enabled` and no key, every PDF it would seal is 503 `server.unavailable`, and the start warns. |
-| `datum.pdf.seal.enabled`, `.layouts`, `.certify`, `.reason`, `.location`, `.visible` | Turn the seal on, limit it to some layouts, and set what the signature says. |
-| `datum.pdf.seal.timestamp` | Ask for a timestamp token over each seal. It needs a [timestamp source](/timestamps#on-a-built-host); without one the start warns. |
+| `datum.pdf.seal.enabled`, `.layouts`, `.certify`, `.reason`, `.location`, `.visible` | Turn the seal on, limit it to some layouts, and set what the signature says. A layout can ask for a stricter `certify`, never a weaker one. |
+| `datum.pdf.seal.timestamp` | Ask for a timestamp token over each seal; a layout's `timestamp: false` does not switch it off. It needs a [timestamp source](/timestamps#on-a-built-host); without one the start warns. |
 | `datum.pdf.signing.trust-anchors`, `.retired-certificates` | Anchors the verify route builds a chain to, and the certificates the seal key replaced. |
 | `datum.pdf.seal.posted-answers` | Seal the PDFs of posted, unstored answers (`/pdf` and `/pdf/fill`) with the real key. Off, a throwaway test certificate seals them. `/pdf/sign` always uses the real key. |
 

@@ -18,7 +18,7 @@ A signature says it wants a token, so that room is reserved for it, and somethin
 | Who signs | Say it wants a token | What fetches the token |
 |---|---|---|
 | A built host sealing the PDFs it issues | `datum.pdf.seal.timestamp` | The timestamp source of the host, below |
-| A layout's own signature | `"timestamp": true` in the layout's [`signature` settings](/signing#the-server-signs) | Whoever signs: the host, the page or your own server |
+| A layout's own signature | `"timestamp": true` in the layout's [`signature` settings](/signing#the-server-signs); `false` there does not switch off the host's | Whoever signs: the host, the page or your own server |
 | The page, with the person's certificate | `timestamp: true` in `pdfSignature.settings` | The `timestamper` you give `pdfSignature` |
 | Your own server, running the PDF program | `"timestamp": true` in the layout | Your server posts the request the program builds |
 

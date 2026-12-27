@@ -269,9 +269,12 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
         }
         String layout = body.path("layoutId").isString() ? body.path("layoutId").stringValue() : chosenLayout(body);
         for (JsonNode candidate : body.path("pdf").path("layouts").values()) {
-            if (candidate.path("id").asString("").equals(layout)
-                    && candidate.path("signature").isObject()) {
-                return candidate.get("signature");
+            if (candidate.path("id").asString("").equals(layout)) {
+                JsonNode block = candidate.has("signature")
+                                || !candidate.path("kind").asString("").equals("generated")
+                        ? candidate.path("signature")
+                        : candidate.at("/root/configuration/signature");
+                return block.isObject() ? block : NODES.objectNode();
             }
         }
         return NODES.objectNode();

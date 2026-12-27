@@ -817,6 +817,7 @@ public final class DatumEndpointCatalog {
                                     "boolean",
                                     "The digest, the binding and the value all hold, and nothing follows the signature, or its "
                                             + "certification permits what does and every later signature that rests on is intact. "
+                                            + "Always false when certificationState is broken or changed. "
                                             + "laterRevisions and certificationState say what followed.",
                                     false,
                                     null),

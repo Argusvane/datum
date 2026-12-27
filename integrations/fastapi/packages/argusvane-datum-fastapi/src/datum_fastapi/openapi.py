@@ -285,7 +285,7 @@ class PdfSignatureVerdict(_Documented):
     intact: bool
     """The digest, the binding and the value all hold, and either nothing follows the signature or its certification
     permits what does and every signature that relies on is itself intact. So a signature that was co-signed later reads
-    false: `laterRevisions` says what followed."""
+    false: `laterRevisions` says what followed. Always false when `certificationState` is `broken` or `changed`."""
     signer: PdfCertificateSummary | None
     """The signer's certificate; null when the signature names none that could be read."""
     signer_source: Literal["signature", "known"] | None

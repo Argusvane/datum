@@ -64,6 +64,41 @@
           "type": "pdf-document",
           "children": {}
         }
+      },
+      {
+        "id": "signature-loose",
+        "kind": "generated",
+        "when": "name = \"Katherine Johnson\"",
+        "signature": {
+          "certify": false,
+          "timestamp": false
+        },
+        "root": {
+          "id": "doc",
+          "type": "pdf-document",
+          "children": {}
+        }
+      },
+      {
+        "id": "signature-root",
+        "kind": "generated",
+        "when": "name = \"Dorothy Vaughan\"",
+        "root": {
+          "id": "doc",
+          "type": "pdf-document",
+          "configuration": {
+            "signature": {
+              "certify": "noChanges",
+              "reason": "Order filed",
+              "location": "Ottawa",
+              "commitment": {
+                "type": "approval",
+                "statement": "Approved as filed."
+              }
+            }
+          },
+          "children": {}
+        }
       }
     ]
   }

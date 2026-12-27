@@ -29,16 +29,20 @@ import {
   LAYOUTS_FORM,
   LAYOUT_BROKEN,
   LAYOUT_SIGNATURE,
+  LAYOUT_SIGNATURE_LOOSE,
   LAYOUT_SIGNATURE_OWN,
+  LAYOUT_SIGNATURE_ROOT,
   LAYOUT_SIGNATURE_REQUIRED,
   LAYOUT_GENERATED,
   LAYOUT_TEMPLATE,
   LAYOUT_UNMAPPED,
   OWN_SIGNATURE,
+  ROOT_SIGNATURE,
   PDF_THEME_ID,
   PDF_THEME_TEXT,
   SIGNED_DETAILS_COUNTERSIGNATURE,
   SIGNED_DETAILS_PDF,
+  SIGNED_NO_CHANGES_PDF,
   SIGNED_PDFS,
   SIGNED_TIMESTAMPED_PDF,
   controlValues,
@@ -247,6 +251,16 @@ const TEST_REASON = "Test PDF, not a submission";
 
 /** The answers of {@link CHOSEN_LAYOUTS_FORM}, whose name chooses the layout. */
 const chosenBy = (name: string): Record<string, JsonValue> => envelopeFor(CHOSEN_LAYOUTS_FORM, VERSION, { name });
+
+/** The certifications, the one that permits least first. Null, the last, is an approval signature. */
+const CERTIFICATIONS: readonly unknown[] = ["noChanges", "formFilling", "annotations", null];
+
+/** Which of two certifications permits less after the signature. */
+const stricter = (one: unknown, other: unknown): unknown =>
+  CERTIFICATIONS.find((level) => level === one || level === other);
+
+/** A line after a signed file that changes no object of it. */
+const COMMENT = "\n% added after the signature\n";
 
 /** The members the signed revision gives, whatever an update after it writes. */
 const SIGNED_MEMBERS = [
@@ -580,7 +594,7 @@ export const PDF: CapabilityModule = {
       order: 1405,
       oracle: "PdfContract#postedAnswersAreSealedWithATestCertificateNeverTheServersKey",
       expects:
-        "(needs --pdf-signing) POST <api>/pdf {document: CTL-01} -> 200, X-Signed-By starts 'Datum test seal' (percent-encoded, the common name alone) and X-Signature-Field, X-Timestamped false and X-Datum-Seal-Note timestamp.testSeal; POST <api>/pdf/verify -> 200 with exactly one signature of that field, every member present: valid, digestMatches, certificateMatches, coversDocument and intact true, trust self_signed, signingTime ISO 8601, trustedAt and laterRevisions null, certificationState kept; documentId is 32 hexadecimal digits and documentIdSource signed",
+        "(needs --pdf-signing) POST <api>/pdf {document: CTL-01} -> 200, X-Signed-By starts 'Datum test seal' (percent-encoded, the common name alone) and X-Signature-Field, X-Timestamped false and X-Datum-Seal-Note timestamp.testSeal; POST <api>/pdf/verify -> 200 with exactly one signature of that field, every member present: valid, digestMatches, certificateMatches, coversDocument and intact true, trust self_signed, signingTime ISO 8601, trustedAt and laterRevisions null, certificationState kept, or null when certification is; documentId is 32 hexadecimal digits and documentIdSource signed",
       async run(context) {
         assume(context.target.pdfSigning, NEEDS_KEY);
         const reply = await post(context, "/pdf", wrapped(envelope("CTL-01")));
@@ -604,7 +618,7 @@ export const PDF: CapabilityModule = {
           trust: "self_signed",
           trustedAt: null,
           laterRevisions: null,
-          certificationState: "kept"
+          certificationState: verdict.certification === null ? null : "kept"
         });
         expectMatches(asString(verdict.signingTime), /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d.*/, "signingTime");
       }
@@ -675,7 +689,7 @@ export const PDF: CapabilityModule = {
       order: 1407,
       oracle: "PdfContract#aChangedFileVouchesForNoSignerAndAnAddedUpdateIsTold",
       expects:
-        "(needs --pdf-signing) POST <api>/pdf {document: CTL-01} -> 200, then POST <api>/pdf/verify three times: with one bit of the header changed -> digestMatches false, intact false, trust unknown; with a comment added after the signature -> coversDocument false, laterRevisions {revisions, changes, permitted, reliedOnSignatures}, certificationState allowed, broken or changed; with an update appended that drops /Info from the trailer -> coversDocument false, laterRevisions with revisions 1, at least one change with ref, kind and detail as text, permitted false, certificationState broken, intact false, trust unknown",
+        "(needs --pdf-signing) POST <api>/pdf {document: CTL-01} -> 200, then POST <api>/pdf/verify three times: with one bit of the header changed -> digestMatches false, intact false, trust unknown; with a comment added after the signature -> coversDocument false, laterRevisions {revisions, changes, permitted, reliedOnSignatures}, certificationState allowed, broken or changed, or null when certification is, and intact true for allowed alone, with trust unknown for the others; with an update appended that drops /Info from the trailer -> coversDocument false, laterRevisions with revisions 1, at least one change with ref, kind and detail as text, permitted false and certificationState broken, or both null when certification is, intact false, trust unknown",
       async run(context) {
         assume(context.target.pdfSigning, NEEDS_KEY);
         const reply = await post(context, "/pdf", wrapped(envelope("CTL-01")));
@@ -693,7 +707,7 @@ export const PDF: CapabilityModule = {
         check(broken.intact === false, () => `the signature of a changed file is intact: ${JSON.stringify(broken)}`);
         expectEqual(broken.trust, "unknown", "trust of a signature that is not intact");
 
-        const added = Uint8Array.from([...reply.body, ...new TextEncoder().encode("\n% added after the signature\n")]);
+        const added = Uint8Array.from([...reply.body, ...new TextEncoder().encode(COMMENT)]);
         const followed = await onlySignature(context, added);
         check(
           followed.coversDocument === false,
@@ -707,21 +721,30 @@ export const PDF: CapabilityModule = {
             Array.isArray(path(later, "reliedOnSignatures")),
           () => `laterRevisions does not say what followed: ${JSON.stringify(followed)}`
         );
+        const certifies = followed.certification !== null;
         check(
-          ["allowed", "broken", "changed"].includes(asString(followed.certificationState)),
+          certifies
+            ? ["allowed", "broken", "changed"].includes(asString(followed.certificationState))
+            : followed.certificationState === null,
           () => `certificationState is ${String(followed.certificationState)} though something follows the signature`
         );
+        const allowed = followed.certificationState === "allowed";
+        expectVerdict(followed, { intact: allowed, trust: allowed ? "self_signed" : "unknown" });
 
         const revised = await onlySignature(context, updated(reply.body));
         expectVerdict(revised, {
           coversDocument: false,
-          certificationState: "broken",
+          certificationState: certifies ? "broken" : null,
           intact: false,
           trust: "unknown"
         });
         const update = revised.laterRevisions;
         expectEqual(path(update, "revisions"), 1, "revisions after one update");
-        expectEqual(path(update, "permitted"), false, "permitted, for an update the seal does not allow");
+        expectEqual(
+          path(update, "permitted"),
+          certifies ? false : null,
+          "permitted, for an update the seal does not allow"
+        );
         const changes = path(update, "changes");
         check(
           Array.isArray(changes) &&
@@ -1062,15 +1085,22 @@ export const PDF: CapabilityModule = {
       capability: "pdf",
       order: 1417,
       oracle: "PdfContract#aLayoutThatAsksForASignatureIsSealedOnAHostWithAKey",
-      expects: `(needs --pdf-signing and --pdf-layouts) for ${CHOSEN_LAYOUTS_FORM} (fixture-pdf-chosen-layouts-form.json), whose default layout asks for no signature, POST <api>/pdf with no layoutId, the answer that chooses ${LAYOUT_SIGNATURE_REQUIRED}, whose layout requires one, and the answer that chooses ${LAYOUT_SIGNATURE_OWN}, whose layout has settings of its own, and with layoutId ${LAYOUT_SIGNATURE_OWN} -> 200 with X-Datum-Layout naming the layout, X-Signed-By a test certificate and X-Datum-Seal-Note timestamp.testSeal, and verify finds one signature, valid and intact, trust self_signed, its reason "${TEST_REASON}"; the same to <api>/pdf/sign -> 200, sealed with the server's own key, trust site; the signature of ${LAYOUT_SIGNATURE_OWN} has the layout's certification, location and commitment on both routes, and on sign its reason`,
+      expects: `(needs --pdf-signing and --pdf-layouts) for ${CHOSEN_LAYOUTS_FORM} (fixture-pdf-chosen-layouts-form.json), whose default layout asks for no signature, POST <api>/pdf with no layoutId, the answers that choose ${LAYOUT_SIGNATURE_REQUIRED}, whose layout requires one, ${LAYOUT_SIGNATURE_OWN}, whose layout has settings of its own, ${LAYOUT_SIGNATURE_LOOSE}, whose layout says false to a certification and to a timestamp, and ${LAYOUT_SIGNATURE_ROOT}, whose settings are on the configuration of its root, and with layoutId ${LAYOUT_SIGNATURE_OWN} -> 200 with X-Datum-Layout naming the layout, X-Signed-By a test certificate and X-Datum-Seal-Note timestamp.testSeal, and verify finds one signature, valid and intact, trust self_signed, its reason "${TEST_REASON}"; the same to <api>/pdf/sign -> 200, sealed with the server's own key, trust site; the signatures of ${LAYOUT_SIGNATURE_OWN} and ${LAYOUT_SIGNATURE_ROOT} have the layout's location and commitment on both routes, and on sign its reason. A layout never loosens the host's seal: on each route the certification of each of the two is the stricter of its own and the one ${LAYOUT_SIGNATURE_REQUIRED}, which names none, was given, that of ${LAYOUT_SIGNATURE_LOOSE} is the one ${LAYOUT_SIGNATURE_REQUIRED} was given, and so is its X-Timestamped`,
       async run(context) {
         assume(context.target.pdfSigning, NEEDS_KEY);
         assume(context.target.pdfLayouts, NEEDS_LAYOUTS);
-        const { certify, reason, location, commitment } = OWN_SIGNATURE;
+        const blocks = new Map<string, typeof OWN_SIGNATURE | typeof ROOT_SIGNATURE>([
+          [LAYOUT_SIGNATURE_OWN, OWN_SIGNATURE],
+          [LAYOUT_SIGNATURE_ROOT, ROOT_SIGNATURE]
+        ]);
+        // What the host asks for on each route: the signature of the layout that leaves both to it, printed first.
+        const hosts = new Map<string, { certification: unknown; timestamped: string | undefined }>();
         for (const [name, layoutId, layout] of [
           ["Grace Hopper", null, LAYOUT_SIGNATURE_REQUIRED],
           ["Alan Turing", null, LAYOUT_SIGNATURE_OWN],
-          ["Ada Lovelace", LAYOUT_SIGNATURE_OWN, LAYOUT_SIGNATURE_OWN]
+          ["Ada Lovelace", LAYOUT_SIGNATURE_OWN, LAYOUT_SIGNATURE_OWN],
+          ["Katherine Johnson", null, LAYOUT_SIGNATURE_LOOSE],
+          ["Dorothy Vaughan", null, LAYOUT_SIGNATURE_ROOT]
         ] as const) {
           for (const route of ["/pdf", "/pdf/sign"]) {
             const what = `${layout} to ${route}, ${layoutId === null ? "chosen by the answer" : "asked for"}`;
@@ -1087,10 +1117,21 @@ export const PDF: CapabilityModule = {
             const verdict = await onlySignature(context, reply.body);
             expectVerdict(verdict, { value: "valid", intact: true, trust: test ? "self_signed" : "site" });
             if (test) expectEqual(verdict.reason, TEST_REASON, `verify: reason of ${what}`);
-            if (layout !== LAYOUT_SIGNATURE_OWN) continue;
-            expectVerdict(verdict, { certification: certify, location });
-            expectSame(verdict.commitment, commitment, "commitment");
-            if (!test) expectEqual(verdict.reason, reason, `verify: reason of ${what}`);
+            const timestamped = reply.header("X-Timestamped");
+            const host = hosts.get(route) ?? { certification: verdict.certification, timestamped };
+            hosts.set(route, host);
+            const own = blocks.get(layout);
+            expectEqual(
+              verdict.certification,
+              own ? stricter(host.certification, own.certify) : host.certification,
+              `certification of ${what}`
+            );
+            if (layout === LAYOUT_SIGNATURE_LOOSE)
+              expectEqual(timestamped, host.timestamped, `X-Timestamped of ${what}`);
+            if (!own) continue;
+            expectVerdict(verdict, { location: own.location });
+            expectSame(verdict.commitment, own.commitment, "commitment");
+            if (!test) expectEqual(verdict.reason, own.reason, `verify: reason of ${what}`);
           }
         }
       }
@@ -1101,7 +1142,7 @@ export const PDF: CapabilityModule = {
       order: 1418,
       oracle: "PdfContract#aSignatureSomethingFollowsIsIntactOnlyWhenItsCertificationPermitsIt",
       expects:
-        "POST <api>/pdf/verify with the kit's PDF whose signature says all it can and lets forms be filled in, signed again in an update after it -> 200 with two signatures, both valid, intact and self_signed; the first one's coversDocument false, laterRevisions.permitted true, relying on the second, laterSignaturesHold true and certificationState allowed; documentIdSource signed; the same with the second signature's value changed -> the second invalid, and neither intact, trust unknown, the first one's value still valid, laterSignaturesHold false and certificationState broken, documentIdSource current; with an update its certification does not permit, and with one after a signature that certifies nothing -> value valid, intact false, trust unknown, and documentIdSource current for the first",
+        "POST <api>/pdf/verify with the kit's PDF whose signature says all it can and lets forms be filled in, signed again in an update after it -> 200 with two signatures, both valid, intact and self_signed; the first one's coversDocument false, laterRevisions.permitted true, relying on the second, laterSignaturesHold true and certificationState allowed; documentIdSource signed; the same with the second signature's value changed -> the second invalid, and neither intact, trust unknown, the first one's value still valid, laterSignaturesHold false and certificationState broken, documentIdSource current; with an update its certification does not permit, and with one after a signature that certifies nothing -> value valid, intact false, trust unknown, and documentIdSource current for the first; with a comment added after it, which changes no object -> the first signature's certificationState allowed, intact true, trust self_signed; the same comment after the kit's PDF whose signature certifies it for noChanges -> value valid, certificationState broken, intact false, trust unknown, documentIdSource not signed",
       async run(context) {
         const signaturesOf = (report: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>>[] => {
           const listed = Array.isArray(report.signatures) ? (report.signatures as unknown[]).filter(isRecord) : [];
@@ -1165,6 +1206,28 @@ export const PDF: CapabilityModule = {
           rewritten.documentIdSource,
           "current",
           "verify: documentIdSource of a file changed after it was signed"
+        );
+
+        const allowed = await onlySignature(context, Buffer.from(SIGNED_DETAILS_PDF + COMMENT, "latin1"));
+        expectVerdict(allowed, {
+          value: "valid",
+          coversDocument: false,
+          certificationState: "allowed",
+          intact: true,
+          trust: "self_signed"
+        });
+        const locked = await reportOn(context, Buffer.from(SIGNED_NO_CHANGES_PDF + COMMENT, "latin1"));
+        expectVerdict(signatureOf(locked), {
+          value: "valid",
+          coversDocument: false,
+          certification: "noChanges",
+          certificationState: "broken",
+          intact: false,
+          trust: "unknown"
+        });
+        check(
+          locked.documentIdSource !== "signed",
+          () => `verify: documentIdSource is signed with no signature intact: ${JSON.stringify(locked)}`
         );
       }
     }),

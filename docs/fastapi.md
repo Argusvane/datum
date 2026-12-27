@@ -290,7 +290,7 @@ configurable.
 | `datum.pdf.signing.retired_certificates` / `trust_anchors` | none | PEM locations: earlier server certificates; anchors that make a signer or timestamp authority "trusted" |
 | `datum.pdf.signing.tsa.url` / `timeout` / `bearer_token` / `basic_user` / `basic_password` | none / `10 s` | a named timestamp server for seals (the client sends credentials only to that URL) |
 | `datum.pdf.signing.tsa.policy` | none | the `reqPolicy` object identifier every request to that server asks for; a value that is no object identifier is refused |
-| `datum.pdf.seal.enabled` / `layouts` / `certify` / `timestamp` / `reason` / `location` / `visible` | `false` / all / `noChanges` / `true` | the seal on PDFs the application issues; `certify` is `noChanges`, `formFill`, `annotate` or `none`. With no key every PDF it would seal is 503 `server.unavailable`. A layout with a `signature` block of its own is sealed whatever this says, and its block wins over these settings, except that `timestamp: false` in it does not switch off a timestamp asked for here |
+| `datum.pdf.seal.enabled` / `layouts` / `certify` / `timestamp` / `reason` / `location` / `visible` | `false` / all / `noChanges` / `true` | the seal on PDFs the application issues; `certify` is `noChanges`, `formFill`, `annotate` or `none`. With no key every PDF it would seal is 503 `server.unavailable`. A layout with a `signature` block of its own is sealed whatever this says, and its block wins over these settings, except that the stricter `certify` of the two is used (a layout may tighten the lock, never loosen it) and `timestamp: false` in it does not switch off a timestamp asked for here |
 | `datum.pdf.seal.posted_answers` | `false` | the seal preset on `POST /pdf` and `/pdf/fill`, whose answers are posted and not stored: on, the server's key makes it; off, a throwaway certificate does. `POST /pdf/sign` always uses the server's key |
 | `datum.bindings.default` | `datum` | the design-system binding a form route without an override is drawn by: an id of the catalog (the bundles' `datum` and the `catalog` entries below). An id the catalog does not list stops the start. A dark Datum form is the element's `scheme` attribute, not a binding |
 | `datum.bindings.routes` | none | per-route overrides, form key to binding id. The host knows a form's binding from here, never from the definition; `host.json`'s `bindings` publishes the table to the page glue (`DatumHost.binding(element, { formKey })`) |
@@ -845,7 +845,7 @@ files, the document id, the warnings and the policy. `intact` asks for the diges
 that nothing follows the signature, or that its certification permits what does and every later signature it rests on is
 intact, as on Spring Boot. So a file signed twice reads `intact: false` for the first signature:
 its `laterRevisions` says what followed, and `certificationState` whether a certification still holds (`kept`, `allowed`,
-`broken` or `changed`; null for a signature that certifies nothing). A file that is not a PDF is 400 `pdf.notAPdf` (it costs no
+`broken` or `changed`; null for a signature that certifies nothing). A `broken` or `changed` one is never intact. A file that is not a PDF is 400 `pdf.notAPdf` (it costs no
 run), an unreadable one 400 `pdf.unreadable`. `GET /server/certificate` answers the server's chain
 as PEM text, 404 `certificate.notFound` without a key.
 
@@ -853,8 +853,8 @@ Which key seals: `render` and `fill` of posted answers use the throwaway "Datum 
 `datum.pdf.seal.posted_answers` is true; `render_submission` (an accepted submission, called from your handler) uses the
 server's key and never the test seal; `sign` uses the server's key whatever the seal settings say. A layout with a
 `signature` block of its own is sealed by the same key whatever `datum.pdf.seal.enabled` and `layouts` say, named or chosen
-by the answers, and what the block says wins over the preset, except that `timestamp: false` does not switch off a timestamp the preset
-asks for. A test seal's reason is always "Test PDF, not a submission".
+by the answers, and what the block says wins over the preset, except that the stricter `certify` of the two is used, so a layout may tighten
+the lock and never loosen it, and that `timestamp: false` does not switch off a timestamp the preset asks for. A test seal's reason is always "Test PDF, not a submission".
 With no key such a layout is printed unsigned with a warning, or is 503 `server.unavailable` when it requires a signature,
 and every PDF the preset or `sign` would seal is that 503, unless the application gives `TestSealSigner()` as its `pdf_signer`, for development:
 `render` and `fill` are then sealed with that test certificate, and the other two stay the 503. The routes `render`, `fill` and `sign` run

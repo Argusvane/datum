@@ -17,7 +17,7 @@ import java.util.Map;
  * @param coversDocument nothing was appended after it
  * @param intact digest, binding and value all hold, and nothing follows the signature or its certification permits what
  *     does and every later signature that rests on is intact ({@code laterRevisions} and {@code certificationState} say
- *     what follows)
+ *     what follows); false whenever {@code certificationState} is {@code broken} or {@code changed}
  * @param signer the signer's certificate, or null
  * @param signerSource {@code signature}, {@code known} or null
  * @param trust {@code site}, {@code site_retired}, {@code trusted}, {@code self_signed} or {@code unknown};
@@ -97,8 +97,17 @@ public record SignatureVerdict(
     /** A later signature the program relied on, by field and byte range. */
     public record ReliedOn(String field, List<Long> byteRange) {}
 
-    /** This signature with what the host judged of it: what follows it, and its signer. */
-    SignatureVerdict judged(boolean intact, String trust, boolean hold, String state, String trustedAt) {
+    /** This signature with what the host judged of what follows it. */
+    SignatureVerdict followed(boolean hold, String state) {
+        return with(intact, trust, hold, state, trustedAt);
+    }
+
+    /** This signature found intact, with where its signer stands. */
+    SignatureVerdict placed(String trust, String trustedAt) {
+        return with(true, trust, laterSignaturesHold, certificationState, trustedAt);
+    }
+
+    private SignatureVerdict with(boolean intact, String trust, boolean hold, String state, String trustedAt) {
         return new SignatureVerdict(
                 field,
                 subFilter,

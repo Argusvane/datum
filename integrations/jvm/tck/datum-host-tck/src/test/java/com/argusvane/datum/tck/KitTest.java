@@ -490,7 +490,9 @@ class KitTest {
                 .containsExactly(
                         TckFixtures.LAYOUT_GENERATED,
                         TckFixtures.LAYOUT_SIGNATURE_REQUIRED,
-                        TckFixtures.LAYOUT_SIGNATURE_OWN);
+                        TckFixtures.LAYOUT_SIGNATURE_OWN,
+                        TckFixtures.LAYOUT_SIGNATURE_LOOSE,
+                        TckFixtures.LAYOUT_SIGNATURE_ROOT);
     }
 
     @Test
@@ -498,6 +500,7 @@ class KitTest {
         assertThat(TckFixtures.SIGNED_PDF_RESOURCES).containsOnlyKeys("SHA-256", "SHA-384", "SHA-512");
         List<String> names = new ArrayList<>(TckFixtures.SIGNED_PDF_RESOURCES.values());
         names.add(TckFixtures.SIGNED_DETAILS_PDF_RESOURCE);
+        names.add(TckFixtures.SIGNED_NO_CHANGES_PDF_RESOURCE);
         names.add(TckFixtures.SIGNED_TIMESTAMPED_PDF_RESOURCE);
         names.forEach(name -> assertThat(TckFixtures.resource(name))
                 .as(name)

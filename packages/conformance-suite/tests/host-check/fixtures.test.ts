@@ -30,6 +30,7 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
     "pdf-layouts-form.json",
     "signed-details-countersignature.pdf",
     "signed-details.pdf",
+    "signed-no-changes.pdf",
     "signed-rsa-sha256.pdf",
     "signed-rsa-sha384.pdf",
     "signed-rsa-sha512.pdf",
@@ -100,18 +101,27 @@ describe("the kit's fixtures (KitTest.theFixturesAreTheSuitesControlVectors, the
   });
 
   it("carry the form whose answers choose a signed layout, with a default that asks for no signature", () => {
+    interface ChosenLayout {
+      id: string;
+      when?: string;
+      signature?: object;
+      root: { configuration?: { signature: object } };
+    }
     const form = JSON.parse(ownText("fixture-pdf-chosen-layouts-form.json")) as {
       id: string;
       version: string;
-      pdf: { defaultLayoutId: string; layouts: { id: string; when?: string; signature?: object }[] };
+      pdf: { defaultLayoutId: string; layouts: ChosenLayout[] };
     };
     expect([form.id, form.version]).toEqual([fixtures.CHOSEN_LAYOUTS_FORM, fixtures.VERSION]);
     expect(form.pdf.defaultLayoutId).toBe(fixtures.LAYOUT_GENERATED);
     expect(form.pdf.layouts.map(({ id, when, signature }) => [id, when, signature])).toEqual([
       [fixtures.LAYOUT_GENERATED, undefined, undefined],
       [fixtures.LAYOUT_SIGNATURE_REQUIRED, 'name = "Grace Hopper"', { required: true }],
-      [fixtures.LAYOUT_SIGNATURE_OWN, 'name = "Alan Turing"', fixtures.OWN_SIGNATURE]
+      [fixtures.LAYOUT_SIGNATURE_OWN, 'name = "Alan Turing"', fixtures.OWN_SIGNATURE],
+      [fixtures.LAYOUT_SIGNATURE_LOOSE, 'name = "Katherine Johnson"', { certify: false, timestamp: false }],
+      [fixtures.LAYOUT_SIGNATURE_ROOT, 'name = "Dorothy Vaughan"', undefined]
     ]);
+    expect(form.pdf.layouts.at(-1)?.root.configuration?.signature).toEqual(fixtures.ROOT_SIGNATURE);
   });
 
   it("carry the PDF theme the per-route case looks for in the PDF", () => {

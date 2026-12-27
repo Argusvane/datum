@@ -9,12 +9,14 @@ import java.util.Locale;
  * signed with the server's certificate, certified (DocMDP) and timestamped as set here (enabled, layouts,
  * certify, reason, location, visible, timestamp), set for the host because this host stores no form settings.
  *
- * <p>A layout's own {@code signature} block still wins key by key, and a layout that declares one is sealed
- * whenever the server can, preset or not (the author asked for that layout's seal).
+ * <p>A layout's own {@code signature} block wins key by key, with two exceptions. Of its {@code certify} and the
+ * preset's, the stricter is used ({@link Certify#stricter}): a layout may tighten the host's lock, never loosen it. And
+ * its {@code timestamp: false} does not switch off a timestamp the preset asks for. A layout that declares a block is
+ * sealed whenever the server can, preset or not (the author asked for that layout's seal).
  *
  * @param enabled whether issued PDFs are sealed
  * @param layouts the layout ids sealed; empty for all
- * @param certify the DocMDP permissions of the certification
+ * @param certify the DocMDP permissions of the certification; a layout may ask for fewer, never for more
  * @param timestamp whether to ask a timestamp server for a token (PAdES-B-T) when one is available
  * @param reason the signature's reason, or null (trimmed, at most 500 characters)
  * @param location the signature's location, or null (trimmed, at most 500 characters)
@@ -94,6 +96,14 @@ public record SealPreset(
         /** The DocMDP {@code /P} value, 0 for none. */
         public int permissions() {
             return permissions;
+        }
+
+        /** Which of the two permits less after the signature: the lower P, and any certification before none. */
+        public Certify stricter(Certify other) {
+            if (this == NONE || other == NONE) {
+                return this == NONE ? other : this;
+            }
+            return permissions <= other.permissions ? this : other;
         }
 
         /**

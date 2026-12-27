@@ -10,12 +10,14 @@ fails closed on everything it cannot judge:
   outside that list, no `publicKey` or one that is not the certificate's (strict base64), or bytes that do not decode.
   A key the named algorithm is not for (an RSA algorithm over an EC key) makes it `invalid`: no signature under that key
   says this. `value_detail` says why a value is `unchecked`;
-- `intact`: the value is valid, the digest and the binding hold, and either nothing follows the signature or the
-  program says the changes that follow are permitted (`permitted` the boolean true) and every signature they rely on
-  (matched by field AND byte range) is itself intact; a missing or unreadable list of them is not intact;
+- `intact`: the value is valid, the digest and the binding hold, and either nothing follows the signature or its
+  certification is not `broken`, the program says the changes that follow are permitted (`permitted` the boolean true)
+  and every signature they rely on (matched by field AND byte range) is itself intact; a missing or unreadable list of
+  them is not intact;
 - `later_revisions` and `certification_state`: what the program found the updates after a signature changed, and
   whether a certification still holds for the file as it is, in the words every host uses. They say why a signature
-  with a sound digest, binding and value reads not intact (one co-signed later, say); neither makes one intact;
+  with a sound digest, binding and value reads not intact (one co-signed later, say); neither makes one intact, and
+  bytes after `noChanges` break it even when they change no object;
 - the token: `timestamped` only when every fact the program reports holds
   (`coversSignature`, `messageDigestMatches`, `certificateMatches`, `contentTypeMatches`) AND
   `TimestampToken.verify_over(value, known)` finds nothing, the certificate the program names as the token's signer is
@@ -309,11 +311,17 @@ def assemble_report(
     """
     reports = tuple(verified.signatures)
     facts = tuple(_facts_of(report) for report in reports)
-    intact = _intact_all(facts)
+    followed = tuple(
+        _details_of(report, covers_document=fact.covers_document) for report, fact in zip(reports, facts, strict=True)
+    )
+    states: tuple[CertificationState | None, ...] = tuple(
+        _certification_state(details, fact, facts) for details, fact in zip(followed, facts, strict=True)
+    )
+    intact = _intact_all(facts, states)
     warnings: list[str] = [warning.message for warning in verified.warnings]
     verdicts: list[SignatureVerdict] = []
     known = tuple(known_certificates)
-    for report, fact, whole in zip(reports, facts, intact, strict=True):
+    for report, fact, details, state, whole in zip(reports, facts, followed, states, intact, strict=True):
         token = _token_of(report, known, policy, now)
         # a token over a broken signature proves nothing: only an intact signature is timestamped
         stamp = token.stamp if token is not None and whole else None
@@ -322,7 +330,6 @@ def assemble_report(
                 f"The timestamp of the signature {fact.field or '(unnamed)'} is not counted: {token.problem}."
             )
         trust = _trust_of(report, policy, now, stamp) if whole else _UNKNOWN
-        details = _details_of(report, covers_document=fact.covers_document)
         verdicts.append(
             SignatureVerdict(
                 field=fact.field,
@@ -353,7 +360,7 @@ def assemble_report(
                 certification=details.certification,
                 trust_reason=trust.reason,
                 later_revisions=fact.later,
-                certification_state=_certification_state(details, fact, facts),
+                certification_state=state,
             )
         )
     document_id, source = _document_id(reports, intact, verified.document_id)
@@ -470,7 +477,7 @@ def _rsa_holds(
 # -- intact ------------------------------------------------------------------------------------------------------------
 
 
-def _intact_all(facts: Sequence[_Facts]) -> tuple[bool, ...]:
+def _intact_all(facts: Sequence[_Facts], states: Sequence[CertificationState | None]) -> tuple[bool, ...]:
     """Whether each signature holds, each one judged once.
 
     The relied-on signatures form a graph the file chooses. A depth-first walk keeps every answer it reaches and the
@@ -479,7 +486,8 @@ def _intact_all(facts: Sequence[_Facts]) -> tuple[bool, ...]:
     relying on one, is not intact; one two paths reach is not a cycle), in time linear in the signatures and their
     relied-on entries.
     """
-    judged: dict[int, bool] = {}
+    # a signature whose certification is broken is not intact, whatever it relies on
+    judged = {index: False for index, state in enumerate(states) if state == "broken"}
     path: set[int] = set()
     for index in range(len(facts)):
         _intact(index, facts, judged, path)

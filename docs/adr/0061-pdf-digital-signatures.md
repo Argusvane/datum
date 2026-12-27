@@ -98,7 +98,11 @@ The guide, with the profile, the certification rules, the report and the classif
    check onto its own states. **A host fails closed**: a `verify` that throws, or a signature with
    `coversDocument: false` and no `laterRevisions`, is changes the host cannot judge, never a
    pass. A certification is intact only if every signature in `reliedOnSignatures` is itself
-   valid as the host checks it; the program verifies none.
+   valid as the host checks it; the program verifies none. `permitted` speaks of objects, so bytes
+   that change none (a comment after the file) are permitted even under P=1. The server hosts are
+   stricter: any byte after a `noChanges` certification breaks it, and **a signature whose
+   certification is broken is not intact**, so its signer is `unknown`, its document key does not
+   count, and no signature that rests on it is intact either.
 
 8. **The classifier reads as a reader does, and does not trust the attacker's structure.** Later
    revisions are classified against an adversary who plants decoys. It resolves objects as a
@@ -117,6 +121,19 @@ The guide, with the profile, the certification rules, the report and the classif
    `signature`, key by key, the request winning and the certificates coming from the request
    alone. A layout that asks and a request that brings no certificates is produced unsigned with
    `signature.noCertificates` — or refused, under `required`.
+
+   The hosts read that block where the program does: on the layout, else, for a generated layout, on
+   the `configuration` of its root, where the builder writes document settings.
+
+   A server host's own seal settings are a preset under the layout's block, key by key, with two
+   exceptions. **The stricter certification wins**: `noChanges`, then `formFilling`, then
+   `annotations`, then none. A form's author may tighten the lock the host's operator set, never
+   loosen it, and a layout that asks for no certification does not remove the host's. The host
+   sends the level it settled on in the request, which wins the merge above. **The host decides the
+   timestamp**: a layout may ask for one, and its `timestamp: false` does not switch off the
+   host's. The cost: a layout over a template that is signed already cannot opt out of the host's
+   certification, which has to be a document's first signature, so such a host sets its
+   certification to `none`.
 
 10. **A `pdf-signature` layout component.** A block the layout places on its own: a named
     signature field with a caption, or `mode: "line"` for a ruled line to sign with a pen. It

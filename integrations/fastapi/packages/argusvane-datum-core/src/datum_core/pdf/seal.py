@@ -9,7 +9,9 @@
   own route).
 
 What is sealed: the layouts the preset covers, and every layout with a `signature` block of its own, whatever `enabled`
-and `layouts` say. The block's keys (`LAYOUT_KEYS`) win over the preset's, and it asks a token with `timestamp: true`.
+and `layouts` say. The block's keys (`LAYOUT_KEYS`) win over the preset's, except `certify`: the stricter of the two is
+used (`Certify.stricter`), so a layout may tighten the host's lock, never loosen it. The block asks a token with
+`timestamp: true`, and its `false` does not switch off one the preset asks for.
 On a server with no key a layout that asks for a signature is printed unsigned with a warning, and one that requires it
 is the 503.
 
@@ -56,7 +58,7 @@ from typing import Final, Literal
 from cryptography import x509
 from cryptography.x509.oid import NameOID
 
-from datum_core.config.models import Seal, TsaClientOptions
+from datum_core.config.models import Certify, Seal, TsaClientOptions
 from datum_core.forms.translations import is_blank
 from datum_core.hooks import HookProblem
 from datum_core.loggers import PDF
@@ -84,7 +86,6 @@ TEST_SEAL_REASON: Final = "Test PDF, not a submission"
 LAYOUT_KEYS: Final = frozenset(
     {
         "subFilter",
-        "certify",
         "field",
         "name",
         "reason",
@@ -95,7 +96,7 @@ LAYOUT_KEYS: Final = frozenset(
         "commitment",
     }
 )
-"""The keys of a layout's `signature` block that win over the preset's."""
+"""The keys of a layout's `signature` block that win over the preset's (`certify` is `_certify_of`'s)."""
 
 _COMMITMENT_TYPES: Final = frozenset({"approval", "origin", "receipt", "delivery", "sender", "creation"})
 """The commitment types the program knows."""
@@ -259,8 +260,14 @@ class PdfSeal:
             raise PdfUnavailableError("the PDF is to be sealed and the server has no signing key")
         settings = self._signature_settings() if covered else {}
         settings = {key: value for key, value in settings.items() if key not in declared or key not in LAYOUT_KEYS}
+        own = _certify_of(declared)
+        if own is None:
+            settings.pop("certify", None)  # no level is known to be as strict as the word asks
+        elif covered:
+            settings["certify"] = self._settings.certify.stricter(own).program_word
         if word == "test":
             settings["reason"] = TEST_SEAL_REASON
+        # the preset decides: a layout may ask for a token, and its false does not switch off the preset's
         asked = (covered and self._settings.timestamp) or declared.get("timestamp") is True
         wanted = asked and word == "server"  # the test seal proves nothing: no token, no serial
         return SealPlan(
@@ -279,7 +286,7 @@ class PdfSeal:
 
     def _signature_settings(self) -> dict[str, JsonValue]:
         preset = self._settings
-        settings: dict[str, JsonValue] = {"certify": preset.certify.program_word}
+        settings: dict[str, JsonValue] = {}
         if preset.reason is not None:
             settings["reason"] = preset.reason
         if preset.location is not None:
@@ -378,6 +385,18 @@ class PdfSeal:
             warnings.append(HookProblem(None, _TIMESTAMP_CODE, _UNUSABLE if unusable else _REFUSED))
             return None, "timestamp.unusable" if unusable else "timestamp.unavailable"
         return bytes(grant.response), None
+
+
+def _certify_of(block: Mapping[str, JsonValue]) -> Certify | None:
+    """Return a layout's `certify` as the program reads it, or None for a word it does not know.
+
+    Absent, null, `false` and `""` (the designer's approval signature) name no certification. The program does not use a
+    layout with a word it does not know, or, when the block is on the layout's root, refuses to sign it.
+    """
+    word = block.get("certify")
+    if word is None or word is False or word == "":
+        return Certify.NONE
+    return next((level for level in Certify if isinstance(word, str) and level.program_word == word), None)
 
 
 def _commitment_of(value: JsonValue) -> dict[str, JsonValue] | None:

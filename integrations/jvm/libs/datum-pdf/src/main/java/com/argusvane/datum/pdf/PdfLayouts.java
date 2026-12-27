@@ -30,13 +30,19 @@ final class PdfLayouts {
         return PdfService.DEFAULT_LAYOUT;
     }
 
-    /** A layout's own {@code signature} block, when it declares one. */
+    /**
+     * A layout's own {@code signature} block, read where the program reads it: on the layout when the key is there,
+     * whatever its value, else, for a generated layout, on its root's {@code configuration}, where the builder writes it.
+     */
     static ObjectNode signature(ObjectNode definition, String layout) {
         JsonNode layouts = definition.path("pdf").path("layouts");
         for (JsonNode candidate : layouts.isArray() ? layouts.values() : List.<JsonNode>of()) {
             JsonNode id = candidate.get("id");
             if (id != null && id.isString() && id.stringValue().equals(layout)) {
                 JsonNode signature = candidate.get("signature");
+                if (signature == null && candidate.path("kind").asString("").equals("generated")) {
+                    signature = candidate.path("root").path("configuration").get("signature");
+                }
                 return signature != null && signature.isObject() ? (ObjectNode) signature : null;
             }
         }
