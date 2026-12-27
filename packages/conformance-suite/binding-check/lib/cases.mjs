@@ -833,8 +833,11 @@ def("DAT-04", "a date written after a person picks its month shows that month", 
   const month = `bc.controlsOf("day").find((e) => e.localName === "select")`;
   if (!(await c.ev(`!!(${month})`))) c.skip("no month select under the field");
   const shown = () => c.ev(`Number((${month}).value)`);
-  const november = await c.ev(`[...(${month}).options].find((o) => Number(o.value) === 11)?.value`);
-  const march = await c.ev(`[...(${month}).options].find((o) => Number(o.value) === 3)?.value`);
+  const option = (number) => `[...((${month})?.options ?? [])].find((o) => Number(o.value) === ${number})?.value`;
+  // A design system may draw the select first and its months a moment later (Alberta does).
+  c.assert(await c.until(`!!(${option(11)}) && !!(${option(3)})`), "the month select never lists November and March");
+  const november = await c.ev(option(11));
+  const march = await c.ev(option(3));
   await writeAnswer(c, "day", "2023-01-12");
   await pickInSelect(c, "day", november);
   c.eq((await c.values()).day, "2023-11-12", "stored day");
