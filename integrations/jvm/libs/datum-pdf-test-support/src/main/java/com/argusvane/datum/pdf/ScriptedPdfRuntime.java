@@ -234,7 +234,7 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
             // The kernel's merge ({...layout, ...requested}): the request's commitment, else the printed layout's.
             JsonNode commitment = signature.has("commitment")
                     ? signature.get("commitment")
-                    : layoutBlock(body).get("commitment");
+                    : readCommitment(layoutBlock(body).get("commitment"));
             byte[] toBeSigned;
             try {
                 toBeSigned = signedAttributes(digestOver(pdf), commitment);
@@ -275,6 +275,23 @@ public final class ScriptedPdfRuntime implements GuestRuntime {
             }
         }
         return NODES.objectNode();
+    }
+
+    /**
+     * A layout's commitment as the program reads it ({@code signatureCommitmentOf}): none of no known type, and no
+     * statement that is blank or no text.
+     */
+    private static JsonNode readCommitment(JsonNode commitment) {
+        String type = commitment == null ? "" : commitment.path("type").asString("");
+        if (!COMMITMENT_TYPE_OIDS.containsKey(type)) {
+            return null;
+        }
+        ObjectNode read = NODES.objectNode().put("type", type);
+        JsonNode statement = commitment.path("statement");
+        if (statement.isString() && !statement.stringValue().isBlank()) {
+            read.put("statement", statement.stringValue());
+        }
+        return read;
     }
 
     /** SHA-256 over the fake prepared file's byte range {@code [0, 10, 20, length - 20]}. */

@@ -95,6 +95,19 @@ public final class TckFixtures {
     public static final String PDF_LAYOUTS_FORM_RESOURCE = RESOURCES + "pdf-layouts-form.json";
 
     /**
+     * The form of the fixture whose answers choose a signed layout ({@link PdfContract}), one required text field
+     * {@code name} and three generated layouts: {@link #LAYOUT_GENERATED}, the default, asks for no signature; "Grace
+     * Hopper" chooses {@link #LAYOUT_SIGNATURE_REQUIRED}, which cannot do without one, and "Alan Turing"
+     * {@link #LAYOUT_SIGNATURE_OWN}, whose {@code signature} block has settings of its own.
+     */
+    public static final String PDF_CHOSEN_LAYOUTS_FORM = "datum-host-check-chosen-layouts";
+
+    public static final String LAYOUT_SIGNATURE_OWN = "signature-own";
+
+    /** That fixture as a class-path resource, the Node kit's {@code pdf-chosen-layouts-form.json} byte for byte. */
+    public static final String PDF_CHOSEN_LAYOUTS_FORM_RESOURCE = RESOURCES + "pdf-chosen-layouts-form.json";
+
+    /**
      * One small PDF per digest ({@link PdfContract}) as class-path resources, the Node kit's byte for byte, by the digest's
      * name: signed by one throwaway self-signed RSA key as {@code openssl cms -sign -cades -md <digest>} signs, so the
      * signature algorithm is {@code rsaEncryption}, which names no digest.
@@ -110,6 +123,21 @@ public final class TckFixtures {
      * that has a document key and one embedded file. Signed by another throwaway self-signed RSA key.
      */
     public static final String SIGNED_DETAILS_PDF_RESOURCE = RESOURCES + "signed-details.pdf";
+
+    /**
+     * An update that signs {@link #SIGNED_DETAILS_PDF_RESOURCE} again: appended to that file it adds the field
+     * {@code Clerk}, signed over the whole of it by a throwaway self-signed EC key, which the first signature's
+     * certification permits.
+     */
+    public static final String SIGNED_DETAILS_COUNTERSIGNATURE_RESOURCE =
+            RESOURCES + "signed-details-countersignature.pdf";
+
+    /**
+     * A small PDF ({@link PdfContract}) whose signature {@code Signature1} carries a timestamp, the Node kit's byte for
+     * byte: the signer's and the timestamp authority's are throwaway self-signed EC keys. The token is the last thing in
+     * {@code /Contents}, and its own signature value the last thing in the token.
+     */
+    public static final String SIGNED_TIMESTAMPED_PDF_RESOURCE = RESOURCES + "signed-timestamped.pdf";
 
     /**
      * The host context fixture's form ({@link HostContextContract}): {@code name} required, and {@code admin_note} required

@@ -1027,7 +1027,8 @@ OPERATIONS: Final[Mapping[str, OperationDoc]] = {
         description=(
             f"{_PRINT_WORDS} Prints the layout named by `layoutId`, else the one the definition chooses. When "
             "datum.pdf.seal.enabled is on, the seal preset seals the file with a throwaway test certificate, or with "
-            "the server's own key when datum.pdf.seal.posted_answers is on."
+            "the server's own key when datum.pdf.seal.posted_answers is on. A layout with a signature block of its own "
+            "is sealed the same way on a server that has a key, whatever the preset says."
         ),
         success=_PDF_BODY,
         request=_PDF_REQUEST,

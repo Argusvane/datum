@@ -316,6 +316,7 @@ jobs:
 
       # The PDF seal's key is the development key store the example's script writes (RSA-2048, self-signed;
       # the example's local/ directory is gitignored, so no key can be committed by this step).
+      # The seal covers the form's own print only, so a layout that asks for a signature is sealed for its own sake.
       - name: Host check (Node kit), webflux-pdf
         run: |
           examples=integrations/jvm/examples/webflux-pdf
@@ -325,9 +326,10 @@ jobs:
           jar="$(ls $examples/target/*-exec.jar)"
           setsid nohup java -jar "$jar" --server.port=18086 "--spring.ssl.bundle.jks.pdf-signer.keystore.location=file:$PWD/$examples/local/dev-signer.p12" \
             --datum.web.api.endpoints.definition=true --datum.web.api.endpoints.submissions=true --datum.web.api.endpoints.validate=true --datum.web.assets.enabled=true \
-            "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-form-b.json,file:$kit/fixture-pdf-layouts-form.json" \
+            "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-form-b.json,file:$kit/fixture-pdf-layouts-form.json,file:$kit/fixture-pdf-chosen-layouts-form.json" \
             --datum.bindings.routes.datum-security-suite-b=host-check-binding --datum.bindings.catalog.host-check-binding.label=Host-check \
             --datum.bindings.catalog.host-check-binding.pdf-theme=datum-host-check-pdf "--datum.bindings.pdf-themes.datum-host-check-pdf=file:$kit/fixture-pdf-theme.json" \
+            --datum.pdf.seal.layouts=default \
             > jvm-reports/webflux-pdf.log 2>&1 &
           for i in $(seq 1 90); do curl -fsS "http://localhost:18086/datum/assets/host.json" > /dev/null && break; sleep 2; done
           curl -fsS "http://localhost:18086/datum/assets/host.json" > /dev/null
@@ -347,7 +349,7 @@ jobs:
           kit="$RUNNER_TEMP/host-check-webflux"
           jar="$(ls $examples/target/*-exec.jar)"
           common=("--spring.ssl.bundle.jks.pdf-signer.keystore.location=file:$PWD/$examples/local/dev-signer.p12" --datum.web.api.endpoints.definition=true
-            "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-pdf-layouts-form.json")
+            "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-pdf-layouts-form.json,file:$kit/fixture-pdf-chosen-layouts-form.json")
           setsid nohup java -jar "$jar" --server.port=18090 "${common[@]}" --datum.web.api.endpoints.inspect=true --datum.web.throttle.limit=10 --datum.web.throttle.address-limit=130 --datum.web.throttle.window=2m > jvm-reports/webflux-pdf-flood.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18091 "${common[@]}" --datum.runtime.fail-fast=false --datum.runtime.programs.sandbox="file:$kit/stale-program.js" > jvm-reports/webflux-pdf-runtime-down.log 2>&1 &
           setsid nohup java -jar "$jar" --server.port=18092 "${common[@]}" --datum.pdf.signing.ssl-bundle= --datum.pdf.seal.enabled=true > jvm-reports/webflux-pdf-no-key.log 2>&1 &

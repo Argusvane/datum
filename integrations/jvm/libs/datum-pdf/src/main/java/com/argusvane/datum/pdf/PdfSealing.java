@@ -56,7 +56,8 @@ final class PdfSealing {
     /**
      * Issues a {@code document} request, sealed as planned. A guess that would
      * be refused is not refused yet: the answers may choose another layout, so it renders unsealed first to find out
-     * which; when the layout printed is not the one guessed, it renders again by id under that layout's own plan.
+     * which; when the layout printed is not the one guessed, it renders again by id under that layout's own plan. A
+     * layout the answers choose that requires a signature is printed under its own plan too.
      */
     PdfResult issue(ObjectNode request, ObjectNode definition, PdfOptions options, SealMode mode) {
         return issue(request, definition, options, mode, false);
@@ -75,7 +76,13 @@ final class PdfSealing {
         SealPlan plan = planner.plan(guess, definition, mode, testKey);
         boolean probe = asked == null && plan.refuse() != null && !planner.refusesEveryLayout(mode);
         SealPlan rendered = probe ? SealPlan.NONE : plan;
-        PdfResult result = firstAttempt(request.deepCopy(), rendered, options.formKey(), mode);
+        PdfResult result;
+        try {
+            result = attempt(request.deepCopy(), rendered);
+        } catch (PdfException e) {
+            rendered = requiredByChoice(e, request, rendered, definition, options, mode, testKey);
+            result = attempt(request.deepCopy(), rendered);
+        }
         if (asked != null && "derived".equals(result.layoutKind()) || fill && !"template".equals(result.layoutKind())) {
             LOG.warn(
                     "Datum PDF: a layout asked for of {} cannot be used, and nothing was printed.",
@@ -115,21 +122,42 @@ final class PdfSealing {
     }
 
     /**
-     * Renders the plan of the first run. The program refuses an unsealed print of a layout that requires a signature, so
-     * on a server with no key a layout the form or the answers chose is refused as one named by its id is.
+     * The plan of the layout the answers chose, when the program refused to print it unsealed because it requires a
+     * signature; the request then names that layout by id. The refusal does not name it, so the program is asked which
+     * layout it chooses ({@code build}, which draws nothing and needs no certificate). Any other refusal is thrown
+     * again. On a server with no key the layout is refused as one named by its id is.
      */
-    private PdfResult firstAttempt(ObjectNode request, SealPlan plan, String formKey, SealMode mode) {
-        try {
-            return attempt(request, plan);
-        } catch (PdfException e) {
-            if (plan.spec() != null || !planner.lacksKey(mode) || !"signature".equals(e.kernelCode())) {
-                throw e;
-            }
+    private SealPlan requiredByChoice(
+            PdfException refused,
+            ObjectNode request,
+            SealPlan rendered,
+            ObjectNode definition,
+            PdfOptions options,
+            SealMode mode,
+            SealPlanner.TestKey testKey) {
+        if (rendered.spec() != null || rendered.refuse() != null || !"signature".equals(refused.kernelCode())) {
+            throw refused;
+        }
+        if (planner.lacksKey(mode)) {
             LOG.warn(
                     "Datum PDF: the layout chosen for {} requires a signature and the server has no PDF signing key.",
-                    formKey == null ? "a form" : formKey);
-            throw new PdfUnavailableException(PdfUnavailableException.NO_KEY, e);
+                    options.formKey() == null ? "a form" : options.formKey());
+            throw new PdfUnavailableException(PdfUnavailableException.NO_KEY, refused);
         }
+        if (request.path("layoutId").isString()) {
+            throw refused;
+        }
+        ObjectNode build = request.deepCopy();
+        build.remove("signature");
+        PdfRequests.stamp(build, "build");
+        String chosen =
+                calls.answer(build, false, true).answer().path("layoutId").asString("");
+        SealPlan plan = planner.plan(chosen, definition, mode, testKey);
+        if (chosen.isEmpty() || plan.spec() == null && plan.refuse() == null) {
+            throw refused;
+        }
+        request.put("layoutId", chosen);
+        return plan;
     }
 
     /** Renders once under a plan. */

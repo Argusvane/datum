@@ -248,12 +248,13 @@ abstract class KernelScenarios {
         assertThat(signature.intact()).isTrue();
         assertThat(signature.certification()).isEqualTo("formFilling");
         assertThat(signature.timestamp()).isNull();
-        // Something appended after the seal: still intact where signed, not whole, and a comment is no revision.
+        // A comment appended after the seal is no revision, and form filling permits it: intact, and not whole.
         byte[] appended = (new String(sealed.bytes(), StandardCharsets.ISO_8859_1) + "\n% appended\n")
                 .getBytes(StandardCharsets.ISO_8859_1);
         SignatureVerdict later = pdf.verify(appended).signatures().get(0);
         assertThat(later.digestMatches()).isTrue();
         assertThat(later.coversDocument()).isFalse();
+        assertThat(later.intact()).isTrue();
         assertThat(later.certificationState())
                 .as(String.valueOf(later.laterRevisions()))
                 .isEqualTo("allowed");
@@ -290,8 +291,38 @@ abstract class KernelScenarios {
     }
 
     @Test
+    void aLayoutWhoseCommitmentStatementSaysNothingIsSealedOnTheRealProgram() {
+        PdfService pdf = PdfService.builder()
+                .runtime(runtime)
+                .signer(TestAssets.signer("rsa2048"))
+                .build();
+        for (String statement : List.of("\" \"", "null", "\"\\ufeff\"")) {
+            ObjectNode form = definition();
+            form.set(
+                    "pdf",
+                    TestAssets.JSON.readTree("{\"defaultLayoutId\":\"plain\",\"layouts\":["
+                            + "{\"id\":\"plain\",\"kind\":\"generated\",\"root\":{\"id\":\"doc\",\"type\":\"pdf-document\",\"children\":{}}},"
+                            + "{\"id\":\"asks\",\"kind\":\"generated\",\"when\":\"city = \\\"Ottawa\\\"\","
+                            + "\"root\":{\"id\":\"doc\",\"type\":\"pdf-document\",\"children\":{}},"
+                            + "\"signature\":{\"commitment\":{\"type\":\"origin\",\"statement\":" + statement
+                            + "}}}]}"));
+            for (String asked : new String[] {"asks", null}) {
+                String what = "a statement of " + statement + ", layout " + asked;
+                PdfResult sealed = pdf.renderSubmission(form, values(), "en", asked, PdfOptions.defaults());
+                assertThat(sealed.signed()).as(what).isTrue();
+                SignatureVerdict signature =
+                        pdf.verify(sealed.bytes()).signatures().get(0);
+                assertThat(signature.intact()).as(what).isTrue();
+                assertThat(signature.commitment().type()).as(what).isEqualTo("origin");
+                assertThat(signature.commitment().statement()).as(what).isNull();
+            }
+        }
+    }
+
+    @Test
     void aBlankCommitmentStatementSealsAndATestSealIsSelfSignedOnTheRealProgram() {
-        // The program keeps a statement of one space in the signed attributes: complete must be given it back as is.
+        // Of the settings a caller gives, the program keeps a statement of one space in the signed attributes: complete
+        // must be given it back as is.
         KeyStorePdfSigner signer = TestAssets.signer("rsa2048");
         PdfService pdf = PdfService.builder().runtime(runtime).signer(signer).build();
         byte[] plain = pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults())

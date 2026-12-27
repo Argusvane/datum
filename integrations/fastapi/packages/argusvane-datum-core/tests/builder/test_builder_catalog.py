@@ -25,7 +25,7 @@ from datum_core.builder import (
     TooLarge,
     Unavailable,
 )
-from datum_core.builder.catalog import is_blank
+from datum_core.forms.translations import is_blank
 from datum_core.stores import catalog_etag
 from datum_core.stores.memory import MemoryTranslationCatalogStore, StoreFullError
 

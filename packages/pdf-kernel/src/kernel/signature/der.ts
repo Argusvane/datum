@@ -19,12 +19,13 @@ export const OID = {
   signatureTimeStampToken: "1.2.840.113549.1.9.16.2.14",
   /** CAdES `commitment-type-indication` (ETSI EN 319 122-1 §5.2.3): what the signer meant by signing. */
   commitmentType: "1.2.840.113549.1.9.16.2.16",
-  proofOfOrigin: "0.4.0.1733.2.1",
-  proofOfReceipt: "0.4.0.1733.2.2",
-  proofOfDelivery: "0.4.0.1733.2.3",
-  proofOfSender: "0.4.0.1733.2.4",
-  proofOfApproval: "0.4.0.1733.2.5",
-  proofOfCreation: "0.4.0.1733.2.6",
+  /** The commitment types of ETSI TS 101 733 and RFC 5126 §5.11.1 (`id-cti-ets-proofOf...`). */
+  proofOfOrigin: "1.2.840.113549.1.9.16.6.1",
+  proofOfReceipt: "1.2.840.113549.1.9.16.6.2",
+  proofOfDelivery: "1.2.840.113549.1.9.16.6.3",
+  proofOfSender: "1.2.840.113549.1.9.16.6.4",
+  proofOfApproval: "1.2.840.113549.1.9.16.6.5",
+  proofOfCreation: "1.2.840.113549.1.9.16.6.6",
   /** Datum's commitment-type qualifier: the statement the signer typed, UTF8String (a UUID-based arc, ITU-T X.667). */
   datumStatement: "2.25.205113798666900692560415870500066909807",
   tstInfo: "1.2.840.113549.1.9.16.1.4",

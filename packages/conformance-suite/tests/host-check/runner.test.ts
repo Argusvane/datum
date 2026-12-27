@@ -1477,7 +1477,7 @@ describe("the exit codes", () => {
   it("answers list, explain, --help and --version", async () => {
     const list = await check(["list", "--json"]);
     expect(list.code).toBe(0);
-    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(135);
+    expect((JSON.parse(list.out) as { cases: unknown[] }).cases).toHaveLength(138);
     const explain = await check(["explain", "sub-06"]);
     expect(explain.code).toBe(0);
     expect(explain.out).toContain("SubmissionsContract#everyDeliveryIsANewSubmission");

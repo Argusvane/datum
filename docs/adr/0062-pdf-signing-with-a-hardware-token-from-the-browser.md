@@ -157,8 +157,9 @@ The *reason* is a text the signing page supplies. It is written into the signatu
 dialog as *You are signing: …* through the request context's `reason`, so the person reads what
 the page will have them affirm at the moment they consent with the PIN. A **CAdES commitment
 type** (`id-aa-ets-commitmentType`, ETSI EN 319 122-1) is `signature.commitment.type`
-(`approval`, `origin`, `receipt`, `delivery`, `sender`, `creation`), with `statement` as a
-qualifier under a Datum OID. It is appended to the signed attributes, so the key itself signs it,
+(`approval`, `origin`, `receipt`, `delivery`, `sender`, `creation`), written as the published
+`id-cti-ets-proofOf...` identifiers (`1.2.840.113549.1.9.16.6.1` to `.6`, ETSI TS 101 733 and
+RFC 5126 §5.11.1), with `statement` as a qualifier under a Datum OID. It is appended to the signed attributes, so the key itself signs it,
 and `verify` reads it back as `commitment`. The reason is words for the person and the viewer's
 panel; the commitment is a machine-readable statement in the CMS that a verifier reads back. A
 statement changed between `sign` and `complete` is refused when `complete` carries the handoff's

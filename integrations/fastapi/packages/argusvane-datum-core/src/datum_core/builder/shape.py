@@ -15,8 +15,8 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, cast
 
-from datum_core.builder.catalog import is_blank
 from datum_core.builder.outcomes import Refused
+from datum_core.forms.translations import is_blank
 from datum_core.hooks import HookProblem
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import MAX_COMPONENT_DEPTH, DefinitionTooDeepError, assert_shallow

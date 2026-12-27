@@ -29,7 +29,8 @@ import java.util.Set;
  *                         reply set is echoed as the header on every write, one token per {@link Who}
  * @param pdfBindings      whether the host routes the two fixture forms ({@link TckFixtures#FORM}, {@link TckFixtures#FORM_B}) to
  *                         bindings with different PDF themes ({@code datum.bindings.*}) and has both installed: the per-route case
- * @param pdfLayouts       whether the host has the kit's PDF layouts fixture ({@link TckFixtures#PDF_LAYOUTS_FORM}) installed
+ * @param pdfLayouts       whether the host has the kit's PDF layouts fixtures ({@link TckFixtures#PDF_LAYOUTS_FORM} and
+ *                          {@link TckFixtures#PDF_CHOSEN_LAYOUTS_FORM}) installed
  * @param pdfSeal          whether the host seals its PDFs ({@code datum.pdf.seal.enabled}): with no signing key it then prints
  *                         nothing, 503 {@code server.unavailable}
  * @param tsaClientKey     a client key of a timestamp server for clients only ({@code datum.tsa.access=clients}), or null

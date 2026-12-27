@@ -16,8 +16,11 @@ import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,10 +40,12 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>The program reads each signature: its byte range, whether the digest over it matches, whether the signer's
  * certificate is the one the signature names, the signed revision's details and what later revisions changed. The
  * signature value itself is checked here with {@code java.security} over the signed attributes and the signer's key
- * ({@link #checkValue}); the signer is placed ({@link #trust}): this server's certificate (now, or a retired one), one
+ * ({@link #checkValue}), which the program and the certificate must agree on. A signature is intact when those facts
+ * hold and nothing follows it, or its certification permits what does and every signature that rests on is intact
+ * itself ({@link #intact}); the signer is placed ({@link #trust}): this server's certificate (now, or a retired one), one
  * that chains to a trust anchor (PKIX, under the {@link PdfTrustPolicy}: its anchors, revocation checking and validation
  * time) and may sign documents ({@link DocumentSignerRules}), a self-signed one, or unknown. A signature that is not
- * intact vouches for no one: its signer is unknown.
+ * intact vouches for no one: its signer is unknown, and its document key is not the file's.
  *
  * <p>A timestamp is never taken on its word: rather than verify the TSA's signature from the pieces the program
  * reports (the signed attributes and the value), the token itself (the report's {@code token}) is read again with datum-timestamp's {@link TimestampToken} and checked as a whole by
@@ -49,7 +54,7 @@ import tools.jackson.databind.node.ObjectNode;
  * signingCertificate binding and genTime within that certificate's validity). The program's own flags
  * ({@code coversSignature}, {@code contentTypeMatches}, {@code messageDigestMatches}, {@code certificateMatches}) and
  * the digest list ({@link #TIMESTAMP_DIGESTS}: SHA-256/384/512) must hold too: both sides must agree before a token is
- * {@code verified}.
+ * {@code verified}. The report warns of one that is not, on an intact signature.
  *
  * <p>This host stores no PDFs, so the report names no issued record: it carries the file's SHA-256 and document key
  * for the application to look its own records up.
@@ -77,6 +82,14 @@ public class PdfVerifier {
     /** A timestamp SignerInfo's digest algorithms checked here: SHA-256, SHA-384, SHA-512. */
     static final Set<String> TIMESTAMP_DIGESTS =
             Set.of("2.16.840.1.101.3.4.2.1", "2.16.840.1.101.3.4.2.2", "2.16.840.1.101.3.4.2.3");
+
+    /** Why a timestamp is not counted, by its {@code problem}, as the report's warning says it. */
+    private static final Map<String, String> TOKEN_PROBLEMS = Map.of(
+            "unreadable", "the token cannot be read",
+            "imprint", "the token is over another value",
+            "signature", "its authority's signature does not verify",
+            "binding", "the token names another certificate than its signer's",
+            "time", "its time is outside its signer's validity");
 
     /** The most certificates the program takes in {@code knownCertificates}, and the largest. */
     static final int MAX_KNOWN = 64;
@@ -154,30 +167,17 @@ public class PdfVerifier {
      * @param answer the program's {@code verify} reply
      */
     public PdfVerification complete(String sha256, long size, ObjectNode answer) {
-        List<SignatureVerdict> signatures = new ArrayList<>();
+        List<ObjectNode> reports = new ArrayList<>();
         for (JsonNode report :
                 answer.path("signatures").isArray() ? answer.path("signatures").values() : List.<JsonNode>of()) {
             if (report.isObject()) {
-                signatures.add(signature((ObjectNode) report));
+                reports.add((ObjectNode) report);
             }
         }
-        // A later signature the program counted as a permitted change must hold itself: the program checks its
-        // digest, never its value.
-        List<SignatureVerdict> placed = new ArrayList<>();
-        for (SignatureVerdict signature : signatures) {
-            boolean hold = laterSignaturesHold(signature, signatures);
-            placed.add(signature.withLater(
-                    hold,
-                    certificationState(
-                            signature.certification(),
-                            signature.coversDocument(),
-                            signature.changedAfter(),
-                            signature.laterRevisions(),
-                            hold)));
-        }
+        List<SignatureVerdict> signatures = signatures(reports);
         String key = null;
         String keySource = null;
-        for (SignatureVerdict signature : placed) {
+        for (SignatureVerdict signature : signatures) {
             if (signature.intact() && isDocumentKey(signature.signedDocumentId())) {
                 key = signature.signedDocumentId();
                 keySource = "signed";
@@ -196,6 +196,17 @@ public class PdfVerifier {
                 warnings.add(warning.path("message").stringValue());
             }
         }
+        for (SignatureVerdict signature : signatures) {
+            // A token over a signature that is not intact proves nothing, whatever it says.
+            if (signature.intact()
+                    && signature.timestamp() != null
+                    && signature.timestamp().problem() != null) {
+                warnings.add(String.format(
+                        "The timestamp of the signature %s is not counted: %s.",
+                        signature.field().isEmpty() ? "(unnamed)" : signature.field(),
+                        TOKEN_PROBLEMS.get(signature.timestamp().problem())));
+            }
+        }
         List<PdfAttachmentReport> attachments = new ArrayList<>();
         for (JsonNode attachment : answer.path("attachments").isArray()
                 ? answer.path("attachments").values()
@@ -208,29 +219,43 @@ public class PdfVerifier {
                 }
             }
         }
-        long failed = placed.stream().filter(signature -> !signature.intact()).count();
+        long failed =
+                signatures.stream().filter(signature -> !signature.intact()).count();
         if (failed > 0) {
             // This host keeps no signing log: an INFO line says a verified file did not hold.
             LOG.info(
-                    "Datum PDF verify: {} of {} signature(s) do not hold (SHA-256 {}).", failed, placed.size(), sha256);
+                    "Datum PDF verify: {} of {} signature(s) are not intact (SHA-256 {}).",
+                    failed,
+                    signatures.size(),
+                    sha256);
         }
         return new PdfVerification(
-                sha256, size, placed, key, keySource, warnings, attachments, PdfTrustPolicy.Summary.of(policy));
+                sha256, size, signatures, key, keySource, warnings, attachments, PdfTrustPolicy.Summary.of(policy));
     }
 
     private static boolean isDocumentKey(String value) {
         return value != null && DOCUMENT_KEY.matcher(value).matches();
     }
 
-    /** One signature, checked and placed. */
+    /** The only signature of a file, checked and placed. */
     SignatureVerdict signature(ObjectNode report) {
-        X509Certificate certificate = null;
-        JsonNode signerNode = report.get("signer");
-        if (signerNode != null
-                && signerNode.isObject()
-                && signerNode.path("certificate").isString()) {
-            certificate = Certificates.fromBase64(signerNode.path("certificate").stringValue());
+        return signatures(List.of(report)).get(0);
+    }
+
+    /** A file's signatures, checked together (one's changes may rest on another) and placed. */
+    private List<SignatureVerdict> signatures(List<ObjectNode> reports) {
+        List<SignatureVerdict> checked = reports.stream().map(this::checked).toList();
+        List<Boolean> intact = intact(checked);
+        List<SignatureVerdict> placed = new ArrayList<>();
+        for (int i = 0; i < checked.size(); i++) {
+            placed.add(placed(checked.get(i), reports.get(i), checked, intact.get(i)));
         }
+        return placed;
+    }
+
+    /** One signature's facts and its value, checked for itself: nothing is said yet of what follows it or who signed. */
+    private SignatureVerdict checked(ObjectNode report) {
+        X509Certificate certificate = signerCertificate(report);
         SignatureVerdict.Signer signer = certificate == null
                 ? null
                 : new SignatureVerdict.Signer(
@@ -244,7 +269,6 @@ public class PdfVerifier {
         ValueCheck value = checkValue(report, certificate);
         boolean digest = isTrue(report.get("digestMatches"));
         boolean binding = isTrue(report.get("certificateMatches"));
-        List<X509Certificate> carried = certificates(report.get("certificates"));
         TimestampVerdict timestamp = null;
         JsonNode timestampNode = report.get("timestamp");
         if (timestampNode != null && timestampNode.isObject()) {
@@ -292,14 +316,6 @@ public class PdfVerifier {
                                 || signerSource.stringValue().equals("known"))
                 ? signerSource.stringValue()
                 : null;
-        boolean intact = digest && binding && "valid".equals(value.state());
-        Instant at = chainTime(timestamp, timestampNode);
-        String standing = certificate == null || !intact ? "unknown" : trust(certificate, carried, at);
-        // The time is the claim "a chain to an anchor held at this instant", so it is written only when one did:
-        // a site signer, a self-signed or an unknown one had no chain judged, and a time there would be a false claim
-        // (and
-        // would make two reports of the same file under the default policy differ).
-        String trustedAt = "trusted".equals(standing) ? at.toString() : null;
         return new SignatureVerdict(
                 textOr(report.get("field"), ""),
                 textOr(report.get("subFilter"), ""),
@@ -309,10 +325,10 @@ public class PdfVerifier {
                 digest,
                 binding,
                 coversDocument,
-                intact,
+                false,
                 signer,
                 place,
-                standing,
+                "unknown",
                 text(report.get("signedDocumentId")),
                 details.certification(),
                 timestamp,
@@ -324,9 +340,102 @@ public class PdfVerifier {
                 changed,
                 later,
                 true,
-                certificationState(details.certification(), coversDocument, changed, later, true),
+                null,
                 commitment,
-                trustedAt);
+                null);
+    }
+
+    /** A checked signature, with what follows it judged and, when it is intact, its signer placed. */
+    private SignatureVerdict placed(
+            SignatureVerdict checked, ObjectNode report, List<SignatureVerdict> all, boolean intact) {
+        // A later signature the program counted as a permitted change must hold itself: the program checks its
+        // digest, never its value.
+        boolean hold = laterSignaturesHold(checked, all);
+        String state = certificationState(
+                checked.certification(),
+                checked.coversDocument(),
+                checked.changedAfter(),
+                checked.laterRevisions(),
+                hold);
+        if (!intact) {
+            return checked.judged(false, "unknown", hold, state, null);
+        }
+        X509Certificate certificate = signerCertificate(report);
+        Instant at = chainTime(checked.timestamp(), report.get("timestamp"));
+        String standing = trust(certificate, certificates(report.get("certificates")), at);
+        // The time is the claim "a chain to an anchor held at this instant", so it is written only when one did:
+        // a site signer, a self-signed or an unknown one had no chain judged, and a time there would be a false claim
+        // (and would make two reports of the same file under the default policy differ).
+        return checked.judged(true, standing, hold, state, "trusted".equals(standing) ? at.toString() : null);
+    }
+
+    /** The certificate a report (a signature's or a timestamp's) names as its signer's, or null. */
+    private static X509Certificate signerCertificate(JsonNode report) {
+        JsonNode certificate = report.path("signer").path("certificate");
+        return certificate.isString() ? Certificates.fromBase64(certificate.stringValue()) : null;
+    }
+
+    /** Whether the digest, the binding and the value hold, whatever follows the signature. */
+    private static boolean sound(SignatureVerdict signature) {
+        return signature.digestMatches() && signature.certificateMatches() && "valid".equals(signature.value());
+    }
+
+    /**
+     * Whether each signature is intact: sound, and either nothing follows it or the program says its certification
+     * permits what does and names the later signatures that rests on, each of them (by field and byte range) in the
+     * report and intact itself. So a signature that certifies nothing is not intact once anything follows it.
+     *
+     * <p>A signature becomes intact only after every one it rests on has, so those that rest on each other never do.
+     * The later signatures come last in a file, and the walk starts there.
+     */
+    static List<Boolean> intact(List<SignatureVerdict> signatures) {
+        Map<SignatureVerdict.ReliedOn, List<Integer>> places = new HashMap<>();
+        for (int i = 0; i < signatures.size(); i++) {
+            SignatureVerdict one = signatures.get(i);
+            places.computeIfAbsent(
+                            new SignatureVerdict.ReliedOn(one.field(), one.byteRange()), key -> new ArrayList<>())
+                    .add(i);
+        }
+        List<Boolean> intact = new ArrayList<>(Collections.nCopies(signatures.size(), false));
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (int i = signatures.size() - 1; i >= 0; i--) {
+                if (!intact.get(i)
+                        && sound(signatures.get(i))
+                        && nothingUnpermittedFollows(i, signatures, places, intact)) {
+                    intact.set(i, true);
+                    changed = true;
+                }
+            }
+        }
+        return intact;
+    }
+
+    private static boolean nothingUnpermittedFollows(
+            int index,
+            List<SignatureVerdict> signatures,
+            Map<SignatureVerdict.ReliedOn, List<Integer>> places,
+            List<Boolean> intact) {
+        SignatureVerdict signature = signatures.get(index);
+        if (signature.coversDocument()) {
+            return true;
+        }
+        SignatureVerdict.LaterRevisions later = signature.laterRevisions();
+        if (later == null || !Boolean.TRUE.equals(later.permitted()) || later.reliedOnSignatures() == null) {
+            return false;
+        }
+        for (SignatureVerdict.ReliedOn one : later.reliedOnSignatures()) {
+            List<Integer> found = one.field().isEmpty() || one.byteRange().size() != 4
+                    ? List.of()
+                    : places.getOrDefault(one, List.of()).stream()
+                            .filter(other -> other != index)
+                            .toList();
+            if (found.isEmpty() || !found.stream().allMatch(intact::get)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -413,9 +522,10 @@ public class PdfVerifier {
     }
 
     /**
-     * Whether the later signatures a signature's changes rest on all hold.
-     * Each one the program relied on must be intact in the same report; a program that names none: every signature
-     * whose {@code /Contents} starts after the end of this one's signed revision must be intact.
+     * Whether the later signatures a signature's changes rest on all hold: the digest, the binding and the value of
+     * each, whatever follows it in turn. They are the ones the program relied on, which must be in the same report; a
+     * program that names none: every signature whose {@code /Contents} starts after the end of this one's signed
+     * revision.
      */
     public static boolean laterSignaturesHold(SignatureVerdict signature, List<SignatureVerdict> all) {
         List<SignatureVerdict.ReliedOn> relied = signature.laterRevisions() == null
@@ -426,7 +536,7 @@ public class PdfVerifier {
                 List<SignatureVerdict> found = all.stream()
                         .filter(other -> other.byteRange().equals(one.byteRange()))
                         .toList();
-                if (found.isEmpty() || found.stream().anyMatch(other -> !other.intact())) {
+                if (found.isEmpty() || found.stream().anyMatch(other -> !sound(other))) {
                     return false;
                 }
             }
@@ -438,7 +548,7 @@ public class PdfVerifier {
         }
         long end = range.get(2) + range.get(3);
         for (SignatureVerdict other : all) {
-            if (other.byteRange().size() == 4 && other.byteRange().get(1) >= end && !other.intact()) {
+            if (other.byteRange().size() == 4 && other.byteRange().get(1) >= end && !sound(other)) {
                 return false;
             }
         }
@@ -552,6 +662,7 @@ public class PdfVerifier {
         } else if (signer == null) {
             problem = "signature";
         } else if (!isTrue(report.get("certificateMatches"))
+                || !signer.equals(signerCertificate(report))
                 || verification.problem() == TimestampToken.Problem.BINDING) {
             problem = "binding";
         } else if (verification.problem() == TimestampToken.Problem.TIME || !Certificates.validAt(signer, genTime)) {
@@ -618,6 +729,11 @@ public class PdfVerifier {
         if (algorithms == null) {
             return new ValueCheck(
                     "unchecked", "The signature algorithm " + (oid.isEmpty() ? "?" : oid) + " is not checked here.");
+        }
+        // The report must name the key the certificate has: with two keys there is no one key to check under.
+        byte[] named = Certificates.decode(text(report.path("signer").get("publicKey")));
+        if (!Arrays.equals(named, certificate.getPublicKey().getEncoded())) {
+            return new ValueCheck("unchecked", "The program's public key of the signer is not its certificate's.");
         }
         for (String algorithm : algorithms) {
             try {

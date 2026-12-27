@@ -1,5 +1,6 @@
 package com.argusvane.datum.pdf;
 
+import com.argusvane.datum.forms.translation.TranslationCatalog;
 import com.argusvane.datum.pdf.PdfService.SealMode;
 import java.time.Clock;
 import java.util.List;
@@ -47,6 +48,10 @@ final class SealPlanner {
             "required",
             "placeholderBytes",
             "commitment");
+
+    /** The commitment types the program knows. */
+    private static final Set<String> COMMITMENT_TYPES =
+            Set.of("approval", "origin", "receipt", "delivery", "sender", "creation");
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -167,7 +172,7 @@ final class SealPlanner {
         spec.put("timestamp", timestamp);
         ArrayNode certificates = spec.putArray("certificates");
         key.certificatesBase64().forEach(certificates::add);
-        return new SealPlan(spec, key, timestamp, noTimestamp, commitmentOf(declared), null, false, null, test);
+        return new SealPlan(spec, key, timestamp, noTimestamp, layoutCommitment(declared), null, false, null, test);
     }
 
     /** Why a seal of the server's key asks no timestamp, or null when it asks one. */
@@ -207,7 +212,7 @@ final class SealPlanner {
         spec.put("timestamp", timestamp);
         ArrayNode certificates = spec.putArray("certificates");
         signer.certificatesBase64().forEach(certificates::add);
-        return new SealPlan(spec, signer, timestamp, noTimestamp, commitmentOf(spec), null, false, null, false);
+        return new SealPlan(spec, signer, timestamp, noTimestamp, givenCommitment(spec), null, false, null, false);
     }
 
     /** A reason or location: trimmed, at most 500 characters (code points, so a cut never splits a pair). */
@@ -224,19 +229,33 @@ final class SealPlanner {
     }
 
     /**
-     * The commitment {@code complete} must repeat: the block's {@code commitment} exactly as the prepare had it (the
-     * program merges the request's settings over the layout's, and the host never sends one of its own), or null
-     * when there is none (absent, or JSON null, which the program reads as none).
+     * A layout's commitment as the program reads it, which {@code complete} must repeat: the type when the program knows
+     * it, and the statement when it is a text that is not blank; null when there is no commitment.
      *
-     * <p>Not normalised here: a host that dropped a whitespace-only statement (or the whole commitment for an unknown
-     * type) would hand {@code complete} another commitment than the program's {@code commitmentOf} kept (it keeps every
-     * statement but ""), so {@code complete} would rebuild other signed attributes than {@code sign} handed out and
-     * refuse them, and a layout whose statement was blank could never be sealed. The program reads only the
-     * type and the statement, the same way on both calls, and refuses a bad one at the prepare, before any value
-     * is made.
+     * <p>The program prepares a layout's signature with this reading, and {@code complete} rebuilds the signed attributes
+     * from what it is given and refuses any other: the block as written, with a blank statement, would not do.
      */
-    static JsonNode commitmentOf(ObjectNode block) {
+    static JsonNode layoutCommitment(ObjectNode block) {
         JsonNode commitment = block == null ? null : block.get("commitment");
+        JsonNode type = commitment == null ? null : commitment.get("type");
+        if (type == null || !type.isString() || !COMMITMENT_TYPES.contains(type.stringValue())) {
+            return null;
+        }
+        ObjectNode read = NODES.objectNode().put("type", type.stringValue());
+        JsonNode statement = commitment.get("statement");
+        if (statement != null && statement.isString() && !TranslationCatalog.isBlank(statement.stringValue())) {
+            read.put("statement", statement.stringValue());
+        }
+        return read;
+    }
+
+    /**
+     * The commitment of the caller's settings, which reach the program as they are and are repeated as they are: it
+     * keeps every statement but "" there, and refuses a bad commitment at the prepare. Null when there is none (absent, or
+     * JSON null).
+     */
+    private static JsonNode givenCommitment(ObjectNode settings) {
+        JsonNode commitment = settings.get("commitment");
         return commitment == null || commitment.isNull() ? null : commitment.deepCopy();
     }
 }

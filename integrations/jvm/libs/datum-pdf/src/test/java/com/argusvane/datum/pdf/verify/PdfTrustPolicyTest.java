@@ -148,7 +148,9 @@ class PdfTrustPolicyTest {
         report.put("coversDocument", true);
         report.put("digestMatches", true);
         report.put("certificateMatches", true);
-        report.putObject("signer").put("certificate", b64(signer.certificate().getEncoded()));
+        report.putObject("signer")
+                .put("certificate", b64(signer.certificate().getEncoded()))
+                .put("publicKey", b64(signer.certificate().getPublicKey().getEncoded()));
         report.put("signerSource", "signature");
         ArrayNode certificates = report.putArray("certificates");
         certificates.add(b64(signer.certificate().getEncoded()));

@@ -45,6 +45,8 @@ class SealingTest {
                     + "\"commitment\":{\"type\":\"approval\",\"statement\":\"As submitted.\"}}},"
                     + "{\"id\":\"required\",\"kind\":\"generated\",\"signature\":{\"required\":true}},"
                     + "{\"id\":\"blank\",\"kind\":\"generated\",\"signature\":{\"commitment\":{\"type\":\"approval\",\"statement\":\" \"}}},"
+                    + "{\"id\":\"null\",\"kind\":\"generated\",\"signature\":{\"commitment\":{\"type\":\"approval\",\"statement\":null}}},"
+                    + "{\"id\":\"unknown\",\"kind\":\"generated\",\"signature\":{\"commitment\":{\"type\":\"consent\"}}},"
                     + "{\"id\":\"form-a\",\"kind\":\"template\"},"
                     + "{\"id\":\"form-required\",\"kind\":\"template\",\"signature\":{\"required\":true}}]}}";
 
@@ -351,6 +353,47 @@ class SealingTest {
                         assertThat(e.code()).isEqualTo("server.unavailable");
                     });
         }
+    }
+
+    @Test
+    void aLayoutTheAnswersChooseThatRequiresASealIsSealedWithTheServersKeyOrTheTestSeal() {
+        for (PdfService.SealMode mode : List.of(PdfService.SealMode.PRESET, PdfService.SealMode.TEST)) {
+            ScriptedPdfRuntime runtime = choosesTheRequiredLayout();
+            PdfService pdf =
+                    builder(runtime).signer(TestAssets.signer("rsa2048")).build();
+            PdfResult result = pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults(), mode);
+            assertThat(result.layoutId()).isEqualTo("required");
+            assertThat(result.seal()).isNotNull();
+            assertThat(result.seal().test()).isEqualTo(mode == PdfService.SealMode.TEST);
+            List<ObjectNode> documents = runtime.requests("document");
+            assertThat(documents).hasSize(2);
+            assertThat(documents.get(1).path("layoutId").asString()).isEqualTo("required");
+            assertThat(runtime.requests("build")).hasSize(1);
+            assertThat(runtime.requests("build").get(0).has("signature")).isFalse();
+        }
+    }
+
+    @Test
+    void aLayoutTheAnswersChooseThatRequiresASealIsNeverSealedForACallersTemplate() {
+        ScriptedPdfRuntime runtime = choosesTheRequiredLayout();
+        PdfService pdf = builder(runtime).signer(TestAssets.signer("rsa2048")).build();
+        assertThatThrownBy(() -> pdf.renderSubmission(
+                        definition(), values(), "en", null, PdfOptions.defaults(), PdfService.SealMode.NEVER))
+                .isInstanceOfSatisfying(
+                        PdfException.class, e -> assertThat(e.kernelCode()).isEqualTo("signature"));
+        assertThat(runtime.count("complete")).isZero();
+    }
+
+    /** A program whose answers choose the layout {@code required}, which it refuses to print without certificates. */
+    private static ScriptedPdfRuntime choosesTheRequiredLayout() {
+        ScriptedPdfRuntime program = new ScriptedPdfRuntime();
+        return new ScriptedPdfRuntime()
+                .on("document", body -> shapesOf(program, body.deepCopy().put("layoutId", "required")))
+                .on("complete", body -> shapesOf(program, body))
+                .on(
+                        "build",
+                        body ->
+                                "{\"ok\":true,\"op\":\"build\",\"layoutId\":\"required\",\"document\":{},\"warnings\":[]}");
     }
 
     @Test
@@ -819,18 +862,25 @@ class SealingTest {
 
     @Test
     void aCommitmentIsRepeatedOnCompleteExactlyAsTheProgramSignedIt() {
-        // The kernel keeps a whitespace-only statement in the signed attributes (it drops only ""): complete must get
-        // the same commitment, or it rebuilds other attributes and refuses them.
+        // The program drops a blank statement of a layout's own block, and one that is no text, and keeps a blank one
+        // of
+        // the settings a caller gives: complete must get the same commitment, or it rebuilds other attributes and
+        // refuses them.
         ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
         PdfService pdf = builder(runtime)
                 .signer(TestAssets.signer("rsa2048"))
                 .seal(SealPreset.on())
                 .build();
-        PdfResult blank = pdf.renderSubmission(definition(), values(), "en", "blank", PdfOptions.defaults());
-        assertThat(blank.signed()).isTrue();
-        JsonNode repeated = runtime.requests("complete").get(0).path("signing").path("commitment");
-        assertThat(repeated.path("type").asString()).isEqualTo("approval");
-        assertThat(repeated.path("statement").asString()).isEqualTo(" ");
+        for (String layout : List.of("blank", "null", "unknown")) {
+            PdfResult sealed = pdf.renderSubmission(definition(), values(), "en", layout, PdfOptions.defaults());
+            assertThat(sealed.signed()).as(layout).isTrue();
+        }
+        List<ObjectNode> completed = runtime.requests("complete");
+        assertThat(completed.get(0).path("signing").path("commitment"))
+                .isEqualTo(TestAssets.JSON.readTree("{\"type\":\"approval\"}"));
+        assertThat(completed.get(1).path("signing").path("commitment"))
+                .isEqualTo(TestAssets.JSON.readTree("{\"type\":\"approval\"}"));
+        assertThat(completed.get(2).path("signing").has("commitment")).isFalse();
 
         ScriptedPdfRuntime any = new ScriptedPdfRuntime();
         PdfService server = builder(any).signer(TestAssets.signer("p256")).build();

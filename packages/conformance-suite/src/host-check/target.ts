@@ -30,7 +30,7 @@ export interface HostTarget {
   pdfSigning: boolean;
   /** The host publishes per-route bindings and has both fixture forms installed (the pdf-bindings case, PDF-06). */
   pdfBindings: boolean;
-  /** The host has the kit's PDF layouts fixture form installed (PDF-11, PDF-16). */
+  /** The host has the kit's two PDF layouts fixture forms installed (PDF-11, PDF-16, PDF-17). */
   pdfLayouts: boolean;
   /** The host seals its PDFs (datum.pdf.seal.enabled): with no key it prints nothing (PDF-14). */
   pdfSeal: boolean;

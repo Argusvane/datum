@@ -146,7 +146,7 @@ datum-host-check --endpoint http://localhost:8000 --capabilities submissions,sub
 - The hostile rule module (`hardening-rules.js`).
 - A stale program (`stale-program.js`) the `hardening` and `runtime-down` deployments need.
 - `fixture-pdf-theme.json` for the PDF theme cases.
-- `fixture-pdf-layouts-form.json` for the layouts case: install it beside the fixture form and pass `--pdf-layouts`.
+- `fixture-pdf-layouts-form.json` and `fixture-pdf-chosen-layouts-form.json` for the layouts cases: install both beside the fixture form and pass `--pdf-layouts`.
 - `fixture-host-context-form.json` for the `host-context` deployment. That deployment installs the form beside the first, turns the dry run on, and wires a test-only provider that reads the role from `X-Datum-Test-Role`. Never wire that provider where real submissions are taken.
 
 Before a run:

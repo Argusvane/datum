@@ -47,6 +47,8 @@ import tools.jackson.databind.json.JsonMapper;
             "datum.runtime.pdf.time-limit=60s",
             "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION + ","
                     + DatumTck.PDF_LAYOUTS_FORM_LOCATION
+                    + ","
+                    + DatumTck.PDF_CHOSEN_LAYOUTS_FORM_LOCATION
         })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PdfExampleIT implements PdfContract, ConventionsContract, AssetsContract, FormsContract, TsaContract {

@@ -290,7 +290,7 @@ configurable.
 | `datum.pdf.signing.retired_certificates` / `trust_anchors` | none | PEM locations: earlier server certificates; anchors that make a signer or timestamp authority "trusted" |
 | `datum.pdf.signing.tsa.url` / `timeout` / `bearer_token` / `basic_user` / `basic_password` | none / `10 s` | a named timestamp server for seals (the client sends credentials only to that URL) |
 | `datum.pdf.signing.tsa.policy` | none | the `reqPolicy` object identifier every request to that server asks for; a value that is no object identifier is refused |
-| `datum.pdf.seal.enabled` / `layouts` / `certify` / `timestamp` / `reason` / `location` / `visible` | `false` / all / `noChanges` / `true` | the seal on PDFs the application issues; `certify` is `noChanges`, `formFill`, `annotate` or `none`. With no key every PDF it would seal is 503 `server.unavailable` |
+| `datum.pdf.seal.enabled` / `layouts` / `certify` / `timestamp` / `reason` / `location` / `visible` | `false` / all / `noChanges` / `true` | the seal on PDFs the application issues; `certify` is `noChanges`, `formFill`, `annotate` or `none`. With no key every PDF it would seal is 503 `server.unavailable`. A layout with a `signature` block of its own is sealed whatever this says, and its block wins over these settings, except that `timestamp: false` in it does not switch off a timestamp asked for here |
 | `datum.pdf.seal.posted_answers` | `false` | the seal preset on `POST /pdf` and `/pdf/fill`, whose answers are posted and not stored: on, the server's key makes it; off, a throwaway certificate does. `POST /pdf/sign` always uses the server's key |
 | `datum.bindings.default` | `datum` | the design-system binding a form route without an override is drawn by: an id of the catalog (the bundles' `datum` and the `catalog` entries below). An id the catalog does not list stops the start. A dark Datum form is the element's `scheme` attribute, not a binding |
 | `datum.bindings.routes` | none | per-route overrides, form key to binding id. The host knows a form's binding from here, never from the definition; `host.json`'s `bindings` publishes the table to the page glue (`DatumHost.binding(element, { formKey })`) |
@@ -843,7 +843,7 @@ printing routes is `{document, layoutId?, locale?, options?}` and nothing else (
 ([the wire](../site/docs/wire.md) lists them): each signature with its signer, its token and its trust word, the embedded
 files, the document id, the warnings and the policy. `intact` asks for the digest, the binding and the value, and also
 that nothing follows the signature, or that its certification permits what does and every later signature it rests on is
-intact (Spring Boot asks for the first three alone). So a file signed twice reads `intact: false` for the first signature:
+intact, as on Spring Boot. So a file signed twice reads `intact: false` for the first signature:
 its `laterRevisions` says what followed, and `certificationState` whether a certification still holds (`kept`, `allowed`,
 `broken` or `changed`; null for a signature that certifies nothing). A file that is not a PDF is 400 `pdf.notAPdf` (it costs no
 run), an unreadable one 400 `pdf.unreadable`. `GET /server/certificate` answers the server's chain
@@ -851,8 +851,12 @@ as PEM text, 404 `certificate.notFound` without a key.
 
 Which key seals: `render` and `fill` of posted answers use the throwaway "Datum test seal" unless
 `datum.pdf.seal.posted_answers` is true; `render_submission` (an accepted submission, called from your handler) uses the
-server's key and never the test seal; `sign` uses the server's key whatever the seal settings say. With no key all four
-answer 503 `server.unavailable`, unless the application gives `TestSealSigner()` as its `pdf_signer`, for development:
+server's key and never the test seal; `sign` uses the server's key whatever the seal settings say. A layout with a
+`signature` block of its own is sealed by the same key whatever `datum.pdf.seal.enabled` and `layouts` say, named or chosen
+by the answers, and what the block says wins over the preset, except that `timestamp: false` does not switch off a timestamp the preset
+asks for. A test seal's reason is always "Test PDF, not a submission".
+With no key such a layout is printed unsigned with a warning, or is 503 `server.unavailable` when it requires a signature,
+and every PDF the preset or `sign` would seal is that 503, unless the application gives `TestSealSigner()` as its `pdf_signer`, for development:
 `render` and `fill` are then sealed with that test certificate, and the other two stay the 503. The routes `render`, `fill` and `sign` run
 the application's `dependencies` first; `verify` and the certificate are public (they never run your `principal`
 dependency, so their throttle key is the client address alone).
@@ -1655,7 +1659,7 @@ What each capability needs from the application under test:
 | `problem-details` | a test deployment of its own with `datum.web.api.problem_details` and `datum.web.api.endpoints.definition` |
 | `builder` | `datum.builder.enabled`, a writable repository, and `routers.builder(datum, dependencies=[...])` with a dependency that lets the test person build and refuses the others (401 or 403, any body); the kit names the form a person may build (`--build-form`) |
 | `builder-read-only` | a test deployment with `datum.builder.enabled`, `datum.web.api.endpoints.definition`, `routers.builder` included and the default repository, which reads `datum.forms.locations` and cannot save; `--build-form` |
-| `pdf` | the `pdf` extra, `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify`; the seal tests also need a signing key (`datum.pdf.signing.*`) and `--pdf-signing`; the per-route test (PDF-06) needs the fixture form and its copy (`fixture-form-b.json`) in `datum.forms.locations`, `datum.bindings.*` routing the copy to a binding whose PDF theme is the kit's `datum-host-check-pdf` (its object is `fixture-pdf-theme.json` of `fixtures --out`, under `datum.bindings.pdf_themes`) and the fixture form to another, the assets router, and `--pdf-bindings`; the layouts tests (PDF-11, PDF-16) need `fixture-pdf-layouts-form.json` in `datum.forms.locations` and `--pdf-layouts`; they are skipped, not passed, without it. Give `--pdf-seal` when `datum.pdf.seal.enabled` is on: a host with no key then has to refuse every print (503) |
+| `pdf` | the `pdf` extra, `datum.web.api.endpoints.pdf`, `.fill`, `.sign`, `.verify`; the seal tests also need a signing key (`datum.pdf.signing.*`) and `--pdf-signing`; the per-route test (PDF-06) needs the fixture form and its copy (`fixture-form-b.json`) in `datum.forms.locations`, `datum.bindings.*` routing the copy to a binding whose PDF theme is the kit's `datum-host-check-pdf` (its object is `fixture-pdf-theme.json` of `fixtures --out`, under `datum.bindings.pdf_themes`) and the fixture form to another, the assets router, and `--pdf-bindings`; the layouts tests (PDF-11, PDF-16, PDF-17) need `fixture-pdf-layouts-form.json` and `fixture-pdf-chosen-layouts-form.json` in `datum.forms.locations` and `--pdf-layouts`; they are skipped, not passed, without it. Give `--pdf-seal` when `datum.pdf.seal.enabled` is on: a host with no key then has to refuse every print (503) |
 | `tsa` | `datum.tsa.enabled`, a signer, and `datum.tsa.access` / `allow_memory_stores` as the deployment needs; with `access=clients`, `--tsa-client-key` with a key whose hash is in `datum.tsa.clients` (TSA-06 then ends with the kit's address locked out) |
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form through `rules_providers` (`RuleModule("datum-tck-hardening", "1", <the file's text>)`), with `DATUM_RUNTIME__VALIDATION__MEMORY=512MiB`; never in a deployment people use |
 | `runtime-down` | a test deployment started with `DATUM_RUNTIME__PROGRAMS__SANDBOX=<dir>/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false`: the runtime refuses the program with `abi_mismatch` and every submission is 503 |

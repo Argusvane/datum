@@ -26,7 +26,6 @@ from pdf_support import (
     b64,
     common_name,
     completion,
-    fake_pdf,
     pdf_definition,
     signature_request,
     started_pdf,
@@ -44,9 +43,6 @@ from datum_sandbox.protocol import PdfKernelError
 
 SEAL_CN = "Datum test seal"
 SECOND = {"enabled": True, "timestamp": True}
-TWO_CALLS = {"pdf": {"seal": {"enabled": True, "timestamp": False, "layouts": ["default"]}}}
-"""A preset that seals one listed layout: the program chooses `default`, so the layout is known after the first run."""
-TWO_CALL_FORM = pdf_definition(template_layout("default"))
 
 
 @pytest.fixture(scope="module")
@@ -244,7 +240,7 @@ def test_the_certification_reason_location_and_visibility_reach_the_kernel(pki: 
         "visible": False,
     }
     with started_pdf({"pdf": {"seal": seal}}, signer=pki.signer) as rig:
-        printed(rig.render())
+        printed(rig.render_submission())
         settings = signature_request(rig)
     assert settings["certify"] == "formFilling"
     assert settings["reason"] == "Filed"
@@ -262,7 +258,7 @@ def test_an_approval_seal_asks_the_program_for_no_certification(pki: DocumentPki
 
 def test_by_default_a_seal_certifies_with_no_changes_and_leaves_the_appearance_to_the_layout(pki: DocumentPki) -> None:
     with started_pdf({"pdf": {"seal": {"enabled": True, "timestamp": False}}}, signer=pki.signer) as rig:
-        printed(rig.render())
+        printed(rig.render_submission())
         settings = signature_request(rig)
     assert settings["certify"] == "noChanges"
     assert "appearance" not in settings
@@ -652,44 +648,13 @@ def test_a_test_seal_signer_given_as_the_applications_signer_is_never_the_server
         assert printed(rig.render()).seal == "test"
 
 
-def test_on_the_two_call_path_the_validators_see_the_bytes_complete_embeds_into(pki: DocumentPki) -> None:
-    seen: list[bytes] = []
-
-    def validator(candidate: Any) -> None:
-        seen.append(candidate.pdf)
-
-    with started_pdf(TWO_CALLS, signer=pki.signer, form=TWO_CALL_FORM, pdf_result_validators=[validator]) as rig:
-        printed(rig.render())
-        (request,) = rig.runtime.requests("complete")
-        assert rig.runtime.requests("sign")[0]["env"] == rig.runtime.requests("document")[0]["env"]
-    assert seen == [fake_pdf("prepared")], "the sign reply's bytes, not the document reply's"
-    assert seen[0] != fake_pdf("document")
-    assert request["pdf"]["data"] == b64(seen[0])
-
-
-def test_a_validator_that_refuses_on_the_two_call_path_costs_no_signature_no_complete_and_no_event(
-    pki: DocumentPki,
-) -> None:
-    def refuse(candidate: Any) -> HookFindings:
-        return HookFindings(errors=(HookProblem(None, "too.big", "no"),))
-
-    with started_pdf(TWO_CALLS, signer=pki.signer, form=TWO_CALL_FORM, pdf_result_validators=[refuse]) as rig:
-        rig.render()
-        assert rig.runtime.requests("sign") != [], "the program chose the layout, so the signature took the second call"
-        assert rig.signer is not None
-        assert rig.signer.signs == []
-        assert rig.runtime.requests("complete") == []
-        assert rig.kinds() == []
-
-
 def test_a_layout_the_program_chooses_is_sealed_when_it_is_listed(pki: DocumentPki) -> None:
     form = pdf_definition(template_layout("default"))
     config = {"pdf": {"seal": {"enabled": True, "timestamp": False, "layouts": ["default"]}}}
     with started_pdf(config, signer=pki.signer, form=form) as rig:
         out = printed(rig.render())
         assert out.seal == "test"
-        assert all("signature" not in request for request in rig.runtime.requests("document"))
-        assert sum("signature" in request for request in rig.runtime.requests("sign")) == 1
+        assert rig.runtime.ops() == ["document", "complete"], "the default layout is the one planned for"
 
 
 def test_a_layout_the_program_chooses_is_not_sealed_when_it_is_not_listed(pki: DocumentPki) -> None:
@@ -698,10 +663,98 @@ def test_a_layout_the_program_chooses_is_not_sealed_when_it_is_not_listed(pki: D
     with started_pdf(config, signer=pki.signer, form=form) as rig:
         out = printed(rig.render())
         assert out.signed_by is None
-        assert rig.runtime.requests("sign") == []
-        assert rig.runtime.requests("complete") == []
+        assert rig.runtime.ops() == ["document"]
         assert rig.signer is not None
         assert rig.signer.signs == []
+
+
+# -- a layout that asks for a signature itself ------------------------------------------------------------------------
+SEAL_OFF = {"pdf": {"seal": {"enabled": False}}}
+
+
+def asking(layout_id: str, **block: Any) -> dict[str, Any]:
+    return {**template_layout(layout_id), "signature": block}
+
+
+def chooses(rig: Any, layout_id: str, *, required: bool = False) -> None:
+    """Have the answers choose `layout_id`, which the program refuses to print unsealed when it is `required`."""
+
+    def document(request: dict[str, Any]) -> dict[str, Any]:
+        if required and "signature" not in request:
+            return {"ok": False, "error": {"code": "signature", "message": "the layout requires a signature"}}
+        answer: dict[str, Any] = rig.runtime.answer_of("document", {**request, "layoutId": layout_id})
+        return answer
+
+    rig.runtime.on("document", document)
+
+
+@pytest.mark.parametrize("block", [{}, {"required": True}])
+def test_a_layout_that_asks_for_a_signature_is_sealed_whatever_the_preset_says(
+    pki: DocumentPki, block: dict[str, Any]
+) -> None:
+    form = pdf_definition(template_layout("plain"), asking("asks", **block))
+    with started_pdf(SEAL_OFF, signer=pki.signer, form=form) as rig:
+        assert printed(rig.render(layout_id="plain")).seal == "none"
+        posted = printed(rig.render(layout_id="asks"))
+        assert (posted.seal, posted.seal_note) == ("test", "timestamp.testSeal")
+        assert signature_request(rig)["reason"] == "Test PDF, not a submission"
+        stored = printed(rig.render_submission(layout_id="asks"))
+        assert (stored.seal, stored.seal_note) == ("server", "timestamp.off")
+        assert rig.signer is not None
+        assert len(rig.signer.signs) == 1
+
+
+def test_the_keys_of_a_layouts_signature_win_over_the_presets_and_its_commitment_is_repeated(
+    pki: DocumentPki, tsa_pki: TsaPki
+) -> None:
+    commitment = {"type": "approval", "statement": "As submitted."}
+    form = pdf_definition(
+        asking("own", certify="formFilling", reason="The layout's", timestamp=True, commitment=commitment)
+    )
+    seal = {"enabled": True, "timestamp": False, "reason": "The preset's", "location": "Ottawa"}
+    with started_pdf({"pdf": {"seal": seal}}, signer=pki.signer, tsa=tsa_pki.rsa, form=form) as rig:
+        out = printed(rig.sign(layout_id="own"))
+        (document,) = rig.runtime.requests("document")
+        completed = completion(rig)
+    settings = document["signature"]
+    assert set(settings) == {"certificates", "location", "timestamp"}, "the program merges the layout's own keys"
+    assert (settings["location"], settings["timestamp"], out.timestamped) == ("Ottawa", True, True)
+    assert completed["commitment"] == commitment
+
+
+def test_a_layout_the_answers_choose_is_printed_again_by_its_id_under_its_own_seal(pki: DocumentPki) -> None:
+    form = pdf_definition(template_layout("plain"), asking("asks", certify="annotations"))
+    with started_pdf(SEAL_OFF, signer=pki.signer, form=form) as rig:
+        chooses(rig, "asks")
+        out = printed(rig.render())
+        first, second = rig.runtime.requests("document")
+    assert (out.layout_id, out.seal) == ("asks", "test")
+    assert "signature" not in first
+    assert second["layoutId"] == "asks"
+    assert "signature" in second
+
+
+def test_a_layout_the_answers_choose_that_requires_a_signature_is_sealed(pki: DocumentPki) -> None:
+    form = pdf_definition(template_layout("plain"), asking("required", required=True))
+    with started_pdf(SEAL_OFF, signer=pki.signer, form=form) as rig:
+        chooses(rig, "required", required=True)
+        assert printed(rig.render()).seal == "test"
+        assert printed(rig.render_submission()).seal == "server"
+    with started_pdf(SEAL_OFF, form=form) as rig:
+        chooses(rig, "required", required=True)
+        assert isinstance(rig.render(), Unavailable)
+        assert isinstance(rig.render(layout_id="required"), Unavailable)
+
+
+def test_a_layout_the_answers_choose_that_the_preset_does_not_list_is_printed_again_unsealed(pki: DocumentPki) -> None:
+    form = pdf_definition(template_layout("listed"), template_layout("plain"))
+    config = {"pdf": {"seal": {"enabled": True, "timestamp": False, "layouts": ["listed"]}}}
+    with started_pdf(config, signer=pki.signer, form=form) as rig:
+        chooses(rig, "plain")
+        out = printed(rig.render())
+        assert rig.runtime.ops() == ["document", "document"]
+        assert "signature" not in rig.runtime.requests("document")[1]
+    assert (out.layout_id, out.seal) == ("plain", "none")
 
 
 @pytest.mark.parametrize("op", ["render_submission", "sign"])
@@ -780,18 +833,6 @@ def test_the_seal_timestamp_setting_says_the_test_seal_is_never_timestamped() ->
     assert schema["$defs"]["Seal"]["properties"]["timestamp"]["description"] == words
 
 
-def test_the_customizers_env_reaches_the_second_request_where_there_is_one(pki: DocumentPki) -> None:
-    def customizer(draft: Any) -> None:
-        draft.env["tenant"] = "acme"
-
-    with started_pdf(TWO_CALLS, signer=pki.signer, form=TWO_CALL_FORM, pdf_request_customizers=[customizer]) as rig:
-        printed(rig.render())
-        (document,) = rig.runtime.requests("document")
-        (second,) = rig.runtime.requests("sign")
-    assert document["env"]["tenant"] == "acme"
-    assert second["env"] == document["env"]
-
-
 def test_the_posted_answer_test_seal_is_never_timestamped(pki: DocumentPki, tsa_pki: TsaPki) -> None:
     """A seal that proves nothing burns no serial and makes no TSA request; the server's key keeps its timestamp."""
     with started_pdf({"pdf": {"seal": SECOND}}, signer=pki.signer, tsa=tsa_pki.rsa) as rig:
@@ -802,7 +843,7 @@ def test_the_posted_answer_test_seal_is_never_timestamped(pki: DocumentPki, tsa_
         assert "sealing.timestamp" not in codes(posted), "nothing was asked, so nothing is missing"
         assert rig.timestamper.requests == []
         assert rig.timestamper.grants == []
-        assert "timestamp" not in signature_request(rig)
+        assert signature_request(rig)["timestamp"] is False
         assert "timestamp" not in completion(rig)
     with started_pdf({"pdf": {"seal": SECOND}}, signer=pki.signer, tsa=tsa_pki.rsa) as rig:
         assert rig.timestamper is not None

@@ -21,7 +21,7 @@ The `signature` block of a PDF layout and the `signature` option of a button are
 
 ### The server signs
 
-A host with its own certificate can seal every PDF it issues. Turn the seal on and give the host a key (a PKCS#12 file or a PEM key and certificate chain). Any PDF viewer's signature panel then validates the record. A layout's `signature` block says how its documents are sealed.
+A host with its own certificate can seal every PDF it issues. Turn the seal on and give the host a key (a PKCS#12 file or a PEM key and certificate chain). Any PDF viewer's signature panel then validates the record. A layout's `signature` block says how its documents are sealed; a host with a key seals such a layout even with the host's own seal off, and what the block says wins over the host's settings. The one exception is `timestamp`: `false` does not switch off a timestamp that the host's seal asks for.
 
 | Key | Meaning | Default |
 |---|---|---|
@@ -31,7 +31,7 @@ A host with its own certificate can seal every PDF it issues. Turn the seal on a
 | `subFilter` | `ETSI.CAdES.detached` (PAdES) or `adbe.pkcs7.detached` (the older Adobe profile) | `ETSI.CAdES.detached` |
 | `appearance` | `false` for an invisible signature, or where and how it is drawn: `page` (from 1), `rect` as `[x, y, width, height]` in points from the page's top left, `lines` (the text), `fontId`, `fontSize` | Visible, 180 by 48 points at the bottom left of the last page, saying who signed, when and why. A named `field` takes the field's place |
 | `commitment` | What the signer means by signing: `type` (`approval`, `origin`, `receipt`, `delivery`, `sender` or `creation`) and a `statement`. Unlike `reason`, it is a signed attribute, which `verify` reads back | None |
-| `timestamp` | Reserve room for an RFC 3161 timestamp token | `false` |
+| `timestamp` | `true` asks for an RFC 3161 timestamp token and reserves room for it | `false` |
 | `placeholderBytes` | The room reserved for the signature, in bytes, up to 65,536. It must leave 1 KiB beside the certificates | Worked out from the certificates, at least 8 KiB |
 | `required` | Refuse to produce a PDF that cannot be signed, instead of producing it unsigned | `false` |
 

@@ -3,10 +3,15 @@
 `datum.pdf.seal.*` presets what the service signs. Which key:
 
 - `render` and `fill` of POSTED answers (nothing stored): the throwaway "Datum test seal", made once when the seal is
-  built, unless `posted_answers` is true;
+  built, unless `posted_answers` is true; its reason is always `TEST_SEAL_REASON`;
 - `render_submission` (an accepted submission): the server's key, never the test seal;
 - `sign`: the server's key whatever `enabled` and `layouts` say ("keeps its explicit shape": the seal's settings, its
   own route).
+
+What is sealed: the layouts the preset covers, and every layout with a `signature` block of its own, whatever `enabled`
+and `layouts` say. The block's keys (`LAYOUT_KEYS`) win over the preset's, and it asks a token with `timestamp: true`.
+On a server with no key a layout that asks for a signature is printed unsigned with a warning, and one that requires it
+is the 503.
 
 A server with no key seals nothing: every PDF it would have sealed is `PdfUnavailableError` (503
 `server.unavailable`), before the program runs when the layout is known by then (`datum.W013` says so at start). The one
@@ -14,8 +19,9 @@ exception is asked for by name: an application that gives `TestSealSigner()` as 
 sealed with that test certificate, for development; it is not a key of the server's, so `sign` and `render_submission`
 stay the 503. `layouts` lists the sealed layouts (empty: every one). The settings reach the program as the
 request's `signature` member: the certificates, `certify`, `reason`, `location`, `appearance` (`false` for
-`visible=false`, the program's default drawing for `true`, the layout's choice when unset) and `timestamp: true` when a
-token will be asked, so the placeholder has room. The private key never leaves the signer: the seal hands it the
+`visible=false`, the program's default drawing for `true`, the layout's choice when unset) and `timestamp`, true when a
+token will be asked, so the placeholder has room. The program merges the layout's block under them, so a key the layout
+has is left out of the request. The private key never leaves the signer: the seal hands it the
 program's `toBeSigned` and takes a value back, held to the program's wire form (`wire_signature_value`) before
 `complete`. Before the key signs, the handoff is tied to the prepared bytes (`_require_handoff_over`): the byte range
 covers the file but for one gap, the digest is over those ranges, and `toBeSigned` is DER signed attributes whose one
@@ -51,6 +57,7 @@ from cryptography import x509
 from cryptography.x509.oid import NameOID
 
 from datum_core.config.models import Seal, TsaClientOptions
+from datum_core.forms.translations import is_blank
 from datum_core.hooks import HookProblem
 from datum_core.loggers import PDF
 from datum_core.pdf.outcomes import PdfSignatureError, PdfUnavailableError, SealNote, SealWord
@@ -63,13 +70,35 @@ from datum_core.timestamp.protocols import Timestamper, TimestampRefusedError, T
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import DatumError, PdfCompleted, PdfKernel, PdfKernelError, PdfSigningHandoff
 
-__all__ = ["PdfSeal", "SealPlan", "Sealed", "TimestampSource", "choose_timestamper"]
+__all__ = ["TEST_SEAL_REASON", "PdfSeal", "SealPlan", "Sealed", "TimestampSource", "choose_timestamper"]
 
 logger = logging.getLogger(PDF)
 
 type TimestampSource = Literal["custom", "server", "site", "none"]
 """Where a seal's token comes from: the application's `Timestamper`, the client of `datum.pdf.signing.tsa.url`, the
 in-process authority, or nowhere (the `info()` word)."""
+
+TEST_SEAL_REASON: Final = "Test PDF, not a submission"
+"""The reason a test seal gives, over the layout's and the preset's."""
+
+LAYOUT_KEYS: Final = frozenset(
+    {
+        "subFilter",
+        "certify",
+        "field",
+        "name",
+        "reason",
+        "location",
+        "contactInfo",
+        "appearance",
+        "placeholderBytes",
+        "commitment",
+    }
+)
+"""The keys of a layout's `signature` block that win over the preset's."""
+
+_COMMITMENT_TYPES: Final = frozenset({"approval", "origin", "receipt", "delivery", "sender", "creation"})
+"""The commitment types the program knows."""
 
 _TIMESTAMP_CODE: Final = "sealing.timestamp"
 _NO_TIMESTAMPER: Final = "The seal asked for a timestamp and no timestamper is set up, so the PDF carries none."
@@ -112,14 +141,15 @@ class SealPlan:
     timestamp: bool
     """Ask a token (a timestamper exists and the preset asks one)."""
     timestamp_wanted: bool
-    """The preset asks a token, whether or not there is a timestamper (none: the `sealing.timestamp` warning)."""
+    """A token is asked for, whether or not there is a timestamper (none: the `sealing.timestamp` warning)."""
+    commitment: JsonValue = None
+    """The layout's own commitment as the program signed it (`_commitment_of`), which `complete` must repeat."""
 
     def signature(self) -> dict[str, JsonValue]:
         """Return the request's `signature` member: the certificates (DER, base64, leaf first) and the settings."""
         member: dict[str, JsonValue] = {"certificates": [b64(der) for der in self.signer.certificates()]}
         member.update(self.settings)
-        if self.timestamp:
-            member["timestamp"] = True
+        member["timestamp"] = self.timestamp
         return member
 
 
@@ -165,7 +195,7 @@ class PdfSeal:
         self._timestamp_source: TimestampSource = timestamp_source or ("none" if timestamper is None else "custom")
         if test_seal is None and isinstance(signer, TestSealSigner):
             test_seal = signer
-        if test_seal is None and settings.enabled and self._signer is not None and not settings.posted_answers:
+        if test_seal is None and self._signer is not None and not settings.posted_answers:
             test_seal = TestSealSigner(now=now() if now else None)
         self._test_seal = test_seal
 
@@ -195,7 +225,7 @@ class PdfSeal:
     # -- the plan ----------------------------------------------------------------------------------------------------
 
     def covers(self, op: PdfOperation, layout_id: str | None) -> bool | None:
-        """Say whether a PDF of `op` printed with `layout_id` is sealed; None while the layout is still unknown."""
+        """Say whether the preset seals a PDF of `op` printed with `layout_id`; None while the layout is unknown."""
         if op == "sign":
             return True
         if not self._settings.enabled:
@@ -206,23 +236,46 @@ class PdfSeal:
             return None
         return layout_id in self._settings.layouts
 
-    def plan(self, op: PdfOperation) -> SealPlan:
-        """Return how a sealed PDF of `op` is signed; `PdfUnavailableError` when the server has no key for it."""
-        signer: PdfSigner | None = self._signer
-        word: SealWord = "server"
-        if op not in {"sign", "render_submission"} and not (self._settings.posted_answers and signer is not None):
-            signer, word = self._test_seal, "test"
+    def can_sign(self, op: PdfOperation) -> bool:
+        """Say whether there is a key for a PDF of `op`: the server's, or the test seal for posted answers."""
+        return self._key_of(op)[0] is not None
+
+    def plan(self, op: PdfOperation, layout_id: str | None, block: Mapping[str, JsonValue] | None) -> SealPlan | None:
+        """Return how a PDF of `op` printed with `layout_id` is signed, or None for one that is not.
+
+        `block` is the layout's own `signature` block. `PdfUnavailableError` when the preset or a `required` block asks
+        for a signature and the server has no key for it.
+        """
+        covered = bool(self.covers(op, layout_id))
+        if not covered and block is None:
+            return None
+        signer, word = self._key_of(op)
+        declared = block or {}
         if signer is None:
-            logger.warning("a %s PDF was to be sealed and the server has no signing key (datum.pdf.signing)", op)
+            if not covered and declared.get("required") is not True:
+                return None
+            why = "a PDF was to be sealed" if covered else "a layout requires a signature"
+            logger.warning("%s (%s) and the server has no signing key (datum.pdf.signing)", why, op)
             raise PdfUnavailableError("the PDF is to be sealed and the server has no signing key")
-        wanted = self._settings.timestamp and word == "server"  # the test seal proves nothing: no token, no serial
+        settings = self._signature_settings() if covered else {}
+        settings = {key: value for key, value in settings.items() if key not in declared or key not in LAYOUT_KEYS}
+        if word == "test":
+            settings["reason"] = TEST_SEAL_REASON
+        asked = (covered and self._settings.timestamp) or declared.get("timestamp") is True
+        wanted = asked and word == "server"  # the test seal proves nothing: no token, no serial
         return SealPlan(
             signer=signer,
             word=word,
-            settings=self._signature_settings(),
+            settings=settings,
             timestamp=wanted and self._timestamper is not None,
             timestamp_wanted=wanted,
+            commitment=_commitment_of(declared.get("commitment")),
         )
+
+    def _key_of(self, op: PdfOperation) -> tuple[PdfSigner | None, SealWord]:
+        if op not in {"sign", "render_submission"} and not (self._settings.posted_answers and self._signer is not None):
+            return self._test_seal, "test"
+        return self._signer, "server"
 
     def _signature_settings(self) -> dict[str, JsonValue]:
         preset = self._settings
@@ -287,6 +340,8 @@ class PdfSeal:
             "value": b64(value),
             "toBeSignedDigest": b64(handoff.to_be_signed_digest),
         }
+        if plan.commitment is not None:
+            signing["commitment"] = plan.commitment
         warnings: list[HookProblem] = []
         token, note = self._token(value, plan, warnings)
         completed = _complete(kernel, prepared, signing, token)
@@ -323,6 +378,22 @@ class PdfSeal:
             warnings.append(HookProblem(None, _TIMESTAMP_CODE, _UNUSABLE if unusable else _REFUSED))
             return None, "timestamp.unusable" if unusable else "timestamp.unavailable"
         return bytes(grant.response), None
+
+
+def _commitment_of(value: JsonValue) -> dict[str, JsonValue] | None:
+    """Return a layout's commitment as the program reads it: a type it knows, and a statement that says something.
+
+    The program prepares the signature with this reading and rebuilds the signed attributes in `complete`, which refuses
+    any other: a statement that is blank or no text is none, and a commitment of no known type is no commitment.
+    """
+    if not isinstance(value, dict):
+        return None
+    kind, statement = value.get("type"), value.get("statement")
+    if not isinstance(kind, str) or kind not in _COMMITMENT_TYPES:
+        return None
+    if isinstance(statement, str) and not is_blank(statement):
+        return {"type": kind, "statement": statement}
+    return {"type": kind}
 
 
 def _complete(kernel: PdfKernel, prepared: bytes, signing: dict[str, JsonValue], token: bytes | None) -> PdfCompleted:

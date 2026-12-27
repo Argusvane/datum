@@ -6,7 +6,15 @@ import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
-import { SIGNED_DETAILS_PDF, SIGNED_PDFS } from "../../src/host-check/fixtures.js";
+import {
+  CHOSEN_LAYOUTS_FORM,
+  LAYOUTS_FORM,
+  OWN_SIGNATURE,
+  SIGNED_DETAILS_COUNTERSIGNATURE,
+  SIGNED_DETAILS_PDF,
+  SIGNED_PDFS,
+  SIGNED_TIMESTAMPED_PDF
+} from "../../src/host-check/fixtures.js";
 import { errorEntry } from "./helpers/mock-host.js";
 
 /**
@@ -492,6 +500,8 @@ interface PdfFaults {
   noKey?: boolean;
   /** The host seals its PDFs, so one with no key prints nothing. */
   seals?: boolean;
+  /** What verify reports of the kit's timestamped file, wrongly. */
+  timestampedReport?: Record<string, unknown>;
   /** Every seal has a timestamp, and verify reports this one. */
   timestamp?: Record<string, unknown>;
   /** The certificate route answers HEAD as its GET. */
@@ -555,10 +565,10 @@ function verdictOf(pdf: Buffer): Record<string, unknown> {
     digestMatches: signed,
     certificateMatches: signed,
     coversDocument: whole,
-    intact: signed,
+    intact: whole,
     signer: null,
     signerSource: null,
-    trust: signed ? "self_signed" : "unknown",
+    trust: whole ? "self_signed" : "unknown",
     signedDocumentId: null,
     reason: null,
     location: null,
@@ -612,7 +622,7 @@ const DETAILED_FILE = {
     serial: "0A2B4C6D8E0F1122334455667788990011223344",
     notBefore: 1798243200,
     notAfter: 2492553600,
-    fingerprint: "cf9241e7baecee535cb0a8687a60b3f54a7a08444d1108a476d0e4f1d008fbd5"
+    fingerprint: "30e7969db37ca3838822c3429612eed6c2e3eb84bfe20004677cc4328efaf81b"
   },
   signedDocumentId: "00112233445566778899aabbccddeeff",
   reason: "Order approved",
@@ -639,6 +649,8 @@ const OTHER_ALGORITHMS: Record<string, Record<string, unknown>> = {
 function verdictOfKitFile(text: string): Record<string, unknown> | undefined {
   const updateOf = (whole: boolean) => ({
     coversDocument: whole,
+    intact: whole,
+    trust: whole ? "self_signed" : "unknown",
     laterRevisions: whole ? null : { revisions: 1, changes: [], permitted: null, reliedOnSignatures: [] }
   });
   if (text.startsWith(SIGNED_DETAILS_PDF)) {
@@ -651,6 +663,41 @@ function verdictOfKitFile(text: string): Record<string, unknown> | undefined {
   if (file !== undefined) return { ...verdictOf(PDF), ...KIT_FILE, ...updateOf(file.text === text) };
   const [, other] = Object.entries(OTHER_ALGORITHMS).find(([hex]) => text.includes(hex)) ?? [];
   return other && { ...verdictOf(PDF), ...KIT_FILE, intact: false, trust: "unknown", ...other };
+}
+
+/** What a host reports of the kit's detailed file signed again by a second signature, or undefined for another file. */
+function verdictsOfFileSignedTwice(text: string): Record<string, unknown>[] | undefined {
+  if (!text.startsWith(SIGNED_DETAILS_PDF) || !text.includes("(Clerk)")) return undefined;
+  const holds = text === SIGNED_DETAILS_PDF + SIGNED_DETAILS_COUNTERSIGNATURE;
+  const judged = { intact: holds, trust: holds ? "self_signed" : "unknown" };
+  const clerk = { ...verdictOf(PDF), ...KIT_FILE, field: "Clerk", byteRange: [0, 1, 2, 3], ...judged };
+  return [
+    {
+      ...clerk,
+      ...DETAILED_FILE,
+      ...judged,
+      coversDocument: false,
+      laterRevisions: {
+        revisions: 1,
+        changes: [],
+        permitted: true,
+        reliedOnSignatures: [{ field: "Clerk", byteRange: clerk.byteRange }]
+      },
+      laterSignaturesHold: holds,
+      certificationState: holds ? "allowed" : "broken"
+    },
+    { ...clerk, value: holds ? "valid" : "invalid" }
+  ];
+}
+
+/** What a host reports of a print whose layout the answers chose ({@link judgePrint}), or undefined for another file. */
+function verdictOfChosenPrint(text: string): Record<string, unknown> | undefined {
+  const [, layout, route] = /% chosen (\S+) (\S+)/.exec(text) ?? [];
+  if (layout === undefined) return undefined;
+  const { certify, reason, location, commitment } = OWN_SIGNATURE;
+  const own = layout === "signature-own" ? { certification: certify, reason, location, commitment } : {};
+  const sealed = route === "/api/pdf" ? { reason: "Test PDF, not a submission" } : { trust: "site" };
+  return { ...verdictOf(PDF), ...own, ...sealed };
 }
 
 /** What a host reports of the timestamp of a signature that has one. */
@@ -666,13 +713,30 @@ const TIMESTAMP = {
   problem: null
 };
 
+/** What a host reports of the kit's timestamped file, or of one that differs from it, or undefined for another file. */
+function reportOnTimestamped(
+  pdf: Buffer,
+  fault: Record<string, unknown> | undefined
+): Record<string, unknown> | undefined {
+  const text = pdf.toString("latin1");
+  if (text.slice(0, 1000) !== SIGNED_TIMESTAMPED_PDF.slice(0, 1000)) return undefined;
+  const holds = text === SIGNED_TIMESTAMPED_PDF;
+  const token = { ...TIMESTAMP, site: false, trust: "unknown" };
+  const bad = { ...token, verified: false, trust: "invalid", signer: null, problem: "signature" };
+  const verdict = { ...verdictOf(PDF), ...KIT_FILE, field: "Signature1", timestamp: holds ? token : bad };
+  const warnings = holds ? [] : ["The timestamp of the signature Signature1 is not counted: it does not verify."];
+  return { ...reportOf(pdf, [verdict]), warnings, ...fault };
+}
+
 /** The report's own members around these signatures. */
 const reportOf = (pdf: Buffer, signatures: unknown[], detailed = false): Record<string, unknown> => ({
   sha256: createHash("sha256").update(pdf).digest("hex"),
   bytes: pdf.length,
   signatures,
   documentId: detailed ? DETAILED_FILE.signedDocumentId : "0123456789abcdef0123456789abcdef",
-  documentIdSource: signatures.length > 0 ? "signed" : "current",
+  documentIdSource: signatures.some((signature) => (signature as { intact?: unknown }).intact === true)
+    ? "signed"
+    : "current",
   warnings: [],
   attachments: detailed ? [ORDER] : [],
   trustPolicy: { name: "none", revocationChecking: false, validationTime: null }
@@ -706,7 +770,18 @@ const LAYOUTS: Record<string, string | undefined> = {
   broken: "unusable",
   unmapped: "unusable",
   signature: "generated",
-  "signature-required": "generated"
+  "signature-required": "generated",
+  "signature-own": "generated"
+};
+
+/** The layout each of the kit's layouts forms prints for a name, and the one it prints for any other. */
+const CHOSEN_BY: Record<string, Record<string, string> | undefined> = {
+  [LAYOUTS_FORM]: { "Ada Lovelace": "summary" },
+  [CHOSEN_LAYOUTS_FORM]: { "Grace Hopper": "signature-required", "Alan Turing": "signature-own" }
+};
+const DEFAULT_LAYOUTS: Record<string, string | undefined> = {
+  [LAYOUTS_FORM]: "signature-required",
+  [CHOSEN_LAYOUTS_FORM]: "summary"
 };
 
 /** What a route adds to the name of the file it prints. */
@@ -753,19 +828,20 @@ function judgePrint(
     submission: { values: { name?: string } };
   };
   const { id, version } = sent.versionContext.form;
-  if (!["datum-security-suite", "datum-security-suite-b", "datum-host-check-layouts"].includes(id))
+  if (!["datum-security-suite", "datum-security-suite-b", LAYOUTS_FORM, CHOSEN_LAYOUTS_FORM].includes(id))
     return err(404, "form.notFound");
   if (version !== "1") return err(409, "form.outdated");
   if ((wrapper || listed) && !(signedPrinted && wrapper && listed)) return err(503, "signing.not_set_up");
   if ((sent.submission.values.name ?? "") === "") return err(422, "required");
-  const layouts = id === "datum-host-check-layouts";
-  const chosen = sent.submission.values.name === "Ada Lovelace" ? "summary" : "signature-required";
+  const layouts = id === LAYOUTS_FORM || id === CHOSEN_LAYOUTS_FORM;
+  const chosen = CHOSEN_BY[id]?.[sent.submission.values.name ?? ""] ?? DEFAULT_LAYOUTS[id] ?? "default";
   const layout = layoutId ?? (layouts ? chosen : "default");
   const kind = layouts ? LAYOUTS[layout] : undefined;
   if (kind === undefined && layoutId !== undefined && layoutId !== "default") return err(404, "layout.notFound");
   if (route === "/api/pdf/fill" && kind === "generated") return err(400, "layout.notTemplate");
   if (kind === "unusable") return err(422, "template");
-  return { layout, form: id, pdf: printed(route, Object.fromEntries(given)) };
+  const pdf = id === CHOSEN_LAYOUTS_FORM ? pdfSaying(`% chosen ${layout} ${route}`) : undefined;
+  return { layout, form: id, pdf: pdf ?? printed(route, Object.fromEntries(given)) };
 }
 
 /** A PDF whose one content stream (Flate, as the PDF program writes it) draws its text in this fill colour. */
@@ -872,7 +948,11 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
       const text = body.toString("latin1");
       if (!text.startsWith("%PDF-")) return err(400, "pdf.notAPdf");
       if (!text.includes("%%EOF")) return err(400, "pdf.unreadable");
-      const kitFile = verdictOfKitFile(text);
+      const timestamped = reportOnTimestamped(body, faults.timestampedReport);
+      if (timestamped !== undefined) return ok(timestamped, { "Cache-Control": "no-store" });
+      const twice = verdictsOfFileSignedTwice(text)?.map((verdict) => ({ ...verdict, ...faults.verdict?.(body) }));
+      if (twice !== undefined) return ok(reportOf(body, twice, true), { "Cache-Control": "no-store" });
+      const kitFile = verdictOfKitFile(text) ?? verdictOfChosenPrint(text);
       const site = kitFile ?? (body.equals(SIGNED) ? { ...verdictOf(PDF), trust: "site" } : verdictOf(body));
       const signatures =
         (faults.unsealed === true || faults.noKey === true) && kitFile === undefined
@@ -885,11 +965,11 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
 }
 
 describe("PDF", () => {
-  it("passes thirteen with --pdf-signing and --pdf-layouts, and skips the per-route and the no-key cases", async () => {
+  it("passes fifteen with --pdf-signing and --pdf-layouts, and skips the per-route and the no-key cases", async () => {
     const url = await pdfHost();
     const result = await run(["--endpoint", url, "--capabilities", "pdf", "--pdf-signing", "--pdf-layouts"]);
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== pdf: 13 passed, 0 failed, 3 skipped");
+    expect(result.out).toContain("== pdf: 16 passed, 0 failed, 3 skipped");
     expect(result.out).toMatch(/SKIP PDF-06/);
     expect(result.out).toMatch(/SKIP PDF-12[\s\S]*holds a signing key/);
   });
@@ -1069,6 +1149,37 @@ describe("PDF", () => {
     expect(result.out).toMatch(message);
   });
 
+  it.each([
+    ["calls a signature intact whatever follows it", "PDF-18", { intact: true }, /intact of the signature/],
+    ["counts a signature that rests on an invalid one", "PDF-18", { trust: "self_signed" }, /trust of the signature/],
+    ["drops the layout's own commitment", "PDF-17", { commitment: null }, /commitment/],
+    ["gives a test seal the layout's reason", "PDF-17", { reason: "Order filed" }, /reason of signature-required/]
+  ])("fails a host that %s on %s", async (_what, id, wrong, message) => {
+    const url = await pdfHost({ verdict: () => wrong });
+    const switches = ["--pdf-signing", "--pdf-layouts", "--only", id];
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", ...switches]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(message);
+  });
+
+  it.each([
+    ["does not warn of a timestamp it does not count", { warnings: [] }, /do not name the signature whose timestamp/],
+    ["warns of a timestamp that holds", { warnings: ["Signature1"] }, /name a signature whose timestamp holds/]
+  ])("fails PDF-19 on a host that %s", async (_what, timestampedReport, message) => {
+    const url = await pdfHost({ timestampedReport });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-19"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(message);
+  });
+
+  it("fails PDF-17 on a host that refuses a layout the answer chose because it requires a signature", async () => {
+    const url = await pdfHost({ answer: on("/api/pdf", "Grace Hopper", err(500, "signature")) });
+    const switches = ["--pdf-signing", "--pdf-layouts", "--only", "PDF-17"];
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", ...switches]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(/POST \/api\/pdf -> 500/);
+  });
+
   it.each(SIGNED_PDFS.map(({ digest }) => digest))(
     "fails PDF-13 when an RSA signature over %s is not checked",
     async (digest) => {
@@ -1231,7 +1342,7 @@ describe("PDF", () => {
   it("skips the three seal cases without --pdf-signing, never passes them", async () => {
     const result = await run(["--endpoint", await pdfHost(), "--capabilities", "pdf"]);
     expect(result.code, result.out).toBe(0);
-    expect(result.out).toContain("== pdf: 9 passed, 0 failed, 7 skipped");
+    expect(result.out).toContain("== pdf: 11 passed, 0 failed, 8 skipped");
     expect(result.out).toMatch(/SKIP PDF-03/);
     expect(result.out).toMatch(/SKIP PDF-05/);
     expect(result.out).toMatch(/SKIP PDF-07/);

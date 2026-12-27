@@ -15,8 +15,9 @@ import java.util.Map;
  * @param digestMatches the file still hashes to what was signed (the program's check)
  * @param certificateMatches the signed attributes name the signer's certificate (the program's check)
  * @param coversDocument nothing was appended after it
- * @param intact digest, binding and value all hold, whatever follows the signature ({@code laterRevisions} and
- *     {@code certificationState} say what does)
+ * @param intact digest, binding and value all hold, and nothing follows the signature or its certification permits what
+ *     does and every later signature that rests on is intact ({@code laterRevisions} and {@code certificationState} say
+ *     what follows)
  * @param signer the signer's certificate, or null
  * @param signerSource {@code signature}, {@code known} or null
  * @param trust {@code site}, {@code site_retired}, {@code trusted}, {@code self_signed} or {@code unknown};
@@ -32,7 +33,7 @@ import java.util.Map;
  * @param details {@code signed} or {@code current}
  * @param changedAfter what a later revision says instead, by key
  * @param laterRevisions what the later revisions changed, or null when it covers the file or they could not be read
- * @param laterSignaturesHold every later signature its changes rest on is intact
+ * @param laterSignaturesHold the digest, the binding and the value of every later signature its changes rest on hold
  * @param certificationState null, {@code kept}, {@code allowed}, {@code broken} or {@code changed}
  * @param commitment the signed commitment type and statement, or null
  * @param trustedAt the instant a chain to an anchor was judged at (ISO): now, or under a signing-time policy the time
@@ -96,7 +97,8 @@ public record SignatureVerdict(
     /** A later signature the program relied on, by field and byte range. */
     public record ReliedOn(String field, List<Long> byteRange) {}
 
-    SignatureVerdict withLater(boolean hold, String state) {
+    /** This signature with what the host judged of it: what follows it, and its signer. */
+    SignatureVerdict judged(boolean intact, String trust, boolean hold, String state, String trustedAt) {
         return new SignatureVerdict(
                 field,
                 subFilter,
