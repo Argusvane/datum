@@ -11,7 +11,7 @@
   <artifactId>datum-webauthn-test-support</artifactId>
   <packaging>jar</packaging>
   <name>datum-webauthn-test-support</name>
-  <description>Test helpers of datum-webauthn that its -spring binding's and the passkeys example's tests share: the software authenticator and the WebAuthn test kit. Never published.</description>
+  <description>Test helpers of datum-webauthn for its -spring binding's tests: the WebAuthn test kit over the host test kit's software authenticator, and a signing site's properties. Never published.</description>
   <properties>
     <!-- Test helpers are not part of a release: neither the deploy plugin nor Central publishing may touch this module, and the
          BOM does not list it (the root pom's central-publishing configuration also names it in excludeArtifacts). -->
@@ -25,13 +25,12 @@
       <groupId>com.argusvane</groupId>
       <artifactId>datum-webauthn</artifactId>
     </dependency>
-    <!-- The test frameworks the helpers are written against: compile scope here, test scope in a consumer. -->
-    <!-- The software authenticator signs over the RFC 8785 form with the reference implementation, which the library itself
-         keeps at test scope (its own Jcs is the one under test). -->
+    <!-- The software authenticator: the host test kit signs with it too, and depends on no Datum library. -->
     <dependency>
-      <groupId>io.github.erdtman</groupId>
-      <artifactId>java-json-canonicalization</artifactId>
+      <groupId>com.argusvane</groupId>
+      <artifactId>datum-host-tck</artifactId>
     </dependency>
+    <!-- The test frameworks the helpers are written against: compile scope here, test scope in a consumer. -->
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

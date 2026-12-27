@@ -1,9 +1,5 @@
-package com.argusvane.datum.webauthn;
+package com.argusvane.datum.tck;
 
-import com.argusvane.datum.core.canonical.Jcs;
-import com.argusvane.datum.webauthn.codec.Base64Url;
-import com.argusvane.datum.webauthn.codec.CoseKey;
-import com.argusvane.datum.webauthn.codec.TestCbor;
 import java.io.ByteArrayOutputStream;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
@@ -32,15 +28,23 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A software passkey for tests: creates and asserts as a platform would (on the JCA; the engine's own software
- * authenticator, engine/tests/render/webauthn-fixture.ts, has the same options).
+ * A software passkey for tests, never for a person: creates and asserts as a platform would, on the JCA and with no browser.
+ * The {@link PasskeysContract} registers one with the host under test and signs with it, as the Node kit does with its own
+ * (packages/conformance-suite/src/host-check/crypto/software-authenticator.ts); datum-webauthn's tests sign with it too.
  *
- * <p>A P-256 (ES256) or RSA 2048 (RS256) key pair, a random credential id, attestation "none".
+ * <p>A P-256 (ES256) or RSA 2048 (RS256) key pair, a random credential id, attestation "none". The key and the id are new for
+ * each passkey, because a host refuses a key it has seen before (409 {@code passkey.exists}); the flags, the counter and the
+ * times are what the test sets.
  * {@link #register} answers what the engine's {@code registerCredential()} posts (its record with the raw
  * ceremony outputs under {@code response}); {@link #assertion} answers a WebAuthnAssertion,
  * and {@link #signSubmission} the delivered document a signed submission is.
  */
 public final class SoftwareAuthenticator {
+
+    /** The COSE algorithm numbers a passkey registers with. */
+    public static final int ES256 = -7;
+
+    public static final int RS256 = -257;
 
     public static final JsonMapper JSON = JsonMapper.builder().build();
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -60,7 +64,7 @@ public final class SoftwareAuthenticator {
     public Clock clock = Clock.systemUTC();
 
     public SoftwareAuthenticator() {
-        this(CoseKey.ES256);
+        this(ES256);
     }
 
     public SoftwareAuthenticator(int algorithm) {
@@ -73,7 +77,7 @@ public final class SoftwareAuthenticator {
         this.algorithm = algorithm;
         this.userHandle = userHandle;
         try {
-            if (algorithm == CoseKey.RS256) {
+            if (algorithm == RS256) {
                 KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
                 generator.initialize(2048);
                 keys = generator.generateKeyPair();
@@ -115,6 +119,16 @@ public final class SoftwareAuthenticator {
         return bytes;
     }
 
+    /** Base64url without padding, as WebAuthn writes its members. */
+    public static String base64Url(byte[] bytes) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    /** The credential id, base64url. */
+    public String id() {
+        return base64Url(credentialId);
+    }
+
     public static byte[] sha256(byte[] bytes) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(bytes);
@@ -128,19 +142,19 @@ public final class SoftwareAuthenticator {
     }
 
     /** The COSE key of the credential. */
-    Map<Object, Object> cose() {
+    public Map<Object, Object> cose() {
         Map<Object, Object> cose = new LinkedHashMap<>();
-        if (algorithm == CoseKey.RS256) {
+        if (algorithm == RS256) {
             RSAPublicKey key = (RSAPublicKey) keys.getPublic();
             cose.put(1L, 3L);
-            cose.put(3L, (long) CoseKey.RS256);
+            cose.put(3L, (long) RS256);
             cose.put(-1L, new TestCbor.Bytes(unsigned(key.getModulus())));
             cose.put(-2L, new TestCbor.Bytes(unsigned(key.getPublicExponent())));
             return cose;
         }
         ECPublicKey key = (ECPublicKey) keys.getPublic();
         cose.put(1L, 2L);
-        cose.put(3L, (long) CoseKey.ES256);
+        cose.put(3L, (long) ES256);
         cose.put(-1L, 1L);
         cose.put(-2L, new TestCbor.Bytes(pad(unsigned(key.getW().getAffineX()), 32)));
         cose.put(-3L, new TestCbor.Bytes(pad(unsigned(key.getW().getAffineY()), 32)));
@@ -185,7 +199,7 @@ public final class SoftwareAuthenticator {
      * What registerCredential() returns for a create() with this challenge.
      *
      * @param challenge the challenge, base64url, as the server handed it out
-     * @param options overrides for negative tests: uv (Boolean), type, origin, rpId (String), flags (Integer),
+     * @param options overrides for negative tests: uv, crossOrigin (Boolean), type, origin, rpId (String), flags (Integer),
      *     userHandle (base64url String, reported as the engine reports it), aaguid (16 raw bytes), cose (a
      *     COSE key, a map or anything else {@link TestCbor} writes, instead of the credential's own), bare (Boolean:
      *     authenticator data of 37 bytes, no attested credential data)
@@ -208,13 +222,13 @@ public final class SoftwareAuthenticator {
         clientData.put("type", text(options, "type", "webauthn.create"));
         clientData.put("challenge", challenge);
         clientData.put("origin", text(options, "origin", origin));
-        clientData.put("crossOrigin", false);
+        clientData.put("crossOrigin", bool(options, "crossOrigin", false));
         Map<Object, Object> attestation = new LinkedHashMap<>();
         attestation.put("fmt", "none");
         attestation.put("attStmt", new LinkedHashMap<>());
         attestation.put("authData", new TestCbor.Bytes(authData));
         ObjectNode record = JSON.createObjectNode();
-        record.put("id", Base64Url.encode(credentialId));
+        record.put("id", base64Url(credentialId));
         record.put("name", "Test key");
         record.put("publicKey", Base64.getEncoder().encodeToString(spki));
         record.put("algorithm", algorithm);
@@ -230,10 +244,9 @@ public final class SoftwareAuthenticator {
         }
         ObjectNode response = record.putObject("response");
         response.put(
-                "clientDataJSON",
-                Base64Url.encode(JSON.writeValueAsString(clientData).getBytes(StandardCharsets.UTF_8)));
-        response.put("authenticatorData", Base64Url.encode(authData));
-        response.put("attestationObject", Base64Url.encode(TestCbor.encode(attestation)));
+                "clientDataJSON", base64Url(JSON.writeValueAsString(clientData).getBytes(StandardCharsets.UTF_8)));
+        response.put("authenticatorData", base64Url(authData));
+        response.put("attestationObject", base64Url(TestCbor.encode(attestation)));
         response.set("transports", JSON.createArrayNode().add("internal").add("hybrid"));
         return record;
     }
@@ -247,9 +260,11 @@ public final class SoftwareAuthenticator {
      *
      * @param options overrides: uv (Boolean), type, origin, rpId (String), counter (Long); and also
      *     crossOrigin (Boolean, the client data's member), topOrigin (String), flags (Integer, the whole byte) and
-     *     clientData (a Map of further client data members, signed as they are)
+     *     clientData (a Map of further client data members, signed as they are). The unsigned members beside the signature
+     *     (origin, rpId) stay the passkey's own: a verifier that reads those labels, and not the signed bytes, sees
+     *     nothing wrong
      */
-    ObjectNode assertion(byte[] challenge, Map<String, Object> options) {
+    public ObjectNode assertion(byte[] challenge, Map<String, Object> options) {
         if (counter > 0) {
             counter++;
         }
@@ -265,7 +280,7 @@ public final class SoftwareAuthenticator {
                 u32(count));
         ObjectNode clientData = JSON.createObjectNode();
         clientData.put("type", text(options, "type", "webauthn.get"));
-        clientData.put("challenge", Base64Url.encode(challenge));
+        clientData.put("challenge", base64Url(challenge));
         clientData.put("origin", text(options, "origin", origin));
         clientData.put("crossOrigin", bool(options, "crossOrigin", false));
         if (options.containsKey("topOrigin")) {
@@ -277,7 +292,7 @@ public final class SoftwareAuthenticator {
         byte[] clientJson = JSON.writeValueAsString(clientData).getBytes(StandardCharsets.UTF_8);
         byte[] signature;
         try {
-            Signature signer = Signature.getInstance(algorithm == CoseKey.RS256 ? "SHA256withRSA" : "SHA256withECDSA");
+            Signature signer = Signature.getInstance(algorithm == RS256 ? "SHA256withRSA" : "SHA256withECDSA");
             signer.initSign(keys.getPrivate());
             signer.update(concat(authData, sha256(clientJson)));
             signature = signer.sign();
@@ -285,20 +300,20 @@ public final class SoftwareAuthenticator {
             throw new IllegalStateException(e);
         }
         ObjectNode assertion = JSON.createObjectNode();
-        assertion.put("credentialId", Base64Url.encode(credentialId));
-        assertion.put("authenticatorData", Base64Url.encode(authData));
-        assertion.put("clientDataJSON", Base64Url.encode(clientJson));
-        assertion.put("signature", Base64Url.encode(signature));
-        assertion.put("userHandle", Base64Url.encode(userHandle));
+        assertion.put("credentialId", base64Url(credentialId));
+        assertion.put("authenticatorData", base64Url(authData));
+        assertion.put("clientDataJSON", base64Url(clientJson));
+        assertion.put("signature", base64Url(signature));
+        assertion.put("userHandle", base64Url(userHandle));
         assertion.put("publicKey", Base64.getEncoder().encodeToString(spki));
         assertion.put("algorithm", algorithm);
-        assertion.put("rpId", text(options, "rpId", rpId));
-        assertion.put("origin", text(options, "origin", origin));
+        assertion.put("rpId", rpId);
+        assertion.put("origin", origin);
         assertion.put("signedAt", SIGNED_AT.format(Instant.now(clock)));
         return assertion;
     }
 
-    ObjectNode assertion(byte[] challenge) {
+    public ObjectNode assertion(byte[] challenge) {
         return assertion(challenge, Map.of());
     }
 
@@ -307,7 +322,7 @@ public final class SoftwareAuthenticator {
      * {document, statement}; the result embedded in the envelope or around it in a wrapper.
      *
      * @param options scope, placement, statement, canonicalization (String), signedAt (Long, ms), and the
-     *     assertion's uv, origin, counter, crossOrigin
+     *     assertion's uv, origin, counter, crossOrigin, topOrigin, type, rpId and flags
      */
     public ObjectNode signSubmission(ObjectNode envelope, Map<String, Object> options) {
         ObjectNode format = JSON.createObjectNode();
@@ -330,7 +345,7 @@ public final class SoftwareAuthenticator {
         }
         String text = jcs(wrapped);
         Map<String, Object> overrides = new LinkedHashMap<>();
-        for (String key : List.of("uv", "origin", "counter", "crossOrigin")) {
+        for (String key : List.of("uv", "origin", "counter", "crossOrigin", "topOrigin", "type", "rpId", "flags")) {
             if (options.containsKey(key)) {
                 overrides.put(key, options.get(key));
             }
@@ -338,7 +353,7 @@ public final class SoftwareAuthenticator {
         ObjectNode assertion = assertion(sha256(text), overrides);
         ObjectNode signature = JSON.createObjectNode();
         signature.put("participantId", "submitter");
-        signature.put("algorithm", algorithm == CoseKey.RS256 ? "webauthn-rs256" : "webauthn-es256");
+        signature.put("algorithm", algorithm == RS256 ? "webauthn-rs256" : "webauthn-es256");
         signature.put("signature", assertion.get("signature").asString());
         signature.put(
                 "signedAt",
@@ -366,14 +381,14 @@ public final class SoftwareAuthenticator {
     /**
      * The text the engine signs: RFC 8785 by java-json-canonicalization, which spells numbers as ECMAScript does
      * (so a test over an answer such as 2^-24 proves the server rebuilds the browser's text, not its own). A part
-     * the library cannot take (a lone surrogate, which JSON.stringify writes escaped) falls back to datum-core's
+     * the library cannot take (a lone surrogate, which JSON.stringify writes escaped) falls back to the kit's plain
      * writer, so the verifier's own refusal is what such a test sees.
      */
     public static String jcs(JsonNode part) {
         try {
             return new org.erdtman.jcs.JsonCanonicalizer(JSON.writeValueAsString(part)).getEncodedString();
         } catch (java.io.IOException | RuntimeException e) {
-            return Jcs.canonicalize(part);
+            return TckFixtures.canonicalJson(part);
         }
     }
 

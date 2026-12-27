@@ -6,9 +6,9 @@ import com.argusvane.datum.starter.test.DatumTck;
 import com.argusvane.datum.tck.Capability;
 import com.argusvane.datum.tck.HostTarget;
 import com.argusvane.datum.tck.PasskeysContract;
+import com.argusvane.datum.tck.SoftwareAuthenticator;
 import com.argusvane.datum.tck.SubmissionsContract;
 import com.argusvane.datum.tck.TckFixtures;
-import com.argusvane.datum.webauthn.SoftwareAuthenticator;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -34,9 +34,10 @@ import tools.jackson.databind.node.ObjectNode;
  * The story end to end on the real sandbox runtime and the SQL stores (H2, Datum's V400 script run by Flyway): a
  * signed-in person makes a passkey through the endpoints, signs the petition with it, the server accepts the
  * signed submission, refuses the same document again, refuses a changed one, and refuses the signature of a passkey
- * that was removed. The authenticator is a software one; a browser does the same with a real one. The endpoints' wire
- * contract without an authenticator (the signing block, who may ask for a challenge, the register refusals in order)
- * is the host test kit's passkeys contract, run here as ada and grace after the story. Its submissions contract runs too,
+ * that was removed. The authenticator is the host test kit's software one; a browser does the same with a real one. The
+ * wire contract of the endpoints and of a signed submission is the kit's passkeys contract, run here as ada and grace
+ * after the story, with the rules this host has beside the wire's own: a passkey signs for its owner, inside the signing
+ * window ({@code datum.webauthn.window}, 600 seconds). Its submissions contract runs too,
  * over a form that takes no signature: a host that verifies passkeys accepts no signature it did not verify there either.
  */
 @Tag("real-runtime")
@@ -51,6 +52,7 @@ import tools.jackson.databind.node.ObjectNode;
                     + DatumTck.FIXTURE_FORM_B_LOCATION,
             "datum.webauthn.forms.datum-security-suite-b.mode=required",
             "datum.webauthn.forms.datum-security-suite-b.statement=I confirm that these answers are mine.",
+            "datum.webauthn.forms.datum-security-suite-b.user-verification=required",
             "datum.web.throttle.limit=100",
             "datum.web.throttle.address-limit=0"
         })
@@ -65,6 +67,14 @@ class PasskeysExampleIT implements PasskeysContract, SubmissionsContract {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    /** After the last passkeys case: none leaves its passkeys on the account, and the host clears the label of one it keeps. */
+    @Test
+    @Order(1699)
+    void theKitLeavesNoPasskeyOfItsOwn() {
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey WHERE label = 'Kit passkey'", Integer.class))
+                .isZero();
+    }
 
     /** Makes the application's handler throw once, as a database that is down would. */
     private static final java.util.concurrent.atomic.AtomicBoolean FAIL_NEXT =
@@ -120,6 +130,9 @@ class PasskeysExampleIT implements PasskeysContract, SubmissionsContract {
         // Spring Security's cookie CSRF on every request, HTTP Basic for the two people of SecurityConfiguration.
         return DatumTck.localBuilder(port)
                 .signingForm(TckFixtures.FORM_B)
+                .webAuthnOrigin("http://localhost")
+                .passkeyOwners(true)
+                .signingWindow(600)
                 .capabilities(Set.of(Capability.PASSKEYS, Capability.SUBMISSIONS))
                 .decorator((request, method, who) -> {
                     String csrf;

@@ -2,6 +2,7 @@ package com.argusvane.datum.webauthn.codec;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.tck.TestCbor;
 import com.webauthn4j.converter.util.ObjectConverter;
 import com.webauthn4j.data.attestation.authenticator.COSEKey;
 import java.io.ByteArrayOutputStream;

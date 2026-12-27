@@ -1,8 +1,10 @@
 package com.argusvane.datum.tck;
 
+import java.net.URI;
 import java.net.http.HttpRequest;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -32,6 +34,11 @@ import java.util.Set;
  *                         nothing, 503 {@code server.unavailable}
  * @param tsaClientKey     a client key of a timestamp server for clients only ({@code datum.tsa.access=clients}), or null
  *                         for an open one
+ * @param webAuthnOrigin   the origin a passkey of the kit says it was used on, one of {@code datum.webauthn.origins}; null
+ *                         for the base URL's own
+ * @param passkeyOwners    whether the host checks who submits against a passkey's owner ({@code signature.unusable})
+ * @param signingWindow    how old or new a signature may be, in seconds ({@code datum.webauthn.window}); 0 for a host
+ *                         that has no window
  */
 public record HostTarget(
         String baseUrl,
@@ -50,7 +57,10 @@ public record HostTarget(
         boolean pdfBindings,
         boolean pdfLayouts,
         boolean pdfSeal,
-        String tsaClientKey) {
+        String tsaClientKey,
+        String webAuthnOrigin,
+        boolean passkeyOwners,
+        long signingWindow) {
 
     /**
      * The cookie-token CSRF recipe, as the Node kit's {@code --csrf}: the token is the cookie the host sets (any reply, or a
@@ -159,6 +169,23 @@ public record HostTarget(
         headers = Map.copyOf(headers);
         capabilities = capabilities.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(capabilities));
         decorator = decorator == null ? RequestDecorator.NONE : decorator;
+        webAuthnOrigin = webAuthnOrigin == null ? originOf(baseUrl) : webAuthnOrigin;
+        if (signingWindow < 0) {
+            throw new IllegalArgumentException("signingWindow takes seconds, not " + signingWindow);
+        }
+    }
+
+    /** The origin of a URL as a browser writes it: scheme and host in lower case, and no port where it is the scheme's own. */
+    private static String originOf(String url) {
+        URI uri = URI.create(url);
+        // The authority, not getHost(): that is null for a host name with an underscore.
+        if (uri.getRawAuthority() == null) {
+            return url;
+        }
+        String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+        String authority = uri.getRawAuthority().toLowerCase(Locale.ROOT);
+        String host = authority.substring(authority.lastIndexOf('@') + 1);
+        return scheme + "://" + host.replaceFirst("https".equals(scheme) ? ":(443)?$" : ":(80)?$", "");
     }
 
     /** As before the CSRF recipe: none. */
@@ -192,7 +219,10 @@ public record HostTarget(
                 false,
                 false,
                 false,
-                null);
+                null,
+                null,
+                false,
+                0);
     }
 
     /** A host at {@code baseUrl} with every default path and nothing else declared. */
@@ -227,6 +257,9 @@ public record HostTarget(
         builder.pdfLayouts = pdfLayouts;
         builder.pdfSeal = pdfSeal;
         builder.tsaClientKey = tsaClientKey;
+        builder.webAuthnOrigin = webAuthnOrigin;
+        builder.passkeyOwners = passkeyOwners;
+        builder.signingWindow = signingWindow;
         return builder;
     }
 
@@ -255,6 +288,9 @@ public record HostTarget(
         private boolean pdfLayouts;
         private boolean pdfSeal;
         private String tsaClientKey;
+        private String webAuthnOrigin;
+        private boolean passkeyOwners;
+        private long signingWindow;
 
         private Builder(String baseUrl) {
             this.baseUrl = baseUrl;
@@ -345,6 +381,24 @@ public record HostTarget(
             return this;
         }
 
+        /** The origin the kit's passkeys say they are used on; null (the default) for the base URL's own. */
+        public Builder webAuthnOrigin(String webAuthnOrigin) {
+            this.webAuthnOrigin = webAuthnOrigin;
+            return this;
+        }
+
+        /** Whether the host takes a passkey's signature from its owner alone. */
+        public Builder passkeyOwners(boolean passkeyOwners) {
+            this.passkeyOwners = passkeyOwners;
+            return this;
+        }
+
+        /** How old or new a signature may be on the host, in seconds; 0 (the default) for a host that has no window. */
+        public Builder signingWindow(long signingWindow) {
+            this.signingWindow = signingWindow;
+            return this;
+        }
+
         public HostTarget build() {
             return new HostTarget(
                     baseUrl,
@@ -363,7 +417,10 @@ public record HostTarget(
                     pdfBindings,
                     pdfLayouts,
                     pdfSeal,
-                    tsaClientKey);
+                    tsaClientKey,
+                    webAuthnOrigin,
+                    passkeyOwners,
+                    signingWindow);
         }
     }
 }

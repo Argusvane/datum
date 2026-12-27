@@ -1844,7 +1844,7 @@ What each capability needs from the application under test:
 | `conventions` | nothing of its own: it sends its bodies to the JSON write routes of the other capabilities you run (`HostTarget`'s capabilities) |
 | `data-sources` | `datum.web.api.endpoints.data-sources=true` and a TEST-ONLY `DataSourceProvider` of the kit's two sources (`TckFixtures.ECHO_SOURCE` and `FAILING_SOURCE`) |
 | `problem-details` | a test deployment with `datum.web.api.problem-details=true` and `datum.web.api.endpoints.definition=true` |
-| `passkeys` | `datum.webauthn.enabled=true` with a form that asks for a signature, named by the target (`datum.tck.signing-form` for `HostTck`). The test that holds a delivery's signature to its form needs the fixture form's copy as that form, since the kit knows its answers: `DatumTck.FIXTURE_FORM_B_LOCATION` in `datum.forms.locations`, `datum.webauthn.forms.datum-security-suite-b.mode=required`, and the submissions and validate routes on |
+| `passkeys` | `datum.webauthn.enabled=true` with a form that asks for a signature, named by the target (`datum.tck.signing-form` for `HostTck`). The tests that hold a delivery's signature to its form need the fixture form's copy as that form, since the kit knows its answers: `DatumTck.FIXTURE_FORM_B_LOCATION` in `datum.forms.locations`, `datum.webauthn.forms.datum-security-suite-b.mode=required`, and the submissions and validate routes on. The contract registers and signs with the kit's `SoftwareAuthenticator`: the target names its origin when that is not the base URL's (`webAuthnOrigin`), and says what this host checks beside the wire's own rules, `passkeyOwners(true)` and `signingWindow(600)` (`datum.webauthn.window`) |
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form (a `SandboxRulesProvider` answering `TckFixtures.hardeningRules()`); never in a deployment people use |
 | `runtime-down` | a test deployment started with `datum.runtime.programs.sandbox` set to the kit's stale program and `datum.runtime.fail-fast=false` |
 | `flood` | the default throttle with a limit the run can exceed, and an address limit it can exceed (FLD-02 posts up to 400 times; the submissions example uses `datum.web.throttle.limit=30` and `datum.web.throttle.address-limit=300`; FastAPI: `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300`), and a `datum.web.throttle.window` of two minutes or less, since FLD-04 waits for it to end; it runs last because it spends the request budget |
@@ -1852,7 +1852,7 @@ What each capability needs from the application under test:
 Against a deployed application, the runner is `HostTck`:
 
 ```sh
-java -cp "datum-host-tck.jar:<junit-jupiter, junit-platform-launcher, assertj, jackson-databind>" \
+java -cp "datum-host-tck.jar:<junit-jupiter, junit-platform-launcher, assertj, jackson-databind, java-json-canonicalization>" \
   com.argusvane.datum.tck.HostTck \
   datum.tck.base-url=https://forms.example datum.tck.capabilities=submissions,forms,assets
 ```

@@ -20,6 +20,12 @@ export interface HostTarget {
   assetsPath: string;
   tsaPath: string;
   webAuthnPath: string;
+  /** The origin a passkey says it was used on: one of the host's `datum.webauthn.origins`. The base URL's unless given. */
+  webAuthnOrigin: string;
+  /** The host checks who submits against a passkey's owner (PKY-20, PKY-16). */
+  passkeyOwners: boolean;
+  /** How old or new a signature may be on this host, in seconds (`datum.webauthn.window`); undefined where it has no window. */
+  signingWindow: number | undefined;
   builderEnabled: boolean;
   pdfSigning: boolean;
   /** The host publishes per-route bindings and has both fixture forms installed (the pdf-bindings case, PDF-06). */
@@ -136,6 +142,9 @@ export function targetFrom(properties: ReadonlyMap<string, string>): HostTarget 
       throw new TargetError(`--timeout takes milliseconds > 0, not ${JSON.stringify(timeoutText)}`);
     timeoutMs = Number(timeoutText);
   }
+  const windowText = get("signing-window");
+  if (windowText !== undefined && !/^\s*[1-9]\d*\s*$/.test(windowText))
+    throw new TargetError(`--signing-window takes seconds > 0, not ${JSON.stringify(windowText)}`);
   const blankIsUnset = (value: string | undefined): string | undefined =>
     value === undefined || value.trim() === "" ? undefined : value.trim();
   return {
@@ -144,6 +153,9 @@ export function targetFrom(properties: ReadonlyMap<string, string>): HostTarget 
     assetsPath: path("assets-path", "/datum/assets"),
     tsaPath: path("tsa-path", "/tsa"),
     webAuthnPath: path("webauthn-path", "/api/webauthn", false),
+    webAuthnOrigin: blankIsUnset(get("webauthn-origin")) ?? new URL(base).origin,
+    passkeyOwners: parseBoolean(get("passkey-owners")),
+    signingWindow: windowText === undefined ? undefined : Number(windowText),
     builderEnabled: parseBoolean(get("builder-enabled")),
     pdfSigning: parseBoolean(get("pdf-signing")),
     pdfBindings: parseBoolean(get("pdf-bindings")),

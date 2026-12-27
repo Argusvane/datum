@@ -1,0 +1,631 @@
+import { randomBytes } from "node:crypto";
+
+import { hostCase, type CaseContext, type HostCase } from "../case.js";
+import {
+  BACKED_UP,
+  BACKUP_ELIGIBLE,
+  ES256,
+  PRESENT,
+  SoftwareAuthenticator,
+  VERIFIED,
+  type Overrides,
+  type SignOptions
+} from "../crypto/software-authenticator.js";
+import { assume, check, expectEqual, expectRefusal, expectSet, expectStatus, textAt } from "../expect.js";
+import { controlValues, delivered, envelopeFor, FORM_B, VERSION } from "../fixtures.js";
+import type { Reply } from "../http.js";
+import { asBoolean, isRecord, path, shown, type JsonValue } from "../json.js";
+import type { Who } from "../target.js";
+import { JSON_ACCEPT, post, readyBlock, refused, routeIsOff, signingForm, webauthn } from "./passkey-routes.js";
+
+/**
+ * PKY-10 onwards: the passkey rules that need a passkey, with the kit's {@link SoftwareAuthenticator} (the Java kit's
+ * PasskeysContract, from the same case on). Each case makes the passkeys it needs, on the person's account, so each runs
+ * alone, and removes them when it ends, passed or failed: a passkey a stored submission names stays on the host with its
+ * label cleared, as the host keeps any.
+ */
+
+/** The passkeys a case registered and has not removed. */
+const live = new WeakMap<CaseContext, Set<string>>();
+
+/** The case, with the passkeys it left on the person's account removed after it. */
+const tidied = (made: HostCase): HostCase => ({
+  ...made,
+  async run(context) {
+    const ids = new Set<string>();
+    live.set(context, ids);
+    try {
+      await made.run(context);
+    } catch (error) {
+      // The case's own failure or skip is the one to report.
+      for (const id of [...ids]) await remove(context, id, "person").catch(() => undefined);
+      throw error;
+    }
+    for (const id of [...ids]) {
+      const reply = await remove(context, id, "person");
+      check([200, 404].includes(reply.status), () => `a passkey of the case was not removed: ${reply.describe()}`);
+    }
+  }
+});
+
+/** Another origin and another relying party than any host under test has. */
+const ELSEWHERE = "https://datum-tck.invalid";
+/** The lists and answers of a passkey, member by member. */
+const REFERENCE = ["algorithm", "id", "publicKey", "transports"];
+const REGISTERED = [...REFERENCE, "createdAt", "label"].sort();
+const LISTED = [...REGISTERED, "browser", "formId", "lastUsed", "origin", "revoked"].sort();
+
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+/** An epoch time in seconds, not in milliseconds: from 2001 to 2286. */
+const isEpochSeconds = (value: unknown): boolean => typeof value === "number" && value > 1e9 && value < 1e10;
+
+const members = (value: unknown): string[] => (isRecord(value) ? Object.keys(value).sort() : []);
+
+/** The challenge for a passkey made at `where`: a form, or `{}` for the person's account. */
+async function registrationOptions(context: CaseContext, where: Record<string, string>): Promise<unknown> {
+  const issued = await post(context, "/challenge", JSON.stringify(where), "person");
+  expectStatus(issued, 200, "the challenge");
+  return issued.json();
+}
+
+/** The body that registers this passkey for these options. */
+function registration(
+  passkey: SoftwareAuthenticator,
+  options: unknown,
+  where: Record<string, string>,
+  over: Overrides = {}
+): { token: string; label: string; credential: Record<string, JsonValue> } & Record<string, unknown> {
+  const credential = passkey.register(textAt(options, "challenge"), textAt(options, "user", "id"), over);
+  return { ...where, token: textAt(options, "token"), label: "Kit passkey", credential };
+}
+
+/** Registers as the person; the passkey of an accepted registration is the case's to remove. */
+async function register(context: CaseContext, body: ReturnType<typeof registration>): Promise<Reply> {
+  const reply = await post(context, "/register", JSON.stringify(body), "person");
+  if (reply.status < 300) live.get(context)?.add(textAt(body.credential, "id"));
+  return reply;
+}
+
+const authenticator = (context: CaseContext, signing: unknown, counts = true): Promise<SoftwareAuthenticator> =>
+  SoftwareAuthenticator.create(textAt(signing, "rpId"), context.target.webAuthnOrigin, counts);
+
+/** A passkey the person registered on their account. */
+async function registered(context: CaseContext, signing: unknown, counts = true): Promise<SoftwareAuthenticator> {
+  const passkey = await authenticator(context, signing, counts);
+  const body = registration(passkey, await registrationOptions(context, {}), {});
+  expectStatus(await register(context, body), 201, "the registration");
+  return passkey;
+}
+
+/** The entry of a passkey in someone's list (of a form's passkeys, with `query`), or undefined. */
+async function listed(context: CaseContext, id: string, who: Who, query = ""): Promise<unknown> {
+  const reply = await context.http.get(webauthn(context, `/passkeys${query}`), who, JSON_ACCEPT);
+  expectStatus(reply, 200, `the list of the ${who}`);
+  const passkeys = path(reply.json(), "passkeys");
+  check(Array.isArray(passkeys), () => `passkeys is not an array in ${reply.text()}`);
+  return passkeys.find((entry) => path(entry, "id") === id);
+}
+
+async function remove(context: CaseContext, id: string, who: Who): Promise<Reply> {
+  const reply = await context.http.send("DELETE", webauthn(context, `/passkeys/${id}`), { who, headers: JSON_ACCEPT });
+  if (who === "person" && reply.status === 200) live.get(context)?.delete(id);
+  return reply;
+}
+
+/** The flags of a ceremony that did not check it is the person. */
+const UNVERIFIED = PRESENT | BACKUP_ELIGIBLE | BACKED_UP;
+
+/** What a delivery of the signing form needs: its block, and how the page signs these answers. */
+interface Signer {
+  signing: unknown;
+  /** The form's document with this name among the answers. */
+  answers(name: string): Record<string, JsonValue>;
+  /** That document signed by `passkey` as the form's settings say, but for `over`. */
+  sign(passkey: SoftwareAuthenticator, name: string, over?: Partial<SignOptions>): Promise<Record<string, JsonValue>>;
+  deliver(document: Record<string, JsonValue>, who?: Who, headers?: Record<string, string>): Promise<Reply>;
+}
+
+/**
+ * The case's signer; the case is skipped when the kit does not know the form's answers, passkeys are not set up or the
+ * submissions route is off (asked with a type it refuses before it counts or reads anything).
+ */
+async function signer(context: CaseContext): Promise<Signer> {
+  assume(signingForm(context) === FORM_B, `the signing form is not the kit's ${FORM_B}`);
+  const signing = await readyBlock(context);
+  const url = context.api("/submissions");
+  const typed = await context.http.send("POST", url, { contentType: "text/plain", body: "{}", who: "person" });
+  assume(!routeIsOff(typed), "the submissions route is off");
+  const answers = (name: string): Record<string, JsonValue> =>
+    envelopeFor(FORM_B, VERSION, { ...controlValues("CTL-01"), name });
+  const [scope, placement, statement] = ["scope", "placement", "statement"].map((key) => textAt(signing, key)) as [
+    string,
+    string,
+    string
+  ];
+  return {
+    signing,
+    answers,
+    sign: (passkey, name, over = {}) => passkey.sign(answers(name), { scope, placement, statement, ...over }),
+    deliver: (document, who = "person", headers = {}) =>
+      context.http.send("POST", url, {
+        contentType: "application/json",
+        body: delivered(document),
+        who,
+        headers: { ...JSON_ACCEPT, ...headers }
+      })
+  };
+}
+
+/** The one signature of a signed document, to change after it was made. */
+const signatureOf = (document: Record<string, JsonValue>): Record<string, JsonValue> =>
+  (document["signatures"] as Record<string, JsonValue>[])[0] as Record<string, JsonValue>;
+
+const MINUTE = 60_000;
+
+const CASES: readonly HostCase[] = [
+  hostCase({
+    id: "PKY-10",
+    capability: "passkeys",
+    order: 1610,
+    oracle: "PasskeysContract#aPersonRegistersAPasskeyOnceAndItIsTheirsAlone",
+    expects:
+      "a passkey of the kit's own, registered as the person (at the signing form where the block says register, else on the account) -> 201 {id, transports, algorithm, publicKey, label, createdAt}; the spent token -> 400 passkey.challenge; the person's list has it with every documented member, unused and not revoked, the form's list with {id, transports, algorithm, publicKey}, and the next challenge excludes it; the same credential, and the same key under another id -> 409 passkey.exists; the other person has it in no list, and their DELETE, check-challenge and check of it, like a visitor's DELETE -> 404 passkey.notFound",
+    async run(context) {
+      const signing = await readyBlock(context);
+      const form = signingForm(context);
+      const where: Record<string, string> = asBoolean(path(signing, "register")) ? { form } : {};
+      const passkey = await authenticator(context, signing);
+      const body = registration(passkey, await registrationOptions(context, where), where);
+      const reply = await register(context, body);
+      expectStatus(reply, 201, "the registration");
+      const holds = (entry: unknown, expected: string[], what: string): void => {
+        expectSet(members(entry), expected, `the members of ${what}`);
+        expectEqual(path(entry, "id"), passkey.id, `${what}: id`);
+        expectEqual(path(entry, "algorithm"), ES256, `${what}: algorithm`);
+        expectEqual(path(entry, "publicKey"), passkey.publicKey, `${what}: publicKey`);
+        check(Array.isArray(path(entry, "transports")), () => `${what}: transports is no list in ${shown(entry)}`);
+        if (!expected.includes("label")) return;
+        expectEqual(path(entry, "label"), "Kit passkey", `${what}: label`);
+        check(ISO.test(textAt(entry, "createdAt")), () => `${what}: createdAt is not ISO 8601 in ${shown(entry)}`);
+      };
+      holds(reply.json(), REGISTERED, "the registration");
+      const own = await listed(context, passkey.id, "person");
+      holds(own, LISTED, "the person's list");
+      expectEqual(path(own, "lastUsed"), null, "a passkey never used: lastUsed");
+      expectEqual(path(own, "revoked"), false, "the person's list: revoked");
+      holds(await listed(context, passkey.id, "person", `?form=${form}`), REFERENCE, "the form's list");
+
+      expectRefusal(await register(context, body), 400, "passkey.challenge", "the spent token");
+      const next = await registrationOptions(context, where);
+      const excluded = path(next, "excludeCredentials");
+      check(
+        Array.isArray(excluded) && excluded.some((entry) => path(entry, "id") === passkey.id),
+        () => `the next challenge does not exclude the passkey: ${shown(excluded)}`
+      );
+      const same = registration(passkey, next, where);
+      expectRefusal(await register(context, same), 409, "passkey.exists", "the same passkey");
+      const renamed = passkey.withCredentialId(randomBytes(16).toString("base64url"));
+      const again = registration(renamed, await registrationOptions(context, where), where);
+      expectRefusal(await register(context, again), 409, "passkey.exists", "the same key under another id");
+
+      for (const query of ["", `?form=${form}`]) {
+        const theirs = await listed(context, passkey.id, "other-person", query);
+        check(theirs === undefined, () => `the other person's list has the passkey: ${shown(theirs)}`);
+      }
+      const route = `/passkeys/${passkey.id}`;
+      for (const [what, answer] of [
+        ["the other person's DELETE", await remove(context, passkey.id, "other-person")],
+        ["a visitor's DELETE", await remove(context, passkey.id, "visitor")],
+        [
+          "the other person's check-challenge",
+          await context.http.send("POST", webauthn(context, `${route}/check-challenge`), {
+            who: "other-person",
+            headers: JSON_ACCEPT
+          })
+        ],
+        ["the other person's check", await post(context, `${route}/check`, "{}", "other-person")]
+      ] as const) {
+        expectRefusal(answer, 404, "passkey.notFound", what);
+      }
+      check((await listed(context, passkey.id, "person")) !== undefined, "the passkey is gone from the person's list");
+    }
+  }),
+  hostCase({
+    id: "PKY-11",
+    capability: "passkeys",
+    order: 1611,
+    oracle: "PasskeysContract#aRegistrationThatDoesNotVerifyIsRefusedAndStoresNothing",
+    expects:
+      "a registration over another challenge, from another origin, for another relying party, of another type, from a cross-origin frame, with no person present, backed up without being backup eligible, or reporting another public key than the authenticator's -> 422 passkey.invalid, and the passkey is in no list; the same passkey registered as it should be -> 201",
+    async run(context) {
+      const signing = await readyBlock(context);
+      const form = signingForm(context);
+      const where: Record<string, string> = asBoolean(path(signing, "register")) ? { form } : {};
+      const passkey = await authenticator(context, signing);
+      for (const [what, over] of [
+        ["another challenge", { challenge: randomBytes(32).toString("base64url") }],
+        ["another origin", { origin: ELSEWHERE }],
+        ["another relying party", { rpId: "datum-tck.invalid" }],
+        ["another type", { type: "webauthn.get" }],
+        ["a cross-origin frame", { crossOrigin: true }],
+        ["no person present", { flags: VERIFIED | BACKUP_ELIGIBLE | BACKED_UP }],
+        ["backed up and not eligible", { flags: PRESENT | VERIFIED | BACKED_UP }],
+        ["another public key", { publicKey: (await authenticator(context, signing)).publicKey }]
+      ] as [string, Overrides & { challenge?: string; publicKey?: string }][]) {
+        const options = await registrationOptions(context, where);
+        const { challenge = textAt(options, "challenge"), publicKey = passkey.publicKey, ...rest } = over;
+        const body = registration(passkey, { ...(options as object), challenge }, where, rest);
+        body.credential["publicKey"] = publicKey;
+        expectRefusal(await register(context, body), 422, "passkey.invalid", what);
+      }
+      const stored = await listed(context, passkey.id, "person");
+      check(stored === undefined, () => `a passkey that was refused is listed: ${shown(stored)}`);
+      const good = registration(passkey, await registrationOptions(context, where), where);
+      expectStatus(await register(context, good), 201, "as it should be");
+    }
+  }),
+  hostCase({
+    id: "PKY-12",
+    capability: "passkeys",
+    order: 1612,
+    oracle: "PasskeysContract#aPasskeyThatSignedNothingIsDeleted",
+    expects:
+      "DELETE of the person's own passkey, which signed nothing -> 200 {id, status: deleted}; it leaves the person's list and the form's, and DELETE and check-challenge of it -> 404 passkey.notFound",
+    async run(context) {
+      const signing = await readyBlock(context);
+      const passkey = await registered(context, signing);
+      const reply = await remove(context, passkey.id, "person");
+      expectStatus(reply, 200, "the DELETE");
+      expectSet(members(reply.json()), ["id", "status"], "the members of the DELETE's answer");
+      expectEqual(path(reply.json(), "id"), passkey.id, "the id");
+      expectEqual(path(reply.json(), "status"), "deleted", "the status");
+      for (const query of ["", `?form=${signingForm(context)}`]) {
+        const left = await listed(context, passkey.id, "person", query);
+        check(left === undefined, () => `a deleted passkey is listed: ${shown(left)}`);
+      }
+      expectRefusal(await remove(context, passkey.id, "person"), 404, "passkey.notFound", "a second DELETE");
+      const asked = await context.http.send("POST", webauthn(context, `/passkeys/${passkey.id}/check-challenge`), {
+        who: "person",
+        headers: JSON_ACCEPT
+      });
+      expectRefusal(asked, 404, "passkey.notFound", "a check-challenge");
+    }
+  }),
+  hostCase({
+    id: "PKY-13",
+    capability: "passkeys",
+    order: 1613,
+    oracle: "PasskeysContract#theCheckRouteTestsAPasskeyAndHoldsItsCounter",
+    expects:
+      "POST .../check-challenge of the person's passkey -> 200 {challenge, token, expires (epoch seconds), rpId, allowCredentials: [that passkey], userVerification}; POST .../check without an assertion -> 400 passkey.bad_request; with an assertion over another challenge, signed for another origin or another relying party (the unsigned origin and rpId beside it are the host's own), or by another key -> 422 passkey.check; a good one, made before those -> 200 {ok: true, lastUsed (epoch seconds)}, so a refused one did not move the counter, and the list says when it was used; its token again -> 400 passkey.challenge; one without user verification -> 422 passkey.check where the check-challenge says required, else 200; a counter that did not go up -> 422 passkey.counter; two assertions of a passkey that keeps no counter (always 0) -> 200 each",
+    async run(context) {
+      const signing = await readyBlock(context);
+      const passkey = await registered(context, signing);
+      const route = `/passkeys/${passkey.id}`;
+      const ask = async (of = route): Promise<unknown> => {
+        const issued = await context.http.send("POST", webauthn(context, `${of}/check-challenge`), {
+          who: "person",
+          headers: JSON_ACCEPT
+        });
+        expectStatus(issued, 200, "the check-challenge");
+        return issued.json();
+      };
+      const answer = (options: unknown, assertion: JsonValue, of = route): Promise<Reply> =>
+        post(context, `${of}/check`, JSON.stringify({ token: textAt(options, "token"), assertion }), "person");
+
+      const options = await ask();
+      const named = ["allowCredentials", "challenge", "expires", "rpId", "token", "userVerification"];
+      expectSet(members(options), named, "the members of the check-challenge");
+      expectEqual(path(options, "rpId"), path(signing, "rpId"), "rpId");
+      check(isEpochSeconds(path(options, "expires")), () => `expires is not in epoch seconds in ${shown(options)}`);
+      const allowed = path(options, "allowCredentials");
+      check(
+        Array.isArray(allowed) && allowed.length === 1 && path(allowed, 0, "id") === passkey.id,
+        () => `allowCredentials is not the one passkey: ${shown(allowed)}`
+      );
+      const token = textAt(options, "token");
+      await refused(context, `${route}/check`, { token }, "person", 400, "passkey.bad_request");
+      const stranger = (await authenticator(context, signing)).withCredentialId(passkey.id);
+      // The good assertion has the lowest counter and is sent after the refused ones.
+      const tested = await ask();
+      const made = await passkey.assertion(textAt(tested, "challenge"));
+      const { counter } = passkey;
+      const another = randomBytes(32).toString("base64url");
+      expectRefusal(
+        await answer(options, await passkey.assertion(another)),
+        422,
+        "passkey.check",
+        "over another challenge"
+      );
+      for (const [what, by, over] of [
+        ["from another origin", passkey, { origin: ELSEWHERE }],
+        ["for another relying party", passkey, { rpId: "datum-tck.invalid" }],
+        ["by another key", stranger, {}]
+      ] as [string, SoftwareAuthenticator, Overrides][]) {
+        const fresh = await ask();
+        const wrong = await by.assertion(textAt(fresh, "challenge"), over);
+        expectRefusal(await answer(fresh, wrong), 422, "passkey.check", what);
+      }
+      const good = await answer(tested, made);
+      expectStatus(good, 200, "a good assertion");
+      expectSet(members(good.json()), ["lastUsed", "ok"], "the members of the check's answer");
+      expectEqual(path(good.json(), "ok"), true, "ok");
+      check(isEpochSeconds(path(good.json(), "lastUsed")), () => `lastUsed is not in epoch seconds in ${good.text()}`);
+      const used = textAt(await listed(context, passkey.id, "person"), "lastUsed");
+      check(ISO.test(used), () => `the list's lastUsed is not ISO 8601 after a check: ${shown(used)}`);
+      expectRefusal(await answer(tested, made), 400, "passkey.challenge", "the token again");
+      const unasked = await ask();
+      const unverified = await passkey.assertion(textAt(unasked, "challenge"), { flags: UNVERIFIED });
+      const lax = await answer(unasked, unverified);
+      if (path(unasked, "userVerification") === "required")
+        expectRefusal(lax, 422, "passkey.check", "without user verification");
+      else expectStatus(lax, 200, "without user verification");
+      const last = await ask();
+      passkey.counter = counter - 1;
+      expectRefusal(
+        await answer(last, await passkey.assertion(textAt(last, "challenge"))),
+        422,
+        "passkey.counter",
+        "a counter that did not go up"
+      );
+      const uncounted = await registered(context, signing, false);
+      const its = `/passkeys/${uncounted.id}`;
+      for (const what of ["a passkey that keeps no counter", "a passkey that keeps no counter, again"]) {
+        const fresh = await ask(its);
+        const zero = await uncounted.assertion(textAt(fresh, "challenge"));
+        expectStatus(await answer(fresh, zero, its), 200, what);
+      }
+    }
+  }),
+  hostCase({
+    id: "PKY-14",
+    capability: "passkeys",
+    order: 1614,
+    oracle: "PasskeysContract#aSubmissionSignedWithAPasskeyIsTakenOnce",
+    expects:
+      "where --signing-form is the kit's datum-security-suite-b and the submissions route is on (as for every case after this one), as the person: CTL-01's answers under a name of the case's own, signed as the signing block says -> 200 accepted with a digest, and the list says when the passkey was used; the same document again, and the same answers signed again -> 422 signature.invalid; other answers signed with a counter that did not go up -> 422 signature.invalid, and with one that did -> 200; in the other placement (embedded or wrapper) -> 200; two documents signed by a passkey that keeps no counter (always 0) -> 200 each",
+    async run(context) {
+      const { signing, sign, deliver } = await signer(context);
+      const passkey = await registered(context, signing);
+      const first = await sign(passkey, "Kit One");
+      const taken = await deliver(first);
+      expectStatus(taken, 200, "signed");
+      expectEqual(path(taken.json(), "status"), "accepted", "the receipt's status");
+      check(/^[0-9a-f]{64}$/.test(textAt(taken.json(), "digest")), () => `no digest in ${taken.describe()}`);
+      const used = textAt(await listed(context, passkey.id, "person"), "lastUsed");
+      check(ISO.test(used), () => `the list's lastUsed is not ISO 8601 after a submission: ${shown(used)}`);
+      expectRefusal(await deliver(first), 422, "signature.invalid", "the same document again");
+      const again = await sign(passkey, "Kit One");
+      expectRefusal(await deliver(again), 422, "signature.invalid", "the same answers signed again");
+      // The highest counter the host took is the first signature's.
+      passkey.counter -= 2;
+      const stuck = await sign(passkey, "Kit Two");
+      expectRefusal(await deliver(stuck), 422, "signature.invalid", "a counter that did not go up");
+      expectStatus(await deliver(await sign(passkey, "Kit Two")), 200, "a counter that went up");
+      const placement = textAt(signing, "placement") === "wrapper" ? "embedded" : "wrapper";
+      expectStatus(await deliver(await sign(passkey, "Kit Three", { placement })), 200, `placement ${placement}`);
+      const uncounted = await registered(context, signing, false);
+      expectStatus(await deliver(await sign(uncounted, "Kit One")), 200, "a passkey that keeps no counter");
+      expectStatus(await deliver(await sign(uncounted, "Kit Two")), 200, "a passkey that keeps no counter, again");
+    }
+  }),
+  hostCase({
+    id: "PKY-15",
+    capability: "passkeys",
+    order: 1615,
+    oracle: "PasskeysContract#aSignatureThatDoesNotCoverTheSubmissionIsRefused",
+    expects:
+      "real signatures, as the person: over another scope or another statement than the form's -> 409 signature.stale; by a passkey nobody registered -> 422 signature.unknown; with the answers changed afterwards, made over another scope or statement and labelled as the form's, by another key under the passkey's id, signed for another origin or another relying party (the unsigned origin and rpId beside it are the host's own), from a cross-origin frame or one with a topOrigin, of another type, with no person present, backed up without being backup eligible, or with two signing times 90 seconds apart -> 422 signature.invalid; the same answers, signed as they should be before all of those and sent after them -> 200, so nothing refused was counted as used or moved the counter",
+    async run(context) {
+      const { signing, sign, deliver } = await signer(context);
+      const passkey = await registered(context, signing);
+      const stranger = await authenticator(context, signing);
+      const scope = textAt(signing, "scope");
+      const statement = textAt(signing, "statement");
+      const otherScope = scope === "values" ? "envelope" : "values";
+      const otherWords = `${statement} And more.`;
+      const signed = (over: Partial<SignOptions> = {}, by = passkey): Promise<Record<string, JsonValue>> =>
+        sign(by, "Kit Four", over);
+
+      // The good document has the lowest counter and is sent after the refused ones.
+      const good = await signed();
+      const changed = await signed();
+      const payload = (changed["payload"] ?? changed) as { submission: { values: Record<string, JsonValue> } };
+      payload.submission.values = { ...payload.submission.values, name: "Kit Five" };
+      const rescoped = await signed({ scope: otherScope });
+      (signatureOf(rescoped)["format"] as Record<string, JsonValue>)["scope"] = scope;
+      const reworded = await signed({ statement: otherWords });
+      if (statement === "") delete signatureOf(reworded)["statement"];
+      else signatureOf(reworded)["statement"] = statement;
+      const redated = await signed();
+      signatureOf(redated)["signedAt"] = Date.now() - 1.5 * MINUTE;
+      for (const [what, document, status, code] of [
+        ["another scope", await signed({ scope: otherScope }), 409, "signature.stale"],
+        ["another statement", await signed({ statement: otherWords }), 409, "signature.stale"],
+        ["a passkey nobody registered", await signed({}, stranger), 422, "signature.unknown"],
+        ["answers changed afterwards", changed, 422, "signature.invalid"],
+        ["another scope labelled as the form's", rescoped, 422, "signature.invalid"],
+        ["another statement labelled as the form's", reworded, 422, "signature.invalid"],
+        ["another key", await signed({}, stranger.withCredentialId(passkey.id)), 422, "signature.invalid"],
+        ["another origin", await signed({ origin: ELSEWHERE }), 422, "signature.invalid"],
+        ["a cross-origin frame", await signed({ crossOrigin: true }), 422, "signature.invalid"],
+        ["a topOrigin", await signed({ topOrigin: ELSEWHERE }), 422, "signature.invalid"],
+        ["another relying party", await signed({ rpId: "datum-tck.invalid" }), 422, "signature.invalid"],
+        ["another type", await signed({ type: "webauthn.create" }), 422, "signature.invalid"],
+        [
+          "no person present",
+          await signed({ flags: VERIFIED | BACKUP_ELIGIBLE | BACKED_UP }),
+          422,
+          "signature.invalid"
+        ],
+        [
+          "backed up and not eligible",
+          await signed({ flags: PRESENT | VERIFIED | BACKED_UP }),
+          422,
+          "signature.invalid"
+        ],
+        ["two signing times", redated, 422, "signature.invalid"]
+      ] as const) {
+        expectRefusal(await deliver(document), status, code, what);
+      }
+      expectStatus(await deliver(good), 200, "as it should be");
+    }
+  }),
+  hostCase({
+    id: "PKY-16",
+    capability: "passkeys",
+    order: 1616,
+    oracle: "PasskeysContract#aRemovedPasskeySignsNothing",
+    expects:
+      "DELETE of a passkey that signed a stored submission -> 200 {id, status: removed}, and it is in no list; a submission it signs afterwards -> 422 signature.unusable with --passkey-owners (the host still knows whose it was), else 422 signature.unknown; one signed by a passkey deleted before it signed anything -> 422 signature.unknown",
+    async run(context) {
+      const { signing, sign, deliver } = await signer(context);
+      const passkey = await registered(context, signing);
+      expectStatus(await deliver(await sign(passkey, "Kit Six")), 200, "before");
+      const reply = await remove(context, passkey.id, "person");
+      expectStatus(reply, 200, "the DELETE");
+      expectEqual(path(reply.json(), "status"), "removed", "the status of a passkey a stored submission names");
+      const left = await listed(context, passkey.id, "person");
+      check(left === undefined, () => `a removed passkey is listed: ${shown(left)}`);
+      const code = context.target.passkeyOwners ? "signature.unusable" : "signature.unknown";
+      expectRefusal(await deliver(await sign(passkey, "Kit Seven")), 422, code, "a removed passkey");
+      const unused = await registered(context, signing);
+      expectStatus(await remove(context, unused.id, "person"), 200, "the DELETE of an unused passkey");
+      expectRefusal(await deliver(await sign(unused, "Kit Seven")), 422, "signature.unknown", "a deleted passkey");
+    }
+  }),
+  hostCase({
+    id: "PKY-17",
+    capability: "passkeys",
+    order: 1617,
+    oracle: "PasskeysContract#aSignatureNeedsUserVerificationWhereTheFormAsksForIt",
+    expects:
+      "where the signing block's userVerification is required: a submission signed without it -> 422 signature.invalid, and the same answers signed with it -> 200; where it is preferred or discouraged: signed without it -> 200. A registration without it follows the challenge's userVerification the same way: required -> 422 passkey.invalid, else 201",
+    async run(context) {
+      const { signing, sign, deliver } = await signer(context);
+      const where: Record<string, string> = asBoolean(path(signing, "register")) ? { form: FORM_B } : {};
+      const unverified = await authenticator(context, signing);
+      const options = await registrationOptions(context, where);
+      const body = registration(unverified, options, where, { flags: UNVERIFIED });
+      const made = await register(context, body);
+      if (path(options, "userVerification") === "required")
+        expectRefusal(made, 422, "passkey.invalid", "a registration without user verification");
+      else expectStatus(made, 201, "a registration without user verification");
+
+      const passkey = await registered(context, signing);
+      const reply = await deliver(await sign(passkey, "Kit Eight", { flags: UNVERIFIED }));
+      if (path(signing, "userVerification") === "required") {
+        expectRefusal(reply, 422, "signature.invalid", "a signature without user verification");
+        expectStatus(await deliver(await sign(passkey, "Kit Eight")), 200, "a signature with it");
+      } else {
+        expectStatus(reply, 200, "a signature without user verification");
+      }
+    }
+  }),
+  hostCase({
+    id: "PKY-18",
+    capability: "passkeys",
+    order: 1618,
+    oracle: "PasskeysContract#aBrowserWithoutPasskeysPassesOnlyWhereTheFormAcceptsIt",
+    expects:
+      "where the form requires a signature: an unsigned submission as the person with X-Datum-Signing: unavailable -> 200 where the signing block says unavailable: accept, else 422 signature.required; with any other word in the header -> 422 signature.required; the header beside a signature nobody's passkey made -> 422 signature.unknown",
+    async run(context) {
+      const { signing, answers, sign, deliver } = await signer(context);
+      assume(path(signing, "mode") === "required", "the signing form does not require a signature");
+      const says = (word: string): Record<string, string> => ({ "X-Datum-Signing": word });
+      const unsigned = answers("Kit Nine");
+      const reply = await deliver(unsigned, "person", says("unavailable"));
+      if (path(signing, "unavailable") === "accept") expectStatus(reply, 200, "a browser without passkeys");
+      else expectRefusal(reply, 422, "signature.required", "a browser without passkeys");
+      const other = await deliver(unsigned, "person", says("available"));
+      expectRefusal(other, 422, "signature.required", "another word in the header");
+      const stranger = await sign(await authenticator(context, signing), "Kit Nine");
+      const beside = await deliver(stranger, "person", says("unavailable"));
+      expectRefusal(beside, 422, "signature.unknown", "the header beside a signature");
+    }
+  }),
+  hostCase({
+    id: "PKY-19",
+    capability: "passkeys",
+    order: 1619,
+    oracle: "PasskeysContract#theDryRunReportsTheSignatureAndSpendsNothing",
+    expects:
+      "where the person may use POST <api>/submissions/test: a signed document -> 200 outcome accepted with the signature check's verdict in signature; one over another scope -> 200 outcome rejected at stage signature with signature.stale; the first delivered afterwards -> 200, since a dry run uses nothing up; dry-run again -> rejected at stage signature with signature.invalid",
+    async run(context) {
+      const { signing, sign, deliver } = await signer(context);
+      const dryRun = (document: Record<string, JsonValue>): Promise<Reply> =>
+        context.http.send("POST", context.api("/submissions/test"), {
+          contentType: "application/json",
+          body: delivered(document),
+          who: "person",
+          headers: JSON_ACCEPT
+        });
+      const passkey = await registered(context, signing);
+      const document = await sign(passkey, "Kit Ten");
+      const accepted = await dryRun(document);
+      assume(!routeIsOff(accepted), "the dry run is off");
+      assume(accepted.status !== 401 && accepted.status !== 403, "the person may not use the dry run");
+      expectStatus(accepted, 200, "a dry run");
+      expectEqual(path(accepted.json(), "outcome"), "accepted", "the outcome of a signed document");
+      check(isRecord(path(accepted.json(), "signature")), () => `no signature verdict in ${accepted.describe()}`);
+      const rejected = (reply: Reply, code: string, what: string): void => {
+        expectStatus(reply, 200, what);
+        expectEqual(path(reply.json(), "outcome"), "rejected", `${what}: the outcome`);
+        expectEqual(path(reply.json(), "stage"), "signature", `${what}: the stage`);
+        expectEqual(path(reply.json(), "errors", 0, "code"), code, `${what}: the code`);
+      };
+      const scope = path(signing, "scope") === "values" ? "envelope" : "values";
+      rejected(await dryRun(await sign(passkey, "Kit Ten", { scope })), "signature.stale", "another scope");
+      expectStatus(await deliver(document), 200, "the document delivered after its dry run");
+      rejected(await dryRun(document), "signature.invalid", "a dry run of a document already sent");
+    }
+  }),
+  hostCase({
+    id: "PKY-20",
+    capability: "passkeys",
+    order: 1620,
+    oracle: "PasskeysContract#aPasskeySignsOnlyForItsOwner",
+    expects:
+      "with --passkey-owners: a document the person's passkey signed, delivered by the other person -> 422 signature.unusable; by a visitor -> 422 signature.sign_in where the signing block says signIn (signed, and unsigned where the mode is required), else 422 signature.unusable; by the person -> 200",
+    async run(context) {
+      assume(context.target.passkeyOwners, "the host does not check a passkey's owner (--passkey-owners)");
+      const { signing, answers, sign, deliver } = await signer(context);
+      const document = await sign(await registered(context, signing), "Kit Eleven");
+      expectRefusal(await deliver(document, "other-person"), 422, "signature.unusable", "the other person");
+      const signIn = asBoolean(path(signing, "signIn"));
+      const code = signIn ? "signature.sign_in" : "signature.unusable";
+      expectRefusal(await deliver(document, "visitor"), 422, code, "a visitor");
+      if (signIn && path(signing, "mode") === "required") {
+        const unsigned = await deliver(answers("Kit Eleven"), "visitor");
+        expectRefusal(unsigned, 422, "signature.sign_in", "a visitor, unsigned");
+      }
+      expectStatus(await deliver(document), 200, "its owner");
+    }
+  }),
+  hostCase({
+    id: "PKY-21",
+    capability: "passkeys",
+    order: 1621,
+    oracle: "PasskeysContract#aSignatureOutsideTheSigningWindowIsRefused",
+    expects:
+      "with --signing-window <seconds>: a submission whose signature says it was made a minute more than that ago, or as far ahead -> 422 signature.invalid; one made half the window ago -> 200",
+    async run(context) {
+      const { signingWindow } = context.target;
+      assume(signingWindow !== undefined, "the host names no signing window (--signing-window)");
+      const { signing, sign, deliver } = await signer(context);
+      const passkey = await registered(context, signing);
+      const span = signingWindow * 1000;
+      for (const [what, away] of [
+        ["too long ago", -span - MINUTE],
+        ["too far ahead", span + MINUTE]
+      ] as const) {
+        const late = await sign(passkey, "Kit Twelve", { at: Date.now() + away });
+        expectRefusal(await deliver(late), 422, "signature.invalid", what);
+      }
+      const inside = await sign(passkey, "Kit Twelve", { at: Date.now() - span / 2 });
+      expectStatus(await deliver(inside), 200, "inside the window");
+    }
+  })
+];
+
+export const SIGNED_CASES: readonly HostCase[] = CASES.map(tidied);

@@ -49,6 +49,12 @@
       <groupId>com.argusvane</groupId>
       <artifactId>datum-web-core</artifactId>
     </dependency>
+    <!-- The software authenticator these tests sign with is the host test kit's, which depends on no Datum library. -->
+    <dependency>
+      <groupId>com.argusvane</groupId>
+      <artifactId>datum-host-tck</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

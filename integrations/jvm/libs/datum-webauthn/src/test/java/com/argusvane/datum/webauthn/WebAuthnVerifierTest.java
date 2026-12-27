@@ -2,9 +2,10 @@ package com.argusvane.datum.webauthn;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.argusvane.datum.tck.SoftwareAuthenticator;
+import com.argusvane.datum.tck.TestCbor;
 import com.argusvane.datum.webauthn.codec.Base64Url;
 import com.argusvane.datum.webauthn.codec.CoseKey;
-import com.argusvane.datum.webauthn.codec.TestCbor;
 import java.math.BigInteger;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;

@@ -45,7 +45,8 @@ import org.junit.platform.launcher.listeners.TestExecutionSummary;
  *
  * <p>The keys ({@code datum.tck.} prefix): {@code base-url} (required); {@code capabilities} (comma separated, from
  * {@link Capability}; {@code flood} always runs last); {@code api-path}, {@code assets-path}, {@code tsa-path},
- * {@code webauthn-path}; {@code builder-enabled}, {@code pdf-signing}, {@code pdf-bindings}, {@code pdf-layouts}, {@code pdf-seal}; {@code tsa-client-key}; {@code signing-form}, {@code build-form};
+ * {@code webauthn-path}; {@code builder-enabled}, {@code pdf-signing}, {@code pdf-bindings}, {@code pdf-layouts}, {@code pdf-seal}; {@code tsa-client-key}; {@code webauthn-origin},
+ * {@code passkey-owners}, {@code signing-window} (seconds); {@code signing-form}, {@code build-form};
  * {@code header.<Name>} for every request, {@code person.header.<Name>} and {@code other-person.header.<Name>} for
  * the two signed-in people (a session cookie, a bearer token); {@code csrf=cookie:<cookie>:<header>} for a host that
  * guards its writes with Spring Security's cookie token (the token cookie any earlier reply set is sent back as the
@@ -109,6 +110,16 @@ public final class HostTck {
         }
         if ((value = properties.getProperty(PREFIX + "webauthn-path")) != null) {
             builder.webAuthnPath(value);
+        }
+        if ((value = properties.getProperty(PREFIX + "webauthn-origin")) != null && !value.isBlank()) {
+            builder.webAuthnOrigin(value.strip());
+        }
+        builder.passkeyOwners(Boolean.parseBoolean(properties.getProperty(PREFIX + "passkey-owners", "false")));
+        if ((value = properties.getProperty(PREFIX + "signing-window")) != null) {
+            if (!value.strip().matches("[1-9]\\d*")) {
+                throw new IllegalArgumentException(PREFIX + "signing-window takes seconds > 0, not \"" + value + "\"");
+            }
+            builder.signingWindow(Long.parseLong(value.strip()));
         }
         builder.builderEnabled(Boolean.parseBoolean(properties.getProperty(PREFIX + "builder-enabled", "false")));
         builder.pdfSigning(Boolean.parseBoolean(properties.getProperty(PREFIX + "pdf-signing", "false")));

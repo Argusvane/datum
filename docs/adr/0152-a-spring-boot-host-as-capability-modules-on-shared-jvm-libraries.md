@@ -171,7 +171,8 @@ prose. The statuses and codes are in docs/spring.md ("Lifecycle and hooks", "Web
   (docs/spring.md "Actuator and metrics").
 - `datum-core` writes doubles exactly as ECMAScript's `Number::toString` on JDK 17 and 25 (one
   formatter shared by `CanonicalJson` and `Jcs`, proved against a Node oracle), so `Jcs` is
-  in-tree and `java-json-canonicalization` is a test-scope cross-check only.
+  in-tree and no library of a host depends on `java-json-canonicalization`: it is the cross-check of
+  their tests, and what the host test kit's software passkey (`datum-host-tck`) writes the text it signs with.
 
 ### 8. A transport-neutral service layer under the HTTP facades
 

@@ -5,10 +5,16 @@ import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -16,15 +22,22 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The passkey endpoints' wire contract, without an authenticator: the signing block a page reads, who may ask for a
- * registration challenge, the challenge's shape, the order of the register refusals (400 {@code passkey.bad_request},
- * 400 {@code passkey.challenge} for a token never issued, 422 {@code passkey.invalid} for a credential that does not
- * verify, then the token is spent), a person's own list, 404 for a passkey that is not theirs, what each context of
- * a challenge asks, what a token is bound to, 503 where passkeys are not set up, and what a form asks of the signature on
- * a delivery (one, over the form's scope and statement, by a passkey the host knows). The host names a
- * form that asks for a signature ({@link HostTarget#signingForm()}) and makes requests as {@link HostTarget.Who#PERSON}
- * and {@link HostTarget.Who#OTHER_PERSON}. The full ceremony with a software authenticator (register, sign, replay,
- * revoke) stays in the Spring passkeys example, which also implements this contract.
+ * The passkey endpoints' wire contract, and what a form asks of the signature on a delivery. The first cases need no
+ * passkey: the signing block a page reads, who may ask for a registration challenge, the challenge's shape, the order of
+ * the register refusals, a person's own list, 404 for a passkey that is not theirs, what each context of a challenge asks,
+ * what a token is bound to, 503 where passkeys are not set up, and the refusals of a signature nobody's passkey made.
+ *
+ * <p>From {@code @Order(1610)} on the cases register and sign with the kit's own {@link SoftwareAuthenticator}: a
+ * registration and its refusals, the list and the DELETE, the check route, and a submission signed once, changed, replayed,
+ * without user verification, by a removed passkey, by another person and outside the signing window. Each makes the
+ * passkeys it needs, on the person's account, so each runs alone, and they are removed after it, passed or failed
+ * ({@link #removeTheCasesPasskeys()}): a passkey a stored submission names stays on the host with its label cleared, as the
+ * host keeps any. The deliveries need {@link TckFixtures#FORM_B} as the signing form.
+ *
+ * <p>The host names a form that asks for a signature ({@link HostTarget#signingForm()}), makes requests as
+ * {@link HostTarget.Who#PERSON} and {@link HostTarget.Who#OTHER_PERSON}, and takes passkeys used on
+ * {@link HostTarget#webAuthnOrigin()}. {@link HostTarget#passkeyOwners()} and {@link HostTarget#signingWindow()} name two
+ * rules not every host has.
  */
 public interface PasskeysContract extends HostContract {
 
@@ -437,5 +450,659 @@ public interface PasskeysContract extends HostContract {
                 .put("signature", "AA")
                 .put("signedAt", now.toString());
         return entry;
+    }
+
+    /** Another origin and another relying party than any host under test has. */
+    String ELSEWHERE = "https://datum-tck.invalid";
+
+    /** The flags byte of an assertion by a synced passkey (WebAuthn 6.1): present, verified, backup eligible and backed up. */
+    int USUAL = 0x01 | 0x04 | 0x08 | 0x10;
+
+    int NOT_PRESENT = USUAL & ~0x01;
+    int NOT_VERIFIED = USUAL & ~0x04;
+    /** Backed up without being backup eligible, which no authenticator is. */
+    int NOT_ELIGIBLE = USUAL & ~0x08;
+    /** The bit a registration adds: the authenticator data carries the new credential. */
+    int ATTESTED = 0x40;
+
+    /** The lists and answers of a passkey, member by member. */
+    Set<String> REFERENCE = Set.of("id", "transports", "algorithm", "publicKey");
+
+    Set<String> REGISTERED = Set.of("id", "transports", "algorithm", "publicKey", "label", "createdAt");
+    Set<String> LISTED = Set.of(
+            "id",
+            "transports",
+            "algorithm",
+            "publicKey",
+            "label",
+            "formId",
+            "origin",
+            "browser",
+            "createdAt",
+            "lastUsed",
+            "revoked");
+
+    private static void assertIso(JsonNode entry, String member, String what) {
+        assertThat(entry.path(member).asString())
+                .as(what + ": " + member + " in " + entry)
+                .matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z");
+    }
+
+    /** An epoch time in seconds, not in milliseconds: from 2001 to 2286. */
+    private static void assertEpochSeconds(JsonNode body, String member) {
+        assertThat(body.path(member).isNumber())
+                .as(member + " is a number in " + body)
+                .isTrue();
+        assertThat(body.path(member).asDouble()).as(member + " in " + body).isBetween(1e9, 1e10);
+    }
+
+    /** The challenge for a passkey made at {@code form}, or on the person's account when it is null. */
+    private JsonNode registrationOptions(String form) {
+        Reply issued = post("/challenge", body(form, null), HostTarget.Who.PERSON);
+        assertThat(issued.status()).as("the challenge: " + issued).isEqualTo(200);
+        return issued.json();
+    }
+
+    /** The body that registers this passkey for these options. */
+    private static ObjectNode registration(
+            SoftwareAuthenticator passkey, JsonNode options, String form, Map<String, Object> over) {
+        String handle = options.path("user").path("id").asString();
+        passkey.userHandle = Base64.getUrlDecoder().decode(handle);
+        Map<String, Object> made = new LinkedHashMap<>(over);
+        made.put("userHandle", handle);
+        String challenge = (String)
+                over.getOrDefault("challenge", options.path("challenge").asString());
+        ObjectNode body = TckFixtures.JSON.createObjectNode();
+        if (form != null) {
+            body.put("form", form);
+        }
+        body.put("token", options.path("token").asString());
+        body.put("label", "Kit passkey");
+        body.set("credential", passkey.register(challenge, made));
+        return body;
+    }
+
+    /** Registers as the person; the passkey of an accepted registration is the case's to remove. */
+    private Reply register(ObjectNode body) {
+        Reply reply = post("/register", body.toString(), HostTarget.Who.PERSON);
+        if (reply.status() < 300) {
+            LivePasskeys.of(this).add(body.path("credential").path("id").asString());
+        }
+        return reply;
+    }
+
+    /** Removes what the case registered and left on the person's account. */
+    @AfterEach
+    default void removeTheCasesPasskeys() {
+        for (String id : List.copyOf(LivePasskeys.of(this))) {
+            Reply reply = remove(id, HostTarget.Who.PERSON);
+            assertThat(reply.status())
+                    .as("a passkey of the case was not removed: " + reply)
+                    .isIn(200, 404);
+        }
+    }
+
+    private SoftwareAuthenticator authenticator(JsonNode signing) {
+        return authenticator(signing, true);
+    }
+
+    /** A new passkey; one that does not count reports 0 each time, as many synced passkeys do. */
+    private SoftwareAuthenticator authenticator(JsonNode signing, boolean counts) {
+        return new SoftwareAuthenticator(
+                signing.path("rpId").asString(),
+                target().webAuthnOrigin(),
+                SoftwareAuthenticator.ES256,
+                new byte[0],
+                counts);
+    }
+
+    /** A passkey the person registered on their account. */
+    private SoftwareAuthenticator registered(JsonNode signing) {
+        return registered(signing, true);
+    }
+
+    private SoftwareAuthenticator registered(JsonNode signing, boolean counts) {
+        SoftwareAuthenticator passkey = authenticator(signing, counts);
+        ObjectNode body = registration(passkey, registrationOptions(null), null, Map.of());
+        Reply reply = register(body);
+        assertThat(reply.status()).as("the registration: " + reply).isEqualTo(201);
+        return passkey;
+    }
+
+    /** The entry of a passkey in someone's list (of a form's passkeys, with {@code query}); a missing node when it has none. */
+    private JsonNode listed(String id, HostTarget.Who who, String query) {
+        Reply reply = get("/passkeys" + query, who);
+        assertThat(reply.status()).as("the list of " + who + ": " + reply).isEqualTo(200);
+        JsonNode passkeys = reply.json().path("passkeys");
+        assertThat(passkeys.isArray()).as("passkeys in " + reply).isTrue();
+        for (JsonNode entry : passkeys) {
+            if (id.equals(entry.path("id").asString())) {
+                return entry;
+            }
+        }
+        return TckFixtures.JSON.createObjectNode().path("none");
+    }
+
+    private void assertNotListed(String id, HostTarget.Who who, String query, String what) {
+        JsonNode entry = listed(id, who, query);
+        assertThat(entry.isMissingNode()).as(what + ": " + entry).isTrue();
+    }
+
+    private Reply ask(String method, String rest, HostTarget.Who who) {
+        return http().send(method, path(rest), null, (byte[]) null, who, Map.of("Accept", "application/json"));
+    }
+
+    private Reply remove(String id, HostTarget.Who who) {
+        Reply reply = ask("DELETE", "/passkeys/" + id, who);
+        if (who == HostTarget.Who.PERSON && reply.status() == 200) {
+            LivePasskeys.of(this).remove(id);
+        }
+        return reply;
+    }
+
+    /**
+     * The signing block of a form the kit can answer and sign; the case is skipped when the kit does not know the form's
+     * answers, passkeys are not set up or the submissions route is off (asked with a type it refuses before it counts or
+     * reads anything).
+     */
+    private JsonNode deliveryBlock() {
+        assumeTrue(TckFixtures.FORM_B.equals(form()), "the signing form is not the kit's " + TckFixtures.FORM_B);
+        JsonNode signing = readyBlock();
+        Reply typed = http().send(
+                        "POST",
+                        target().api("/submissions"),
+                        "text/plain",
+                        "{}".getBytes(StandardCharsets.UTF_8),
+                        HostTarget.Who.PERSON,
+                        Map.of("Accept", "application/json"));
+        assumeFalse(isRouteOff(typed), "the submissions route is off");
+        return signing;
+    }
+
+    /** The form's document with this name among the answers. */
+    private static ObjectNode answers(String name) {
+        ObjectNode values = TckFixtures.controlValues("CTL-01");
+        values.put("name", name);
+        return TckFixtures.envelope(TckFixtures.FORM_B, TckFixtures.VERSION, values);
+    }
+
+    /** That document signed by {@code passkey} as the form's settings say, but for {@code over}. */
+    private static ObjectNode sign(
+            JsonNode signing, SoftwareAuthenticator passkey, String name, Map<String, Object> over) {
+        Map<String, Object> options = new LinkedHashMap<>();
+        options.put("scope", signing.path("scope").asString());
+        options.put("placement", signing.path("placement").asString());
+        options.put("statement", signing.path("statement").asString());
+        options.putAll(over);
+        if ("".equals(options.get("statement"))) {
+            options.remove("statement");
+        }
+        return passkey.signSubmission(answers(name), options);
+    }
+
+    private static ObjectNode sign(JsonNode signing, SoftwareAuthenticator passkey, String name) {
+        return sign(signing, passkey, name, Map.of());
+    }
+
+    private Reply deliver(ObjectNode document, HostTarget.Who who, String unavailable) {
+        Map<String, String> headers = new LinkedHashMap<>(Map.of("Accept", "application/json"));
+        if (unavailable != null) {
+            headers.put("X-Datum-Signing", unavailable);
+        }
+        return http().send(
+                        "POST",
+                        target().api("/submissions"),
+                        "application/json",
+                        TckFixtures.delivered(document).getBytes(StandardCharsets.UTF_8),
+                        who,
+                        headers);
+    }
+
+    private void taken(ObjectNode document, String what) {
+        Reply reply = deliver(document);
+        assertThat(reply.status()).as(what + ": " + reply).isEqualTo(200);
+    }
+
+    /** The one signature of a signed document, to change after it was made. */
+    private static ObjectNode signatureOf(ObjectNode document) {
+        return (ObjectNode) document.path("signatures").path(0);
+    }
+
+    private static String otherScope(JsonNode signing) {
+        return "values".equals(signing.path("scope").asString()) ? "envelope" : "values";
+    }
+
+    @Test
+    @Order(1610)
+    default void aPersonRegistersAPasskeyOnceAndItIsTheirsAlone() {
+        JsonNode signing = readyBlock();
+        String form = form();
+        String where = signing.path("register").asBoolean() ? form : null;
+        SoftwareAuthenticator passkey = authenticator(signing);
+        ObjectNode body = registration(passkey, registrationOptions(where), where, Map.of());
+        Reply reply = register(body);
+        assertThat(reply.status()).as("the registration: " + reply).isEqualTo(201);
+        assertPasskey(reply.json(), passkey, REGISTERED, "the registration");
+        JsonNode own = listed(passkey.id(), HostTarget.Who.PERSON, "");
+        assertPasskey(own, passkey, LISTED, "the person's list");
+        assertThat(own.path("lastUsed").isNull())
+                .as("a passkey never used: lastUsed in " + own)
+                .isTrue();
+        assertThat(own.path("revoked").isBoolean() && !own.path("revoked").asBoolean())
+                .as("the person's list: revoked in " + own)
+                .isTrue();
+        assertPasskey(
+                listed(passkey.id(), HostTarget.Who.PERSON, "?form=" + form), passkey, REFERENCE, "the form's list");
+
+        register(body).assertRefused(400, "passkey.challenge", "the spent token");
+        JsonNode next = registrationOptions(where);
+        assertThat(next.path("excludeCredentials"))
+                .as("the next challenge excludes the passkey: " + next)
+                .anyMatch(entry -> passkey.id().equals(entry.path("id").asString()));
+        register(registration(passkey, next, where, Map.of())).assertRefused(409, "passkey.exists", "the same passkey");
+        SoftwareAuthenticator renamed = passkey.copyWithCredentialId(SoftwareAuthenticator.random(16));
+        register(registration(renamed, registrationOptions(where), where, Map.of()))
+                .assertRefused(409, "passkey.exists", "the same key under another id");
+
+        for (String query : new String[] {"", "?form=" + form}) {
+            assertNotListed(
+                    passkey.id(), HostTarget.Who.OTHER_PERSON, query, "the other person's list has the passkey");
+        }
+        String route = "/passkeys/" + passkey.id();
+        remove(passkey.id(), HostTarget.Who.OTHER_PERSON)
+                .assertRefused(404, "passkey.notFound", "the other person's DELETE");
+        remove(passkey.id(), HostTarget.Who.VISITOR).assertRefused(404, "passkey.notFound", "a visitor's DELETE");
+        ask("POST", route + "/check-challenge", HostTarget.Who.OTHER_PERSON)
+                .assertRefused(404, "passkey.notFound", "the other person's check-challenge");
+        post(route + "/check", "{}", HostTarget.Who.OTHER_PERSON)
+                .assertRefused(404, "passkey.notFound", "the other person's check");
+        assertThat(listed(passkey.id(), HostTarget.Who.PERSON, "").isMissingNode())
+                .as("the passkey is gone from the person's list")
+                .isFalse();
+    }
+
+    /** An answer or a list entry that names this passkey, with exactly these members. */
+    private static void assertPasskey(JsonNode entry, SoftwareAuthenticator passkey, Set<String> members, String what) {
+        assertThat(Set.copyOf(entry.propertyNames()))
+                .as("the members of " + what + ": " + entry)
+                .isEqualTo(members);
+        assertThat(entry.path("id").asString()).as(what + ": id").isEqualTo(passkey.id());
+        assertThat(entry.path("algorithm").asInt()).as(what + ": algorithm").isEqualTo(SoftwareAuthenticator.ES256);
+        assertThat(entry.path("publicKey").asString())
+                .as(what + ": publicKey")
+                .isEqualTo(Base64.getEncoder().encodeToString(passkey.spki));
+        assertThat(entry.path("transports").isArray())
+                .as(what + ": transports in " + entry)
+                .isTrue();
+        if (members.contains("label")) {
+            assertThat(entry.path("label").asString()).as(what + ": label").isEqualTo("Kit passkey");
+            assertIso(entry, "createdAt", what);
+        }
+    }
+
+    @Test
+    @Order(1611)
+    default void aRegistrationThatDoesNotVerifyIsRefusedAndStoresNothing() {
+        JsonNode signing = readyBlock();
+        String where = signing.path("register").asBoolean() ? form() : null;
+        SoftwareAuthenticator passkey = authenticator(signing);
+        String otherChallenge = SoftwareAuthenticator.base64Url(SoftwareAuthenticator.random(32));
+        String otherKey = Base64.getEncoder().encodeToString(authenticator(signing).spki);
+        Map<String, Map<String, Object>> broken = new LinkedHashMap<>();
+        broken.put("another challenge", Map.of("challenge", otherChallenge));
+        broken.put("another origin", Map.of("origin", ELSEWHERE));
+        broken.put("another relying party", Map.of("rpId", "datum-tck.invalid"));
+        broken.put("another type", Map.of("type", "webauthn.get"));
+        broken.put("a cross-origin frame", Map.of("crossOrigin", true));
+        broken.put("no person present", Map.of("flags", NOT_PRESENT | ATTESTED));
+        broken.put("backed up and not eligible", Map.of("flags", NOT_ELIGIBLE | ATTESTED));
+        broken.put("another public key", Map.of("publicKey", otherKey));
+        broken.forEach((what, over) -> {
+            ObjectNode body = registration(passkey, registrationOptions(where), where, over);
+            if (over.get("publicKey") instanceof String publicKey) {
+                ((ObjectNode) body.get("credential")).put("publicKey", publicKey);
+            }
+            register(body).assertRefused(422, "passkey.invalid", what);
+        });
+        assertNotListed(passkey.id(), HostTarget.Who.PERSON, "", "a passkey that was refused is listed");
+        ObjectNode good = registration(passkey, registrationOptions(where), where, Map.of());
+        Reply reply = register(good);
+        assertThat(reply.status()).as("as it should be: " + reply).isEqualTo(201);
+    }
+
+    @Test
+    @Order(1612)
+    default void aPasskeyThatSignedNothingIsDeleted() {
+        JsonNode signing = readyBlock();
+        String id = registered(signing).id();
+        Reply reply = remove(id, HostTarget.Who.PERSON);
+        assertThat(reply.status()).as("the DELETE: " + reply).isEqualTo(200);
+        assertThat(Set.copyOf(reply.json().propertyNames()))
+                .as("the members of the DELETE's answer")
+                .isEqualTo(Set.of("id", "status"));
+        assertThat(reply.json().path("id").asString()).as("the id").isEqualTo(id);
+        assertThat(reply.json().path("status").asString()).as("the status").isEqualTo("deleted");
+        for (String query : new String[] {"", "?form=" + form()}) {
+            assertNotListed(id, HostTarget.Who.PERSON, query, "a deleted passkey is listed");
+        }
+        remove(id, HostTarget.Who.PERSON).assertRefused(404, "passkey.notFound", "a second DELETE");
+        ask("POST", "/passkeys/" + id + "/check-challenge", HostTarget.Who.PERSON)
+                .assertRefused(404, "passkey.notFound", "a check-challenge");
+    }
+
+    @Test
+    @Order(1613)
+    default void theCheckRouteTestsAPasskeyAndHoldsItsCounter() {
+        JsonNode signing = readyBlock();
+        SoftwareAuthenticator passkey = registered(signing);
+
+        JsonNode options = checkOptions(passkey);
+        assertThat(Set.copyOf(options.propertyNames()))
+                .as("the members of the check-challenge")
+                .isEqualTo(Set.of("allowCredentials", "challenge", "expires", "rpId", "token", "userVerification"));
+        assertThat(options.path("rpId").asString())
+                .as("rpId")
+                .isEqualTo(signing.path("rpId").asString());
+        assertEpochSeconds(options, "expires");
+        JsonNode allowed = options.path("allowCredentials");
+        assertThat(allowed.size() == 1
+                        && passkey.id().equals(allowed.path(0).path("id").asString()))
+                .as("allowCredentials is the one passkey: " + allowed)
+                .isTrue();
+        ObjectNode bare = TckFixtures.JSON
+                .createObjectNode()
+                .put("token", options.path("token").asString());
+        refused(
+                "/passkeys/" + passkey.id() + "/check",
+                bare.toString(),
+                HostTarget.Who.PERSON,
+                400,
+                "passkey.bad_request");
+        SoftwareAuthenticator stranger = authenticator(signing).copyWithCredentialId(passkey.credentialId);
+        // The good assertion has the lowest counter and is sent after the refused ones.
+        JsonNode tested = checkOptions(passkey);
+        ObjectNode made = passkey.assertion(challengeOf(tested));
+        long counter = passkey.counter;
+        check(passkey, options, passkey.assertion(SoftwareAuthenticator.random(32)))
+                .assertRefused(422, "passkey.check", "over another challenge");
+        JsonNode fresh = checkOptions(passkey);
+        check(passkey, fresh, passkey.assertion(challengeOf(fresh), Map.of("origin", ELSEWHERE)))
+                .assertRefused(422, "passkey.check", "from another origin");
+        fresh = checkOptions(passkey);
+        check(passkey, fresh, passkey.assertion(challengeOf(fresh), Map.of("rpId", "datum-tck.invalid")))
+                .assertRefused(422, "passkey.check", "for another relying party");
+        fresh = checkOptions(passkey);
+        check(passkey, fresh, stranger.assertion(challengeOf(fresh)))
+                .assertRefused(422, "passkey.check", "by another key");
+
+        Reply good = check(passkey, tested, made);
+        assertThat(good.status()).as("a good assertion: " + good).isEqualTo(200);
+        assertThat(Set.copyOf(good.json().propertyNames()))
+                .as("the members of the check's answer")
+                .isEqualTo(Set.of("ok", "lastUsed"));
+        assertThat(good.json().path("ok").asBoolean()).as("ok").isTrue();
+        assertEpochSeconds(good.json(), "lastUsed");
+        assertIso(listed(passkey.id(), HostTarget.Who.PERSON, ""), "lastUsed", "the list after a check");
+        check(passkey, tested, made).assertRefused(400, "passkey.challenge", "the token again");
+        fresh = checkOptions(passkey);
+        Reply lax = check(passkey, fresh, passkey.assertion(challengeOf(fresh), Map.of("flags", NOT_VERIFIED)));
+        if ("required".equals(fresh.path("userVerification").asString())) {
+            lax.assertRefused(422, "passkey.check", "without user verification");
+        } else {
+            assertThat(lax.status()).as("without user verification: " + lax).isEqualTo(200);
+        }
+        JsonNode last = checkOptions(passkey);
+        passkey.counter = counter - 1;
+        check(passkey, last, passkey.assertion(challengeOf(last)))
+                .assertRefused(422, "passkey.counter", "a counter that did not go up");
+        SoftwareAuthenticator uncounted = registered(signing, false);
+        for (String what : List.of("a passkey that keeps no counter", "a passkey that keeps no counter, again")) {
+            JsonNode asked = checkOptions(uncounted);
+            Reply zero = check(uncounted, asked, uncounted.assertion(challengeOf(asked)));
+            assertThat(zero.status()).as(what + ": " + zero).isEqualTo(200);
+        }
+    }
+
+    private JsonNode checkOptions(SoftwareAuthenticator passkey) {
+        Reply issued = ask("POST", "/passkeys/" + passkey.id() + "/check-challenge", HostTarget.Who.PERSON);
+        assertThat(issued.status()).as("the check-challenge: " + issued).isEqualTo(200);
+        return issued.json();
+    }
+
+    private static byte[] challengeOf(JsonNode options) {
+        return Base64.getUrlDecoder().decode(options.path("challenge").asString());
+    }
+
+    private Reply check(SoftwareAuthenticator passkey, JsonNode options, ObjectNode assertion) {
+        ObjectNode body = TckFixtures.JSON
+                .createObjectNode()
+                .put("token", options.path("token").asString());
+        body.set("assertion", assertion);
+        return post("/passkeys/" + passkey.id() + "/check", body.toString(), HostTarget.Who.PERSON);
+    }
+
+    @Test
+    @Order(1614)
+    default void aSubmissionSignedWithAPasskeyIsTakenOnce() {
+        JsonNode signing = deliveryBlock();
+        SoftwareAuthenticator passkey = registered(signing);
+        ObjectNode first = sign(signing, passkey, "Kit One");
+        Reply reply = deliver(first);
+        assertThat(reply.status()).as("signed: " + reply).isEqualTo(200);
+        assertThat(reply.json().path("status").asString())
+                .as("the receipt's status")
+                .isEqualTo("accepted");
+        assertThat(reply.json().path("digest").asString())
+                .as("the digest in " + reply)
+                .matches("[0-9a-f]{64}");
+        assertIso(listed(passkey.id(), HostTarget.Who.PERSON, ""), "lastUsed", "the list after a submission");
+        deliver(first).assertRefused(422, "signature.invalid", "the same document again");
+        deliver(sign(signing, passkey, "Kit One"))
+                .assertRefused(422, "signature.invalid", "the same answers signed again");
+        // The highest counter the host took is the first signature's.
+        passkey.counter -= 2;
+        deliver(sign(signing, passkey, "Kit Two"))
+                .assertRefused(422, "signature.invalid", "a counter that did not go up");
+        taken(sign(signing, passkey, "Kit Two"), "a counter that went up");
+        String placement = "wrapper".equals(signing.path("placement").asString()) ? "embedded" : "wrapper";
+        taken(sign(signing, passkey, "Kit Three", Map.of("placement", placement)), "placement " + placement);
+        SoftwareAuthenticator uncounted = registered(signing, false);
+        taken(sign(signing, uncounted, "Kit One"), "a passkey that keeps no counter");
+        taken(sign(signing, uncounted, "Kit Two"), "a passkey that keeps no counter, again");
+    }
+
+    @Test
+    @Order(1615)
+    default void aSignatureThatDoesNotCoverTheSubmissionIsRefused() {
+        JsonNode signing = deliveryBlock();
+        SoftwareAuthenticator passkey = registered(signing);
+        SoftwareAuthenticator stranger = authenticator(signing);
+        String scope = signing.path("scope").asString();
+        String statement = signing.path("statement").asString();
+        Map<String, Object> rescope = Map.of("scope", otherScope(signing));
+        Map<String, Object> reword = Map.of("statement", statement + " And more.");
+        String name = "Kit Four";
+        // The good document has the lowest counter and is sent after the refused ones.
+        ObjectNode good = sign(signing, passkey, name);
+
+        deliver(sign(signing, passkey, name, rescope)).assertRefused(409, "signature.stale", "another scope");
+        deliver(sign(signing, passkey, name, reword)).assertRefused(409, "signature.stale", "another statement");
+        deliver(sign(signing, stranger, name)).assertRefused(422, "signature.unknown", "a passkey nobody registered");
+        ObjectNode changed = sign(signing, passkey, name);
+        JsonNode payload = changed.has("payload") ? changed.get("payload") : changed;
+        ((ObjectNode) payload.path("submission").path("values")).put("name", "Kit Five");
+        deliver(changed).assertRefused(422, "signature.invalid", "answers changed afterwards");
+        ObjectNode rescoped = sign(signing, passkey, name, rescope);
+        ((ObjectNode) signatureOf(rescoped).get("format")).put("scope", scope);
+        deliver(rescoped).assertRefused(422, "signature.invalid", "another scope labelled as the form's");
+        ObjectNode reworded = sign(signing, passkey, name, reword);
+        if (statement.isEmpty()) {
+            signatureOf(reworded).remove("statement");
+        } else {
+            signatureOf(reworded).put("statement", statement);
+        }
+        deliver(reworded).assertRefused(422, "signature.invalid", "another statement labelled as the form's");
+        deliver(sign(signing, stranger.copyWithCredentialId(passkey.credentialId), name))
+                .assertRefused(422, "signature.invalid", "another key");
+        Map<String, Map<String, Object>> broken = new LinkedHashMap<>();
+        broken.put("another origin", Map.of("origin", ELSEWHERE));
+        broken.put("a cross-origin frame", Map.of("crossOrigin", true));
+        broken.put("a topOrigin", Map.of("topOrigin", ELSEWHERE));
+        broken.put("another relying party", Map.of("rpId", "datum-tck.invalid"));
+        broken.put("another type", Map.of("type", "webauthn.create"));
+        broken.put("no person present", Map.of("flags", NOT_PRESENT));
+        broken.put("backed up and not eligible", Map.of("flags", NOT_ELIGIBLE));
+        broken.forEach((what, over) ->
+                deliver(sign(signing, passkey, name, over)).assertRefused(422, "signature.invalid", what));
+        ObjectNode redated = sign(signing, passkey, name);
+        signatureOf(redated).put("signedAt", Instant.now().minusSeconds(90).toEpochMilli());
+        deliver(redated).assertRefused(422, "signature.invalid", "two signing times");
+        taken(good, "as it should be");
+    }
+
+    @Test
+    @Order(1616)
+    default void aRemovedPasskeySignsNothing() {
+        JsonNode signing = deliveryBlock();
+        SoftwareAuthenticator passkey = registered(signing);
+        taken(sign(signing, passkey, "Kit Six"), "before");
+        Reply reply = remove(passkey.id(), HostTarget.Who.PERSON);
+        assertThat(reply.status()).as("the DELETE: " + reply).isEqualTo(200);
+        assertThat(reply.json().path("status").asString())
+                .as("the status of a passkey a stored submission names")
+                .isEqualTo("removed");
+        assertNotListed(passkey.id(), HostTarget.Who.PERSON, "", "a removed passkey is listed");
+        String code = target().passkeyOwners() ? "signature.unusable" : "signature.unknown";
+        deliver(sign(signing, passkey, "Kit Seven")).assertRefused(422, code, "a removed passkey");
+        SoftwareAuthenticator unused = registered(signing);
+        Reply deleted = remove(unused.id(), HostTarget.Who.PERSON);
+        assertThat(deleted.status())
+                .as("the DELETE of an unused passkey: " + deleted)
+                .isEqualTo(200);
+        deliver(sign(signing, unused, "Kit Seven")).assertRefused(422, "signature.unknown", "a deleted passkey");
+    }
+
+    @Test
+    @Order(1617)
+    default void aSignatureNeedsUserVerificationWhereTheFormAsksForIt() {
+        JsonNode signing = deliveryBlock();
+        String where = signing.path("register").asBoolean() ? TckFixtures.FORM_B : null;
+        JsonNode options = registrationOptions(where);
+        ObjectNode body =
+                registration(authenticator(signing), options, where, Map.of("flags", NOT_VERIFIED | ATTESTED));
+        Reply made = register(body);
+        if ("required".equals(options.path("userVerification").asString())) {
+            made.assertRefused(422, "passkey.invalid", "a registration without user verification");
+        } else {
+            assertThat(made.status())
+                    .as("a registration without user verification: " + made)
+                    .isEqualTo(201);
+        }
+
+        SoftwareAuthenticator passkey = registered(signing);
+        ObjectNode unverified = sign(signing, passkey, "Kit Eight", Map.of("flags", NOT_VERIFIED));
+        if ("required".equals(signing.path("userVerification").asString())) {
+            deliver(unverified).assertRefused(422, "signature.invalid", "a signature without user verification");
+            taken(sign(signing, passkey, "Kit Eight"), "a signature with it");
+        } else {
+            taken(unverified, "a signature without user verification");
+        }
+    }
+
+    @Test
+    @Order(1618)
+    default void aBrowserWithoutPasskeysPassesOnlyWhereTheFormAcceptsIt() {
+        JsonNode signing = deliveryBlock();
+        assumeTrue("required".equals(signing.path("mode").asString()), "the signing form does not require a signature");
+        ObjectNode unsigned = answers("Kit Nine");
+        Reply reply = deliver(unsigned, HostTarget.Who.PERSON, "unavailable");
+        if ("accept".equals(signing.path("unavailable").asString())) {
+            assertThat(reply.status())
+                    .as("a browser without passkeys: " + reply)
+                    .isEqualTo(200);
+        } else {
+            reply.assertRefused(422, "signature.required", "a browser without passkeys");
+        }
+        deliver(unsigned, HostTarget.Who.PERSON, "available")
+                .assertRefused(422, "signature.required", "another word in the header");
+        deliver(sign(signing, authenticator(signing), "Kit Nine"), HostTarget.Who.PERSON, "unavailable")
+                .assertRefused(422, "signature.unknown", "the header beside a signature");
+    }
+
+    @Test
+    @Order(1619)
+    default void theDryRunReportsTheSignatureAndSpendsNothing() {
+        JsonNode signing = deliveryBlock();
+        SoftwareAuthenticator passkey = registered(signing);
+        ObjectNode document = sign(signing, passkey, "Kit Ten");
+        Reply accepted = dryRun(document);
+        assumeFalse(isRouteOff(accepted), "the dry run is off");
+        assumeFalse(accepted.status() == 401 || accepted.status() == 403, "the person may not use the dry run");
+        assertThat(accepted.status()).as("a dry run: " + accepted).isEqualTo(200);
+        assertThat(accepted.json().path("outcome").asString())
+                .as("the outcome of a signed document: " + accepted)
+                .isEqualTo("accepted");
+        assertThat(accepted.json().path("signature").isObject())
+                .as("the signature's verdict in " + accepted)
+                .isTrue();
+        assertRejected(
+                dryRun(sign(signing, passkey, "Kit Ten", Map.of("scope", otherScope(signing)))),
+                "signature.stale",
+                "another scope");
+        taken(document, "the document delivered after its dry run");
+        assertRejected(dryRun(document), "signature.invalid", "a dry run of a document already sent");
+    }
+
+    private Reply dryRun(ObjectNode document) {
+        return send("/submissions/test", TckFixtures.JSON.createObjectNode().set("document", document));
+    }
+
+    private static void assertRejected(Reply reply, String code, String what) {
+        assertThat(reply.status()).as(what + ": " + reply).isEqualTo(200);
+        assertThat(reply.json().path("outcome").asString())
+                .as(what + ": the outcome")
+                .isEqualTo("rejected");
+        assertThat(reply.json().path("stage").asString())
+                .as(what + ": the stage")
+                .isEqualTo("signature");
+        assertThat(reply.code()).as(what + ": the code").isEqualTo(code);
+    }
+
+    @Test
+    @Order(1620)
+    default void aPasskeySignsOnlyForItsOwner() {
+        assumeTrue(target().passkeyOwners(), "the host does not check a passkey's owner (passkey-owners)");
+        JsonNode signing = deliveryBlock();
+        ObjectNode document = sign(signing, registered(signing), "Kit Eleven");
+        deliver(document, HostTarget.Who.OTHER_PERSON, null)
+                .assertRefused(422, "signature.unusable", "the other person");
+        boolean signIn = signing.path("signIn").asBoolean();
+        deliver(document, HostTarget.Who.VISITOR, null)
+                .assertRefused(422, signIn ? "signature.sign_in" : "signature.unusable", "a visitor");
+        if (signIn && "required".equals(signing.path("mode").asString())) {
+            deliver(answers("Kit Eleven"), HostTarget.Who.VISITOR, null)
+                    .assertRefused(422, "signature.sign_in", "a visitor, unsigned");
+        }
+        taken(document, "its owner");
+    }
+
+    @Test
+    @Order(1621)
+    default void aSignatureOutsideTheSigningWindowIsRefused() {
+        long window = target().signingWindow();
+        assumeTrue(window > 0, "the host names no signing window (signing-window)");
+        JsonNode signing = deliveryBlock();
+        SoftwareAuthenticator passkey = registered(signing);
+        deliver(signedAt(signing, passkey, Instant.now().minusSeconds(window + 60)))
+                .assertRefused(422, "signature.invalid", "too long ago");
+        deliver(signedAt(signing, passkey, Instant.now().plusSeconds(window + 60)))
+                .assertRefused(422, "signature.invalid", "too far ahead");
+        taken(signedAt(signing, passkey, Instant.now().minusSeconds(window / 2)), "inside the window");
+    }
+
+    /** A document whose signature says it was made at this time, in both places that say so. */
+    private static ObjectNode signedAt(JsonNode signing, SoftwareAuthenticator passkey, Instant at) {
+        passkey.clock = Clock.fixed(at, ZoneOffset.UTC);
+        return sign(signing, passkey, "Kit Twelve");
     }
 }

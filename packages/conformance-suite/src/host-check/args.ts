@@ -41,6 +41,8 @@ const KEY_FLAGS: Readonly<Record<string, string>> = {
   "--tsa-path": "tsa-path",
   "--tsa-client-key": "tsa-client-key",
   "--webauthn-path": "webauthn-path",
+  "--webauthn-origin": "webauthn-origin",
+  "--signing-window": "signing-window",
   "--signing-form": "signing-form",
   "--build-form": "build-form",
   "--csrf": "csrf",
@@ -51,7 +53,8 @@ const SWITCH_FLAGS: Readonly<Record<string, string>> = {
   "--pdf-signing": "pdf-signing",
   "--pdf-bindings": "pdf-bindings",
   "--pdf-layouts": "pdf-layouts",
-  "--pdf-seal": "pdf-seal"
+  "--pdf-seal": "pdf-seal",
+  "--passkey-owners": "passkey-owners"
 };
 const HEADER_FLAGS: Readonly<Record<string, string>> = {
   "--header": "header.",
@@ -92,6 +95,12 @@ Target options (each is a datum.tck.<key> of the Java kit's HostTck; --config <f
                                    bearer token by the tsa cases (else TSA-06 is skipped; TSA-06 leaves this machine's
                                    address locked out of the server until datum.tsa.flood.window ends)
   --signing-form <key>             a form whose passkey signature is required (passkeys)
+  --webauthn-origin <origin>       the origin the kit's software passkey signs from, one of the host's own (default: the
+                                   endpoint's)
+  --passkey-owners                 the host checks who submits against a passkey's owner (Spring Boot): another person's
+                                   passkey, or a revoked one, is signature.unusable (else PKY-20 is skipped)
+  --signing-window <seconds>       how old a signature may be on this host (Spring Boot: datum.webauthn.window, 600; else
+                                   PKY-21 is skipped)
   --build-form <key>               a form the builder cases may read and save as the person (builder)
   --header Name=Value              on every request (repeatable)
   --person-header Name=Value       on the signed-in person's requests (repeatable)

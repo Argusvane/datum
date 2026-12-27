@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.argusvane.datum.tck.TestCbor;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;

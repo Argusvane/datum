@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.argusvane.datum.core.hooks.HookRefusedException;
+import com.argusvane.datum.tck.SoftwareAuthenticator;
 import com.argusvane.datum.webauthn.PasskeyRecord;
 import com.argusvane.datum.webauthn.PasskeySubject;
 import com.argusvane.datum.webauthn.Passkeys;
-import com.argusvane.datum.webauthn.SoftwareAuthenticator;
 import com.argusvane.datum.webauthn.WebAuthnSettings;
 import java.time.Duration;
 import java.util.ArrayList;
