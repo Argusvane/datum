@@ -348,8 +348,8 @@ public final class BuilderService {
             found.add(new DefinitionShape.Finding(
                     "definition.id.mismatch",
                     "definition",
-                    "The form id must stay \"" + key
-                            + "\": it keys every submission. Change it back in the Identity section.",
+                    "The form's id must stay the key it is saved under, because every submission carries it. "
+                            + "Change it back in the Identity section.",
                     null));
         }
         if (!found.isEmpty()) {
@@ -381,9 +381,7 @@ public final class BuilderService {
             found.add(new DefinitionShape.Finding(
                     "definition.id.invalid",
                     "definition.id",
-                    "The form id \""
-                            + DefinitionShape.codePoints(String.valueOf(key), 64)
-                            + "\" may hold only letters, digits, \"_\", \".\" and \"-\", at most 128: it is the form's address.",
+                    "A new form's id is 1 to 128 letters, digits, dots, hyphens or underscores: it is the form's address.",
                     null));
         }
         if (!found.isEmpty()) {
@@ -832,7 +830,7 @@ public final class BuilderService {
         return refused(List.of(new DefinitionShape.Finding(
                 "definition.number.nonFinite",
                 "definition",
-                "The definition holds a number that JSON cannot write.",
+                "The definition has a number that JSON cannot write.",
                 null)));
     }
 

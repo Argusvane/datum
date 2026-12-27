@@ -47,8 +47,6 @@ public final class TranslationCatalog {
     /** The most problems {@link #problems} lists: a hostile catalog is not described to the last leaf. */
     public static final int MAX_PROBLEMS = 200;
 
-    private static final int SHOWN_LENGTH = 200;
-
     /** The six kinds, the fixed vocabulary a locale's second level draws from ({@code texts} holds the engine's own words: {@code form} and {@code messages} tables). */
     public static final List<String> KINDS = List.of("form", "components", "chrome", "journeys", "pdf", "texts");
 
@@ -59,9 +57,13 @@ public final class TranslationCatalog {
     private static final Pattern BLANK = Pattern.compile(
             "[\\t\\n\\x0B\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]*");
 
+    private static final String UNUSABLE_KEY = "This name cannot be a key of a catalog.";
+    private static final String LONG_KEY = "A key is at most " + MAX_KEY_LENGTH + " characters.";
+    private static final String NOT_A_BRANCH = "A branch of the catalog is an object of keys.";
+
     private TranslationCatalog() {}
 
-    /** One thing wrong with a catalog: the JSON Pointer of the offence (empty for the whole catalog) and a sentence that names it. */
+    /** One thing wrong with a catalog: the JSON Pointer of the offence (empty for the whole catalog) and a fixed sentence, which repeats nothing of the catalog. */
     public record Problem(String path, String message) {}
 
     /** Whether a string looks like a locale code (fr, fr-CA, zh-Hant), at most {@link #MAX_KEY_LENGTH} characters. */
@@ -180,14 +182,11 @@ public final class TranslationCatalog {
     public static List<Problem> problems(JsonNode catalog) {
         List<Problem> problems = new ArrayList<>();
         if (catalog == null || !catalog.isObject()) {
-            problems.add(new Problem(
-                    "",
-                    "A catalog is an object of locale codes, each an object of kinds (" + String.join(", ", KINDS)
-                            + ")."));
+            problems.add(new Problem("", "A catalog is an object of locale codes."));
             return problems;
         }
         if (catalog.size() > MAX_LOCALES) {
-            problems.add(new Problem("", "A catalog may hold at most " + MAX_LOCALES + " locales."));
+            problems.add(new Problem("", "A catalog holds at most " + MAX_LOCALES + " locales."));
         }
         int[] leaves = {0};
         for (Map.Entry<String, JsonNode> locale : catalog.properties()) {
@@ -196,16 +195,16 @@ public final class TranslationCatalog {
             }
             String path = join("", locale.getKey());
             if (!isLocale(locale.getKey())) {
-                problems.add(new Problem(path, shown(path) + " is not a locale code."));
+                problems.add(
+                        new Problem(path, "A top-level key is not a locale code (a language and optional subtags)."));
             } else if (!locale.getValue().isObject()) {
-                problems.add(new Problem(
-                        path, shown(path) + " must be an object of kinds (" + String.join(", ", KINDS) + ")."));
+                problems.add(new Problem(path, "A locale holds an object of kinds."));
             } else {
                 localeProblems(locale.getValue(), path, leaves, problems);
             }
         }
         if (leaves[0] > MAX_ENTRIES && problems.size() < MAX_PROBLEMS) {
-            problems.add(new Problem("", "A catalog may hold at most " + MAX_ENTRIES + " texts."));
+            problems.add(new Problem("", "A catalog holds at most " + MAX_ENTRIES + " texts."));
         }
         return problems;
     }
@@ -217,10 +216,11 @@ public final class TranslationCatalog {
             }
             String kindPath = join(path, kind.getKey());
             if (!KINDS.contains(kind.getKey())) {
-                problems.add(new Problem(
-                        kindPath, shown(kindPath) + " is not a kind; the kinds are " + String.join(", ", KINDS) + "."));
+                problems.add(new Problem(kindPath, "A kind is form, components, chrome, journeys, pdf or texts."));
             } else if (!kind.getValue().isObject()) {
-                problems.add(new Problem(kindPath, shown(kindPath) + " must be an object."));
+                problems.add(new Problem(
+                        kindPath,
+                        kind.getKey().equals("form") ? NOT_A_BRANCH : "A kind holds an object of owner ids."));
             } else if (kind.getKey().equals("form")) {
                 treeProblems(kind.getValue(), kindPath, 0, leaves, problems);
             } else {
@@ -230,14 +230,11 @@ public final class TranslationCatalog {
                     }
                     String ownerPath = join(kindPath, owner.getKey());
                     if (!isSafeSegment(owner.getKey())) {
-                        problems.add(new Problem(ownerPath, shown(ownerPath) + " is not a usable key."));
+                        problems.add(new Problem(ownerPath, UNUSABLE_KEY));
                     } else if (owner.getKey().length() > MAX_KEY_LENGTH) {
-                        problems.add(new Problem(
-                                ownerPath,
-                                "A key may be at most " + MAX_KEY_LENGTH + " characters: " + shown(ownerPath) + "."));
+                        problems.add(new Problem(ownerPath, LONG_KEY));
                     } else if (!owner.getValue().isObject()) {
-                        problems.add(new Problem(
-                                ownerPath, shown(ownerPath) + " must be an object of the owner's properties."));
+                        problems.add(new Problem(ownerPath, "An owner holds an object of property keys."));
                     } else {
                         treeProblems(owner.getValue(), ownerPath, 0, leaves, problems);
                     }
@@ -253,29 +250,29 @@ public final class TranslationCatalog {
             }
             String here = join(path, entry.getKey());
             if (!isSafeSegment(entry.getKey())) {
-                problems.add(new Problem(here, shown(here) + " is not a usable key."));
+                problems.add(new Problem(here, UNUSABLE_KEY));
                 continue;
             }
             if (entry.getKey().length() > MAX_KEY_LENGTH) {
-                problems.add(new Problem(
-                        here, "A key may be at most " + MAX_KEY_LENGTH + " characters: " + shown(here) + "."));
+                problems.add(new Problem(here, LONG_KEY));
                 continue;
             }
             JsonNode value = entry.getValue();
             if (value.isString()) {
                 leaves[0]++;
                 if (value.stringValue().getBytes(StandardCharsets.UTF_8).length > MAX_TEXT_BYTES) {
-                    problems.add(new Problem(here, shown(here) + " is longer than " + MAX_TEXT_BYTES + " bytes."));
+                    problems.add(
+                            new Problem(here, "A translation is at most " + MAX_TEXT_BYTES + " bytes of UTF-8 text."));
                 }
             } else if (value.isObject()) {
                 if (depth + 1 > MAX_NESTING) {
-                    problems.add(
-                            new Problem(here, shown(here) + " is nested more than " + MAX_NESTING + " levels deep."));
+                    problems.add(new Problem(
+                            here, "A catalog nests at most " + MAX_NESTING + " levels below the form or an owner."));
                 } else {
                     treeProblems(value, here, depth + 1, leaves, problems);
                 }
             } else {
-                problems.add(new Problem(here, shown(here) + " must be text or an object."));
+                problems.add(new Problem(here, "A translation is text."));
             }
         }
     }
@@ -283,13 +280,6 @@ public final class TranslationCatalog {
     /** {@code parent}, a JSON Pointer (RFC 6901), extended by a segment. */
     static String join(String parent, String segment) {
         return parent + "/" + segment.replace("~", "~0").replace("/", "~1");
-    }
-
-    /** A pointer as a sentence shows it: at most {@value #SHOWN_LENGTH} characters. */
-    private static String shown(String pointer) {
-        return pointer.length() > SHOWN_LENGTH
-                ? pointer.substring(0, pointer.offsetByCodePoints(0, pointer.codePointCount(0, SHOWN_LENGTH))) + "..."
-                : pointer;
     }
 
     /** The catalog without some locales. */

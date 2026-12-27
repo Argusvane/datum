@@ -153,7 +153,7 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
       expect((await http.postJson("/elsewhere", "{}")).status).toBe(200);
       next = refused('{"errors":[{"code":"bad_request"}]}', { "Cache-Control": "no-cache" });
       await expect(http.get("/api/forms/a/definition")).rejects.toThrow(/an error is not Cache-Control: no-store/);
-      next = refused('{"errors":[{"code":"bad_request","field":"public","message":"Say true or false."}]}', {
+      next = refused(JSON.stringify({ errors: [{ field: "public", ...errorEntry(400, "bad_request") }] }), {
         "Cache-Control": "private, No-Store"
       });
       expect((await http.get("/api/forms/a/definition")).code()).toBe("bad_request");
@@ -225,8 +225,12 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     const page = [...readFileSync(CODES_PAGE, "utf8").matchAll(/^\| (\d{3}) \| `([^`]+)` \| (.+) \|$/gm)].map(
       ([, status, code, message]) => [`${status} ${code}`, message]
     );
-    // An application's own security or hook may word a 403, so the kit holds no host to that one.
-    expect(Object.fromEntries(page)).toEqual({ ...HOST_MESSAGES, "403 access.denied": "You may not do this." });
+    // An application's own security or hook may word a 401 or a 403, so the kit holds no host to those.
+    expect(Object.fromEntries(page)).toEqual({
+      ...HOST_MESSAGES,
+      "401 unauthorized": "Sign in to do this.",
+      "403 access.denied": "You may not do this."
+    });
     const java = readFileSync(WIRE_RULES, "utf8").matchAll(/Map\.entry\(\s*"([^"]+)",\s*"([^"]+)"\)/g);
     expect(Object.fromEntries([...java].map((match) => [match[1], match[2]]))).toEqual(HOST_MESSAGES);
   });

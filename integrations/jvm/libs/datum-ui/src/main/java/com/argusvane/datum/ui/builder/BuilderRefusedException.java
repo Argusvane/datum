@@ -3,6 +3,7 @@ package com.argusvane.datum.ui.builder;
 import com.argusvane.datum.core.DatumException;
 import com.argusvane.datum.web.error.ErrorDetails;
 import com.argusvane.datum.web.error.ErrorItem;
+import com.argusvane.datum.web.error.HostMessages;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +13,8 @@ import java.util.Map;
  * A builder save that stored nothing, with the save routes' refusal body (endpoint catalog {@code saveForm},
  * {@code createForm}) in the shape the error mapper writes: {@code errors} lists one entry per finding (its code and a
  * sentence for the author, the sentence naming where it is), and {@code kernel} lists where each finding is ({@code code},
- * {@code where}), so a client reads codes from one list whichever side found the problem.
+ * {@code where}), so a client reads codes from one list whichever side found the problem. A code {@link HostMessages}
+ * has a sentence for ({@code definition.tooDeep}, {@code definition.id.mismatch}) is answered with that one.
  */
 public class BuilderRefusedException extends DatumException implements ErrorDetails {
 
@@ -80,7 +82,8 @@ public class BuilderRefusedException extends DatumException implements ErrorDeta
         for (DefinitionShape.Finding finding : findings) {
             String field =
                     CATALOG_INVALID.equals(finding.code()) && !finding.where().isEmpty() ? finding.where() : null;
-            items.add(new ErrorItem(field, finding.code(), finding.message()));
+            String sentence = HostMessages.of(httpStatus(), finding.code());
+            items.add(new ErrorItem(field, finding.code(), sentence != null ? sentence : finding.message()));
         }
         return items;
     }

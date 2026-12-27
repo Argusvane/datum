@@ -238,9 +238,10 @@ own reads of JSON text (`inspectDocument({ kind: "json" })`, the `submission.jso
 a repeated key the same way.
 
 `statusOf(error)` maps a refusal to its status and `errorResponse(error)` to the status and body a route
-answers (`{ errors: [{ code }] }`; `undefined` for anything that is no refusal the service knows). The body
+answers (`{ errors: [{ code, message? }] }`; `undefined` for anything that is no refusal the service knows). The body
 carries the code every server host uses: `unknown_form` goes out as `form.notFound`, `version_superseded` as
-`form.outdated` and `payload_too_large` as `bad_document`; the other codes go as they are. A run that
+`form.outdated` and `payload_too_large` as `bad_document`; the other codes go as they are. `message` is the
+fixed sentence every server host sends with that code, never the error's own text. A run that
 gave no verdict is `503` with the run's own code and no `Retry-After` (the same run fails the same way), on a
 delivery and a check alike; so is an unavailable validator (`validator_unavailable`). A host context the
 host got wrong (`hostContext` that is no plain object) is a programming error and throws a `HostContextError`

@@ -327,7 +327,7 @@ public final class PasskeySignatureCheck implements SubmissionSignatureCheck {
                 new Refusal(
                         409,
                         "signature.stale",
-                        "This form's signing settings changed while you had it open, so it cannot be signed as it is. Reload it to sign: your answers are kept.");
+                        "The form's signing settings have changed since it was loaded. Reload it and sign again.");
             case "unknown" ->
                 new Refusal(
                         422,

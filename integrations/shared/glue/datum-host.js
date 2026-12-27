@@ -516,14 +516,15 @@ async function wireBuilder(element, { formKey, status, seed, dataSources: source
 
   function refusal(response, body, what) {
     switch (response.status) {
-      case 409:
-        return failed(
-          describe(
-            body,
-            `The ${what} was changed elsewhere since this page loaded. Download this copy if you want to keep it, then reload the page to get the current one.`
-          ),
-          { name: "datum-host-outdated", detail: body }
-        );
+      case 409: {
+        // A reload drops what is unsaved, so an outdated copy is told in this page's words. A hook's refusal keeps its own.
+        const outdated = `The ${what} was changed elsewhere since this page loaded. Download this copy if you want to keep it, then reload the page to get the current one.`;
+        const errors = Array.isArray(body.errors) ? body.errors : [];
+        return failed(errors.some((error) => error.code !== "form.outdated") ? describe(body, outdated) : outdated, {
+          name: "datum-host-outdated",
+          detail: body
+        });
+      }
       case 413:
         return failed(`The ${what} is larger than the server accepts.`);
       case 401:

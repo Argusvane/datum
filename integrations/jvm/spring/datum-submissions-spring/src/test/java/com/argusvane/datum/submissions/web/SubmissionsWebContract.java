@@ -364,7 +364,7 @@ public abstract class SubmissionsWebContract {
         assertThat(stuck.code()).isEqualTo("wasm.execution_error").isEqualTo(budget.code());
         assertThat(stuck.headers().getFirst("Retry-After")).isNull();
         assertThat(stuck.json().path("errors").path(0).path("message").asString())
-                .isEqualTo("The form could not be processed: the run did not finish.");
+                .isEqualTo("The request could not be processed: the run did not finish.");
         assertThat(stuck.text()).isEqualTo(budget.text()).doesNotContain("Try again later");
         assertThat(probe().handled).isEmpty();
     }

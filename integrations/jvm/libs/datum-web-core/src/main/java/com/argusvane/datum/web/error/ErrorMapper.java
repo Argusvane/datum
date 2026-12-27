@@ -62,6 +62,9 @@ public final class ErrorMapper {
     /** The status of a failure the host did not expect or could not help: it names its log entry. */
     private static final int INTERNAL = 500;
 
+    /** The status of a refusal that lists what is wrong with the content. */
+    private static final int UNPROCESSABLE = 422;
+
     private static final String RETRY_AFTER = "Retry-After";
     private static final String CACHE_CONTROL = "Cache-Control";
     private static final String WWW_AUTHENTICATE = "WWW-Authenticate";
@@ -208,12 +211,15 @@ public final class ErrorMapper {
         return build(status, failure.code(), detail, items, headers, extra);
     }
 
-    /** The entry as it is sent: the host's sentence where it has no words of its own, and the code alone on a 500. */
+    /**
+     * The entry as it is sent: the host's sentence where it has no words of its own, and the code alone on a 500. A 422
+     * lists findings of a form's rules and of hooks, whose codes are the application's to choose, so it is left as it is.
+     */
     private static ErrorItem worded(int status, ErrorItem item) {
         if (status == INTERNAL) {
             return ErrorItem.of(item.code());
         }
-        return item.message() != null
+        return item.message() != null || status == UNPROCESSABLE
                 ? item
                 : new ErrorItem(item.field(), item.code(), HostMessages.of(status, item.code()));
     }
@@ -301,14 +307,16 @@ public final class ErrorMapper {
             }
             headers.put(WWW_AUTHENTICATE, challenge.strip());
         }
-        String message = "Sign in to do this.";
+        String message = HostMessages.of(401, UNAUTHORIZED);
         return build(
                 401, UNAUTHORIZED, message, List.of(new ErrorItem(null, UNAUTHORIZED, message)), headers, Map.of());
     }
 
     /** The 400 {@code bad_document} for a body the framework could not read as JSON. */
-    public ErrorResponse badDocument(@Nullable String message) {
-        return build(400, BadRequestException.BAD_DOCUMENT, message, List.of(), Map.of(), Map.of());
+    public ErrorResponse badDocument() {
+        String code = BadRequestException.BAD_DOCUMENT;
+        String message = HostMessages.of(400, code);
+        return build(400, code, message, List.of(ErrorItem.of(code, message)), Map.of(), Map.of());
     }
 
     /** The request's own id when the correlation header holds a plain one, else 12 random hex digits. */

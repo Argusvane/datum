@@ -139,7 +139,7 @@ class PasskeySignatureCheckTest {
         DatumException stale = thrown(() -> check.check(candidate(
                 site.signed(authenticator, Map.of("fullName", "Bo"), Map.of("statement", "Something else.")))));
         assertThat(List.of(stale.httpStatus(), stale.code())).containsExactly(409, "signature.stale");
-        assertThat(stale.getMessage()).startsWith("This form's signing settings changed while you had it open");
+        assertThat(stale.getMessage()).startsWith("The form's signing settings have changed since it was loaded");
         assertThat(thrown(() -> check.check(candidate(site.signed(authenticator, Map.of("fullName", "Bo")))))
                         .code())
                 .isEqualTo("signature.stale");
@@ -387,7 +387,7 @@ class PasskeySignatureCheckTest {
         assertThat(reported.status()).isEqualTo(SignatureVerdict.Status.INVALID);
         assertThat(code(reported)).isEqualTo("signature.stale");
         assertThat(reported.refusalErrors().get(0).message())
-                .startsWith("This form's signing settings changed while you had it open");
+                .startsWith("The form's signing settings have changed since it was loaded");
         // The delivery of the same body is still the 409.
         assertThat(thrown(() -> check.check(candidate(body))).httpStatus()).isEqualTo(409);
     }

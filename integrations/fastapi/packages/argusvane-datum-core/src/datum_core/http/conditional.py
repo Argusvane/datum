@@ -30,7 +30,7 @@ from typing import Final
 
 from datum_core.http._headers import header, header_list
 from datum_core.http.answer import HttpAnswer
-from datum_core.http.errors import error_answer
+from datum_core.http.errors import error_answer, log_refusal
 
 __all__ = [
     "Conditional",
@@ -182,6 +182,9 @@ def if_range_matches(headers: Mapping[str, str], etag: str | None, *, last_modif
     return since is not None and modified is not None and since == modified
 
 
+_IF_MATCH_FAILED: Final = "the If-Match header does not hold the current ETag"
+
+
 def conditional_answer(
     verdict: Conditional, *, etag: str | None, cache_control: str, problem_details: bool = False
 ) -> HttpAnswer | None:
@@ -199,6 +202,7 @@ def conditional_answer(
         case Conditional.PRECONDITION_FAILED:
             return HttpAnswer(412, {} if etag is None else {"ETag": etag})
         case Conditional.IF_MATCH_FAILED:
+            log_refusal(409, "form.outdated", _IF_MATCH_FAILED)
             return error_answer(409, "form.outdated", etag=etag, problem_details=problem_details)
 
 
@@ -217,6 +221,7 @@ def if_match_answer(
     value = header_list(headers, "If-Match")
     if value is None or _if_match_holds(value, _current_tag(etag)):
         return None
+    log_refusal(409, "form.outdated", _IF_MATCH_FAILED)
     refusal = error_answer(
         409, "form.outdated", etag=etag, problem_details=problem_details, correlation_id=correlation_id
     )

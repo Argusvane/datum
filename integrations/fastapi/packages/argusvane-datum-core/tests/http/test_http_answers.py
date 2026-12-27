@@ -37,6 +37,7 @@ CATALOG_PATH = Path(__file__).resolve().parents[5] / "shared" / "endpoint-catalo
 # Answer rows whose codes the catalog does not repeat (kernel verdicts and typed refusals not from a route).
 NOT_IN_CATALOG = frozenset(
     {
+        (401, "unauthorized"),  # the application's own refusal, in `access_errors`
         (422, "definition.tooDeep"),
         (422, "definition.tooCostly"),
         (503, "pdf_unavailable"),
@@ -329,12 +330,14 @@ def test_a_hook_refusal_answers_every_problem_in_order_in_both_modes() -> None:
 def test_errors_answer_is_byte_exact_for_three_items_and_refuses_none() -> None:
     items = [("a", "bad_request", "A."), (None, "bad_request", None), ("c", "bad_request", "C.")]
     assert errors_answer(400, items).body == (
-        b'{"errors":[{"field":"a","code":"bad_request","message":"A."},{"code":"bad_request"},'
+        b'{"errors":[{"field":"a","code":"bad_request","message":"A."},'
+        b'{"code":"bad_request","message":"The request has a value that is not allowed."},'
         b'{"field":"c","code":"bad_request","message":"C."}]}'
     )
     assert errors_answer(400, items, problem_details=True, correlation_id="c1").body == (
         b'{"type":"about:blank","title":"Bad Request","status":400,"detail":"A.","code":"bad_request",'
-        b'"errors":[{"field":"a","code":"bad_request","message":"A."},{"code":"bad_request"},'
+        b'"errors":[{"field":"a","code":"bad_request","message":"A."},'
+        b'{"code":"bad_request","message":"The request has a value that is not allowed."},'
         b'{"field":"c","code":"bad_request","message":"C."}]}'
     )
     with pytest.raises(ValueError, match="at least one"):
@@ -385,7 +388,8 @@ def test_a_busy_engine_is_a_503_and_an_unknown_pair_is_the_internal_answer() -> 
 def test_bad_request_answer_carries_only_the_field_name() -> None:
     answer = bad_request_answer("x")
     assert answer.status == 400
-    assert body(answer)["errors"] == [{"field": "x", "code": "bad_request", "message": "x is not valid"}]
+    message = "The request has a value that is not allowed."
+    assert body(answer)["errors"] == [{"field": "x", "code": "bad_request", "message": message}]
     assert internal_answer().body == b'{"errors":[{"code":"internal"}]}'
 
 

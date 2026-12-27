@@ -9,6 +9,7 @@ import {
   parseStrictJson,
   parseSubmissionDocument
 } from "../src/index.js";
+import { refused } from "./setup/host-sentences.js";
 
 /**
  * A body whose object names a key twice is malformed JSON: refused as any other malformed JSON
@@ -79,7 +80,7 @@ describe("the service's own JSON reads", () => {
       }
     };
     const malformed = await refusal("{");
-    expect(malformed).toEqual({ status: 400, body: { errors: [{ code: "bad_document" }] } });
+    expect(malformed).toEqual(refused(400, "bad_document"));
     expect(await refusal(JSON.stringify(ENVELOPE).replace('"locale":"en"', '"locale":"en","locale":"fr"'))).toEqual(
       malformed
     );

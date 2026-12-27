@@ -79,7 +79,7 @@ def test_a_full_stray_bound_is_503_server_unavailable_with_its_own_words_in_the_
         reply = datum_error_answer(error, retry_after=5, problem_details=problem_details)
     assert (reply.status, codes(reply)) == (503, ["server.unavailable"])
     assert "Retry-After" not in reply.headers
-    assert b"Submissions cannot be checked right now. Try again later." in reply.body
+    assert b"The site cannot do this right now. Try again later." in reply.body
     assert message.encode() not in reply.body
     logged = [record for record in caplog.records if record.name == ROOT]
     assert [record.exc_info[1] for record in logged if record.exc_info] == [error]

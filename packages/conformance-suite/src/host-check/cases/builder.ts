@@ -90,6 +90,28 @@ const languages = (count: number): string[] =>
 /** The names of an object's members, sorted. */
 export const members = (value: unknown): string[] => (isRecord(value) ? Object.keys(value).sort() : []);
 
+/** What every host says of an id that cannot be a form's address. */
+export const UNUSABLE_ID =
+  "A new form's id is 1 to 128 letters, digits, dots, hyphens or underscores: it is the form's address.";
+
+/** What every host says of each problem of a catalogue: fixed words, since `field` says where. */
+export const CATALOG_PROBLEMS = {
+  list: "A catalog is an object of locale codes.",
+  languages: "A catalog holds at most 64 locales.",
+  texts: "A catalog holds at most 10000 texts.",
+  locale: "A top-level key is not a locale code (a language and optional subtags).",
+  kinds: "A locale holds an object of kinds.",
+  kind: "A kind is form, components, chrome, journeys, pdf or texts.",
+  owners: "A kind holds an object of owner ids.",
+  owner: "An owner holds an object of property keys.",
+  branch: "A branch of the catalog is an object of keys.",
+  name: "This name cannot be a key of a catalog.",
+  key: "A key is at most 190 characters.",
+  nesting: "A catalog nests at most 12 levels below the form or an owner.",
+  size: "A translation is at most 16384 bytes of UTF-8 text.",
+  text: "A translation is text."
+} as const;
+
 /** What a refusal refuses with: 422, the code first, one `kernel` place for each error, and a sentence. */
 function expectRefused(reply: Reply, code: string, where: string | undefined): void {
   expectStatus(reply, 422, code);
@@ -435,6 +457,7 @@ export const BUILDER: CapabilityModule = {
 
         const slashed = await write(context, "POST", forms, { ...definition, id: `${id}/x` });
         expectRefused(slashed, "definition.id.invalid", "definition.id");
+        expectEqual(textAt(slashed.json(), "errors", 0, "message"), UNUSABLE_ID, "the sentence of an id with a slash");
       }
     }),
     hostCase({
@@ -689,7 +712,7 @@ export const BUILDER: CapabilityModule = {
       order: 1714,
       oracle: "BuilderContract#whatIsNotACatalogueIs422WithAPointerToEachProblem",
       expects:
-        "PUT .../translations with a text that is a number and a kind that does not exist -> 422, two catalog.invalid errors whose fields are the JSON Pointers /qaa/form/a~1b and /qaa/tck-kind; { catalog, other } -> 422, for only a lone catalog member is unwrapped; [] -> 422 with no field; 13 levels below the form, a key of 191 letters, one of 96 emoji (192 UTF-16 units) and a text over 16 KiB -> 422 with a field; 65 languages and 10,001 texts -> 422 with no field; the stored ETag is unchanged; a catalogue at every one of these limits -> 200",
+        "PUT .../translations with a text that is a number and a kind that does not exist -> 422, two catalog.invalid errors whose fields are the JSON Pointers /qaa/form/a~1b and /qaa/tck-kind, each problem in the fixed sentence every host has for it, and so for a key that is no language, a language, a kind, an owner and a form that are numbers, and an owner named constructor; { catalog, other } -> 422, for only a lone catalog member is unwrapped; [] -> 422 with no field; 13 levels below the form, a key of 191 letters, one of 96 emoji (192 UTF-16 units) and a text over 16 KiB -> 422 with a field; 65 languages and 10,001 texts -> 422 with no field; the stored ETag is unchanged; a catalogue at every one of these limits -> 200",
       async run(context) {
         const url = translationsOf(context, formOf(context));
         const before = await loadCatalog(context);
@@ -701,7 +724,33 @@ export const BUILDER: CapabilityModule = {
           return path(refused.json(), "errors") as unknown[];
         };
         const two = await refuse({ catalog: { qaa: { form: { "a/b": 7 }, "tck-kind": {} } } });
-        expectSet(two.map((error) => textAt(error, "field")).sort(), ["/qaa/form/a~1b", "/qaa/tck-kind"], "the fields");
+        expectJsonEqual(
+          two.map((error) => [textAt(error, "field"), textAt(error, "message")]).sort(),
+          [
+            ["/qaa/form/a~1b", CATALOG_PROBLEMS.text],
+            ["/qaa/tck-kind", CATALOG_PROBLEMS.kind]
+          ],
+          "the fields and sentences"
+        );
+        const shapes = await refuse({
+          "not a locale": {},
+          qaa: 7,
+          qab: { components: 7 },
+          qac: { components: { a: 7, constructor: {} } },
+          qad: { form: 7 }
+        });
+        expectJsonEqual(
+          shapes.map((error) => [textAt(error, "field"), textAt(error, "message")]).sort(),
+          [
+            ["/not a locale", CATALOG_PROBLEMS.locale],
+            ["/qaa", CATALOG_PROBLEMS.kinds],
+            ["/qab/components", CATALOG_PROBLEMS.owners],
+            ["/qac/components/a", CATALOG_PROBLEMS.owner],
+            ["/qac/components/constructor", CATALOG_PROBLEMS.name],
+            ["/qad/form", CATALOG_PROBLEMS.branch]
+          ],
+          "the fields and sentences of a catalogue of the wrong shape"
+        );
         await refuse({ catalog: { qaa: { form: { title: "x" } } }, other: 1 });
         const nested = (levels: number): unknown =>
           Array.from({ length: levels }).reduce((below) => ({ k: below }), { t: "x" });
@@ -709,26 +758,27 @@ export const BUILDER: CapabilityModule = {
           Object.fromEntries(Array.from({ length: count }, (_, at) => [`t${at}`, "x"]));
         const spoken = (count: number): Definition =>
           Object.fromEntries(languages(count).map((code) => [code, { form: { t: "x" } }]));
-        for (const [form, field] of [
-          [nested(13), `/qaa/form${"/k".repeat(13)}`],
-          [{ ["k".repeat(191)]: "x" }, `/qaa/form/${"k".repeat(191)}`],
-          [{ [EMOJI.repeat(96)]: "x" }, `/qaa/form/${EMOJI.repeat(96)}`],
-          [{ t: "x".repeat(16385) }, "/qaa/form/t"]
+        for (const [form, field, sentence] of [
+          [nested(13), `/qaa/form${"/k".repeat(13)}`, CATALOG_PROBLEMS.nesting],
+          [{ ["k".repeat(191)]: "x" }, `/qaa/form/${"k".repeat(191)}`, CATALOG_PROBLEMS.key],
+          [{ [EMOJI.repeat(96)]: "x" }, `/qaa/form/${EMOJI.repeat(96)}`, CATALOG_PROBLEMS.key],
+          [{ t: "x".repeat(16385) }, "/qaa/form/t", CATALOG_PROBLEMS.size]
         ] as const) {
           const errors = await refuse({ qaa: { form } });
           expectJsonEqual(
-            errors.map((error) => textAt(error, "field")),
-            [field],
-            "the field of a limit"
+            errors.map((error) => [textAt(error, "field"), textAt(error, "message")]),
+            [[field, sentence]],
+            "the field and sentence of a limit"
           );
         }
-        for (const [what, body] of [
-          ["a body that is a list", []],
-          ["65 languages", spoken(65)],
-          ["10,001 texts", { qaa: { form: texts(10001) } }]
+        for (const [what, body, sentence] of [
+          ["a body that is a list", [], CATALOG_PROBLEMS.list],
+          ["65 languages", spoken(65), CATALOG_PROBLEMS.languages],
+          ["10,001 texts", { qaa: { form: texts(10001) } }, CATALOG_PROBLEMS.texts]
         ] as const) {
           const whole = await refuse(body);
           expectEqual(whole.length, 1, `the errors of ${what}`);
+          expectEqual(textAt(whole, 0, "message"), sentence, `the sentence of ${what}`);
           expectNotContains(members(whole[0]).join(" "), "field", `the error of ${what}`);
         }
         expectEqual((await loadCatalog(context)).header("ETag"), before.header("ETag"), "the stored catalogue's ETag");

@@ -13,7 +13,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
-/** The host's sentences: the table the site shows, and one for every 404 and 503 a route answers. */
+/** The host's sentences: the table the site shows, and one for every 400, 404, 409, 501 and 503 a route answers, but the passkey
+ * routes' own refusals. */
 class HostMessagesTest {
 
     /** A row of "What a host says with a code": status, code, sentence. No other table of the page has these columns. */
@@ -31,12 +32,13 @@ class HostMessagesTest {
     }
 
     @Test
-    void every404And503ARouteAnswersHasASentence() {
+    void everyRefusalARouteAnswersHasASentence() {
         for (DatumEndpointCatalog.Endpoint endpoint : DatumEndpointCatalog.endpoints()) {
-            for (int status : new int[] {404, 503}) {
+            for (int status : new int[] {400, 404, 409, 501, 503}) {
                 endpoint.status(status)
                         .ifPresent(answer -> assertThat(answer.codes())
                                 .as(endpoint.operationId() + " " + status)
+                                .filteredOn(code -> status == 404 || !code.startsWith("passkey."))
                                 .allSatisfy(code -> assertThat(HostMessages.of(status, code))
                                         .as(code)
                                         .isNotNull()));
@@ -46,7 +48,7 @@ class HostMessagesTest {
 
     @Test
     void aPairThatIsNotInTheTableHasNone() {
-        assertThat(HostMessages.of(422, "definition.tooDeep")).isNull();
+        assertThat(HostMessages.of(422, "definition.refused")).isNull();
         assertThat(HostMessages.of(500, "internal")).isNull();
     }
 }

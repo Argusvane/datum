@@ -88,7 +88,7 @@ builder's routes to anyone over the default repository, which cannot save, check
 The `runtime-down` capability needs its own process: the same module started with
 `DATUM_RUNTIME__PROGRAMS__SANDBOX=kit/stale-program.js` and `DATUM_RUNTIME__FAIL_FAST=false` (no test, assets or
 memory settings needed), checked with `--capabilities runtime-down`. So does `problem-details`: the same module with
-`DATUM_WEB__API__PROBLEM_DETAILS=true` and the definition route, checked with `--capabilities problem-details`. Boot a
+`DATUM_WEB__API__PROBLEM_DETAILS=true` and the definition and submissions routes, checked with `--capabilities problem-details`. Boot a
 fresh process for each run (the flood case spends the request budget).
 
 `npm run fastapi:host-run` (from the repository root; `integrations/fastapi/scripts/host-run.mjs`) does the boot, the wait

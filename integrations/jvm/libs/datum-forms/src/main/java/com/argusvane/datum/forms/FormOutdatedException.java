@@ -14,7 +14,7 @@ public class FormOutdatedException extends DatumException {
     private final String currentSha256;
 
     public FormOutdatedException(String currentSha256) {
-        super("form.outdated", 409, "The form changed since it was loaded; reload it and try again.");
+        super("form.outdated", 409, "The form has changed since it was loaded. Reload it and try again.");
         this.currentSha256 = currentSha256;
     }
 

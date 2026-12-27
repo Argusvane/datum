@@ -82,7 +82,7 @@ class _Reading:
 
 def _segment_problem(segment: str) -> str | None:
     if not segment or segment in _UNSAFE_SEGMENTS:
-        return "A key is a name the catalog may hold."
+        return "This name cannot be a key of a catalog."
     if len(segment.encode("utf-16-le", "surrogatepass")) > 2 * MAX_CATALOG_KEY_LENGTH:
         return f"A key is at most {MAX_CATALOG_KEY_LENGTH} characters."
     return None

@@ -315,7 +315,7 @@ class BuilderApiTest {
 
             assertThat(response.status()).isEqualTo(503);
             assertThat(codes(response)).containsExactly("server.unavailable");
-            assertThat(firstMessage(response)).isEqualTo("Submissions cannot be checked right now. Try again later.");
+            assertThat(firstMessage(response)).isEqualTo("The site cannot do this right now. Try again later.");
             assertNothingStored();
         }
 
@@ -380,6 +380,7 @@ class BuilderApiTest {
 
             assertThat(first.status()).isEqualTo(422);
             assertThat(codes(first)).containsExactly("definition.tooCostly");
+            assertThat(firstMessage(first)).startsWith("The definition is too large or too complex to check");
             assertThat(codes(second)).containsExactly("definition.tooCostly");
             assertThat(kernel.checks())
                     .as("the second save was refused from memory")
@@ -456,6 +457,24 @@ class BuilderApiTest {
             assertThat(response.status()).isEqualTo(422);
             assertThat(firstMessage(response)).contains("more than 10000 components");
             assertThat(kernel.checks()).isEmpty();
+            assertNothingStored();
+        }
+
+        /** Nested past the cap: the host's one sentence for the code, and the place in the {@code kernel} list alone. */
+        @Test
+        void aDefinitionNestedTooDeepSaysTheHostsSentence() {
+            ObjectNode definition = BuilderFixtures.base();
+            var slot = BuilderFixtures.content(definition);
+            for (int level = 0; level < 40; level++) {
+                ObjectNode group = slot.addObject().put("id", "deep" + level).put("type", "group");
+                group.putObject("configuration");
+                slot = group.putObject("children").putArray("content");
+            }
+            ErrorResponse response = refused(() -> put(definition));
+            assertThat(response.status()).isEqualTo(422);
+            assertThat(codes(response)).containsExactly("definition.tooDeep");
+            assertThat(kernelCodes(response)).containsExactly("definition.tooDeep");
+            assertThat(firstMessage(response)).isEqualTo("The definition is nested too deep.");
             assertNothingStored();
         }
 
@@ -662,7 +681,8 @@ class BuilderApiTest {
             ErrorResponse response = refused(() -> put(bytes(mine), "\"" + baseHash + "\"", null));
 
             assertThat(response.status()).isEqualTo(409);
-            assertThat(firstMessage(response)).contains("version 2");
+            assertThat(firstMessage(response))
+                    .isEqualTo("The form has changed since it was loaded. Reload it and try again.");
             assertThat(repository.find(KEY).orElseThrow().get("version").asString())
                     .isEqualTo("2");
             assertThat(repository.saves()).isZero();
@@ -1184,7 +1204,7 @@ class BuilderApiTest {
             assertThat(fields(response))
                     .as("each field is the JSON Pointer of the offence")
                     .containsExactly("/fr-CA/components/fullName/label", "/fr-CA/fields", "/not a locale");
-            assertThat(firstMessage(response)).isEqualTo("/fr-CA/components/fullName/label must be text or an object.");
+            assertThat(firstMessage(response)).isEqualTo("A translation is text.");
             assertThat(catalogs.read(KEY).catalog()).isEmpty();
         }
 
@@ -1193,9 +1213,11 @@ class BuilderApiTest {
             ErrorResponse proto = refused(
                     () -> save("{\"catalog\":{\"fr\":{\"components\":{\"__proto__\":{\"label\":\"x\"}}}}}", null));
             assertThat(proto.status()).isEqualTo(422);
-            assertThat(firstMessage(proto)).contains("/fr/components/__proto__");
+            assertThat(fields(proto)).containsExactly("/fr/components/__proto__");
+            assertThat(firstMessage(proto)).isEqualTo("This name cannot be a key of a catalog.");
             ErrorResponse kind = refused(() -> save("{\"catalog\":{\"fr\":{\"keys\":{}}}}", null));
-            assertThat(firstMessage(kind)).contains("not a kind");
+            assertThat(fields(kind)).containsExactly("/fr/keys");
+            assertThat(firstMessage(kind)).isEqualTo("A kind is form, components, chrome, journeys, pdf or texts.");
             assertThat(catalogs.read(KEY).catalog()).isEmpty();
         }
 

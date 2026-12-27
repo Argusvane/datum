@@ -67,7 +67,7 @@ class KitTest {
     @Test
     void everyReplyMeetsTheWireRules() {
         String busy =
-                "{\"errors\":[{\"code\":\"server.busy\",\"message\":\"The site is busy checking other submissions. Try again in a moment.\"}]}";
+                "{\"errors\":[{\"code\":\"server.busy\",\"message\":\"The site is busy right now. Try again in a moment.\"}]}";
         assertThat(problems("POST", "/api/submissions", 503, "no-store", busy)).isEmpty();
         assertThat(problems("POST", "/api/submissions", 200, "private, No-Store", "{}"))
                 .isEmpty();
@@ -77,7 +77,8 @@ class KitTest {
         assertThat(problems("POST", "/api/pdf", 200, "no-store", "%PDF-")).isEmpty();
 
         // The one 501 of the wire: a form repository that cannot save.
-        String readOnly = "{\"errors\":[{\"code\":\"forms.readOnly\"}]}";
+        String readOnly = "{\"errors\":[{\"code\":\"forms.readOnly\",\"message\":\""
+                + WireRules.HOST_MESSAGES.get("501 forms.readOnly") + "\"}]}";
         assertThat(problems("POST", "/api/forms", 501, "no-store", readOnly)).isEmpty();
         assertThat(problems("POST", "/api/forms", 501, "no-store", "{\"errors\":[{\"code\":\"a\"}]}"))
                 .containsExactly("a server error that is not a typed 503");

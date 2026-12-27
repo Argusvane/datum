@@ -15,6 +15,8 @@ import {
   SIGNED_PDFS,
   SIGNED_TIMESTAMPED_PDF
 } from "../../src/host-check/fixtures.js";
+import { CATALOG_PROBLEMS, UNUSABLE_ID } from "../../src/host-check/cases/builder.js";
+import { HOST_MESSAGES } from "../../src/host-check/host-messages.js";
 import { errorEntry } from "./helpers/mock-host.js";
 
 /**
@@ -94,6 +96,7 @@ interface BuilderFaults {
     | "changes-without-limits"
     | "bare-translations"
     | "field-is-a-path"
+    | "catalogue-key-repeated"
     | "catalogue-without-limits"
     | "catalogue-too-shallow";
   /**
@@ -208,7 +211,7 @@ function finding(form: Form): [code: string, where: string, message: string] | u
     depth += 1;
     level = level.find((component) => component.children !== undefined)?.children?.content;
   }
-  if (depth > 32) return ["definition.tooDeep", "definition", "Too deep."];
+  if (depth > 32) return ["definition.tooDeep", "definition", HOST_MESSAGES["422 definition.tooDeep"]!];
   const content = form.root.children.content;
   if (content.some((component) => (component.configuration?.options?.length ?? 0) > 2000))
     return ["option.tooMany", "root > content > tckmany", "Too many options."];
@@ -217,6 +220,38 @@ function finding(form: Form): [code: string, where: string, message: string] | u
   if (content.filter((component) => component.id === "tckdup").length > 1)
     return ["component.id.duplicate", "root > content > tckdup", "Two components have the id tckdup."];
   return undefined;
+}
+
+/** Which limit of a catalogue is passed at this field, in the hosts' words. */
+function limitSentence(field: string | undefined, catalog: Catalog): string {
+  const { languages, texts, key, nesting, size } = CATALOG_PROBLEMS;
+  if (field === undefined) return Object.keys(catalog).length > 64 ? languages : texts;
+  const [, , , ...rest] = field.split("/");
+  if (rest.length > 12) return nesting;
+  return rest.some((name) => name.length > 190) ? key : size;
+}
+
+/** What is not the shape of a catalogue: each field and what the hosts say of it. */
+function misshapen(catalog: unknown): [string | undefined, string][] {
+  const { list, locale, kinds, kind, owners, owner, branch, name, text } = CATALOG_PROBLEMS;
+  const object = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+  if (!object(catalog)) return [[undefined, list]];
+  return Object.entries(catalog).flatMap(([code, held]): [string, string][] => {
+    if (!/^[a-z]{2,3}(-\w+)*$/i.test(code)) return [[`/${code}`, locale]];
+    if (!object(held)) return [[`/${code}`, kinds]];
+    return Object.entries(held).flatMap(([group, content]): [string, string][] => {
+      const at = `/${code}/${group}`;
+      if (group !== "form" && group !== "components") return [[at, kind]];
+      if (!object(content)) return [[at, group === "form" ? branch : owners]];
+      return Object.entries(content).flatMap(([key, value]): [string, string][] => {
+        const here = `${at}/${key.replace("/", "~1")}`;
+        if (key === "constructor") return [[here, name]];
+        if (object(value) || (group === "form" && typeof value === "string")) return [];
+        return [[here, group === "form" ? text : owner]];
+      });
+    });
+  });
 }
 
 /** A builder host: the person is "Basic person", the other person "Basic other". */
@@ -277,25 +312,17 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
       if (!matches(headers["if-match"], tag, false)) return err(409, "form.outdated", { ETag: tag });
       const sent = JSON.parse(body.toString("utf8")) as Catalog & { catalog?: Catalog };
       const next: Catalog = Object.keys(sent).join() === "catalog" ? (sent.catalog as Catalog) : sent;
-      const fields: (string | undefined)[] = [];
-      if (Array.isArray(next)) fields.push(undefined);
-      else {
-        for (const [code, kinds] of Object.entries(next)) {
-          for (const [kind, texts] of Object.entries(kinds)) {
-            if (kind !== "form" && kind !== "components") fields.push(`/${code}/${kind}`);
-            else
-              for (const [name, text] of Object.entries(texts))
-                if (typeof text !== "string" && typeof text !== "object")
-                  fields.push(`/${code}/${kind}/${name.replace("/", "~1")}`);
-          }
-        }
-        if (fields.length === 0 && broken !== "catalogue-without-limits")
-          fields.push(...overLimits(next, broken === "catalogue-too-shallow" ? 11 : 12));
-      }
-      if (fields.length > 0) {
-        const errors = fields.map((field) => ({
+      const problems = misshapen(next);
+      if (problems.length === 0 && broken !== "catalogue-without-limits")
+        for (const field of overLimits(next, broken === "catalogue-too-shallow" ? 11 : 12))
+          problems.push([field, limitSentence(field, next)]);
+      if (problems.length > 0) {
+        const errors = problems.map(([field, sentence]) => ({
           code: "catalog.invalid",
-          message: "x",
+          message:
+            broken === "catalogue-key-repeated" && sentence === CATALOG_PROBLEMS.name
+              ? `${String(field)} is not a safe key.`
+              : sentence,
           ...(field === undefined ? {} : { field: broken === "field-is-a-path" ? field.replaceAll("/", ".") : field })
         }));
         return { ...err(422, "catalog.invalid"), body: JSON.stringify({ errors }) };
@@ -342,7 +369,7 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
       (broken === "loose-changes" ? changesOf(undefined) : undefined);
     if (method === "POST") {
       const id = sent.id ?? "";
-      if (id.includes("/")) return refused("definition.id.invalid", "definition.id", "Not an id.");
+      if (id.includes("/")) return refused("definition.id.invalid", "definition.id", UNUSABLE_ID);
       if (changes === undefined) return err(400, "bad_document");
       if (forms.has(id)) return err(409, "form.exists");
       forms.set(id, sent);
@@ -357,7 +384,8 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
     if (!matches(headers["if-match"], tag, broken === "weak-tag-taken"))
       return err(409, "form.outdated", { ETag: tag });
     if (sent.id === undefined) return refused("definition.id.invalid", "definition.id", "No id.");
-    if (sent.id !== key) return refused("definition.id.mismatch", "definition.id", "Another id.");
+    if (sent.id !== key)
+      return refused("definition.id.mismatch", "definition.id", HOST_MESSAGES["422 definition.id.mismatch"]!);
     const wrong = finding(sent);
     if (wrong !== undefined) return refused(...wrong);
     if (changes === undefined) return err(400, "bad_document");
@@ -430,6 +458,7 @@ describe("BLD", () => {
     ["changes-without-limits", "BLD-12"],
     ["bare-translations", "BLD-13"],
     ["field-is-a-path", "BLD-14"],
+    ["catalogue-key-repeated", "BLD-14"],
     ["catalogue-without-limits", "BLD-14"],
     ["catalogue-too-shallow", "BLD-14"]
   ] as const)("fails a host with the rule %s broken on %s", async (broken, id) => {
@@ -1096,7 +1125,7 @@ describe("PDF", () => {
       "PDF-09",
       on("/api/pdf", "datum-tck-not-json", {
         ...err(400, "x"),
-        body: '{"errors":[{"code":"bad_document","message":"datum-tck-not-json"}]}'
+        body: JSON.stringify({ errors: [{ field: "datum-tck-not-json", ...errorEntry(400, "bad_document") }] })
       }),
       /contains "datum-tck-not-json"/
     ],

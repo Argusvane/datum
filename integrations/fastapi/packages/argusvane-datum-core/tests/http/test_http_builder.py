@@ -45,6 +45,7 @@ from datum_core.http.builder import (
     if_match_expected,
     read_locale_changes,
 )
+from datum_core.http.messages import HOST_MESSAGES
 from datum_sandbox.protocol import DefinitionTooDeepError
 
 CATALOG_PATH = Path(__file__).resolve().parents[5] / "shared" / "endpoint-catalog.json"
@@ -347,7 +348,10 @@ def test_read_only_is_501_forms_read_only_without_the_causes_words() -> None:
 
 def test_malformed_is_400_bad_document_without_the_reason_words() -> None:
     reply = answer(Malformed(reason="The definition is not JSON: byte 17 of SECRETTEXT"))
-    assert (reply.status, body(reply)) == (400, {"errors": [{"code": "bad_document"}]})
+    assert (reply.status, body(reply)) == (
+        400,
+        {"errors": [{"code": "bad_document", "message": HOST_MESSAGES[(400, "bad_document")]}]},
+    )
 
 
 def test_too_large_is_413_bad_document_without_the_cap() -> None:
@@ -451,6 +455,8 @@ def test_too_deep_and_too_costly_are_422_with_their_own_code_and_one_error() -> 
     )
     assert (deep.status, codes(deep)) == (422, ["definition.tooDeep"])
     assert (costly.status, codes(costly)) == (422, ["definition.tooCostly"])
+    for reply, code in ((deep, "definition.tooDeep"), (costly, "definition.tooCostly")):
+        assert body(reply)["errors"] == [{"code": code, "message": HOST_MESSAGES[(422, code)]}]
 
 
 def test_too_deep_says_where_and_too_costly_has_no_place_to_name() -> None:
@@ -458,13 +464,14 @@ def test_too_deep_says_where_and_too_costly_has_no_place_to_name() -> None:
         Refused("definition.tooDeep", (HookProblem("root > content > c", "definition.tooDeep", "Too deep."),))
     )
     assert body(deep) == {
-        "errors": [{"code": "definition.tooDeep", "message": "Too deep."}],
+        "errors": [{"code": "definition.tooDeep", "message": HOST_MESSAGES[(422, "definition.tooDeep")]}],
         "kernel": [{"code": "definition.tooDeep", "where": "root > content > c"}],
     }
     costly = answer(
         Refused("definition.tooCostly", (HookProblem("definition", "definition.tooCostly", "Too costly."),))
     )
-    assert body(costly) == {"errors": [{"code": "definition.tooCostly", "message": "Too costly."}]}
+    message = HOST_MESSAGES[(422, "definition.tooCostly")]
+    assert body(costly) == {"errors": [{"code": "definition.tooCostly", "message": message}]}
 
 
 def test_saved_at_is_written_in_utc_to_the_second() -> None:

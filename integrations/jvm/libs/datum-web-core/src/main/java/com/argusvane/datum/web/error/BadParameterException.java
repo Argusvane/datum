@@ -11,7 +11,7 @@ public class BadParameterException extends BadRequestException implements ErrorD
 
     /**
      * @param parameter the parameter's name, never its value
-     * @param message   host-worded text for a person
+     * @param message   what is wrong with it, for the log: the answer has the host's sentence
      */
     public BadParameterException(String parameter, String message) {
         super("bad_request", message);
@@ -20,6 +20,6 @@ public class BadParameterException extends BadRequestException implements ErrorD
 
     @Override
     public List<ErrorItem> errorItems() {
-        return List.of(new ErrorItem(parameter, code(), getMessage()));
+        return List.of(new ErrorItem(parameter, code(), null));
     }
 }

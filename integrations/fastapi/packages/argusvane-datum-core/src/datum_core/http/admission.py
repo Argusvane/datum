@@ -20,7 +20,7 @@ from typing import Final
 
 from datum_core.http._headers import header
 from datum_core.http.answer import HttpAnswer
-from datum_core.http.errors import error_answer
+from datum_core.http.errors import error_answer, log_refusal
 from datum_sandbox.json import BadDocumentError, JsonValue, read
 
 JSON_MEDIA_TYPES: Final = ("application/json",)
@@ -66,8 +66,9 @@ class Refused:
     answer: HttpAnswer
 
 
-def _refuse(status: int, code: str, message: str, *, problem_details: bool) -> Refused:
-    return Refused(error_answer(status, code, message=message, problem_details=problem_details))
+def _bad_document(reason: str, *, problem_details: bool) -> Refused:
+    log_refusal(400, "bad_document", reason)
+    return Refused(error_answer(400, "bad_document", problem_details=problem_details))
 
 
 def refuses_media_type(refused: Refused) -> bool:
@@ -121,7 +122,7 @@ def check_request_headers(
     if length is None:
         return None
     if not _DIGITS.fullmatch(length):
-        return _refuse(400, "bad_document", "The Content-Length is not a number.", problem_details=problem_details)
+        return _bad_document("the Content-Length is not a whole number", problem_details=problem_details)
     if len(length) > MAX_LENGTH_DIGITS or int(length) > max_bytes:
         return refuse_too_large(problem_details=problem_details)
     return None
@@ -166,12 +167,12 @@ def parse_json_body(
 ) -> JsonValue | Refused:
     """Read an untrusted JSON body with the bounded JSON reader, refusing an object that repeats a key.
 
-    Any refusal is 400 `bad_document` and echoes nothing.
+    Any refusal is 400 `bad_document` and echoes nothing; the log says why at debug.
     """
     try:
         return read(body, max_depth=max_depth, unique_keys=True)
-    except BadDocumentError:
-        return _refuse(400, "bad_document", "The body is not usable JSON.", problem_details=problem_details)
+    except BadDocumentError as error:
+        return _bad_document(f"the body is not usable JSON ({error.reason})", problem_details=problem_details)
 
 
 def admit_json(

@@ -46,6 +46,7 @@ import com.argusvane.datum.submissions.spi.ThrottleDecision;
 import com.argusvane.datum.submissions.spi.ThrottleKey;
 import com.argusvane.datum.submissions.spi.ValidatorResult;
 import com.argusvane.datum.web.error.BadRequestException;
+import com.argusvane.datum.web.error.ErrorDetails;
 import com.argusvane.datum.web.error.ErrorItem;
 import com.argusvane.datum.web.error.UnsupportedMediaTypeException;
 import com.argusvane.datum.web.json.DatumJsonMapper;
@@ -835,12 +836,8 @@ class SubmissionReceiverTest {
                             assertThat(outdated.code()).isEqualTo("form.outdated");
                             assertThat(outdated.currentSha256()).isEqualTo(CanonicalJson.digest(Fixtures.contact()));
                             // The 409 names no hash; the full definition's is builder-only (server-secret rules).
-                            assertThat(outdated.responseHeaders()).isEmpty();
-                            assertThat(outdated.extraBody()).isEmpty();
-                            assertThat(outdated.errorItems())
-                                    .singleElement()
-                                    .satisfies(item ->
-                                            assertThat(item.message()).doesNotContain(outdated.currentSha256()));
+                            assertThat(outdated).isNotInstanceOf(ErrorDetails.class);
+                            assertThat(outdated.getMessage()).doesNotContain(outdated.currentSha256());
                         });
             }
             assertThat(runtime.validations()).isZero();

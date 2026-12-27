@@ -13,7 +13,8 @@ import java.util.Map;
  * Nothing is stored.
  *
  * <p>The answer says what is current, so the page can offer to reload: the {@code ETag} header names the current
- * definition's hash (or the catalog's, for a translations save) and the message its version.
+ * definition's hash (or the catalog's, for a translations save). Its message is the host's sentence for the code; this
+ * exception's own, which names the current version, goes to the log.
  */
 public class BuilderOutdatedException extends FormOutdatedException implements ErrorDetails {
 
@@ -26,20 +27,16 @@ public class BuilderOutdatedException extends FormOutdatedException implements E
         this.message = message;
     }
 
-    /** The definition moved on: the builder's wording, with its version. */
+    /** The definition moved on, to this version. */
     public static BuilderOutdatedException definition(String currentSha256, String version) {
         String shown = version == null ? "" : version;
         return new BuilderOutdatedException(
-                currentSha256,
-                "The form was changed since this page loaded: it is now version " + shown
-                        + ". Download this copy if you want to keep it, then reload the page to get the current form.");
+                currentSha256, "The form was changed since this page loaded: it is now version " + shown + ".");
     }
 
     /** The translations moved on. */
     public static BuilderOutdatedException catalog(String currentEtag) {
-        return new BuilderOutdatedException(
-                currentEtag,
-                "The translations were changed since this page loaded. Reload the page to get the current ones, then make your changes again.");
+        return new BuilderOutdatedException(currentEtag, "The translations were changed since this page loaded.");
     }
 
     @Override
@@ -49,7 +46,7 @@ public class BuilderOutdatedException extends FormOutdatedException implements E
 
     @Override
     public List<ErrorItem> errorItems() {
-        return List.of(new ErrorItem(null, code(), message));
+        return List.of();
     }
 
     @Override

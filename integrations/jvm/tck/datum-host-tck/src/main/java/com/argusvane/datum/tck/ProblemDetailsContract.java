@@ -2,6 +2,7 @@ package com.argusvane.datum.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -9,8 +10,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The RFC 9457 error body of a host started with problem details on ({@code datum.web.api.problem-details=true} on
- * Spring Boot). Only a 500 is correlated, and no route makes one, so the test holds the refusal to carrying no
- * {@code correlationId}.
+ * Spring Boot). The {@code detail} is the first error's sentence, the same as without problem details. Only a 500 is
+ * correlated, and no route makes one, so the test holds the refusal to carrying no {@code correlationId}.
  */
 public interface ProblemDetailsContract extends HostContract {
 
@@ -33,5 +34,29 @@ public interface ProblemDetailsContract extends HostContract {
         assertThat(body.has("correlationId"))
                 .as("only a 500 is correlated: " + reply)
                 .isFalse();
+    }
+
+    @Test
+    @Order(1912)
+    default void theDetailIsTheSentenceOfTheCode() {
+        String definition = target().api("/forms/" + TckFixtures.FORM + "/definition");
+        // A read of the public copy, which a visitor reaches with the builder on too.
+        Map<String, Reply> refusals = new LinkedHashMap<>();
+        refusals.put("400 bad_request", http().get(definition + "?sha256=" + "0".repeat(64)));
+        refusals.put(
+                "409 form.outdated",
+                http().get(definition, HostTarget.Who.VISITOR, Map.of("If-Match", '"' + "0".repeat(64) + '"')));
+        refusals.put("400 bad_document", http().postJson(target().api("/submissions"), "{"));
+        refusals.forEach((refusal, reply) -> {
+            String code = refusal.substring(4);
+            String sentence = WireRules.HOST_MESSAGES.get(refusal);
+            assertThat(reply.status()).as(reply.toString()).isEqualTo(Integer.parseInt(refusal.substring(0, 3)));
+            assertThat(reply.mediaType()).as(refusal).isEqualTo("application/problem+json");
+            assertThat(reply.json().path("code").asString()).as(refusal).isEqualTo(code);
+            assertThat(reply.json().path("detail").asString()).as(refusal).isEqualTo(sentence);
+            assertThat(reply.json().path("errors").path(0).path("message").asString())
+                    .as(refusal)
+                    .isEqualTo(sentence);
+        });
     }
 }

@@ -33,6 +33,7 @@ from datum_core.http.errors import (
     error_item,
     errors_answer,
     internal_answer,
+    log_refusal,
     problem_document,
 )
 from datum_core.loggers import ROOT
@@ -108,11 +109,13 @@ def submission_answer(  # noqa: PLR0911, PLR0912 - one arm per outcome variant
             return _ok(dict(report))
         case Rejected(errors):
             return errors_answer(422, list(errors), **modes)
-        case Outdated():
+        case Outdated(current_version):
+            log_refusal(409, "form.outdated", f"the document is not of the form's current version {current_version!r}")
             return error_answer(409, "form.outdated", **modes)
         case NotFound():
             return error_answer(404, "form.notFound", **modes)
-        case Malformed():
+        case Malformed(reason):
+            log_refusal(400, "bad_document", reason)
             return error_answer(400, "bad_document", **modes)
         case TooLarge():
             return error_answer(413, "bad_document", **modes)

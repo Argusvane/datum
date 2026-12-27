@@ -10,6 +10,7 @@ import {
   errorResponse,
   submissionDigest
 } from "../src/index.js";
+import { refused } from "./setup/host-sentences.js";
 
 /** A form with a required email, a scoped container and a repeating section — the kernel test's tree, given an identity. */
 export const INTAKE: FormDefinition = {
@@ -390,7 +391,7 @@ describe("SubmissionService: a signed delivery with nothing to check it", () => 
           () => undefined,
           (thrown: unknown) => thrown
         );
-        expect(errorResponse(error)).toEqual({ status: 503, body: { errors: [{ code: "signing.not_set_up" }] } });
+        expect(errorResponse(error)).toEqual(refused(503, "signing.not_set_up"));
       }
     }
     expect(await store.countRecords()).toBe(0);

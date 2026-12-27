@@ -112,6 +112,11 @@ _NOT_RECORDED: Final = (
     "The form was saved, but the server could not record this version; a browser holding the previous version may"
     " have to reload."
 )
+_ID_MISMATCH: Final = (
+    "The form's id must stay the key it is saved under, because every submission carries it."
+    " Change it back in the Identity section."
+)
+_NON_FINITE: Final = "The definition has a number that JSON cannot write."
 _TOO_COSTLY: Final = (
     "The definition is too large or too complex to check within the time the server allows, so it was not saved."
     " Split it into smaller forms or remove components, options or long paths."
@@ -293,7 +298,7 @@ class BuilderService:
         tree = cast("dict[str, Any]", definition)
         held = tree.get("id")
         if not isinstance(held, str) or held != key:
-            return _refused("definition.id.mismatch", "The definition's id is the form's key.")
+            return _refused("definition.id.mismatch", _ID_MISMATCH)
         return self._write(
             writer,
             key,
@@ -397,7 +402,7 @@ class BuilderService:
         if judged is not None:
             return judged
         if reading.non_finite:
-            return _refused("definition.number.nonFinite", "A number is one JSON can write (finite).")
+            return _refused("definition.number.nonFinite", _NON_FINITE)
         return None
 
     def _write(  # noqa: PLR0911 - one return per stage of the order
@@ -416,7 +421,7 @@ class BuilderService:
         if isinstance(changes, Malformed):
             return changes
         if reading.non_finite:
-            return _refused("definition.number.nonFinite", "A number is one JSON can write (finite).")
+            return _refused("definition.number.nonFinite", _NON_FINITE)
         if self._customizers:
             draft = BuilderSaveDraft(key, creating, principal, copy.deepcopy(tree))
             identity = [tree.get(name, _ABSENT) for name in _IDENTITY]
