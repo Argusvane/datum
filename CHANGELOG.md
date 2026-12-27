@@ -127,8 +127,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   a signed submission: taken once, refused when it was changed, replayed, made elsewhere or signed without the user
   verification the form asks for; a passkey that keeps no counter (always 0) signs as any other. Each case removes the
   passkeys it made. `--webauthn-origin` names the passkeys' origin when it is not the endpoint's, and
-  `--passkey-owners` and `--signing-window` say that a host has the two rules Spring Boot adds. A host of your own may
-  fail them on its first run.
+  `--passkey-owners` and `--signing-window` say that a host has these two rules. A host of your own may fail them on its
+  first run.
 - Java host kit: `SoftwareAuthenticator` is public in `datum-host-tck`, for a test of your own that signs a submission.
 - `datum-host-check` and the Java host kit hold every reply to more of the fixed sentences: `bad_document`,
   `bad_request`, `unauthorized`, `form.outdated`, `signature.stale`, `forms.readOnly`, `definition.tooDeep`,
@@ -205,6 +205,28 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - FastAPI: the translations of a form are always `Cache-Control: no-cache`, as on Spring Boot. They followed
   `datum.forms.cache.definition`, so a browser asked for the whole catalogue each time by default, or missed a new
   translation when you had set a longer time.
+- `@argusvane/datum-submissions` (breaking): **the service holds a passkey signature to every rule Spring Boot has.** Until
+  you tell it who sends each submission, it refuses every signature. What to change:
+  - Pass `person`, the id of the person you signed in, to `receive` and `importPdf`. A signed submission without one is
+    422 `signature.sign_in`, and so is an unsigned one to a form that requires a signature. To let visitors sign, set
+    `anonymousSigning: true` on the service.
+  - `envelopeVerifier.credentials` answers four more members with each passkey: `owner`, `formId`, `revoked` and
+    `userHandle` (`null` for an owner, a form or a handle there is not). A passkey that was revoked, was made for another
+    form or belongs to another person is 422 `signature.unusable`. An answer without one of them is 503
+    `server.unavailable`.
+  - `envelopeVerifier.requireUserVerification` is gone. A form's `signing.userVerification` says it, `"required"` unless
+    you set `"preferred"`. `inspectEnvelopeSignatures` takes `{ requireUserVerification }` as its third argument.
+    `inspectRecord` and `inspectDocument` no longer hold a signature to it: `flags.userVerified` says whether the person
+    was checked.
+  - A signature whose time is more than ten minutes from the server's clock is 422 `signature.invalid`.
+    `envelopeVerifier.windowSeconds` sets another window.
+  - A form that requires a signature can take an unsigned submission from a browser that has no passkeys: set
+    `signing.unavailable: "accept"`, and pass `passkeysUnavailable: saysPasskeysUnavailable(header)` with the request's
+    `X-Datum-Signing` header.
+  - A signed PDF is imported only as the person who signed it, inside the same window. An unsigned one of a form that
+    requires a signature is imported only with `passkeysUnavailable: true`, where the form accepts that.
+  - A `SignatureUseStore` of your own may answer `"revoked"` from `record`; a `switch` over `SignatureUseOutcome` or
+    `SignatureErrorCode` has new values to handle.
 - `@argusvane/datum-submissions` (breaking): `receive` holds a signature to the form, as Spring Boot does. The new
   `signing` settings of a form name its `mode` (`off`, `optional` or `required`), `scope` and `statement`. **The mode is
   `off` until you set it**, and such a form refuses a signed submission, so set it for every form you sign, and again

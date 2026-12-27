@@ -125,17 +125,30 @@ A document is signed when it is the wrapper `{ format, payload, signatures }`, w
 
 | Status | Code | When |
 |---|---|---|
-| 422 | `signature.required` | The form's signing mode is `required` and the document is not signed. |
-| 422 | `signature.invalid` | The form's signing mode is `off`, the document holds more than one signature (the list in a wrapper's payload counts) or one that no passkey made, it is a wrapper with an empty list, or, in a signing format the host reads, the signature's two signing times (`signedAt` and `webauthn.signedAt`) are more than 60 seconds apart. |
+| 422 | `signature.invalid` | The document is signed, and the form's signing mode is `off`. |
+| 422 | `signature.sign_in` | A visitor signed the document, or sent it to a form whose mode is `required`, on a host where only people who are signed in may sign. |
+| 422 | `signature.required` | The form's signing mode is `required` and the document is not signed. On a host where passkeys are not set up it is `signature.unavailable`. |
+| 422 | `signature.invalid` | The document holds more than one signature (the list in a wrapper's payload counts) or one that no passkey made, it is a wrapper with an empty list, or, in a signing format the host reads, the signature's two signing times (`signedAt` and `webauthn.signedAt`) are more than 60 seconds apart. |
 | 409 | `signature.stale` | The signature is in another signing format, over another scope or over another signing statement than the form's. |
 | 422 | `signature.unknown` | The host does not know the passkey. |
-| 422 | `signature.invalid` | The signature does not verify, was used before, or its counter did not go up. A passkey that keeps no counter reports 0 each time, and that is not refused. |
+| 422 | `signature.unusable` | The passkey was revoked, or was removed and kept for the submissions it signed; it was made for another form; it belongs to another person; or it answered with another user handle than its own. |
+| 422 | `signature.invalid` | The signature does not verify, its signer was not verified where the form asks for that, it was used before, its counter did not go up, or it was made outside the host's signing window: more than ten minutes before it arrives or after, unless the host sets another. A passkey that keeps no counter reports 0 each time, and that is not refused. |
 
 A signature is one for the form, and the version of it, that it was made for, whatever its scope: the signed text is the [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) form of `{ "document": <what the scope names>, "form": { "id", "version" }, "statement": <the words, or null> }`, with `form` from the envelope's `versionContext.form`, and its SHA-256 is the challenge the passkey signed. So one made for another form or version is 422 `signature.invalid`, though the answers are the same. The dry run reports the same refusals at stage `signature`. The check judges the answers alone and says nothing of a signature. A server built on the TypeScript package `@argusvane/datum-submissions` follows the same rules once it is given an `envelopeVerifier`, and answers 503 `signing.not_set_up` until then.
 
-Spring Boot also knows who is submitting and which passkey belongs to whom. It answers 422 `signature.sign_in` to a visitor where only people who are signed in may sign, `signature.unusable` for a passkey that was removed, was revoked or belongs to another person or form, `signature.unavailable` when a form requires a signature and passkeys are not set up, and `signature.invalid` for a signature that arrives outside `datum.webauthn.window`. The TypeScript package answers `signature.unavailable` in the same case; the rest is its server's to add, so a passkey its server no longer knows is `signature.unknown`. It also asks for every member a page writes: a signature without a `participantId`, or with a `signedAt` that is not in milliseconds, is `signature.invalid` there, where Spring Boot does not read the first and takes ISO 8601 text for the second. In Spring Boot the 60 seconds are `datum.webauthn.signed-at-skew`. See [Signing](/signing).
+Where each host takes these rules from:
 
-A form page in a browser that has no passkeys sends an unsigned submission with the request header `X-Datum-Signing: unavailable`. On a form whose mode is `required`, Spring Boot takes it where the form's `unavailable` is `accept`; where that is `refuse`, or the header holds anything else, the answer is 422 `signature.required`. A visitor who must sign in to sign still gets `signature.sign_in`, whatever the header says. A form whose mode is `optional` takes an unsigned submission with or without the header. Beside a signature the header changes nothing. The TypeScript package does not read it.
+| Rule | Spring Boot | The TypeScript package |
+|---|---|---|
+| Who is submitting | The request's principal | `person`, given to `receive` with each delivery; without one the sender is a visitor |
+| Whether visitors may sign | `datum.webauthn.anonymous`, off by default | `anonymousSigning`, off by default |
+| Whose the passkey is, its form, whether it was revoked | The host's passkey repository | What `envelopeVerifier.credentials` answers for the passkey: `owner`, `formId`, `revoked` and `userHandle`. An answer without one of them is 503 `server.unavailable` |
+| The signing window | `datum.webauthn.window`, 600 seconds | `envelopeVerifier.windowSeconds`, 600 |
+| Whether the signer must be verified | The form's `user-verification`, `preferred` by default | The form's `signing.userVerification`, `required` by default |
+
+A signature's time is the page's claim, outside the signed text, so the window catches a slow delivery or a wrong clock and proves nothing. The TypeScript package asks for every member a page writes: a signature without a `participantId`, or with a `signedAt` that is not in milliseconds, is `signature.invalid` there, where Spring Boot does not read the first and takes ISO 8601 text for the second. In Spring Boot the 60 seconds are `datum.webauthn.signed-at-skew`. See [Signing](/signing).
+
+A form page in a browser that has no passkeys sends an unsigned submission with the request header `X-Datum-Signing: unavailable`. On a form whose mode is `required`, a host with passkey verification takes it where the form's `unavailable` is `accept`; where that is `refuse`, or the header holds anything else, the answer is 422 `signature.required`. A visitor who must sign in to sign still gets `signature.sign_in`, whatever the header says. A form whose mode is `optional` takes an unsigned submission with or without the header. Beside a signature the header changes nothing. Where passkeys are not set up, a form that says `accept` takes an unsigned submission without the header too, from a visitor only on a host where visitors may sign. A server built on the TypeScript package reads the header with `saysPasskeysUnavailable` and passes the answer to `receive` as `passkeysUnavailable`.
 
 ### POST /api/submissions
 

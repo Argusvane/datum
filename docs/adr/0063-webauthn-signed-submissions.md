@@ -137,8 +137,8 @@ It holds the JVM host's policy: a signature made in a cross-origin frame, a BS f
 They sit outside the canonical string whose SHA-256 is the challenge, so the signer's device vouches
 for neither; a verifier treats them as the page's claim.
 
-A host refuses a signature outside its signing window, or whose two copies of the time disagree by
-more than a set skew, and for a time a third party vouches for it timestamps the receipt (RFC 3161) once
+A host refuses a signature outside its signing window (ten minutes by default on the Spring Boot host and in
+`@argusvane/datum-submissions`), or whose two copies of the time disagree by more than a set skew, and for a time a third party vouches for it timestamps the receipt (RFC 3161) once
 the submission is stored.
 
 Nothing in the signed string is per submission: the same form, version, answers, statement and format give the same
@@ -154,7 +154,8 @@ counter that did not go up, when it or the last one is not 0, is invalid (`count
 **14. The relying party is the host's.** The engine registers no tokens and holds no relying-party
 settings. A host that verifies a signed submission checks each WebAuthn property (type, challenge,
 origin, relying party, presence, verification, signature) itself, or through
-`@argusvane/datum-submissions`, which reports them one by one (ADR 0064).
+`@argusvane/datum-submissions`, which reports them one by one. Who may sign is the host's to know too: that package takes
+the sender with each delivery, and with each passkey its owner, its form and whether it was revoked (ADR 0064, decision 16).
 
 **15. Gesture timing.** `navigator.credentials.get()` needs transient activation in some
 browsers, and signing runs after validation, the sandbox and any server stage. A `NotAllowedError`

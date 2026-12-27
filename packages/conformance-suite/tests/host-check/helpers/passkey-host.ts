@@ -16,8 +16,10 @@ import {
   parseStrictJson,
   parseValidateRequest,
   receiveResponse,
+  saysPasskeysUnavailable,
   validateResponse,
   type FormSigningSettings,
+  type ReceiveOptions,
   type SignatureUseStore,
   type SubmissionService,
   type SubmissionServiceDeps
@@ -48,12 +50,12 @@ export interface Exchange {
 export interface PasskeyHostOptions {
   signing: FormSigningSettings;
   /** What the signing block says; the form's own signing unless a test makes the two differ. */
-  told?: FormSigningSettings & { userVerification?: string; unavailable?: string };
-  /** What the host asks of a passkey (`preferred` when absent). */
+  told?: FormSigningSettings;
+  /** What the host asks of a passkey, at its registration and when it signs (`preferred` when absent). */
   userVerification?: "required" | "preferred";
   /** The form's passkeys are made at the form, not only on the account. */
   register?: boolean;
-  /** Another form that takes passkeys: a passkey made at a form then signs for that form alone (with `owners`). */
+  /** Another form that takes passkeys: a passkey made at a form then signs for that form alone. */
   otherForm?: string;
   /** How long a challenge holds, in seconds (300 when absent). */
   lifetime?: number;
@@ -61,11 +63,8 @@ export interface PasskeyHostOptions {
   clockAhead?: number;
   /** What the host takes before it answers 429 (no limit when absent). */
   limits?: Limits;
-  /**
-   * The rules the Spring Boot host adds to the package's: a passkey signs for its owner alone, a removed one is known and
-   * unusable, a visitor is asked to sign in, and a signature is made inside the window.
-   */
-  owners?: { signIn: boolean; windowSeconds: number };
+  /** Visitors may sign too; otherwise they are asked to sign in. */
+  anonymous?: boolean;
   /** Serve the dry run, which judges a document as a delivery is judged and keeps nothing. */
   dryRun?: boolean;
   /** A route nothing answers. */
@@ -106,8 +105,7 @@ const counting = (uses: SignatureUseStore): SignatureUseStore => ({
 });
 
 interface Signed {
-  versionContext?: { form?: { id?: string } };
-  signatures?: { signedAt?: number; webauthn?: WebAuthnAssertion }[];
+  signatures?: { webauthn?: WebAuthnAssertion }[];
 }
 
 /**
@@ -119,7 +117,7 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
   book: PasskeyBook;
   close: () => void;
 }> {
-  const { signing, told = signing, owners, userVerification = "preferred" } = options;
+  const { signing, told = signing, anonymous = false, userVerification = "preferred" } = options;
   const origins: string[] = [];
   const { lifetime = 300, clockAhead = 0, otherForm } = options;
   const formBound = otherForm !== undefined;
@@ -140,46 +138,31 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
       envelopeVerifier: {
         credentials: (id) => {
           const passkey = book.find(id);
-          return passkey === undefined || passkey.removed ? undefined : passkey;
+          if (passkey === undefined) return undefined;
+          // Where a passkey signs for any form, the book still says where it was made.
+          const formId = formBound && options.broken !== "signs-for-any-form" ? passkey.formId : null;
+          return { ...passkey, formId, revoked: passkey.removed || passkey.revoked, userHandle: passkey.owner };
         },
         get expectedOrigins() {
           return expected.expectedOrigins;
         },
         get rpId() {
           return expected.rpId;
-        },
-        requireUserVerification: userVerification === "required"
-      }
+        }
+      },
+      anonymousSigning: anonymous
     };
     const made = createSubmissionService(deps);
     await made.register(form() as unknown as FormDefinition);
-    await made.register({ ...form(), id: FORM_B } as unknown as FormDefinition, { signing });
+    await made.register({ ...form(), id: FORM_B } as unknown as FormDefinition, {
+      signing: { userVerification, ...signing }
+    });
     return made;
   };
   const submissions = await service(uses);
   const rehearsal = await service(options.broken === "dry-run-uses-up" ? uses : looking(uses));
 
-  /** What the rules of `owners` refuse, or undefined. */
-  const ownersRefuse = (body: unknown, person: string | undefined): Answer | undefined => {
-    if (owners === undefined) return undefined;
-    const { document } = body as { document?: Signed & { payload?: Signed } };
-    if ((document?.payload ?? document)?.versionContext?.form?.id !== FORM_B) return undefined;
-    const signature = document?.signatures?.[0];
-    if (person === undefined && owners.signIn && (signature !== undefined || signing.mode === "required"))
-      return refusal(422, "signature.sign_in");
-    if (signature === undefined) return undefined;
-    const passkey = book.find(signature.webauthn?.credentialId ?? "");
-    if (passkey === undefined) return undefined;
-    const foreign = !book.serves(passkey, FORM_B) && options.broken !== "signs-for-any-form";
-    if (passkey.removed || passkey.revoked || foreign || passkey.owner !== person)
-      return refusal(422, "signature.unusable");
-    const away = Math.abs(Date.now() - (signature.signedAt ?? 0));
-    return away > owners.windowSeconds * 1000 ? refusal(422, "signature.invalid") : undefined;
-  };
-
-  const submit = async (body: unknown, person: string | undefined): Promise<Answer> => {
-    const refused = ownersRefuse(body, person);
-    if (refused !== undefined) return refused;
+  const submit = async (body: unknown, sender: ReceiveOptions): Promise<Answer> => {
     const assertion = (body as { document?: Signed }).document?.signatures?.[0]?.webauthn;
     const id = assertion?.credentialId ?? "";
     if (assertion !== undefined) {
@@ -187,7 +170,7 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
       const highest = refusedCounts.get(id);
       if (highest !== undefined && signCountOf(assertion) <= highest) return refusal(422, "signature.invalid");
     }
-    const received = submissions.receive(parseReceiveRequest(body)).catch((error: unknown) => {
+    const received = submissions.receive(parseReceiveRequest(body), sender).catch((error: unknown) => {
       if (assertion !== undefined && book.broken === "counts-refused-signatures")
         refusedCounts.set(id, Math.max(refusedCounts.get(id) ?? 0, signCountOf(assertion)));
       throw error;
@@ -201,10 +184,10 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
     return [status, said];
   };
 
-  const dryRun = async (body: unknown): Promise<Answer> => {
+  const dryRun = async (body: unknown, sender: ReceiveOptions): Promise<Answer> => {
     const report = { outcome: "accepted", stage: null, errors: [], signature: null };
     try {
-      const { status, body: said } = receiveResponse(await rehearsal.receive(parseReceiveRequest(body)));
+      const { status, body: said } = receiveResponse(await rehearsal.receive(parseReceiveRequest(body), sender));
       if (status === 200) return [200, { ...report, signature: { verified: true } }];
       return [200, { ...report, ...(said as object), outcome: "rejected", stage: "sandbox" }];
     } catch (error) {
@@ -223,7 +206,7 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
         ...{ scope: "envelope", placement: "embedded", statement: "", userVerification, unavailable: "refuse" },
         ...told,
         ...{ rpId: "localhost", ready: true, register: options.register ?? false },
-        ...{ signIn: person === undefined && owners?.signIn === true, signedIn: person !== undefined }
+        ...{ signIn: person === undefined && !anonymous, signedIn: person !== undefined }
       };
       return [200, { passkeys: book.list(person, listFor), ...(inForm ? { signing: block } : {}) }];
     }
@@ -253,7 +236,7 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
     url: URL,
     type: string,
     text: string,
-    person: string | undefined
+    sender: ReceiveOptions
   ): Promise<Answer> => {
     // What Spring Boot answers where nothing is mapped.
     const nothing: Answer = [404, { status: 404, error: "Not Found", path: url.pathname }];
@@ -273,10 +256,10 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
     }
     if (counted && late && throttle.address(route)) return refusal(429, "flood");
     const [, revoking, revoked = ""] = url.pathname.split("/");
-    if (revoking === "revoke") return book.revoke(revoked, person) ? [200, {}] : nothing;
-    if (url.pathname.startsWith("/api/webauthn/")) return passkeys(method, url, person, body);
-    if (url.pathname === "/api/submissions") return submit(body, person);
-    if (url.pathname === "/api/submissions/test" && options.dryRun === true) return dryRun(body);
+    if (revoking === "revoke") return book.revoke(revoked, sender.person ?? undefined) ? [200, {}] : nothing;
+    if (url.pathname.startsWith("/api/webauthn/")) return passkeys(method, url, sender.person ?? undefined, body);
+    if (url.pathname === "/api/submissions") return submit(body, sender);
+    if (url.pathname === "/api/submissions/test" && options.dryRun === true) return dryRun(body, sender);
     if (url.pathname !== "/api/submissions/validate") return nothing;
     const verdict = validateResponse(await submissions.validate(parseValidateRequest(body)));
     return [verdict.status, verdict.body];
@@ -291,13 +274,10 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
       const text = Buffer.concat(chunks).toString();
       let said: Answer;
       try {
-        said = await answer(
-          method,
-          url,
-          headers["content-type"] ?? "",
-          text,
-          headers["x-person"] as string | undefined
-        );
+        said = await answer(method, url, headers["content-type"] ?? "", text, {
+          person: headers["x-person"] as string | undefined,
+          passkeysUnavailable: saysPasskeysUnavailable(headers["x-datum-signing"])
+        });
       } catch (error) {
         const refused = errorResponse(error);
         said = refused === undefined ? refusal(500, "server.error") : [refused.status, refused.body];

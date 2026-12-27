@@ -4,6 +4,7 @@
 Accepted. Decision 5 (a submission is identified by its key) is superseded by
 [ADR 0184](0184-every-delivery-is-a-new-record.md): every delivery is a new record. Decision 12 is amended: the
 signature is judged after the answers and held to the form's signing mode, scope and statement, and there is one.
+Decision 16 gives the rest of the rules on who may sign, when and with which passkey.
 
 ## Context
 
@@ -127,7 +128,7 @@ the same code.
     cryptographic, certificate, trust and timestamp attributes are each reported. The answers
     are judged first, then the signature, then the server's own hooks, as the Spring Boot host orders them. A form's
     settings name its signing mode (`off` by default), scope and statement, and a delivery is accepted only when it
-    carries the one signature they ask for and that signature is `valid`. The wire's codes say why not:
+    carries the one signature they ask for, its passkey may sign (decision 16) and that signature is `valid`. The wire's codes say why not:
     `signature.required` (422) for a missing one (`signature.unavailable` when nothing here could check one),
     `signature.invalid` (422) for any on a form that takes none, a second one, one no passkey made, one whose two
     signing times are more than 60 seconds apart and a wrapper with an empty list, `signature.stale` (409) for another format, scope or statement than the form's, `signature.unknown`
@@ -164,6 +165,32 @@ the same code.
     thread, with no hard stop. The page's Data tab keeps one sandbox for its session, since there
     the answers are the filler's own. The `/node` entry is separate so the page's bundle never
     reaches `node:worker_threads`.
+
+16. **Who may sign, with which passkey, when and how surely.** The service holds a signature to every rule the Spring
+    Boot host has, with its codes and in its order (`site/docs/wire.md`): a visitor signs only where visitors may
+    (`signature.sign_in`); a passkey that was revoked, was made for another form, belongs to another person or answered
+    with another user handle signs nothing (`signature.unusable`); the signer is verified where the form asks for it, and
+    the signature's time falls inside the signing window (`signature.invalid`); a form that requires a signature takes an
+    unsigned submission from a browser without passkeys only where it says `unavailable: "accept"`.
+    - Each rule is stated in one place, and leaving it out is the strict choice. What a form asks for is in its `signing`
+      settings (`userVerification`, `required` by default; `unavailable`, `refuse` by default). What the site allows is on
+      the service (`anonymousSigning`, `false` by default; `envelopeVerifier.windowSeconds`, 600 by default). The names follow
+      Spring Boot's. `anonymousSigning` stands apart from the verifier, as `datum.webauthn.anonymous` does from whether
+      passkeys are set up: a visitor's unsigned submission can then be accepted where nobody can sign. The one default that differs is `userVerification`, `preferred` there: a page that signs with a touch alone
+      is refused here until the form says `preferred`, which a host sees at its first test, where the other default would
+      take weaker signatures in silence. There is no service-wide setting for it, so there is no second place to look.
+    - What the service cannot know, the host says. Who sends is `receive`'s `person`: left out, the sender is a visitor, so
+      a host that forgets it takes no signature at all. Whose a passkey is, its form, whether it was revoked and its user
+      handle come with the key from `credentials`, each required and `null` where there is none. An answer without one
+      stops the delivery (`HostContextError`, 503 `server.unavailable`); a default would accept what the host meant to
+      refuse. A setting the service cannot read stops it from starting.
+    - The passkey is looked up again just before the signature's use is recorded, since the server's hooks run in between.
+      A `SignatureUseStore` that shares a transaction with the passkeys can answer `revoked` itself, as the Spring Boot
+      host's `PasskeyUseStore` does.
+    - A PDF import is a delivery: a signed document comes back only as the person who signed it, inside the window.
+    - An inspection judges the signature, not the passkey's standing or the form's settings today: what a passkey signed
+      before it was revoked still verifies, and so does one made with a touch alone after the form began to require the
+      signer's verification. The report's `flags.userVerified` says which it was. Only a delivery is held to the setting.
 
 ## Consequences
 

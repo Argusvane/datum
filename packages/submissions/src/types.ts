@@ -93,6 +93,10 @@ export interface ReceiptSettings {
 
 /** The signing modes a form can have. */
 export const FORM_SIGNING_MODES = ["off", "optional", "required"] as const;
+/** What a form can ask of the authenticator that signs it. */
+export const FORM_USER_VERIFICATIONS = ["required", "preferred"] as const;
+/** What a form that requires a signature can do where there are no passkeys. */
+export const FORM_SIGNING_UNAVAILABLE = ["refuse", "accept"] as const;
 
 /** Whether a form takes a passkey signature, and what one must cover. The page signs with the same scope and statement. */
 export interface FormSigningSettings {
@@ -101,13 +105,22 @@ export interface FormSigningSettings {
    * unsigned one. A signature is taken only when the service has an `envelopeVerifier` and it verifies.
    */
   mode: (typeof FORM_SIGNING_MODES)[number];
-  /**
-   * The part of the submission a signature must cover, exactly; `"envelope"` when absent. A signature over `"values"`
-   * or `"submission"` does not say which form it is for, so one made for another form with the same answers passes.
-   */
+  /** The part of the submission a signature must cover, beside the form's id and version, exactly; `"envelope"` when absent. */
   scope?: SubmissionSigningScope;
   /** The words a signature must cover, exactly; absent or empty, it must cover none. */
   statement?: string;
+  /**
+   * Whether the authenticator must have checked that it is the person (a fingerprint, a face, a PIN):
+   * `"required"` when absent, so a page that signs with another setting says so here too; `"preferred"` takes
+   * a signature made with a touch alone.
+   */
+  userVerification?: (typeof FORM_USER_VERIFICATIONS)[number];
+  /**
+   * What a form whose mode is `"required"` does with an unsigned submission from a browser that has no passkeys
+   * (`receive`'s `passkeysUnavailable`), or on a service with no `envelopeVerifier`: `"refuse"` when absent,
+   * `"accept"` takes it unsigned, from a visitor only where the service's `anonymousSigning` lets visitors sign.
+   */
+  unavailable?: (typeof FORM_SIGNING_UNAVAILABLE)[number];
 }
 
 export interface SubmissionSettings {
@@ -368,13 +381,21 @@ export const RUN_FAILED_CODES: ReadonlySet<string> = new Set([
 
 /**
  * The wire's codes for a delivery whose signature is refused: every one a 422 but `signature.stale`, a 409.
- * `signature.required`: the form requires a signature and there is none; `signature.unavailable`: the same, and the
- * service has nothing to check one with. `signature.stale`: it was made in a signing format, a scope or over a statement
+ * `signature.sign_in`: a visitor signed, or sent a form that requires a signature, where only people who are signed in
+ * may sign. `signature.required`: the form requires a signature and there is none; `signature.unavailable`: the same, and
+ * the service has nothing to check one with. `signature.stale`: it was made in a signing format, a scope or over a statement
  * that is not the form's, so the page must be loaded again. `signature.unknown`: its passkey is not registered here.
+ * `signature.unusable`: its passkey is registered and may not sign this (revoked, made for another form, another person's).
  * `signature.invalid`: any other reason.
  */
 export type SignatureErrorCode =
-  "signature.required" | "signature.unavailable" | "signature.stale" | "signature.unknown" | "signature.invalid";
+  | "signature.sign_in"
+  | "signature.required"
+  | "signature.unavailable"
+  | "signature.stale"
+  | "signature.unknown"
+  | "signature.unusable"
+  | "signature.invalid";
 
 export type RunFailedCode = "wasm.execution_error" | "outcome_too_large" | "definition.tooDeep";
 
@@ -411,5 +432,20 @@ export class SubmissionServiceError extends Error {
   ) {
     super(message);
     this.name = "SubmissionServiceError";
+  }
+}
+
+/**
+ * A host context that is no plain object of JSON values, a `today` that is no calendar date, a `person`
+ * that is no text, or a passkey looked up without what its rules need: the host's mistake, never the
+ * filler's, so it is a `TypeError` for the programmer. It carries the wire's word for it
+ * (`server.unavailable`) so `errorResponse` answers it 503 where a host's provider failing is
+ * answered the same way.
+ */
+export class HostContextError extends TypeError {
+  readonly code = "server.unavailable" as const;
+  constructor(message: string) {
+    super(message);
+    this.name = "HostContextError";
   }
 }

@@ -29,9 +29,11 @@ public final class VerdictMapper {
             case "not_extractable",
                     "invalid_definition",
                     "signature.required",
+                    "signature.sign_in",
                     "signature.unavailable",
                     "signature.invalid",
-                    "signature.unknown" -> 422;
+                    "signature.unknown",
+                    "signature.unusable" -> 422;
             // A run that gave no verdict (RUN_FAILED_CODES in types.ts) is the server's failure, never a 422 about the
             // answers.
             case "wasm.execution_error", "outcome_too_large", "definition.tooDeep" -> 503;

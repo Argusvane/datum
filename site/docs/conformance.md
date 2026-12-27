@@ -166,8 +166,8 @@ Before a run:
 | `--tsa-client-key <key>` | A client key of a timestamp server for clients only. That run ends with the kit's address locked out until `datum.tsa.flood.window` ends |
 | `--signing-form <key>`, `--build-form <key>` | The form the passkey and builder cases use |
 | `--webauthn-origin <origin>` | The origin the kit's passkeys say they are used on, when it is not the endpoint's |
-| `--passkey-owners` | Says the host takes a signature only from the passkey's owner, as Spring Boot does |
-| `--signing-window <seconds>` | How old or new a signature may be on the host, 600 on Spring Boot unless you changed `datum.webauthn.window` |
+| `--passkey-owners` | Says the host takes a signature only from the passkey's owner, as Spring Boot and `@argusvane/datum-submissions` do |
+| `--signing-window <seconds>` | How old or new a signature may be on the host, 600 unless you changed `datum.webauthn.window` on Spring Boot or `windowSeconds` in the TypeScript package |
 | `--revoke-path <path>` | A route of your test deployment that revokes the caller's passkey: `POST <path>/<passkey id>`, any 2xx. Datum has none, since only your application may revoke a passkey and keep it |
 | `--other-signing-form <key>` | Another form that makes passkeys, where a passkey signs only for the form it was made at (`datum.webauthn.passkeys=form` on Spring Boot) |
 | `--passkey-flood` | Lets the passkey cases spend the host's throttle limits. The per-form limit has to be under 120, and the address limit under 700 and more than twice the per-form limit plus 20: 20 and 100, for example. Run them alone, with `--only PKY-26,PKY-27`: later requests are 429 until the throttle's window ends |

@@ -4,14 +4,8 @@
  * request object — so the Data tab can print it as documentation and an Express host can
  * mount it as a table. The endpoints keep the paths the docs site's server examples use.
  */
-import {
-  HostContextError,
-  type ReceiveInput,
-  type ReceiveResult,
-  type ValidateInput,
-  type ValidationVerdict
-} from "./service.js";
-import { RUN_FAILED_CODES, SubmissionServiceError } from "./types.js";
+import type { ReceiveInput, ReceiveResult, ValidateInput, ValidationVerdict } from "./service.js";
+import { HostContextError, RUN_FAILED_CODES, SubmissionServiceError } from "./types.js";
 
 export { RUN_FAILED_CODES } from "./types.js";
 
@@ -34,7 +28,7 @@ export const SUBMISSION_ROUTES: readonly RouteSpec[] = [
     path: "/api/submissions",
     operation: "receive",
     summary:
-      "A form delivers its envelope (`{ document }`); validated in the sandbox, stored as a new record, answered with a receipt or the errors. Every delivery is a new record, a repeat of the same document too; a bare envelope, or any other member beside `document`, is a 400; `parseReceiveRequest` reads the body strictly.",
+      "A form delivers its envelope (`{ document }`); validated in the sandbox, stored as a new record, answered with a receipt or the errors. Every delivery is a new record, a repeat of the same document too; a bare envelope, or any other member beside `document`, is a 400; `parseReceiveRequest` reads the body strictly, and `saysPasskeysUnavailable` the `X-Datum-Signing` header.",
     responds:
       '200 { id, reference, status, digest, receipt?, warnings? } | 400 | 404 | 409 { code: "form.outdated" | "signature.stale" } | 413 | 422 { errors: [{ field?, code, message? }] } | 503'
   },
@@ -190,7 +184,9 @@ export function statusOf(error: { code: string }): number {
     case "invalid_definition":
     case "signature.invalid":
     case "signature.unknown":
+    case "signature.unusable":
     case "signature.required":
+    case "signature.sign_in":
     case "signature.unavailable":
       return 422;
     case "pdf_unavailable":
@@ -361,6 +357,17 @@ export function validationBody(verdict: { accepted: boolean; errors: readonly Fi
 /** What a check answers: `200` with {@link validationBody}. A verdict that refuses the answers is still a 200 (`accepted: false`). */
 export function validateResponse(verdict: ValidationVerdict): WireResponse {
   return { status: 200, body: validationBody(verdict) };
+}
+
+/** The request header a form page sends with an unsigned submission from a browser that has no passkeys. */
+export const PASSKEYS_HEADER = "X-Datum-Signing";
+
+/**
+ * Whether a request's {@link PASSKEYS_HEADER} says the browser has no passkeys: `receive`'s
+ * `passkeysUnavailable`. Only the one word `unavailable` does; any other value, or none, does not.
+ */
+export function saysPasskeysUnavailable(header: string | readonly string[] | null | undefined): boolean {
+  return header === "unavailable";
 }
 
 /**

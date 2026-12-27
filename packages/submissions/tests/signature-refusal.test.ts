@@ -42,11 +42,13 @@ const origin = "http://localhost:5173";
 const format = { scope: "envelope", placement: "embedded", digest: "sha-256", canonicalization: "jcs" };
 const DEMO = { signature: "demo", algorithm: "demo-none", signedAt: 0, participantId: "p", format };
 
+/** Who sends each delivery, and owns the passkey the service knows. */
+const PERSON = "ada";
 const STATEMENT = "I confirm these answers are true.";
 
 async function setup(signing: FormSigningSettings = { mode: "optional" }, verifies = true) {
-  const known = await createSoftwareAuthenticator({ rpId, origin });
-  const stranger = await createSoftwareAuthenticator({ rpId, origin });
+  const known = await createSoftwareAuthenticator({ rpId, origin, userVerified: true });
+  const stranger = await createSoftwareAuthenticator({ rpId, origin, userVerified: true });
   const store = new InMemorySubmissionStore();
   const kernel = createKernelValidator();
   const ran: string[] = [];
@@ -73,10 +75,11 @@ async function setup(signing: FormSigningSettings = { mode: "optional" }, verifi
       ? {
           envelopeVerifier: {
             credentials: (id) =>
-              id === known.id ? { publicKey: known.publicKey, algorithm: known.algorithm } : undefined,
+              id === known.id
+                ? { ...known.record(), owner: PERSON, formId: null, revoked: false, userHandle: null }
+                : undefined,
             expectedOrigins: [origin],
-            rpId,
-            requireUserVerification: false
+            rpId
           }
         }
       : {})
@@ -109,7 +112,7 @@ async function setup(signing: FormSigningSettings = { mode: "optional" }, verifi
 /** What the wire answers a delivery: its status and the codes of its errors. */
 async function answer(service: SubmissionService, document: unknown): Promise<[number, ...string[]]> {
   const reply = await service
-    .receive({ document: document as never })
+    .receive({ document: document as never }, { person: PERSON })
     .then(receiveResponse, (thrown: unknown) => errorResponse(thrown)!);
   const { errors = [] } = reply.body as { errors?: { code: string }[] };
   return [reply.status, ...errors.map((entry) => entry.code)];
@@ -143,7 +146,7 @@ describe("a signed delivery whose signature does not verify", () => {
 
     // None of them spent the good one's use.
     ran.length = 0;
-    const kept = await service.receive({ document: good as never });
+    const kept = await service.receive({ document: good as never }, { person: PERSON });
     expect(kept.record).toMatchObject({ status: "accepted", signatures: { envelope: { count: 1, status: "valid" } } });
     expect(ran).toEqual(["sandbox", "hook"]);
   });
@@ -159,7 +162,7 @@ describe("a signed delivery whose signature does not verify", () => {
     ];
     for (const [what, signatures, status] of cases) {
       const document = { ...envelopeOf({}), signatures };
-      const { record, errors } = await service.receive({ document: document as never });
+      const { record, errors } = await service.receive({ document: document as never }, { person: PERSON });
       expect(record, what).toMatchObject({ status: "rejected", signatures: { envelope: { status } } });
       expect(
         errors.map((error) => error.code),
@@ -313,7 +316,7 @@ describe("the signature a form takes", () => {
     expect(await answer(service, unsigned)).toEqual([422, "signature.required"]);
     expect(await answer(service, { ...unsigned, signatures: [] })).toEqual([422, "signature.required"]);
     await expect(
-      service.receive({ formId: "f", formVersion: "1", values: { name: "Ada" }, locale: "en" })
+      service.receive({ formId: "f", formVersion: "1", values: { name: "Ada" }, locale: "en" }, { person: PERSON })
     ).rejects.toMatchObject({ code: "signature.required" });
     expect(await answer(service, envelopeOf({}))).toEqual([422, "required"]);
     expect(await store.countRecords({ status: "accepted" })).toBe(0);
@@ -325,7 +328,14 @@ describe("the signature a form takes", () => {
 
   it("is asked for in words the service knows: any other is refused, never read as the default", async () => {
     const { service } = await setup({ mode: "required", statement: STATEMENT });
-    for (const signing of [{ mode: "Required" }, { mode: undefined }, { scope: "answers" }, { statement: 5 }]) {
+    for (const signing of [
+      { mode: "Required" },
+      { mode: undefined },
+      { scope: "answers" },
+      { statement: 5 },
+      { userVerification: "Required" },
+      { unavailable: "accepted" }
+    ]) {
       const patch = { signing: signing as never };
       await expect(service.updateSettings("f@1", patch)).rejects.toMatchObject({ code: "bad_document" });
       await expect(service.register(form, patch)).rejects.toMatchObject({ code: "bad_document" });
