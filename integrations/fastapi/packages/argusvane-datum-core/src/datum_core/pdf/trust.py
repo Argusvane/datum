@@ -293,7 +293,7 @@ def _certificates(chain: tuple[bytes, ...]) -> list[x509.Certificate] | None:
 def _certificate(der: bytes) -> x509.Certificate | None:
     try:
         return x509.load_der_x509_certificate(der)
-    except ValueError:
+    except (ValueError, x509.InvalidVersion):
         return None
 
 

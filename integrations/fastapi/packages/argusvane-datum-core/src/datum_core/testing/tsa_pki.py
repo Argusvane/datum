@@ -38,6 +38,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509 import ocsp
+from cryptography.x509.name import _ASN1Type  # pyright: ignore[reportPrivateUsage]
 from cryptography.x509.oid import AuthorityInformationAccessOID, ExtendedKeyUsageOID, NameOID
 
 __all__ = [
@@ -60,6 +61,7 @@ __all__ = [
     "make_leaf",
     "make_ocsp_response",
     "make_root",
+    "unique_identifier",
 ]
 
 type PrivateKey = ec.EllipticCurvePrivateKey | rsa.RSAPrivateKey
@@ -90,6 +92,11 @@ def _name(common_name: str, organization: str = "Datum test") -> x509.Name:
             x509.NameAttribute(NameOID.COMMON_NAME, common_name),
         ]
     )
+
+
+def unique_identifier(content: bytes) -> x509.NameAttribute[bytes]:
+    """Return an x500UniqueIdentifier of a name, a BIT STRING of `content` (its unused-bits octet first)."""
+    return x509.NameAttribute(NameOID.X500_UNIQUE_IDENTIFIER, content, _ASN1Type.BitString)
 
 
 def _digest_for(key: PrivateKey) -> hashes.SHA384 | hashes.SHA256:
@@ -125,6 +132,8 @@ def make_leaf(
     eku_critical: bool = True,
     serial: int | None = None,
     organization: str = "Datum test",
+    subject: x509.Name | None = None,
+    alternative_names: Sequence[x509.GeneralName] = (),
     not_before: dt.datetime = PKI_NOT_BEFORE,
     not_after: dt.datetime = PKI_NOT_AFTER,
     crl_uri: str | None = None,
@@ -132,12 +141,13 @@ def make_leaf(
 ) -> x509.Certificate:
     """Build a leaf under `issuer`; the defaults are a conforming timestamp certificate (critical timeStamping EKU).
 
-    An empty `eku` leaves the extended key usage out; a `crl_uri` adds a CRL distribution point naming it (a revocation
-    check only looks for a CRL of a certificate that names where one is).
+    A `subject` is the whole name instead of `common_name` and `organization`; `alternative_names` add a critical
+    subjectAltName, which an empty subject needs. An empty `eku` leaves the extended key usage out; a `crl_uri` adds a
+    CRL distribution point naming it (a revocation check only looks for a CRL of a certificate that names where one is).
     """
     builder = (
         x509.CertificateBuilder()
-        .subject_name(_name(common_name, organization))
+        .subject_name(_name(common_name, organization) if subject is None else subject)
         .issuer_name(issuer.subject)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number() if serial is None else serial)
@@ -152,6 +162,8 @@ def make_leaf(
     builder = builder.add_extension(
         x509.AuthorityKeyIdentifier.from_issuer_public_key(issuer_key.public_key()), critical=False
     )
+    if alternative_names:
+        builder = builder.add_extension(x509.SubjectAlternativeName(alternative_names), critical=True)
     if crl_uri is not None:
         point = x509.DistributionPoint([x509.UniformResourceIdentifier(crl_uri)], None, None, None)
         builder = builder.add_extension(x509.CRLDistributionPoints([point]), critical=False)

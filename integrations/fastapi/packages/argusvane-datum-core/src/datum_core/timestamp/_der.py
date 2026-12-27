@@ -1,7 +1,9 @@
 """The one module that touches asn1crypto: the readers, the rejection, the build-once parts and the read-back check.
 
-Everything RFC 3161 and CMS reads goes through asn1crypto (`tsp`, `cms`, `x509`, `core`); signatures are checked with
-`cryptography`. The rest of `datum_core.timestamp` sees plain records and bytes from here, never an asn1crypto object.
+Requests and replies are read with asn1crypto (`tsp`, `cms`, `core`). A token and a certificate are read element by
+element here, by the rules the Java library's reader has too, so both hosts refuse the same ones for the same reason;
+signatures are checked with `cryptography`. The rest of `datum_core.timestamp` sees plain records and bytes from here,
+never an asn1crypto object.
 
 Cost rule: asn1crypto 1.5.1 treats a header whose last byte is 0x80 as indefinite and re-encodes the whole
 element on `dump()`, so an element whose content is exactly 128 octets (`81 80`) costs 30 to 100 times more to dump. So:
@@ -11,8 +13,8 @@ element on `dump()`, so an element whose content is exactly 128 octets (`81 80`)
   authority is made, and kept as bytes (`FixedParts`);
 - the variable outer shapes (TSTInfo, the signed-attribute SET, SignerInfo, SignedData, ContentInfo, the reply) are
   written as raw DER by the TLV helpers below around those bytes, so no asn1crypto `dump()` runs while issuing;
-- a reader never calls `dump()` on a parsed element: an element's own encoding is rebuilt from its tag and its
-  `contents` (`raw_sequence`) or sliced from its parent's content octets (`split_tlvs`).
+- a reader never calls `dump()` on a parsed element: an element's own encoding is sliced from its parent's content
+  octets (`split_tlvs`).
 
 The sites that can reach 128 octets with a real certificate are ESSCertIDv2, the ESS attribute and the TSA name; the
 TSTInfo itself would need a name far longer than any real one before its content is exactly 128 octets (a TSTInfo with
@@ -32,8 +34,7 @@ the token's eContent) that refuses, before asn1crypto sees anything:
 - an indefinite length, and a length not in its shortest form (`81 xx` under 128, a leading zero octet);
 - nesting deeper than 64 constructed elements, an element running past its parent, and bytes after the element.
 
-A certificate's SubjectKeyIdentifier is read from its own extension's raw bytes, never through
-`Certificate.key_identifier` (which reads every extension's OID). What stays accepted is content-level leniency the
+What stays accepted is content-level leniency the
 readers already take and DER would not: a non-minimal INTEGER (a request's nonce `02 03 00 00 05`, read by value), a
 BOOLEAN other than `FF` (a certificate's `critical` written `01`, as the test PKI's BER leaf has it), and a DEFAULT
 value written out (an ESSCertIDv2 naming SHA-256). The pre-walk also takes a constructed form of a primitive type: it
@@ -47,7 +48,8 @@ input's structure) stays reachable through `__context__`.
 """
 
 import hashlib
-from collections.abc import Iterable, Sequence
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Literal
@@ -56,7 +58,6 @@ from asn1crypto import algos as _algos  # type: ignore[import-untyped, unused-ig
 from asn1crypto import cms as _cms  # type: ignore[import-untyped, unused-ignore]  # pyright: ignore[reportMissingTypeStubs]
 from asn1crypto import core as _core  # type: ignore[import-untyped, unused-ignore]  # pyright: ignore[reportMissingTypeStubs]
 from asn1crypto import tsp as _tsp  # type: ignore[import-untyped, unused-ignore]  # pyright: ignore[reportMissingTypeStubs]
-from asn1crypto import x509 as _x509  # type: ignore[import-untyped, unused-ignore]  # pyright: ignore[reportMissingTypeStubs]
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
@@ -64,6 +65,7 @@ from cryptography.hazmat.primitives.asymmetric.types import PublicKeyTypes
 
 __all__ = [
     "DIGESTS",
+    "KEY_ALGORITHMS",
     "OID_SHA256",
     "OID_SHA384",
     "OID_SHA512",
@@ -81,6 +83,7 @@ __all__ = [
     "granted_reply",
     "integer",
     "message_imprint",
+    "name_texts",
     "oid",
     "public_key_of",
     "read_certificate",
@@ -101,7 +104,6 @@ algos: Any = _algos
 cms: Any = _cms
 core: Any = _core
 tsp: Any = _tsp
-x509: Any = _x509
 
 OID_SIGNED_DATA: Final = "1.2.840.113549.1.7.2"
 OID_TST_INFO: Final = "1.2.840.113549.1.9.16.1.4"
@@ -116,6 +118,8 @@ OID_SHA256: Final = "2.16.840.1.101.3.4.2.1"
 OID_SHA384: Final = "2.16.840.1.101.3.4.2.2"
 OID_SHA512: Final = "2.16.840.1.101.3.4.2.3"
 OID_RSA: Final = "1.2.840.113549.1.1.1"
+OID_EC: Final = "1.2.840.10045.2.1"
+OID_DIFFIE_HELLMAN: Final = "1.2.840.113549.1.3.1"
 OID_RSA_SHA256: Final = "1.2.840.113549.1.1.11"
 OID_RSA_SHA384: Final = "1.2.840.113549.1.1.12"
 OID_RSA_SHA512: Final = "1.2.840.113549.1.1.13"
@@ -125,6 +129,9 @@ OID_ECDSA_SHA512: Final = "1.2.840.10045.4.3.4"
 
 DIGESTS: Final[dict[str, str]] = {OID_SHA256: "sha256", OID_SHA384: "sha384", OID_SHA512: "sha512", OID_SHA1: "sha1"}
 """Digest OIDs a token may name, by hashlib name (SHA-1 only for reading an old ESSCertID)."""
+
+KEY_ALGORITHMS: Final = frozenset({OID_RSA, OID_EC})
+"""The keys a token's signature is checked under: RSA (not a key for RSASSA-PSS alone) and elliptic curves."""
 
 _RSA_SIGNATURES: Final[dict[str, str | None]] = {
     OID_RSA: None,  # the digest is the SignerInfo's digestAlgorithm
@@ -143,11 +150,57 @@ _HASHES: Final[dict[str, type[hashes.HashAlgorithm]]] = {
     "sha512": hashes.SHA512,
 }
 
+_CURVES: Final = (ec.SECP256R1, ec.SECP384R1, ec.SECP521R1)
+
+_BOOLEAN: Final = 0x01
+_INTEGER: Final = 0x02
+_BIT_STRING: Final = 0x03
+_OCTET_STRING: Final = 0x04
+_OID: Final = 0x06
+_UTC_TIME: Final = 0x17
+_GENERALIZED_TIME: Final = 0x18
+_SEQUENCE: Final = 0x30
+_SET: Final = 0x31
+_NULL: Final = b"\x05\x00"
+_POINTS: Final[Mapping[str, int]] = {
+    "1.2.840.10045.3.1.7": 65,
+    "1.3.132.0.33": 57,
+    "1.3.132.0.34": 97,
+    "1.3.132.0.35": 133,
+    "1.3.132.0.10": 65,
+    "1.3.36.3.3.2.8.1.1.7": 65,
+    "1.3.36.3.3.2.8.1.1.11": 97,
+    "1.3.36.3.3.2.8.1.1.13": 129,
+}
+"""The curves a key is read on, each with the length of a point written `04`, x, y."""
+_DIRECTORY_NAME: Final = 0xA4
+"""A GeneralName's `directoryName`."""
+_TEXTS: Final[Mapping[int, str]] = {
+    0x0C: "utf-8",
+    0x12: "ascii",
+    0x13: "ascii",
+    0x14: "latin-1",  # a TeletexString: whatever its octets are
+    0x16: "ascii",
+    0x1A: "ascii",
+    0x1C: "utf-32-be",
+    0x1E: "utf-16-be",
+}
+"""The string types a name part has, with the encoding its octets must hold."""
+_OID_UNIQUE_IDENTIFIER: Final = "2.5.4.45"
+"""x500UniqueIdentifier, the one name part that is a BIT STRING (X.520)."""
+_TIMES: Final[Mapping[int, re.Pattern[bytes]]] = {
+    _UTC_TIME: re.compile(rb"(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)Z"),
+    _GENERALIZED_TIME: re.compile(rb"(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)Z"),
+}
+_GEN_TIME: Final = re.compile(rb"(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(?:\.(\d+))?Z")
+
 _SHORT_FORM: Final = 0x80
 _OID_CONTENT_CAP: Final = 64
 """Content octets of an OBJECT IDENTIFIER Datum reads; a 64-character dotted OID needs far fewer."""
 _OID_TAGS: Final = frozenset({0x06, 0x0D, 0x88})
 """OBJECT IDENTIFIER, RELATIVE-OID and a GeneralName's `registeredID` (`[8] IMPLICIT OBJECT IDENTIFIER`)."""
+_ARC_OCTETS_CAP: Final = 20
+"""Octets of one arc: 140 bits, room for a 2.25 UUID arc."""
 _DEPTH_CAP: Final = 64
 """Constructed elements nested inside each other; a token carrying certificates needs about 20."""
 _LENGTH_OCTETS_CAP: Final = 4
@@ -156,8 +209,40 @@ _TAG_OCTETS_CAP: Final = 4
 """Octets of a high tag number."""
 _HIGH_TAG: Final = 0x1F
 """The low five bits of an identifier octet that say a high tag number follows."""
-_OID_SKI: Final = b"\x06\x03\x55\x1d\x0e"
-"""The OBJECT IDENTIFIER TLV of id-ce-subjectKeyIdentifier (2.5.29.14), compared as bytes."""
+_OID_SKI: Final = "2.5.29.14"
+_OID_KEY_USAGE: Final = "2.5.29.15"
+_OID_SUBJECT_ALT_NAME: Final = "2.5.29.17"
+_OID_BASIC_CONSTRAINTS: Final = "2.5.29.19"
+_OID_NAME_CONSTRAINTS: Final = "2.5.29.30"
+_OID_INHIBIT_ANY_POLICY: Final = "2.5.29.54"
+_GENERAL_NAMES: Final = frozenset({0xA0, 0x81, 0x82, 0xA3, 0xA4, 0xA5, 0x86, 0x87, 0x88})
+"""The tags of a GeneralName."""
+_IP_ADDRESSES: Final = frozenset({4, 8, 16, 32})
+"""The octets of an address, and of one with its mask."""
+_CRL_EXTENSIONS: Final = frozenset({"2.5.29.20", "2.5.29.21", "2.5.29.24", "2.5.29.27", "2.5.29.28", "2.5.29.29"})
+"""The extensions of a revocation list, which no certificate has."""
+_LIST_EXTENSIONS: Final[Mapping[str, Literal["general name", "choice", "sequence", "policy", "mapping", "oid"]]] = {
+    _OID_SUBJECT_ALT_NAME: "general name",  # the subject's and the issuer's other names
+    "2.5.29.18": "general name",
+    "2.5.29.31": "sequence",  # where revocation lists are
+    "2.5.29.46": "sequence",
+    "2.5.29.32": "policy",  # the policies, their mappings and constraints
+    "2.5.29.33": "mapping",
+    "2.5.29.36": "choice",
+    "2.5.29.37": "oid",  # the extended key usage
+}
+"""The extensions that are a list, with what each element of it has to be."""
+_READ_EXTENSIONS: Final = frozenset(
+    {
+        _OID_SKI,
+        _OID_KEY_USAGE,
+        _OID_BASIC_CONSTRAINTS,
+        _OID_NAME_CONSTRAINTS,
+        _OID_INHIBIT_ANY_POLICY,
+        *_LIST_EXTENSIONS,
+    }
+)
+"""The extensions whose value a certificate's reader reads; any other is carried as it is."""
 
 _FAIL_INFO_NAMES: Final[dict[int, str]] = {
     0: "bad_alg",
@@ -344,14 +429,17 @@ def _require_der(der: bytes) -> None:
 def split_tlvs(content: bytes) -> list[bytes]:
     """Split content octets into the exact encodings of their TLVs (definite lengths only; a bad length raises).
 
-    It reads bytes the pre-walk has already passed (or that Datum itself built), never raw input: it takes a one-octet
-    tag and checks nothing the pre-walk checks (shortest-form lengths, depth, the OID cap).
+    It reads bytes the pre-walk has already passed (or that Datum itself built), never raw input: it checks nothing the
+    pre-walk checks (shortest-form lengths, depth, the OID cap), and refuses a tag of more than one octet, which no
+    structure read here has.
     """
     found: list[bytes] = []
     at = 0
     while at < len(content):
         if at + 2 > len(content):
             raise ValueError("a truncated element")
+        if content[at] & _HIGH_TAG == _HIGH_TAG:
+            raise ValueError("a tag of more than one octet")
         first = content[at + 1]
         start = at + 2
         if first < _SHORT_FORM:
@@ -368,11 +456,6 @@ def split_tlvs(content: bytes) -> list[bytes]:
         found.append(content[at:end])
         at = end
     return found
-
-
-def _raw(value: Any, tag: int = 0x30) -> bytes:  # noqa: ANN401 - an asn1crypto value
-    """Rebuild a parsed element's encoding from `tag` and its content octets, never through `dump()` (the 128 rule)."""
-    return tlv(tag, bytes(value.contents))
 
 
 def _absent(value: Any) -> bool:  # noqa: ANN401 - an asn1crypto value
@@ -457,6 +540,168 @@ def read_request(der: bytes) -> RequestFields:
     return fields
 
 
+class _Fields:
+    """The elements inside one constructed element, taken in order; a missing, misplaced or extra one is a `ValueError`.
+
+    Its elements are exact encodings, so what is read is what the bytes say and nothing is encoded again.
+    """
+
+    def __init__(self, element: bytes, tag: int = _SEQUENCE) -> None:
+        if element[0] != tag:
+            raise ValueError("another element than the structure defines")
+        self._parts = _content_tlvs(element)
+        self._at = 0
+
+    def optional(self, tag: int) -> bytes | None:
+        """Take the next element when it has `tag`."""
+        if self._at < len(self._parts) and self._parts[self._at][0] == tag:
+            self._at += 1
+            return self._parts[self._at - 1]
+        return None
+
+    def take(self, tag: int) -> bytes:
+        """Take the next element, which must have `tag`."""
+        found = self.optional(tag)
+        if found is None:
+            raise ValueError("an element the structure asks for is missing")
+        return found
+
+    def any(self) -> bytes | None:
+        """Take the next element whatever its tag."""
+        self._at += 1
+        return self._parts[self._at - 1] if self._at <= len(self._parts) else None
+
+    def rest(self) -> list[bytes]:
+        """Take every element left."""
+        left, self._at = self._parts[self._at :], len(self._parts)
+        return left
+
+    def end(self) -> None:
+        """Say that nothing is left."""
+        if self._at < len(self._parts):
+            raise ValueError("an element the structure does not define")
+
+
+def _only(element: bytes, tag: int, inner: int) -> bytes:
+    """Return the one element of `element`, whose tag is `tag`; the inner one's must be `inner`."""
+    fields = _Fields(element, tag)
+    found = fields.take(inner)
+    fields.end()
+    return found
+
+
+def _several(element: bytes, tag: int, inner: int) -> list[bytes]:
+    """Return the elements of a SET OF or SEQUENCE OF: one or more, all of the tag `inner`."""
+    found = _Fields(element, tag).rest()
+    if not found or any(item[0] != inner for item in found):
+        raise ValueError("not a list of what the structure defines")
+    return found
+
+
+def _dotted_of(element: bytes) -> str:
+    """Return an OBJECT IDENTIFIER's dotted form; `ValueError` for one that is malformed or has an arc over the cap."""
+    content = _content_of(element)
+    if element[0] != _OID or not content or content[-1] & 0x80 or len(content) > _OID_CONTENT_CAP:
+        raise ValueError("not an OBJECT IDENTIFIER")
+    arcs: list[int] = []
+    value = octets = 0
+    for octet in content:
+        if octets == 0 and octet == 0x80:  # noqa: PLR2004 - a leading zero group
+            raise ValueError("an arc not in its shortest form")
+        value = value << 7 | octet & 0x7F
+        octets += 1
+        if octets > _ARC_OCTETS_CAP:
+            raise ValueError("an arc longer than any Datum reads")
+        if not octet & 0x80:
+            arcs.append(value)
+            value = octets = 0
+    first = min(arcs[0] // 40, 2)
+    return ".".join(str(arc) for arc in (first, arcs[0] - 40 * first, *arcs[1:]))
+
+
+def _number(element: bytes) -> int:
+    """Return the value of an INTEGER (under any tag); a non-minimal form is read by value."""
+    content = _content_of(element)
+    if not content:
+        raise ValueError("an INTEGER without a value")
+    return int.from_bytes(content, "big", signed=True)
+
+
+def _shortest(element: bytes) -> int:
+    """Return the value of an INTEGER; `ValueError` for one written with a zero octet it does not need."""
+    content = _content_of(element)
+    if len(content) > 1 and content[0] == 0 and content[1] < 0x80:  # noqa: PLR2004 - the sign bit
+        raise ValueError("an INTEGER not in its shortest form")
+    return _number(element)
+
+
+def _instant(element: bytes | None) -> datetime:
+    """Return a certificate's or an attribute's Time: UTCTime or GeneralizedTime, whole seconds and `Z` (RFC 5280)."""
+    match = None if element is None or element[0] not in _TIMES else _TIMES[element[0]].fullmatch(_content_of(element))
+    if element is None or match is None:
+        raise ValueError("not a time")
+    year, *rest = (int(part) for part in match.groups())
+    if element[0] == _UTC_TIME:
+        year += 2000 if year < 50 else 1900  # noqa: PLR2004 - RFC 5280 section 4.1.2.5.1
+    month, day, hour, minute, second = rest
+    return datetime(year, month, day, hour, minute, second, tzinfo=UTC)
+
+
+@dataclass(frozen=True, slots=True)
+class _Algorithm:
+    """An AlgorithmIdentifier: its OID, and whether its parameters are what a digest or a signature has (none, NULL)."""
+
+    oid: str
+    plain: bool
+
+
+def _algorithm(element: bytes) -> _Algorithm:
+    fields = _Fields(element)
+    dotted = _dotted_of(fields.take(_OID))
+    parameters = fields.any()
+    fields.end()
+    return _Algorithm(dotted, plain=parameters in {None, _NULL})
+
+
+def _bits(element: bytes) -> bytes:
+    """Return the octets of a BIT STRING that holds whole octets."""
+    content = _content_of(element)
+    if len(content) < 2 or content[0] != 0:  # noqa: PLR2004 - the unused-bits octet and one more
+        raise ValueError("a BIT STRING that is not whole octets")
+    return content[1:]
+
+
+def _is_bit_string(content: bytes) -> bool:
+    """Whether `content` is a BIT STRING's: how many bits of the last octet are unused, then the octets."""
+    return content != b"" and content[0] < 8 and (len(content) > 1 or content[0] == 0)  # noqa: PLR2004 - an octet's bits
+
+
+def name_texts(name: bytes) -> list[list[tuple[str, str]]]:
+    """Return a Name's parts in their DER order, each a list of types (OIDs) and texts; `ValueError` for no Name.
+
+    An empty Name has no parts. The bits of an x500UniqueIdentifier are `#` and the hexadecimal of their encoding, as
+    RFC 4514 section 2.4 writes a value that is no text.
+    """
+    parts: list[list[tuple[str, str]]] = []
+    for rdn in _Fields(name).rest():
+        found: list[tuple[str, str]] = []
+        parts.append(found)
+        for attribute in _several(rdn, _SET, _SEQUENCE):
+            fields = _Fields(attribute)
+            kind = _dotted_of(fields.take(_OID))
+            value = fields.any()
+            fields.end()
+            if kind == _OID_UNIQUE_IDENTIFIER and value is not None and value[0] == _BIT_STRING:
+                if not _is_bit_string(_content_of(value)):
+                    raise ValueError("a BIT STRING that is not one")
+                found.append((kind, f"#{value.hex().upper()}"))
+                continue
+            if value is None or value[0] not in _TEXTS:
+                raise ValueError("a name part that is no text")
+            found.append((kind, _content_of(value).decode(_TEXTS[value[0]])))
+    return parts
+
+
 @dataclass(frozen=True, slots=True)
 class CertificateFields:
     """What a token check needs from a certificate: its own bytes, names, serial, validity and public key."""
@@ -468,69 +713,207 @@ class CertificateFields:
     not_before: datetime
     not_after: datetime
     spki: bytes
+    key_algorithm: str
     key_identifier: bytes | None
 
 
 def read_certificate(der: bytes) -> CertificateFields:
     """Read a certificate; `ValueError` if it is not one.
 
-    Structural DER is required (the pre-walk); content-level BER (a BOOLEAN written `01`) is tolerated, and a carried
-    certificate is never re-encoded.
+    Structural DER is required (the pre-walk), and the structure RFC 5280 gives a certificate: the two signature
+    algorithms the same, names of text, both times whole, the key and the extensions a path is judged by as they are
+    defined, each extension once. An x500UniqueIdentifier in a name is bits, and a subject may be empty when a critical
+    subjectAltName names it. Content-level BER (a BOOLEAN written `01`) is tolerated. The Java
+    library's reader (`CertificateFields`) refuses the same certificates, so both hosts say the same of a
+    token or a signature that carries one.
     """
     fields: CertificateFields | None = None
     try:
-        _require_der(der)
-        certificate = x509.Certificate.load(der, strict=True)
-        tbs = certificate["tbs_certificate"]
-        validity = tbs["validity"]
-        fields = CertificateFields(
-            der=der,
-            issuer=_raw(tbs["issuer"]),
-            subject=_raw(tbs["subject"]),
-            serial=_int_of(tbs["serial_number"]),
-            not_before=_aware(validity["not_before"].native),
-            not_after=_aware(validity["not_after"].native),
-            spki=_raw(tbs["subject_public_key_info"]),
-            key_identifier=_subject_key_identifier(bytes(tbs.contents)),
-        )
-    except Exception:  # asn1crypto's exceptions never escape
+        fields = _read_certificate(der)
+    except Exception:  # whatever hostile bytes raise is one refusal
         fields = None
     if fields is None:
-        raise ValueError("not a certificate")  # after the except block: no asn1crypto error in __context__
+        raise ValueError("not a certificate")
     return fields
 
 
-def _subject_key_identifier(tbs_content: bytes) -> bytes | None:
-    """Return the SubjectKeyIdentifier from the TBSCertificate's raw content, or None when there is none.
+def _read_certificate(der: bytes) -> CertificateFields:
+    _require_der(der)
+    outer = _Fields(der)
+    tbs = _Fields(outer.take(_SEQUENCE))
+    algorithm = outer.take(_SEQUENCE)
+    _bits(outer.take(_BIT_STRING))
+    outer.end()
+    explicit = tbs.optional(0xA0)
+    version = 0 if explicit is None else _number(_only(explicit, 0xA0, _INTEGER))
+    serial = tbs.take(_INTEGER)
+    if tbs.take(_SEQUENCE) != algorithm:
+        raise ValueError("two signature algorithms")
+    _algorithm(algorithm)
+    issuer = tbs.take(_SEQUENCE)
+    if not name_texts(issuer):
+        raise ValueError("an issuer without a name")
+    validity = _Fields(tbs.take(_SEQUENCE))
+    not_before, not_after = _instant(validity.any()), _instant(validity.any())
+    validity.end()
+    subject = tbs.take(_SEQUENCE)
+    nameless = not name_texts(subject)
+    spki = tbs.take(_SEQUENCE)
+    tbs.optional(0x81)  # the unique identifiers, which nothing here reads
+    tbs.optional(0x82)
+    extensions = tbs.optional(0xA3)
+    tbs.end()
+    # Version 1 is the default, and only version 3 has extensions.
+    if version not in {0, 1, 2} or (extensions is not None and version != 2):  # noqa: PLR2004 - v3 is written 2
+        raise ValueError("a version without those fields")
+    key_identifier, names_subject = (
+        (None, False) if extensions is None else _read_extensions(_only(extensions, 0xA3, _SEQUENCE))
+    )
+    if nameless and not names_subject:
+        raise ValueError("a subject without a name")
+    return CertificateFields(
+        der=der,
+        issuer=issuer,
+        subject=subject,
+        serial=_shortest(serial),
+        not_before=not_before,
+        not_after=not_after,
+        spki=spki,
+        key_algorithm=_key_algorithm(spki),
+        key_identifier=key_identifier,
+    )
 
-    Read from the bytes (the `[3]` extensions, each extension's OID compared as bytes, the extnValue's OCTET STRING), so
-    no extension's OID is ever decoded; two SubjectKeyIdentifier extensions are a `ValueError`.
+
+def _key_algorithm(spki: bytes) -> str:
+    """Return a SubjectPublicKeyInfo's algorithm; `ValueError` for a key that does not read.
+
+    An RSA key is its two numbers, an elliptic curve key an uncompressed point of its curve's length. A key of another
+    kind is taken as it is, but for a Diffie-Hellman one, which signs nothing.
     """
-    found: bytes | None = None
-    for part in split_tlvs(tbs_content):
-        if part[0] != 0xA3:  # noqa: PLR2004 - [3] EXPLICIT Extensions
-            continue
-        (extensions,) = _content_tlvs(part)
-        for extension in _content_tlvs(extensions):
-            children = _content_tlvs(extension)
-            if children[0] != _OID_SKI:
-                continue
-            if found is not None:
-                raise ValueError("two SubjectKeyIdentifier extensions")
-            value = children[-1]
-            if value[0] != 0x04:  # noqa: PLR2004 - extnValue OCTET STRING
-                raise ValueError("an extension value is not an OCTET STRING")
-            (key_id,) = _content_tlvs(value)
-            if key_id[0] != 0x04:  # noqa: PLR2004 - KeyIdentifier OCTET STRING
-                raise ValueError("a SubjectKeyIdentifier is not an OCTET STRING")
-            found = bytes(_content_of(key_id))
-    return found
+    fields = _Fields(spki)
+    algorithm = _Fields(fields.take(_SEQUENCE))
+    bits = _bits(fields.take(_BIT_STRING))
+    fields.end()
+    kind = _dotted_of(algorithm.take(_OID))
+    parameters = algorithm.any()
+    algorithm.end()
+    if kind == OID_RSA:
+        _require_der(bits)
+        numbers = _Fields(bits)
+        for _ in range(2):
+            _shortest(numbers.take(_INTEGER))
+        numbers.end()
+        reads = parameters == _NULL
+    elif kind == OID_EC:
+        reads = parameters is not None and bits[0] == 0x04 and _POINTS.get(_dotted_of(parameters)) == len(bits)  # noqa: PLR2004 - uncompressed
+    else:
+        reads = kind != OID_DIFFIE_HELLMAN
+    if not reads:
+        raise ValueError("a key that is not one")
+    return kind
 
 
-def _aware(value: object) -> datetime:
-    if not isinstance(value, datetime):
-        raise TypeError("not a time")
-    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+def _check_list(value: bytes, element: str) -> None:
+    """Raise `ValueError` for an extension that is no list of what its type lists (`_LIST_EXTENSIONS`)."""
+    found = _Fields(value).rest()
+    if not found:
+        raise ValueError("an extension that lists nothing")
+    for item in found:
+        if element == "general name":
+            _check_general_name(item)
+        elif element == "choice":
+            if item[0] < 0x80:  # noqa: PLR2004 - a context tag
+                raise ValueError("an extension that is not what its type says")
+        elif element == "oid":
+            _dotted_of(item)
+        else:
+            fields = _Fields(item)
+            for _ in range({"policy": 1, "mapping": 2}.get(element, 0)):
+                _dotted_of(fields.take(_OID))
+            if element == "mapping":
+                fields.end()
+
+
+def _check_general_name(name: bytes | None) -> None:
+    if name is None or name[0] not in _GENERAL_NAMES:
+        raise ValueError("a general name that is not one")
+    if name[0] == _DIRECTORY_NAME:
+        name_texts(_only(name, _DIRECTORY_NAME, _SEQUENCE))
+    elif name[0] == 0xA0:  # noqa: PLR2004 - an otherName: a type and its value
+        other = _Fields(name, 0xA0)
+        _dotted_of(other.take(_OID))
+        other.take(0xA0)
+        other.end()
+    elif name[0] == 0xA5:  # noqa: PLR2004 - an ediPartyName: who assigned it, maybe, and the party
+        party = _Fields(name, 0xA5)
+        party.optional(0xA0)
+        party.take(0xA1)
+        party.end()
+    elif name[0] == 0x87:  # noqa: PLR2004 - an iPAddress
+        if len(_content_of(name)) not in _IP_ADDRESSES:
+            raise ValueError("an address that is not one")
+    elif name[0] == 0x88:  # noqa: PLR2004 - a registeredID: an OBJECT IDENTIFIER under another tag
+        _dotted_of(tlv(_OID, _content_of(name)))
+
+
+def _check_name_constraints(value: bytes) -> None:
+    """Raise `ValueError` for a NameConstraints that is not: what is permitted and what is excluded, by a name each."""
+    fields = _Fields(value)
+    for tag in (0xA0, 0xA1):
+        subtrees = fields.optional(tag)
+        for subtree in () if subtrees is None else _several(subtrees, tag, _SEQUENCE):
+            _check_general_name(_Fields(subtree).any())
+    fields.end()
+
+
+def _check_extension(kind: str, value: bytes) -> None:
+    """Raise `ValueError` when the value of an extension that is read here is not what its type says."""
+    content = _content_of(value)
+    if kind in _LIST_EXTENSIONS:
+        _check_list(value, _LIST_EXTENSIONS[kind])
+        return
+    if kind == _OID_NAME_CONSTRAINTS:
+        _check_name_constraints(value)
+        return
+    if kind == _OID_BASIC_CONSTRAINTS:
+        constraints = _Fields(value)
+        authority = constraints.optional(_BOOLEAN)
+        path = constraints.optional(_INTEGER)
+        constraints.end()
+        reads = (authority is None or len(_content_of(authority)) == 1) and (path is None or _number(path) >= 0)
+    elif kind == _OID_KEY_USAGE:
+        reads = value[0] == _BIT_STRING and _is_bit_string(content)
+    else:
+        reads = value[0] == (_OCTET_STRING if kind == _OID_SKI else _INTEGER) and (kind == _OID_SKI or content != b"")
+    if not reads:
+        raise ValueError("an extension that is not what its type says")
+
+
+def _read_extensions(extensions: bytes) -> tuple[bytes | None, bool]:
+    """Return the SubjectKeyIdentifier of the Extensions, or None without one; check the ones that are read here.
+
+    With it, whether there is a critical subjectAltName, which names a subject that is empty (RFC 5280 4.1.2.6).
+    """
+    seen: set[str] = set()
+    key_identifier = None
+    names_subject = False
+    for extension in _several(extensions, _SEQUENCE, _SEQUENCE):
+        fields = _Fields(extension)
+        kind = _dotted_of(fields.take(_OID))
+        critical = fields.optional(_BOOLEAN)
+        value = _content_of(fields.take(_OCTET_STRING))
+        fields.end()
+        if kind in seen or kind in _CRL_EXTENSIONS or (critical is not None and len(_content_of(critical)) != 1):
+            raise ValueError("an extension that is not one")
+        seen.add(kind)
+        if kind in _READ_EXTENSIONS:
+            _require_der(value)
+            _check_extension(kind, value)
+        if kind == _OID_SKI:
+            key_identifier = _content_of(value)
+        elif kind == _OID_SUBJECT_ALT_NAME:
+            names_subject = critical is not None and _content_of(critical) != b"\x00"
+    return key_identifier, names_subject
 
 
 @dataclass(frozen=True, slots=True)
@@ -564,8 +947,10 @@ class TokenFields:
     sid_key_id: bytes | None
     digest_oid: str
     signature_oid: str
+    plain_algorithms: bool
+    """The digest and the signature algorithm carry no parameters, or NULL: all the ones read here have."""
     signature: bytes
-    signed_attributes: bytes | None
+    signed_attributes: bytes
     """The signed attributes as the signature covers them: the SET OF tag and the content as carried."""
     content_type_attribute: str | None
     message_digest_attribute: bytes | None
@@ -575,74 +960,82 @@ class TokenFields:
 
 
 def read_token(der: bytes) -> TokenFields:
-    """Read a timestamp token (a ContentInfo of SignedData over a TSTInfo); `ValueError` when it is not one."""
+    """Read a timestamp token (a ContentInfo of SignedData over a TSTInfo); `ValueError` when it is not one.
+
+    Every element is in its place and none is left over, the signer is one, and each signed attribute has one value and
+    comes once. What a carried certificate says is not read here (`read_certificate`).
+    """
     fields: TokenFields | None = None
     try:
         fields = _read_token(der)
-    except Exception:  # asn1crypto's exceptions never escape
+    except Exception:  # whatever hostile bytes raise is one refusal
         fields = None
     if fields is None:
-        raise ValueError("not a timestamp token")  # after the except block: no asn1crypto error in __context__
+        raise ValueError("not a timestamp token")
     return fields
 
 
 def _read_token(der: bytes) -> TokenFields:
     _require_der(der)
-    content_info = cms.ContentInfo.load(der, strict=True)
-    if content_info["content_type"].dotted != OID_SIGNED_DATA:
+    content_info = _Fields(der)
+    if _dotted_of(content_info.take(_OID)) != OID_SIGNED_DATA:
         raise ValueError("not SignedData")
-    signed = content_info["content"]
-    encap = signed["encap_content_info"]
-    tst_der = bytes(encap["content"].contents)
-    _require_der(tst_der)
-    tst = tsp.TSTInfo.load(tst_der, strict=True)
-    imprint = tst["message_imprint"]
-    accuracy = tst["accuracy"]
-    tsa = tst["tsa"]
-    tsa_name = None
-    if not _absent(tsa) and tsa.name == "directory_name":
-        tsa_name = _raw(tsa.chosen)
-    nonce = tst["nonce"]
-    certificates = signed["certificates"]
-    carried = () if _absent(certificates) else tuple(split_tlvs(bytes(certificates.contents)))
-    signers = signed["signer_infos"]
-    if len(signers) != 1:
-        raise ValueError("a timestamp token has exactly one signer")
-    signer = signers[0]
-    sid = signer["sid"]
+    signed = _Fields(_only(content_info.take(0xA0), 0xA0, _SEQUENCE))
+    content_info.end()
+    _number(signed.take(_INTEGER))
+    for algorithm in _Fields(signed.take(_SET), _SET).rest():
+        _algorithm(algorithm)
+    encapsulated = _Fields(signed.take(_SEQUENCE))
+    if _dotted_of(encapsulated.take(_OID)) != OID_TST_INFO:
+        raise ValueError("not a TSTInfo")
+    tst_der = _content_of(_only(encapsulated.take(0xA0), 0xA0, _OCTET_STRING))
+    encapsulated.end()
+    certificates = signed.optional(0xA0)
+    signed.optional(0xA1)  # the revocation lists, which nothing here reads
+    signer = _Fields(_only(signed.take(_SET), _SET, _SEQUENCE))
+    signed.end()
+    carried = () if certificates is None else tuple(_certificates_of(certificates))
+    _number(signer.take(_INTEGER))
     sid_issuer = sid_serial = sid_key_id = None
-    if sid.name == "issuer_and_serial_number":
-        sid_issuer = _raw(sid.chosen["issuer"])
-        sid_serial = _int_of(sid.chosen["serial_number"])
+    sid = signer.optional(0x80)
+    if sid is not None:
+        sid_key_id = _content_of(sid)
     else:
-        sid_key_id = bytes(sid.chosen.native)
-    attributes = signer["signed_attrs"]
-    content_type = digest = signing_time = None
-    ess: tuple[EssId, ...] = ()
-    signed_attributes = None
-    if not _absent(attributes):
-        signed_attributes = tlv(0x31, bytes(attributes.contents))
-        content_type, digest, signing_time, ess = _read_attributes(attributes)
+        named = _Fields(signer.take(_SEQUENCE))
+        sid_issuer = named.take(_SEQUENCE)
+        sid_serial = _number(named.take(_INTEGER))
+        named.end()
+    digest_algorithm = _algorithm(signer.take(_SEQUENCE))
+    attributes = signer.take(0xA0)
+    signature_algorithm = _algorithm(signer.take(_SEQUENCE))
+    signature = _content_of(signer.take(_OCTET_STRING))
+    signer.optional(0xA1)  # the unsigned attributes, which nothing covers
+    signer.end()
+    content_type, digest, signing_time, ess = _read_attributes(attributes)
+    _require_der(tst_der)
+    tst = _read_tst_info(tst_der)
     return TokenFields(
-        econtent_type=str(encap["content_type"].dotted),
+        econtent_type=OID_TST_INFO,
         tst_der=tst_der,
-        version=_int_of(tst["version"]),
-        policy=str(tst["policy"].dotted),
-        imprint_oid=str(imprint["hash_algorithm"]["algorithm"].dotted),
-        imprint=bytes(imprint["hashed_message"].native),
-        serial=_int_of(tst["serial_number"]),
-        gen_time=_aware(tst["gen_time"].native),
-        accuracy=None if _absent(accuracy) else _accuracy_of(accuracy),
-        nonce=None if _absent(nonce) else _int_of(nonce),
-        tsa_name=tsa_name,
+        version=tst.version,
+        policy=tst.policy,
+        imprint_oid=tst.imprint_oid,
+        imprint=tst.imprint,
+        serial=tst.serial,
+        gen_time=tst.gen_time,
+        accuracy=tst.accuracy,
+        nonce=tst.nonce,
+        tsa_name=tst.tsa_name,
         certificates=carried,
         sid_issuer=sid_issuer,
         sid_serial=sid_serial,
         sid_key_id=sid_key_id,
-        digest_oid=str(signer["digest_algorithm"]["algorithm"].dotted),
-        signature_oid=str(signer["signature_algorithm"]["algorithm"].dotted),
-        signature=bytes(signer["signature"].native),
-        signed_attributes=signed_attributes,
+        digest_oid=digest_algorithm.oid,
+        signature_oid=signature_algorithm.oid,
+        plain_algorithms=digest_algorithm.plain and signature_algorithm.plain,
+        signature=signature,
+        # signed as a SET OF: the [0] IMPLICIT tag is replaced by SET's
+        signed_attributes=bytes((_SET,)) + attributes[1:],
         content_type_attribute=content_type,
         message_digest_attribute=digest,
         ess=ess,
@@ -650,51 +1043,137 @@ def _read_token(der: bytes) -> TokenFields:
     )
 
 
-def _accuracy_of(accuracy: Any) -> tuple[int, int, int]:  # noqa: ANN401 - an asn1crypto Accuracy
-    seconds, millis, micros = (accuracy[name] for name in ("seconds", "millis", "micros"))
-    return (
-        0 if _absent(seconds) else _int_of(seconds),
-        0 if _absent(millis) else _int_of(millis),
-        0 if _absent(micros) else _int_of(micros),
+def _certificates_of(element: bytes) -> Iterable[bytes]:
+    """Yield the X.509 certificates of a CertificateSet; its other choices (`[0]` to `[3]`) are passed over."""
+    for certificate in _Fields(element, 0xA0).rest():
+        if certificate[0] == _SEQUENCE:
+            yield certificate
+        elif certificate[0] not in {0xA0, 0xA1, 0xA2, 0xA3}:
+            raise ValueError("not a certificate")
+
+
+@dataclass(frozen=True, slots=True)
+class _TstInfo:
+    version: int
+    policy: str
+    imprint_oid: str
+    imprint: bytes
+    serial: int
+    gen_time: datetime
+    accuracy: tuple[int, int, int] | None
+    nonce: int | None
+    tsa_name: bytes | None
+
+
+def _read_tst_info(der: bytes) -> _TstInfo:
+    tst = _Fields(der)
+    version = _number(tst.take(_INTEGER))
+    policy = _dotted_of(tst.take(_OID))
+    imprint = _Fields(tst.take(_SEQUENCE))
+    imprint_oid = _algorithm(imprint.take(_SEQUENCE)).oid
+    hashed = _content_of(imprint.take(_OCTET_STRING))
+    imprint.end()
+    serial = _number(tst.take(_INTEGER))
+    match = _GEN_TIME.fullmatch(_content_of(tst.take(_GENERALIZED_TIME)))
+    if match is None:
+        raise ValueError("a genTime that is not UTC")
+    *whole, fraction = match.groups()
+    year, month, day, hour, minute, second = (int(part) for part in whole)
+    micros = int((fraction or b"")[:6].ljust(6, b"0"))
+    gen_time = datetime(year, month, day, hour, minute, second, micros, tzinfo=UTC)
+    accuracy = tst.optional(_SEQUENCE)
+    ordering = tst.optional(_BOOLEAN)
+    nonce = tst.optional(_INTEGER)
+    tsa = tst.optional(0xA0)
+    tst.optional(0xA1)  # the extensions, which nothing here reads
+    tst.end()
+    if ordering is not None and len(_content_of(ordering)) != 1:
+        raise ValueError("not a BOOLEAN")
+    return _TstInfo(
+        version=version,
+        policy=policy,
+        imprint_oid=imprint_oid,
+        imprint=hashed,
+        serial=serial,
+        gen_time=gen_time,
+        accuracy=None if accuracy is None else _accuracy_of(accuracy),
+        nonce=None if nonce is None else _number(nonce),
+        tsa_name=None if tsa is None else _tsa_name(tsa),
     )
 
 
-def _read_attributes(
-    attributes: Any,  # noqa: ANN401 - an asn1crypto CMSAttributes
-) -> tuple[str | None, bytes | None, datetime | None, tuple[EssId, ...]]:
-    content_type = digest = signing_time = None
-    ess: list[EssId] = []
-    for attribute in attributes:
-        kind = attribute["type"].dotted
-        values = attribute["values"]
-        if len(values) != 1:
-            raise ValueError("a signed attribute holds one value")
-        value = values[0]
-        if kind == OID_CONTENT_TYPE:
-            content_type = str(value.dotted)
-        elif kind == OID_MESSAGE_DIGEST:
-            digest = bytes(value.native)
-        elif kind == OID_SIGNING_TIME:
-            signing_time = _aware(value.native)
-        elif kind == OID_SIGNING_CERTIFICATE_V2:
-            ess += [_ess_id(item, v2=True) for item in value["certs"]]
-        elif kind == OID_SIGNING_CERTIFICATE and not ess:
-            ess += [_ess_id(item, v2=False) for item in value["certs"]]
-    return content_type, digest, signing_time, tuple(ess)
+def _accuracy_of(accuracy: bytes) -> tuple[int, int, int]:
+    fields = _Fields(accuracy)
+    found = [fields.optional(tag) for tag in (_INTEGER, 0x80, 0x81)]
+    fields.end()
+    seconds, millis, micros = (0 if part is None else _number(part) for part in found)
+    return seconds, millis, micros
 
 
-def _ess_id(item: Any, *, v2: bool) -> EssId:  # noqa: ANN401 - an asn1crypto ESSCertID(v2)
-    algorithm = "sha1"
-    if v2:
-        found = item["hash_algorithm"]
-        algorithm = "sha256" if _absent(found) else DIGESTS.get(str(found["algorithm"].dotted), "unknown")
-    issuers: tuple[bytes, ...] = ()
-    serial = None
-    issuer_serial = item["issuer_serial"]
-    if not _absent(issuer_serial):
-        issuers = tuple(_raw(name.chosen) for name in issuer_serial["issuer"] if name.name == "directory_name")
-        serial = _int_of(issuer_serial["serial_number"])
-    return EssId(algorithm, bytes(item["cert_hash"].native), issuers, serial)
+def _tsa_name(tsa: bytes) -> bytes | None:
+    """Return the authority's Name from its `[0]` GeneralName, or None for a GeneralName of another kind."""
+    names = _Fields(tsa, 0xA0)
+    name = names.any()
+    names.end()
+    if name is None:
+        raise ValueError("no name")
+    return _only(name, _DIRECTORY_NAME, _SEQUENCE) if name[0] == _DIRECTORY_NAME else None
+
+
+def _read_attributes(attributes: bytes) -> tuple[str | None, bytes | None, datetime | None, tuple[EssId, ...]]:
+    found: dict[str, bytes] = {}
+    for attribute in _several(attributes, 0xA0, _SEQUENCE):
+        fields = _Fields(attribute)
+        kind = _dotted_of(fields.take(_OID))
+        values = _Fields(fields.take(_SET), _SET)
+        fields.end()
+        value = values.any()
+        values.end()
+        if value is None or kind in found:
+            raise ValueError("a signed attribute holds one value and comes once")
+        found[kind] = value
+    content_type = found.get(OID_CONTENT_TYPE)
+    digest = found.get(OID_MESSAGE_DIGEST)
+    signing_time = found.get(OID_SIGNING_TIME)
+    if digest is not None and digest[0] != _OCTET_STRING:
+        raise ValueError("a messageDigest is an OCTET STRING")
+    ess = {
+        kind: tuple(_ess_ids(found[kind], v2=kind == OID_SIGNING_CERTIFICATE_V2))
+        for kind in (OID_SIGNING_CERTIFICATE_V2, OID_SIGNING_CERTIFICATE)
+        if kind in found
+    }
+    return (
+        None if content_type is None else _dotted_of(content_type),
+        None if digest is None else _content_of(digest),
+        None if signing_time is None else _instant(signing_time),
+        next(iter(ess.values()), ()),
+    )
+
+
+def _ess_ids(value: bytes, *, v2: bool) -> Iterable[EssId]:
+    """Yield the ESSCertID(v2)s of a SigningCertificate(V2) value; the first one names the signer (RFC 2634)."""
+    fields = _Fields(value)
+    certificates = _several(fields.take(_SEQUENCE), _SEQUENCE, _SEQUENCE)
+    fields.optional(_SEQUENCE)  # the policies, which nothing here reads
+    fields.end()
+    for item in certificates:
+        parts = _Fields(item)
+        named = parts.optional(_SEQUENCE) if v2 else None
+        cert_hash = _content_of(parts.take(_OCTET_STRING))
+        issuer_serial = parts.optional(_SEQUENCE)
+        parts.end()
+        algorithm = "sha256" if v2 else "sha1"
+        if named is not None:
+            algorithm = DIGESTS.get(_algorithm(named).oid, "unknown")
+        issuers: tuple[bytes, ...] = ()
+        serial = None
+        if issuer_serial is not None:
+            pair = _Fields(issuer_serial)
+            names = _Fields(pair.take(_SEQUENCE)).rest()
+            serial = _number(pair.take(_INTEGER))
+            pair.end()
+            issuers = tuple(_only(name, _DIRECTORY_NAME, _SEQUENCE) for name in names if name[0] == _DIRECTORY_NAME)
+        yield EssId(algorithm, cert_hash, issuers, serial)
 
 
 @dataclass(frozen=True, slots=True)
@@ -747,7 +1226,7 @@ def _bits_of(content: bytes) -> frozenset[int]:
 
 
 def public_key_of(spki: bytes) -> PublicKeyTypes:
-    """Load a SubjectPublicKeyInfo (taken from asn1crypto's read, so a BER certificate elsewhere does not matter).
+    """Load a SubjectPublicKeyInfo (taken out of its certificate, so BER elsewhere in that does not matter).
 
     Raise `ValueError` when the key cannot be loaded (an unknown algorithm included).
     """
@@ -760,11 +1239,14 @@ def public_key_of(spki: bytes) -> PublicKeyTypes:
 def verify_signature(
     public_key: PublicKeyTypes, *, signature_oid: str, digest_oid: str, signature: bytes, data: bytes
 ) -> bool:
-    """Say whether `signature` over `data` verifies under `public_key` with the SignerInfo's algorithms."""
-    digest_name: str | None
+    """Say whether `signature` over `data` verifies under `public_key` with the SignerInfo's algorithms.
+
+    Never for an algorithm that is not listed here, one the key is not for, one that names another digest than the
+    SignerInfo does, or a key on a curve other than P-256, P-384 and P-521.
+    """
+    digest_name = DIGESTS.get(digest_oid)
     if signature_oid in _RSA_SIGNATURES:
-        digest_name = _RSA_SIGNATURES[signature_oid] or DIGESTS.get(digest_oid)
-        algorithm = _HASHES.get(digest_name or "")
+        algorithm = _HASHES.get(digest_name or "") if _RSA_SIGNATURES[signature_oid] in {None, digest_name} else None
         if algorithm is None or not isinstance(public_key, rsa.RSAPublicKey):
             return False
         try:
@@ -772,9 +1254,12 @@ def verify_signature(
         except (InvalidSignature, ValueError):
             return False
         return True
-    digest_name = _ECDSA_SIGNATURES.get(signature_oid)
-    algorithm = _HASHES.get(digest_name or "")
-    if algorithm is None or not isinstance(public_key, ec.EllipticCurvePublicKey):
+    algorithm = _HASHES.get(digest_name or "") if _ECDSA_SIGNATURES.get(signature_oid) == digest_name else None
+    if (
+        algorithm is None
+        or not isinstance(public_key, ec.EllipticCurvePublicKey)
+        or not isinstance(public_key.curve, _CURVES)
+    ):
         return False
     try:
         public_key.verify(signature, data, ec.ECDSA(algorithm()))
@@ -1010,7 +1495,7 @@ def check_issued(
     for holds, problem in checks:
         if not holds:
             raise ValueError(problem)
-    if token.signed_attributes is None or not verify_signature(
+    if not token.plain_algorithms or not verify_signature(
         fixed.public_key,
         signature_oid=token.signature_oid,
         digest_oid=token.digest_oid,

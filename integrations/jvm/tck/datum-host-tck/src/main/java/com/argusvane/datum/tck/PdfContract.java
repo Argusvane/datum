@@ -1143,6 +1143,7 @@ public interface PdfContract extends HostContract {
                 TckFixtures.resource(TckFixtures.SIGNED_TIMESTAMPED_PDF_RESOURCE), StandardCharsets.US_ASCII);
         assertTimestamp(stamped, true);
         assertTimestamp(lastDigitChanged(stamped), false);
+        assertTimestamp(tokenOfAnUnknownAlgorithm(stamped), false);
     }
 
     /** The signature of this file is intact, and its timestamp holds or is not counted, which the warnings tell. */
@@ -1180,6 +1181,13 @@ public interface PdfContract extends HostContract {
         return Pattern.compile("([1-9a-f])(0+> >>)")
                 .matcher(text)
                 .replaceFirst(found -> (found.group(1).equals("1") ? "2" : "1") + found.group(2));
+    }
+
+    /** The timestamped file with its token's own signature algorithm, ecdsa-with-SHA256, one nobody has assigned. */
+    private static String tokenOfAnUnknownAlgorithm(String text) {
+        String known = "2a8648ce3d040302";
+        int at = text.lastIndexOf(known);
+        return text.substring(0, at) + "2a8648ce3d04037f" + text.substring(at + known.length());
     }
 
     /** The signature of this field in a report. */

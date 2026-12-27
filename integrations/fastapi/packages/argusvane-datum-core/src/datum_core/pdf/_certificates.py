@@ -5,13 +5,12 @@ name in, the most specific first) with openssl's short labels, a dotted OID wher
 `rfc4514_string` escapes and labels names another way, so the text is built here.
 """
 
-import binascii
-from collections.abc import Mapping
+import hashlib
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes
+from datum_core.timestamp import _der
 
 __all__ = ["CertificateSummary", "summary_of"]
 
@@ -48,40 +47,29 @@ class CertificateSummary:
 
 
 def summary_of(der: bytes | None) -> CertificateSummary | None:
-    """Return the summary of the DER certificate `der`, or None when it is not one."""
+    """Return the summary of the DER certificate `der`, or None when it is not one, read as a token's are."""
     if der is None:
         return None
     try:
-        certificate = x509.load_der_x509_certificate(der)
-        subject = _name(certificate.subject)
-        serial = f"{certificate.serial_number:X}"
-        return CertificateSummary(
-            subject=subject,
-            issuer=_name(certificate.issuer),
-            common_name=_common_name(certificate.subject) or subject,
-            serial=serial.zfill(len(serial) + len(serial) % 2),
-            not_before=int(certificate.not_valid_before_utc.timestamp()),
-            not_after=int(certificate.not_valid_after_utc.timestamp()),
-            fingerprint=certificate.fingerprint(hashes.SHA256()).hex(),
-        )
-    except (ValueError, TypeError):
+        read = _der.read_certificate(der)
+    except ValueError:
         return None
-
-
-def _name(name: x509.Name) -> str:
-    return ", ".join(
-        f"{_LABELS.get(attribute.oid.dotted_string, attribute.oid.dotted_string)}={_value(attribute)}"
-        for rdn in reversed(name.rdns)
-        for attribute in rdn
+    subject_parts = _der.name_texts(read.subject)
+    subject = _joined(subject_parts)
+    common_names = [text for part in subject_parts for kind, text in part if kind == _COMMON_NAME]
+    serial = f"{abs(read.serial):X}"
+    return CertificateSummary(
+        subject=subject,
+        issuer=_joined(_der.name_texts(read.issuer)),
+        # the last one in DER order, the most specific
+        common_name=(common_names[-1] if common_names else "") or subject,
+        serial=("-" if read.serial < 0 else "") + serial.zfill(len(serial) + len(serial) % 2),
+        not_before=int(read.not_before.timestamp()),
+        not_after=int(read.not_after.timestamp()),
+        fingerprint=hashlib.sha256(der).hexdigest(),
     )
 
 
-def _value(attribute: "x509.NameAttribute[str | bytes]") -> str:
-    value = attribute.value
-    return value if isinstance(value, str) else f"#{binascii.hexlify(value).decode('ascii').upper()}"
-
-
-def _common_name(name: x509.Name) -> str | None:
-    """Return the last common name in DER order, the most specific one."""
-    found = [_value(attribute) for attribute in name if attribute.oid.dotted_string == _COMMON_NAME]
-    return found[-1] if found else None
+def _joined(name: Sequence[Sequence[tuple[str, str]]]) -> str:
+    """Write a name's attributes, the most specific first."""
+    return ", ".join(f"{_LABELS.get(kind, kind)}={text}" for part in reversed(name) for kind, text in part)

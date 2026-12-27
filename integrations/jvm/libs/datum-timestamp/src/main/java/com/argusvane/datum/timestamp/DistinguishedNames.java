@@ -1,11 +1,13 @@
 package com.argusvane.datum.timestamp;
 
+import java.nio.charset.Charset;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1String;
+import org.bouncycastle.asn1.ASN1UniversalString;
 import org.bouncycastle.asn1.x500.AttributeTypeAndValue;
 import org.bouncycastle.asn1.x500.RDN;
 import org.bouncycastle.asn1.x500.X500Name;
@@ -61,6 +63,10 @@ public final class DistinguishedNames {
 
     /** An attribute value as text: a string as itself, anything else as BC prints it. */
     public static String valueText(ASN1Encodable value) {
+        if (value instanceof ASN1UniversalString text) {
+            // Its own getString() is the hexadecimal of its encoding.
+            return new String(text.getOctets(), Charset.forName("UTF-32BE"));
+        }
         return value instanceof ASN1String text ? text.getString() : value.toString();
     }
 }

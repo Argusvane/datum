@@ -18,12 +18,14 @@ The scripted program here answers `verify` with reports whose values are really 
 the value check is not something the double does for the code under test.
 """
 
+import dataclasses
 import hashlib
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
@@ -43,6 +45,7 @@ from pdf_support import (
 from tsa_support import make_authority
 
 from datum_core.pdf import PdfTrustPolicy, PdfVerifyReport
+from datum_core.pdf._certificates import summary_of
 from datum_core.pdf.outcomes import NotAPdf, Unreadable, Verified
 from datum_core.pdf.protocols import PdfValidationTime
 from datum_core.pdf.verify import LaterRevisions, RevisionChange
@@ -54,7 +57,9 @@ from datum_core.testing.tsa_pki import (
     TsaIdentity,
     TsaPki,
     build_document_pki,
+    make_leaf,
     make_root,
+    unique_identifier,
 )
 
 DATA = fake_pdf("signed file") + b"x" * 64
@@ -293,6 +298,69 @@ def test_a_value_the_host_cannot_check_is_unchecked_and_never_intact(pki: Docume
     assert key_type.value_detail == f"The signature algorithm {ec_public_key} is not checked here."
     assert broken_key.value_detail == "The program's public key of the signer is not its certificate's."
     assert missing.value_detail == "The signature has no signed attributes to check."
+
+
+@pytest.mark.parametrize(
+    ("near", "after", "bit", "last"),
+    [
+        pytest.param("0603550403", 5, 0x20, True, id="a name that is no text"),
+        pytest.param("0603550403", 5, 0x0F, True, id="a common name of bits"),
+        pytest.param("a003020102", 4, 0x20, False, id="a version that does not exist"),
+        pytest.param("170d", 4, 0x40, True, id="a date that is no date"),
+    ],
+)
+def test_a_signers_certificate_that_does_not_read_is_no_certificate(
+    pki: DocumentPki, near: str, after: int, bit: int, last: bool
+) -> None:
+    der = pki.signer.leaf_der
+    at = (der.rindex if last else der.index)(bytes.fromhex(near)) + after
+    damaged = der[:at] + bytes([der[at] ^ bit]) + der[at + 1 :]
+    report = signature_report(pki.signer, carried=[damaged])
+    report["signer"] = {**report["signer"], "certificate": b64(damaged)}
+    with started_pdf() as rig:
+        verdict = first(rig, report)
+    assert verdict.signer is None
+    assert (verdict.value, verdict.value_detail) == ("unchecked", "The signature carries no signer certificate.")
+    assert verdict.intact is False
+
+
+@pytest.mark.parametrize(
+    ("subject", "alternative_names", "text", "common_name"),
+    [
+        pytest.param(x509.Name([]), [x509.RFC822Name("ada@example.org")], "", "", id="no subject"),
+        pytest.param(
+            x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Ada"), unique_identifier(b"\x00\x12")]),
+            [],
+            "2.5.4.45=#03020012, CN=Ada",
+            "Ada",
+            id="a unique identifier of bits",
+        ),
+    ],
+)
+def test_a_signers_certificate_with_an_unusual_subject_is_read(
+    pki: DocumentPki, subject: x509.Name, alternative_names: list[x509.GeneralName], text: str, common_name: str
+) -> None:
+    signer = pki.signer
+    leaf = make_leaf(
+        "", signer.key, signer.root, signer.root_key, eku=(), subject=subject, alternative_names=alternative_names
+    )
+    identity = dataclasses.replace(signer, leaf=leaf)
+    with started_pdf(pdf_trust_policy=policy(pki)) as rig:
+        verdict = first(rig, signature_report(identity))
+    assert (verdict.value, verdict.intact, verdict.trust) == ("valid", True, "trusted")
+    assert (verdict.signer.subject, verdict.signer.common_name) == (text, common_name)
+
+
+def test_a_negative_serial_is_its_hex_after_a_sign(pki: DocumentPki) -> None:
+    der = bytearray(pki.signer.leaf_der)
+    at = der.index(bytes.fromhex("a003020102")) + 5
+    der[at : at + 2 + der[at + 1]] = b"\x02\x01\x85"
+    size = pki.signer.leaf_der[at + 1] - 1
+    for start in (2, 6):  # the lengths of the certificate and of what is signed in it
+        der[start : start + 2] = (int.from_bytes(der[start : start + 2], "big") - size).to_bytes(2, "big")
+    summary = summary_of(bytes(der))
+    assert summary is not None
+    assert summary.serial == "-7B"
 
 
 def test_garbage_in_a_report_is_unchecked_not_a_crash(pki: DocumentPki) -> None:
@@ -688,6 +756,8 @@ def test_a_token_whose_authority_certificate_cannot_be_found_is_not_timestamped(
         ({"token": "%%%"}, "unreadable"),
         ({"token": b64(b"not a token")}, "unreadable"),
         ({"time": "yesterday"}, "unreadable"),
+        ({"toBeVerified": ""}, "unreadable"),  # the program could not read who signed the token
+        ({"signature": ""}, "unreadable"),
         ({"coversSignature": False}, "imprint"),
         ({"messageDigestMatches": False}, "signature"),
         ({"contentTypeMatches": False}, "signature"),

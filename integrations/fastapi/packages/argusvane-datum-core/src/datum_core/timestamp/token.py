@@ -1,13 +1,16 @@
 """`TimestampToken`: a timestamp token read and checked without any PDF code.
 
-`parse` reads a token (a CMS ContentInfo of SignedData over a TSTInfo) or raises `ValueError`. `check()` says whether
-the token is intact: the contentType attribute names the TSTInfo, the messageDigest covers it, and the signature
-verifies under the signer's certificate (found among the carried certificates and the known ones by issuer AND serial,
-or by its key identifier). `verify_over(data)` adds what binds the token to a value and a certificate: the imprint is
-the digest of `data`, the ESSCertID(v2) names the signer's own certificate bytes (and its issuer and serial), and
-genTime lies inside that certificate's validity. Both answer a tuple of problem codes, empty when there is none:
-`imprint`, `signature`, `binding`, `time`. Trust in the certificate (a chain to a root, revocation) is the caller's
-policy.
+`parse` reads a token (a CMS ContentInfo of SignedData over a TSTInfo) or raises `ValueError`, a token that carries a
+certificate that does not read included. `check()` says whether the token is intact: the contentType attribute names
+the TSTInfo, the messageDigest covers it, and the signature verifies under the certificate the SignerInfo names (by
+issuer AND serial, or by key identifier; looked for among the carried certificates, then the known ones). The signature
+algorithm must be a listed one (RSA PKCS#1 v1.5 or ECDSA over SHA-256, SHA-384 or SHA-512) that fits the certificate's
+key and the SignerInfo's digest algorithm: one that is not known never verifies.
+
+`verify_over(data)` adds what binds the token to a value and a certificate: the imprint is the digest of `data`, the
+ESSCertID(v2) names the signer's own certificate bytes (and its issuer and serial), and genTime lies inside that
+certificate's validity. Both answer a tuple of problem codes, empty when there is none: `imprint`, `signature`,
+`binding`, `time`. Trust in the certificate (a chain to a root, revocation) is the caller's policy.
 """
 
 import hashlib
@@ -42,11 +45,13 @@ class TimestampToken:
     accuracy: float | None
     certificates: tuple[bytes, ...] = field(repr=False)
     _fields: _der.TokenFields = field(repr=False, compare=False)
+    _carried: tuple[_der.CertificateFields, ...] = field(repr=False, compare=False)
 
     @classmethod
     def parse(cls, token_der: bytes) -> Self:
-        """Read a token; raise `ValueError` when the bytes are not one."""
+        """Read a token; raise `ValueError` when the bytes are not one, or a certificate it carries does not read."""
         fields = _der.read_token(bytes(token_der))
+        carried = tuple(_der.read_certificate(certificate) for certificate in fields.certificates)
         accuracy = None
         if fields.accuracy is not None:
             seconds, millis, micros = fields.accuracy
@@ -62,6 +67,7 @@ class TimestampToken:
             accuracy=accuracy,
             certificates=fields.certificates,
             _fields=fields,
+            _carried=carried,
         )
 
     def check(self, known_certificates: Iterable[bytes] = ()) -> tuple[str, ...]:
@@ -104,11 +110,7 @@ class TimestampToken:
     def _signer(self, known_certificates: Iterable[bytes]) -> _der.CertificateFields | None:
         """Find the SignerInfo's certificate: carried first, then known; by issuer and serial, or by key identifier."""
         fields = self._fields
-        for der in (*fields.certificates, *known_certificates):
-            try:
-                certificate = _der.read_certificate(bytes(der))
-            except ValueError:
-                continue
+        for certificate in (*self._carried, *_readable(known_certificates)):
             if fields.sid_serial is not None:
                 if certificate.serial == fields.sid_serial and certificate.issuer == fields.sid_issuer:
                     return certificate
@@ -121,10 +123,10 @@ class TimestampToken:
         digest = _der.DIGESTS.get(fields.digest_oid)
         if (
             signer is None
-            or fields.signed_attributes is None
+            or signer.key_algorithm not in _der.KEY_ALGORITHMS
             or digest is None
             or digest == "sha1"
-            or fields.econtent_type != _der.OID_TST_INFO
+            or not fields.plain_algorithms
             or fields.content_type_attribute != _der.OID_TST_INFO
             or fields.message_digest_attribute != hashlib.new(digest, fields.tst_der).digest()
         ):
@@ -151,3 +153,12 @@ class TimestampToken:
         if hashlib.new(first.hash_algorithm, signer.der).digest() != first.cert_hash:
             return False
         return first.serial is None or (first.serial == signer.serial and signer.issuer in first.issuers)
+
+
+def _readable(certificates: Iterable[bytes]) -> Iterable[_der.CertificateFields]:
+    """Yield the certificates that read: one the host knows and cannot read helps no one find a signer."""
+    for der in certificates:
+        try:
+            yield _der.read_certificate(bytes(der))
+        except ValueError:
+            continue

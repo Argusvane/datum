@@ -127,7 +127,18 @@ The guide, with the profile, the certification rules, the report and the classif
     a signature value (SHA-256 imprint, certificate requested, no nonce — the sandbox has no
     randomness, and a nonce is optional); the host posts it to its authority; `complete` takes
     the token as `signing.timestamp.token`, checks it vouches for this very value, and embeds it
-    as the unsigned `signatureTimeStampToken` attribute.
+    as the unsigned `signatureTimeStampToken` attribute. A host that verifies a file judges the
+    token again, by one rule on every host. The algorithms of the token's own signature are a list
+    (RSA PKCS#1 v1.5 and ECDSA over SHA-256, SHA-384 and SHA-512): one outside it, one the
+    signer's key is not for, or one that names another digest than the SignerInfo does, is a
+    signature that does not verify, never one skipped. A token's `problem` is the first of
+    `unreadable`, `imprint`, `signature`, `binding` and `time`, and a certificate the token carries
+    that does not read makes the token `unreadable`. The hosts read tokens with different
+    libraries, whose leniencies differ, so each reads the structure itself, and
+    `integrations/shared/fixtures/timestamp-tokens.json` holds them to one answer: chosen tokens,
+    and sound ones with every bit flipped in turn. A signer's certificate is read by the same
+    rule, which takes the unusual names RFC 5280 and X.520 allow: an empty subject that a critical
+    subjectAltName names, and an x500UniqueIdentifier of bits.
 
 12. **Hygiene, not policing.** `sign` warns — never refuses — about a certificate expired,
     expiring soon or not yet valid at `env.createdAt`, and about a chain that names no issuer for

@@ -26,8 +26,10 @@ or `plugins/<id>/dist/` after `npm run build` in that package; the shipped hosts
 
 - `fixtures/` — host-neutral test data every host's tests may read: `canonical.json` (inputs and what the engine's
   `serializeCanonicalSubmission` makes of them, the sandbox's digest contract), `webauthn-engine.json`
-  (passkeys registered and submissions signed by the engine's own code, [ADR 0063](../../docs/adr/0063-webauthn-signed-submissions.md)) and `jcs-vectors.json` (RFC 8785's
-  examples and the repository's tricky keys, hand-written). The engine's own RFC 8785 vectors stay in
+  (passkeys registered and submissions signed by the engine's own code, [ADR 0063](../../docs/adr/0063-webauthn-signed-submissions.md)), `jcs-vectors.json` (RFC 8785's
+  examples and the repository's tricky keys, hand-written) and `timestamp-tokens.json` (timestamp tokens, each with the
+  problem every host must name: one per rule, and four sound ones with the problem of every one-bit change; the test helper
+  that writes it, `tsa_tokens_fixture.py`, sits beside the tests of the host that has it). The engine's own RFC 8785 vectors stay in
   `engine/tests/fixtures/jcs-vectors.json`.
 - `scripts/canonical-fixtures.ts` — writes `fixtures/canonical.json` and `fixtures/webauthn-engine.json` from the engine
   (`npm run shared:canonical-fixtures`; the webauthn keys are new on every run, so regenerate only when the engine's

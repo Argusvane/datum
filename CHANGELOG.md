@@ -16,11 +16,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   passkey, PKY-24 to a passkey that signs only for the form it was made at, PKY-25 to a challenge that has expired, and
   PKY-26 and PKY-27 to the 429s of the passkey routes. Each is skipped until you set the host up for it: see
   `--revoke-path`, `--other-signing-form` and `--passkey-flood` (`datum.tck.revoke-path` and so on in Java). The case
-  set is `2026.12.27-8`.
+  set is `2026.12.27-9`.
 - `datum-host-check` and the Java host kit: PDF-17 holds a host with a key to sealing a layout that asks for a signature,
   named or chosen by the answers, PDF-18 to what `intact` says of a signature that something follows, and PDF-19 to a
-  warning for a timestamp that is not counted. PDF-07 and PDF-16 check more. `--pdf-layouts` now needs a second form
-  installed, `fixture-pdf-chosen-layouts-form.json`
+  warning for a timestamp that is not counted, one whose signature algorithm nobody knows included. PDF-07 and PDF-16
+  check more. `--pdf-layouts` now needs a second form installed, `fixture-pdf-chosen-layouts-form.json`
   (`DatumTck.PDF_CHOSEN_LAYOUTS_FORM_LOCATION`). A host that passed before may fail.
 - `datum-host-check` and the Java host kit: a new case, PKY-22, delivers a real signature made for another form, and one
   made for another version, over the same answers; both must be 422 `signature.invalid`. Run it with a signing form whose
@@ -129,6 +129,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   passkeys it made. `--webauthn-origin` names the passkeys' origin when it is not the endpoint's, and
   `--passkey-owners` and `--signing-window` say that a host has these two rules. A host of your own may fail them on its
   first run.
+- `PemCertificates.readDer` (Java) reads one DER certificate by the rule a timestamp's certificates are read by.
 - Java host kit: `SoftwareAuthenticator` is public in `datum-host-tck`, for a test of your own that signs a submission.
 - `datum-host-check` and the Java host kit hold every reply to more of the fixed sentences: `bad_document`,
   `bad_request`, `unauthorized`, `form.outdated`, `signature.stale`, `forms.readOnly`, `definition.tooDeep`,
@@ -140,6 +141,21 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Changed
 
+- **The verify report judges a timestamp by one stricter rule on every host (breaking).** `timestamp.problem` is the first
+  of `unreadable`, `imprint`, `signature`, `binding` and `time`, and Spring Boot and FastAPI name the same one. Before,
+  the two could name different problems for the same damaged token, or one could count a token the other refused. What
+  changes, on either host or both: a token that carries a certificate that cannot be read is `unreadable`, and so is one
+  that is not strict DER, has several signers or has no signed attributes; a token that names its value with SHA-1 is
+  `imprint`; and a token's signer is the certificate it names, so another certificate of the same key gives `signature`,
+  not `binding`. The [wire reference](site/docs/wire.md#what-is-wrong-with-a-timestamp) says what each problem means.
+- **Both hosts read a certificate by one stricter rule (breaking).** One outside it makes a timestamp `unreadable`; for a
+  PDF's own signer it is no `signer`, and the value is `unchecked`. That is a damaged certificate, and also one that is
+  not strict DER, has an RSA key without NULL parameters or an elliptic curve key that is not an uncompressed point on a
+  listed curve, writes an extension twice, or has a name part that is no text (an `x500UniqueIdentifier` may be bits).
+  The [wire reference](site/docs/wire.md#a-certificate-that-reads) has the rule. FastAPI writes an `x500UniqueIdentifier`
+  as Spring Boot does, `2.5.4.45=#03020012`; it was `#0012`. A negative serial number is its hex after a `-` on both.
+- **Spring Boot no longer takes a timestamp signed with DSA or over SHA-1 (breaking)**, as FastAPI never did, neither when
+  it verifies a PDF nor from a named timestamp server. `TimestampToken` refuses the same tokens for your own code.
 - **A passkey signature is tied to the form it was made for (breaking: the signature format changed).** The signed text
   now names the form's key and version under every `signing-scope`: `{ "document": …, "form": { "id", "version" },
   "statement": … }`. A signature over the answers alone (`values`) or the submission block (`submission`) could be sent
@@ -551,6 +567,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Spring Boot: the test of a revoked passkey (`POST /api/webauthn/passkeys/{id}/check`) is 409 `passkey.revoked`
   whatever its token is, as the [wire reference](site/docs/wire.md) says. With a token that was spent, had expired or
   was never issued it was 400 `passkey.challenge`, which told the page to try again.
+- Spring Boot and FastAPI: `POST /api/pdf/verify` answered 500 to some signed PDFs whose signer's certificate is damaged.
+  The report now gives such a signature no `signer`.
 - Spring Boot: `POST /api/pdf` answered 500 `signature` when the answers chose a layout that requires a signature, the
   form's default layout asks for none and the server has a key. It is sealed now.
 - Spring Boot: a PDF layout whose `signature` block has a commitment with a blank or `null` `statement` answered 500
@@ -960,12 +978,18 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   certificate itself as an anchor. FastAPI already asked this.
 - Spring Boot: the signer of a signature that is not intact reads `unknown` in the verify report, as on FastAPI. A
   changed file could still show its signer as `trusted` or `site`.
+- Spring Boot counted a timestamp whose token names a signature algorithm it does not know: the verify report said
+  `verified: true`, and a seal kept a token from a named server. Such a token is now not verified, with the problem
+  `signature`. The same holds for an algorithm that does not fit the signer's key. FastAPI took a token whose algorithm
+  names another digest than the token does; it is refused now too, and Spring Boot refuses it as well.
+- `@argusvane/datum-submissions`: `checks.timestampVerified` is `false` for a timestamp whose signature algorithm names
+  another digest than its token does, or is a key's identifier (`id-ecPublicKey`). It was `true`.
 - Spring Boot: the client of a named timestamp server (`datum.pdf.signing.tsa.url`, `TimestampClient`) checks the token
   it is given. A token over other data, with a signature that does not verify, or without the certificate that signed it
   is now a `sealing.timestamp` warning; before, it went into the seal and the reply said `X-Timestamped: true`.
   **A server that signs in a way Datum does not check now costs the timestamp too**: its tokens must be signed with RSA
-  (PKCS #1 v1.5), ECDSA (P-256, P-384 or P-521) or DSA, over SHA-256, SHA-384 or SHA-512 (SHA-1 is still read). For one
-  that signs with RSASSA-PSS, Ed25519 or SHA-3, the log says that its token is signed in a way this host does not check.
+  (PKCS #1 v1.5) or ECDSA (P-256, P-384 or P-521), over SHA-256, SHA-384 or SHA-512. For one that signs with
+  RSASSA-PSS, Ed25519 or SHA-3, the log says that its token is signed in a way this host does not check.
 - Spring Boot: credentials written into the address of the timestamp server (`https://user:password@host/`) no longer
   reach the log, the PDF's warnings or a failed start's message. This needs a `/`, `?` or `#` in the password to be
   percent-encoded: a bare one ends the host, and the rest can still be shown. The text of the settings records

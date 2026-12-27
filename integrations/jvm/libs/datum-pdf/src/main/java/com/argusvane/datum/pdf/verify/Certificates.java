@@ -1,11 +1,9 @@
 package com.argusvane.datum.pdf.verify;
 
 import com.argusvane.datum.timestamp.DistinguishedNames;
+import com.argusvane.datum.timestamp.PemCertificates;
 import com.argusvane.datum.timestamp.TsaKey;
-import java.io.ByteArrayInputStream;
 import java.math.BigInteger;
-import java.security.cert.CertificateException;
-import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.util.Base64;
@@ -25,15 +23,14 @@ public final class Certificates {
 
     private Certificates() {}
 
-    /** A DER certificate, or null when the bytes are not one. */
+    /** A DER certificate, read as a timestamp token's own are, or null when the bytes are not one. */
     public static X509Certificate fromDer(byte[] der) {
         if (der == null || der.length == 0) {
             return null;
         }
         try {
-            return (X509Certificate)
-                    CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
-        } catch (CertificateException | RuntimeException e) {
+            return PemCertificates.readDer(der);
+        } catch (RuntimeException e) {
             return null;
         }
     }
@@ -51,7 +48,7 @@ public final class Certificates {
         }
         try {
             return Base64.getDecoder().decode(base64);
-        } catch (IllegalArgumentException e) {
+        } catch (RuntimeException e) {
             return null;
         }
     }
@@ -86,11 +83,11 @@ public final class Certificates {
         return cn != null && !cn.isEmpty() ? cn : subject(certificate);
     }
 
-    /** The serial number, upper-case hex. */
+    /** The serial number, upper-case hex of an even length, after a {@code -} for a negative one. */
     public static String serial(X509Certificate certificate) {
         BigInteger serial = certificate.getSerialNumber();
-        String hex = serial.toString(16).toUpperCase(Locale.ROOT);
-        return hex.length() % 2 == 1 ? "0" + hex : hex;
+        String hex = serial.abs().toString(16).toUpperCase(Locale.ROOT);
+        return (serial.signum() < 0 ? "-" : "") + (hex.length() % 2 == 1 ? "0" + hex : hex);
     }
 
     /** When it starts to be valid, Unix seconds. */

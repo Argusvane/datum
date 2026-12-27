@@ -1,6 +1,6 @@
 package com.argusvane.datum.timestamp;
 
-import java.io.ByteArrayInputStream;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.AlgorithmParameters;
 import java.security.GeneralSecurityException;
@@ -8,16 +8,15 @@ import java.security.MessageDigest;
 import java.security.PublicKey;
 import java.security.Signature;
 import java.security.cert.CertificateEncodingException;
-import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.ECPublicKey;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.ECParameterSpec;
 import java.time.Instant;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -42,19 +41,26 @@ import org.bouncycastle.operator.DefaultAlgorithmNameFinder;
  * </pre>
  *
  * <p>Reads the imprint (algorithm and hash), the serial number, genTime, the policy, the certificates the token
- * carries and its first SignerInfo. {@link #check} says whether the token vouches for given bytes and whether its
- * signature holds: the messageDigest attribute is the digest of the TSTInfo, and the signed attributes, taken as
- * the bytes they are, verify with a certificate's key (RSA PKCS#1 v1.5, ECDSA or DSA, as openssl_verify does).
+ * carries and its one SignerInfo. Every element has to be in its place and none left over, each signed attribute
+ * comes once with one value, and each certificate carried has to read ({@link CertificateFields}); anything else is no
+ * token. {@link #check} says whether the token vouches for given bytes and whether its signature holds: the messageDigest
+ * attribute is the digest of the TSTInfo, and the signed attributes, taken as the bytes they are, verify with the key
+ * of the certificate the SignerInfo names (by issuer and serial number, or by key identifier). The signature
+ * algorithm must be one listed here ({@link #SIGNATURES}: RSA PKCS#1 v1.5 or ECDSA over SHA-256, SHA-384 or SHA-512),
+ * fit that key and name the SignerInfo's own digest: a token that says it is signed in any other way is never verified,
+ * whatever its bytes would verify with.
  * {@link #verifyOver} checks the token as a whole, as verifying a PDF relies on it: also its content type, that
  * its signingCertificate(V2) attribute names the certificate that signed it, and genTime within that
  * certificate's validity. Whether that certificate is to be trusted is not judged here: the caller decides by
  * fingerprint or trust anchor, as {@code openssl ts -verify} does with a trust anchor.
  *
+ * <p>The FastAPI host reads a token by the same rules ({@code datum_core.timestamp}), and both are held to
+ * {@code integrations/shared/fixtures/timestamp-tokens.json}: damaged tokens, each with the problem it is.
+ *
  * <p>Read with the module's DER reader, not Bouncy Castle's {@code TimeStampToken}: Bouncy Castle refuses at
- * construction a token without a signingCertificate attribute or with more than one signer (this reader reads it and
- * reports {@code binding} or checks the first signer, as the kernel does), and re-encodes signed attributes it parsed
- * (a TSA that did not sort them as DER asks would no longer verify). The signed attributes are verified as the
- * bytes they are, re-tagged as a SET.
+ * construction a token without a signingCertificate attribute (this reader reads it and reports {@code binding}), and
+ * re-encodes signed attributes it parsed (a TSA that did not sort them as DER asks would no longer verify). The signed
+ * attributes are verified as the bytes they are, re-tagged as a SET.
  */
 public final class TimestampToken {
 
@@ -65,6 +71,8 @@ public final class TimestampToken {
     private static final String OID_SIGNING_CERTIFICATE = "1.2.840.113549.1.9.16.2.12";
     private static final String OID_SIGNING_CERTIFICATE_V2 = "1.2.840.113549.1.9.16.2.47";
 
+    private static final String OID_SIGNING_TIME = "1.2.840.113549.1.9.5";
+
     private record Digest(String name, String jca, String signature) {}
 
     /** Digest algorithms by OID: the name, the JCA digest and the JCA signature prefix. */
@@ -72,42 +80,41 @@ public final class TimestampToken {
             "2.16.840.1.101.3.4.2.1", new Digest("sha256", "SHA-256", "SHA256"),
             "2.16.840.1.101.3.4.2.2", new Digest("sha384", "SHA-384", "SHA384"),
             "2.16.840.1.101.3.4.2.3", new Digest("sha512", "SHA-512", "SHA512"),
-            "1.3.14.3.2.26", new Digest("sha1", "SHA-1", "SHA1"));
+            // Only to name a certificate in an old signingCertificate attribute.
+            "1.3.14.3.2.26", new Digest("sha1", "SHA-1", null));
 
     private static final String OID_RSASSA_PSS = "1.2.840.113549.1.1.10";
 
-    /**
-     * The SignerInfo signature algorithms {@link #verifies} checks, each with the digest it names; empty when it names
-     * none and the SignerInfo's digestAlgorithm decides.
-     */
-    private static final Map<String, String> SIGNATURES = Map.ofEntries(
-            Map.entry("1.2.840.113549.1.1.1", ""),
-            Map.entry("1.2.840.113549.1.1.5", "1.3.14.3.2.26"),
-            Map.entry("1.2.840.113549.1.1.11", "2.16.840.1.101.3.4.2.1"),
-            Map.entry("1.2.840.113549.1.1.12", "2.16.840.1.101.3.4.2.2"),
-            Map.entry("1.2.840.113549.1.1.13", "2.16.840.1.101.3.4.2.3"),
-            Map.entry("1.2.840.10045.2.1", ""),
-            Map.entry("1.2.840.10045.4.1", "1.3.14.3.2.26"),
-            Map.entry("1.2.840.10045.4.3.2", "2.16.840.1.101.3.4.2.1"),
-            Map.entry("1.2.840.10045.4.3.3", "2.16.840.1.101.3.4.2.2"),
-            Map.entry("1.2.840.10045.4.3.4", "2.16.840.1.101.3.4.2.3"),
-            Map.entry("1.2.840.10040.4.1", ""),
-            Map.entry("1.2.840.10040.4.3", "1.3.14.3.2.26"),
-            Map.entry("2.16.840.1.101.3.4.3.2", "2.16.840.1.101.3.4.2.1"),
-            Map.entry("2.16.840.1.101.3.4.3.3", "2.16.840.1.101.3.4.2.2"),
-            Map.entry("2.16.840.1.101.3.4.3.4", "2.16.840.1.101.3.4.2.3"));
+    /** A signature algorithm: the JCA key it is for, and the digest it names; {@code null} when the SignerInfo's decides. */
+    private record SignatureAlgorithm(String key, String digest) {}
+
+    /** The SignerInfo signature algorithms {@link #verifies} checks. A key type's identifier names no signature. */
+    private static final Map<String, SignatureAlgorithm> SIGNATURES = Map.of(
+            "1.2.840.113549.1.1.1", new SignatureAlgorithm("RSA", null),
+            "1.2.840.113549.1.1.11", new SignatureAlgorithm("RSA", "2.16.840.1.101.3.4.2.1"),
+            "1.2.840.113549.1.1.12", new SignatureAlgorithm("RSA", "2.16.840.1.101.3.4.2.2"),
+            "1.2.840.113549.1.1.13", new SignatureAlgorithm("RSA", "2.16.840.1.101.3.4.2.3"),
+            "1.2.840.10045.4.3.2", new SignatureAlgorithm("EC", "2.16.840.1.101.3.4.2.1"),
+            "1.2.840.10045.4.3.3", new SignatureAlgorithm("EC", "2.16.840.1.101.3.4.2.2"),
+            "1.2.840.10045.4.3.4", new SignatureAlgorithm("EC", "2.16.840.1.101.3.4.2.3"));
 
     /** The curves the JDK's ECDSA verifies over. */
     private static final List<String> CURVES = List.of("secp256r1", "secp384r1", "secp521r1");
 
+    /** A GeneralName's {@code directoryName}. */
+    private static final int DIRECTORY_NAME = 0xa4;
+
     private static final Pattern GENERALIZED_TIME =
-            Pattern.compile("^(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(?:\\.(\\d+))?Z$");
+            Pattern.compile("(\\d{4})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(?:\\.(\\d+))?Z");
 
     /** What does not hold of a token, as {@link #verifyOver} reports it. */
     public enum Problem {
         /** The imprint is not the data's digest. */
         IMPRINT,
-        /** No certificate at hand verifies the signature, or it is signed in a way not checked here. */
+        /**
+         * The certificate it names is not at hand or does not verify the signature, or it is signed in a way not
+         * checked here.
+         */
         SIGNATURE,
         /** The signingCertificate(V2) attribute does not name the certificate that signed it. */
         BINDING,
@@ -124,8 +131,8 @@ public final class TimestampToken {
      * The token checked against the bytes it should vouch for.
      *
      * @param covers whether the imprint is theirs
-     * @param signature whether the signature holds; {@code null} when no certificate at hand is the signer's
-     *     candidate, or the token is signed in a way not checked here
+     * @param signature whether the signature holds; {@code null} when there is no certificate at hand to check it with,
+     *     or the token is signed in a way not checked here
      * @param signer the signer's certificate, or {@code null}
      */
     public record Check(boolean covers, Boolean signature, X509Certificate signer) {}
@@ -139,64 +146,52 @@ public final class TimestampToken {
      */
     public record Verification(boolean covers, X509Certificate signer, Problem problem) {}
 
-    private record EssCertificate(String algorithm, byte[] hash) {}
+    /** The first ESSCertID(v2): the digest's name ({@code null} for one not read here), the hash, and whose it says it is. */
+    private record EssCertificate(String algorithm, byte[] hash, List<byte[]> issuers, BigInteger serial) {}
 
-    private final byte[] der;
-    private final String algorithm;
-    private final byte[] hash;
-    private final String serial;
-    private final long genTime;
-    private final String genTimeText;
-    private final String policy;
-    private final List<X509Certificate> certificates;
-    private final int carried;
-    private final byte[] tstInfo;
-    private final byte[] signedAttributes;
-    private final byte[] messageDigest;
-    private final String signerDigest;
-    private final byte[] signature;
-    private final String uncheckedAlgorithm;
-    private final String contentType;
-    private final EssCertificate essCertificate;
-    private final byte[] nonce;
+    /** Who the SignerInfo says signed: an issuer and a serial number, or a key identifier. */
+    private record SignerId(byte[] issuer, BigInteger serial, byte[] keyIdentifier) {
 
-    private TimestampToken(
-            byte[] der,
-            String algorithm,
-            byte[] hash,
-            String serial,
-            long genTime,
-            String genTimeText,
-            String policy,
-            List<X509Certificate> certificates,
-            int carried,
-            byte[] tstInfo,
+        boolean names(CertificateFields certificate) {
+            return keyIdentifier != null
+                    ? Arrays.equals(keyIdentifier, certificate.keyIdentifier())
+                    : serial.equals(certificate.serial()) && Arrays.equals(issuer, certificate.issuer());
+        }
+    }
+
+    /** What the SignerInfo holds. */
+    private record Signer(
+            SignerId id,
+            CertificateFields.Algorithm digest,
+            CertificateFields.Algorithm algorithm,
+            byte[] value,
             byte[] signedAttributes,
             byte[] messageDigest,
-            String signerDigest,
-            byte[] signature,
-            String uncheckedAlgorithm,
             String contentType,
-            EssCertificate essCertificate,
-            byte[] nonce) {
+            EssCertificate certificate) {}
+
+    /** What the TSTInfo holds. */
+    private record Info(
+            String policy,
+            String imprint,
+            byte[] hash,
+            BigInteger serial,
+            Instant genTime,
+            String text,
+            byte[] nonce) {}
+
+    private final byte[] der;
+    private final byte[] tstInfo;
+    private final Info info;
+    private final Signer signer;
+    private final List<CertificateFields> carried;
+
+    private TimestampToken(byte[] der, byte[] tstInfo, Info info, Signer signer, List<CertificateFields> carried) {
         this.der = der;
-        this.algorithm = algorithm;
-        this.hash = hash;
-        this.serial = serial;
-        this.genTime = genTime;
-        this.genTimeText = genTimeText;
-        this.policy = policy;
-        this.certificates = certificates;
-        this.carried = carried;
         this.tstInfo = tstInfo;
-        this.signedAttributes = signedAttributes;
-        this.messageDigest = messageDigest;
-        this.signerDigest = signerDigest;
-        this.signature = signature;
-        this.uncheckedAlgorithm = uncheckedAlgorithm;
-        this.contentType = contentType;
-        this.essCertificate = essCertificate;
-        this.nonce = nonce;
+        this.info = info;
+        this.signer = signer;
+        this.carried = List.copyOf(carried);
     }
 
     /**
@@ -247,200 +242,195 @@ public final class TimestampToken {
      */
     public static TimestampToken parseToken(byte[] der) {
         der = der.clone();
-        Der.Node root = Der.readAll(der);
-        List<Der.Node> contentInfo = Der.children(der, root);
+        Der.require(der);
+        List<Der.Node> contentInfo = new Der.Fields(der, Der.readAll(der), Der.SEQUENCE).rest();
         if (contentInfo.size() != 2
                 || !Der.readOid(der, contentInfo.get(0)).equals(OID_SIGNED_DATA)
                 || contentInfo.get(1).tag() != 0xa0) {
             throw new IllegalArgumentException("Not a CMS SignedData.");
         }
-        List<Der.Node> wrapped = Der.children(der, contentInfo.get(1));
-        Der.Node signedData = wrapped.isEmpty() ? null : wrapped.get(0);
-        if (signedData == null || signedData.tag() != Der.SEQUENCE) {
-            throw new IllegalArgumentException("Not a CMS SignedData.");
+        Der.Fields signedData =
+                new Der.Fields(der, Der.only(der, contentInfo.get(1), 0xa0, Der.SEQUENCE), Der.SEQUENCE);
+        Der.number(der, signedData.take(Der.INTEGER));
+        for (Der.Node algorithm : new Der.Fields(der, signedData.take(Der.SET), Der.SET).rest()) {
+            CertificateFields.Algorithm.read(der, algorithm);
         }
-        List<Der.Node> fields = Der.children(der, signedData);
-        if (fields.size() < 4) {
-            throw new IllegalArgumentException("A SignedData cut short.");
-        }
-        List<Der.Node> encapsulated = Der.children(der, fields.get(2));
-        if (encapsulated.size() != 2
-                || !Der.readOid(der, encapsulated.get(0)).equals(OID_TST_INFO)
-                || encapsulated.get(1).tag() != 0xa0) {
+        Der.Fields encapsulated = signedData.sequence();
+        if (!Der.readOid(der, encapsulated.take(Der.OID)).equals(OID_TST_INFO)) {
             throw new IllegalArgumentException("The SignedData holds no TSTInfo.");
         }
-        List<Der.Node> content = Der.children(der, encapsulated.get(1));
-        Der.Node octets = content.isEmpty() ? null : content.get(0);
-        if (octets == null || octets.tag() != Der.OCTET_STRING) {
-            throw new IllegalArgumentException("The TSTInfo is not an OCTET STRING.");
-        }
-        byte[] tstInfo = Der.contents(der, octets);
-        List<X509Certificate> certificates = new ArrayList<>();
-        int carried = 0;
-        Der.Node signerInfos = null;
-        for (Der.Node field : fields.subList(3, fields.size())) {
-            if (field.tag() == 0xa0) {
-                for (Der.Node certificate : Der.children(der, field)) {
-                    if (certificate.tag() == Der.SEQUENCE) {
-                        carried++;
-                        X509Certificate read = certificate(Der.raw(der, certificate));
-                        if (read != null) {
-                            certificates.add(read);
-                        }
-                    }
-                }
-            } else if (field.tag() == Der.SET) {
-                signerInfos = field;
+        byte[] tstInfo = Der.contents(der, Der.only(der, encapsulated.take(0xa0), 0xa0, Der.OCTET_STRING));
+        encapsulated.end();
+        Der.Node certificates = signedData.optional(0xa0);
+        // The revocation lists, which nothing here reads.
+        signedData.optional(0xa1);
+        Der.Node signerInfo = Der.only(der, signedData.take(Der.SET), Der.SET, Der.SEQUENCE);
+        signedData.end();
+        List<CertificateFields> carried = new ArrayList<>();
+        for (Der.Node certificate :
+                certificates == null ? List.<Der.Node>of() : new Der.Fields(der, certificates, 0xa0).rest()) {
+            if (certificate.tag() == Der.SEQUENCE) {
+                carried.add(CertificateFields.read(Der.raw(der, certificate)));
+            } else if (certificate.tag() < 0xa0 || certificate.tag() > 0xa3) {
+                // CertificateChoices has four more kinds, [0] to [3]: none signs a token.
+                throw new IllegalArgumentException("Not a certificate.");
             }
         }
-        List<Der.Node> signers = signerInfos == null ? List.of() : Der.children(der, signerInfos);
-        if (signers.isEmpty()) {
-            throw new IllegalArgumentException("The SignedData has no signer.");
-        }
-        List<Der.Node> signer = Der.children(der, signers.get(0));
-        if (signer.size() < 5) {
-            throw new IllegalArgumentException("A SignerInfo cut short.");
-        }
-        List<Der.Node> digestAlgorithm = Der.children(der, signer.get(2));
-        if (digestAlgorithm.isEmpty()) {
-            throw new IllegalArgumentException("A SignerInfo cut short.");
-        }
-        String digestOid = Der.readOid(der, digestAlgorithm.get(0));
-        byte[] signedAttributes = null;
-        byte[] messageDigest = null;
-        String contentType = null;
-        EssCertificate essCertificate = null;
-        int next = 3;
-        if (signer.get(3).tag() == 0xa0) {
-            // Signed as a SET OF: the [0] IMPLICIT tag is replaced by SET's.
-            signedAttributes = Der.raw(der, signer.get(3));
-            signedAttributes[0] = (byte) Der.SET;
-            for (Der.Node attribute : Der.children(der, signer.get(3))) {
-                List<Der.Node> parts = Der.children(der, attribute);
-                if (parts.size() != 2) {
-                    continue;
-                }
-                List<Der.Node> values = Der.children(der, parts.get(1));
-                Der.Node value = values.isEmpty() ? null : values.get(0);
-                String type = Der.readOid(der, parts.get(0));
-                if (type.equals(OID_MESSAGE_DIGEST)) {
-                    messageDigest = value != null && value.tag() == Der.OCTET_STRING ? Der.contents(der, value) : null;
-                } else if (type.equals(OID_CONTENT_TYPE) && value != null && value.tag() == Der.OID) {
-                    contentType = Der.readOid(der, value);
-                } else if ((type.equals(OID_SIGNING_CERTIFICATE_V2) || type.equals(OID_SIGNING_CERTIFICATE))
-                        && value != null
-                        && essCertificate == null) {
-                    essCertificate = essCertId(der, value, type.equals(OID_SIGNING_CERTIFICATE_V2));
-                }
-            }
-            next = 4;
-        }
-        Der.Node signatureNode = signer.size() > next + 1 ? signer.get(next + 1) : null;
-        if (signatureNode == null || signatureNode.tag() != Der.OCTET_STRING) {
-            throw new IllegalArgumentException("The SignerInfo has no signature.");
-        }
+        return new TimestampToken(der, tstInfo, info(tstInfo), signer(der, signerInfo), carried);
+    }
 
-        List<Der.Node> info = Der.children(tstInfo, Der.readAll(tstInfo));
-        if (info.size() < 5) {
-            throw new IllegalArgumentException("A TSTInfo cut short.");
+    private static Signer signer(byte[] der, Der.Node signerInfo) {
+        Der.Fields fields = new Der.Fields(der, signerInfo, Der.SEQUENCE);
+        Der.number(der, fields.take(Der.INTEGER));
+        Der.Node keyIdentifier = fields.optional(0x80);
+        SignerId id;
+        if (keyIdentifier != null) {
+            id = new SignerId(null, null, Der.contents(der, keyIdentifier));
+        } else {
+            Der.Fields named = fields.sequence();
+            id = new SignerId(Der.raw(der, named.take(Der.SEQUENCE)), Der.number(der, named.take(Der.INTEGER)), null);
+            named.end();
         }
-        List<Der.Node> imprint = Der.children(tstInfo, info.get(2));
-        if (imprint.isEmpty()) {
-            throw new IllegalArgumentException("No imprint.");
+        CertificateFields.Algorithm digest = CertificateFields.Algorithm.read(der, fields.take(Der.SEQUENCE));
+        Der.Node attributes = fields.take(0xa0);
+        CertificateFields.Algorithm algorithm = CertificateFields.Algorithm.read(der, fields.take(Der.SEQUENCE));
+        byte[] value = Der.contents(der, fields.take(Der.OCTET_STRING));
+        // The unsigned attributes, which nothing covers.
+        fields.optional(0xa1);
+        fields.end();
+
+        Map<String, Der.Node> values = new HashMap<>();
+        for (Der.Node attribute : Der.several(der, attributes, 0xa0, Der.SEQUENCE)) {
+            Der.Fields parts = new Der.Fields(der, attribute, Der.SEQUENCE);
+            String type = Der.readOid(der, parts.take(Der.OID));
+            Der.Fields set = new Der.Fields(der, parts.take(Der.SET), Der.SET);
+            parts.end();
+            Der.Node only = set.any();
+            set.end();
+            if (only == null || values.put(type, only) != null) {
+                throw new IllegalArgumentException("A signed attribute holds one value and comes once.");
+            }
         }
-        List<Der.Node> imprintAlgorithm = Der.children(tstInfo, imprint.get(0));
-        if (imprintAlgorithm.isEmpty()) {
-            throw new IllegalArgumentException("No imprint.");
+        Der.Node contentType = values.get(OID_CONTENT_TYPE);
+        Der.Node messageDigest = values.get(OID_MESSAGE_DIGEST);
+        if (messageDigest != null && messageDigest.tag() != Der.OCTET_STRING) {
+            throw new IllegalArgumentException("A messageDigest is an OCTET STRING.");
         }
-        String imprintOid = Der.readOid(tstInfo, imprintAlgorithm.get(0));
-        if (!DIGESTS.containsKey(imprintOid)
-                || imprint.size() < 2
-                || imprint.get(1).tag() != Der.OCTET_STRING) {
-            throw new IllegalArgumentException("An imprint over a digest this site does not read.");
+        if (values.containsKey(OID_SIGNING_TIME)) {
+            CertificateFields.time(der, values.get(OID_SIGNING_TIME));
         }
-        if (info.get(3).tag() != Der.INTEGER || info.get(4).tag() != Der.GENERALIZED_TIME) {
-            throw new IllegalArgumentException("A TSTInfo without serial number or genTime.");
+        EssCertificate v2 = essCertId(der, values.get(OID_SIGNING_CERTIFICATE_V2), true);
+        EssCertificate v1 = essCertId(der, values.get(OID_SIGNING_CERTIFICATE), false);
+        // Signed as a SET OF: the [0] IMPLICIT tag is replaced by SET's.
+        byte[] signedAttributes = Der.raw(der, attributes);
+        signedAttributes[0] = (byte) Der.SET;
+        return new Signer(
+                id,
+                digest,
+                algorithm,
+                value,
+                signedAttributes,
+                messageDigest == null ? null : Der.contents(der, messageDigest),
+                contentType == null ? null : Der.readOid(der, contentType),
+                v2 == null ? v1 : v2);
+    }
+
+    private static Info info(byte[] tstInfo) {
+        Der.require(tstInfo);
+        Der.Fields fields = new Der.Fields(tstInfo, Der.readAll(tstInfo), Der.SEQUENCE);
+        Der.number(tstInfo, fields.take(Der.INTEGER));
+        String policy = Der.readOid(tstInfo, fields.take(Der.OID));
+        Der.Fields imprint = fields.sequence();
+        CertificateFields.Algorithm algorithm = CertificateFields.Algorithm.read(tstInfo, imprint.take(Der.SEQUENCE));
+        byte[] hash = Der.contents(tstInfo, imprint.take(Der.OCTET_STRING));
+        imprint.end();
+        BigInteger serial = Der.number(tstInfo, fields.take(Der.INTEGER));
+        String time = new String(Der.contents(tstInfo, fields.take(Der.GENERALIZED_TIME)), StandardCharsets.ISO_8859_1);
+        Der.Node accuracy = fields.optional(Der.SEQUENCE);
+        Der.Node ordering = fields.optional(Der.BOOLEAN);
+        Der.Node nonce = fields.optional(Der.INTEGER);
+        Der.Node tsa = fields.optional(0xa0);
+        // The extensions, which nothing here reads.
+        fields.optional(0xa1);
+        fields.end();
+        if (accuracy != null) {
+            Der.Fields stated = new Der.Fields(tstInfo, accuracy, Der.SEQUENCE);
+            for (int tag : new int[] {Der.INTEGER, 0x80, 0x81}) {
+                Der.Node part = stated.optional(tag);
+                if (part != null) {
+                    Der.number(tstInfo, part);
+                }
+            }
+            stated.end();
         }
-        String timeText = new String(Der.contents(tstInfo, info.get(4)), StandardCharsets.ISO_8859_1);
-        Matcher m = GENERALIZED_TIME.matcher(timeText);
+        if (ordering != null) {
+            Der.readBoolean(tstInfo, ordering);
+        }
+        if (nonce != null) {
+            Der.number(tstInfo, nonce);
+        }
+        if (tsa != null) {
+            Der.Fields names = new Der.Fields(tstInfo, tsa, 0xa0);
+            Der.Node name = names.any();
+            names.end();
+            if (name == null) {
+                throw new IllegalArgumentException("A TSTInfo whose authority has no name.");
+            }
+            if (name.tag() == DIRECTORY_NAME) {
+                Der.only(tstInfo, name, DIRECTORY_NAME, Der.SEQUENCE);
+            }
+        }
+        Matcher m = GENERALIZED_TIME.matcher(time);
         if (!m.matches()) {
             throw new IllegalArgumentException("A genTime that is not a UTC GeneralizedTime.");
         }
-        // As gmmktime() takes the fields: out-of-range values carry over rather than being refused.
-        long seconds = LocalDateTime.of(Integer.parseInt(m.group(1)), 1, 1, 0, 0)
-                .plusMonths(Long.parseLong(m.group(2)) - 1)
-                .plusDays(Long.parseLong(m.group(3)) - 1)
-                .plusHours(Long.parseLong(m.group(4)))
-                .plusMinutes(Long.parseLong(m.group(5)))
-                .plusSeconds(Long.parseLong(m.group(6)))
-                .toEpochSecond(ZoneOffset.UTC);
-        String iso = String.format(
-                "%s-%s-%sT%s:%s:%s%sZ",
-                m.group(1),
-                m.group(2),
-                m.group(3),
-                m.group(4),
-                m.group(5),
-                m.group(6),
-                m.group(7) != null ? "." + m.group(7) : "");
-        byte[] serialBytes = Der.contents(tstInfo, info.get(3));
-        int skip = 0;
-        while (skip < serialBytes.length && serialBytes[skip] == 0) {
-            skip++;
-        }
-        String serial =
-                skip == serialBytes.length ? "00" : HexFormat.of().formatHex(serialBytes, skip, serialBytes.length);
-        // The nonce, read as the kernel reads it: the first INTEGER after genTime. Nothing rests on it here.
-        byte[] nonce = null;
-        for (Der.Node field : info.subList(5, info.size())) {
-            if (field.tag() == Der.INTEGER) {
-                nonce = Der.raw(tstInfo, field);
-                break;
-            }
-        }
-        return new TimestampToken(
-                der,
-                DIGESTS.get(imprintOid).name(),
-                Der.contents(tstInfo, imprint.get(1)),
+        String fraction = m.group(7) == null ? "" : m.group(7);
+        // To the microsecond: a genTime a moment after the certificate's end is after it.
+        int micros = Integer.parseInt((fraction + "000000").substring(0, 6));
+        return new Info(
+                policy,
+                algorithm.oid(),
+                hash,
                 serial,
-                seconds,
-                iso,
-                Der.readOid(tstInfo, info.get(1)),
-                List.copyOf(certificates),
-                carried,
-                tstInfo,
-                signedAttributes,
-                messageDigest,
-                DIGESTS.containsKey(digestOid) ? digestOid : null,
-                Der.contents(der, signatureNode),
-                uncheckedAlgorithm(der, signer.get(next), digestOid),
-                contentType,
-                essCertificate,
-                nonce);
+                CertificateFields.instant(Integer.parseInt(m.group(1)), m, micros * 1000),
+                String.format(
+                        "%s-%s-%sT%s:%s:%s%sZ",
+                        m.group(1),
+                        m.group(2),
+                        m.group(3),
+                        m.group(4),
+                        m.group(5),
+                        m.group(6),
+                        fraction.isEmpty() ? "" : "." + fraction),
+                nonce == null ? null : Der.raw(tstInfo, nonce));
     }
 
     /**
-     * The name of the algorithm a SignerInfo is signed with when it is not one checked here; {@code null} when it is, or
-     * when the field cannot be read.
+     * The name of what the token says it is signed with when that is not checked here: an algorithm, one with
+     * parameters it does not have, or one that names another digest than the SignerInfo. {@code null} when it is.
      */
-    private static String uncheckedAlgorithm(byte[] der, Der.Node signatureAlgorithm, String digestOid) {
-        String signatureOid;
-        try {
-            signatureOid =
-                    Der.readOid(der, Der.children(der, signatureAlgorithm).get(0));
-        } catch (RuntimeException e) {
-            return null;
+    private String unlistedAlgorithm() {
+        String oid = signer.algorithm().oid();
+        SignatureAlgorithm listed = SIGNATURES.get(oid);
+        if (listed == null) {
+            return oid.equals(OID_RSASSA_PSS) ? "RSASSA-PSS" : algorithmName(oid);
         }
-        String named = SIGNATURES.get(signatureOid);
-        if (named == null) {
-            return signatureOid.equals(OID_RSASSA_PSS) ? "RSASSA-PSS" : algorithmName(signatureOid);
+        String digest = signer.digest().oid();
+        if (sha2(digest) == null) {
+            return algorithmName(digest);
         }
-        if (!DIGESTS.containsKey(digestOid)) {
-            return algorithmName(digestOid);
+        if (!signer.algorithm().plain() || !signer.digest().plain()) {
+            return algorithmName(oid) + " with parameters";
         }
-        return named.isEmpty() || named.equals(digestOid)
+        return listed.digest() == null || listed.digest().equals(digest)
                 ? null
-                : algorithmName(signatureOid) + " with a " + algorithmName(digestOid) + " digest";
+                : algorithmName(oid) + " with a " + algorithmName(digest) + " digest";
+    }
+
+    /** A digest something is judged by: SHA-256, SHA-384 or SHA-512, never SHA-1; {@code null} for any other. */
+    private static Digest sha2(String oid) {
+        Digest digest = DIGESTS.get(oid);
+        return digest == null || digest.signature() == null ? null : digest;
     }
 
     /** An algorithm's usual name, or its object identifier. */
@@ -449,45 +439,47 @@ public final class TimestampToken {
     }
 
     /**
-     * The first ESSCertID(v2) of a signingCertificate(V2) attribute value: the digest name and the certificate's
-     * hash, or {@code null} when unreadable.
+     * The first ESSCertID(v2) of a signingCertificate(V2) attribute value, or {@code null} without one; the others and
+     * the policies only have to be ones.
      */
-    private static EssCertificate essCertId(byte[] der, Der.Node node, boolean v2) {
-        List<Der.Node> top = Der.children(der, node);
-        Der.Node certs = top.isEmpty() ? null : top.get(0);
-        Der.Node first = null;
-        if (certs != null && certs.tag() == Der.SEQUENCE) {
-            List<Der.Node> list = Der.children(der, certs);
-            first = list.isEmpty() ? null : list.get(0);
-        }
-        if (first == null || first.tag() != Der.SEQUENCE) {
+    private static EssCertificate essCertId(byte[] der, Der.Node value, boolean v2) {
+        if (value == null) {
             return null;
         }
-        List<Der.Node> parts = new ArrayList<>(Der.children(der, first));
-        String algorithm = v2 ? "sha256" : "sha1";
-        if (v2 && !parts.isEmpty() && parts.get(0).tag() == Der.SEQUENCE) {
-            List<Der.Node> identifier = Der.children(der, parts.get(0));
-            if (identifier.isEmpty()) {
-                throw new IllegalArgumentException("An empty hash algorithm.");
+        Der.Fields fields = new Der.Fields(der, value, Der.SEQUENCE);
+        Der.Node certificates = fields.take(Der.SEQUENCE);
+        fields.optional(Der.SEQUENCE);
+        fields.end();
+        EssCertificate first = null;
+        for (Der.Node certificate : Der.several(der, certificates, Der.SEQUENCE, Der.SEQUENCE)) {
+            Der.Fields parts = new Der.Fields(der, certificate, Der.SEQUENCE);
+            Der.Node named = v2 ? parts.optional(Der.SEQUENCE) : null;
+            byte[] hash = Der.contents(der, parts.take(Der.OCTET_STRING));
+            Der.Node issuerSerial = parts.optional(Der.SEQUENCE);
+            parts.end();
+            String algorithm = v2 ? "sha256" : "sha1";
+            if (named != null) {
+                Digest digest =
+                        DIGESTS.get(CertificateFields.Algorithm.read(der, named).oid());
+                algorithm = digest == null ? null : digest.name();
             }
-            String oid = Der.readOid(der, identifier.get(0));
-            algorithm = DIGESTS.containsKey(oid) ? DIGESTS.get(oid).name() : "";
-            parts.remove(0);
+            List<byte[]> issuers = new ArrayList<>();
+            BigInteger serial = null;
+            if (issuerSerial != null) {
+                Der.Fields pair = new Der.Fields(der, issuerSerial, Der.SEQUENCE);
+                for (Der.Node name : pair.sequence().rest()) {
+                    if (name.tag() == DIRECTORY_NAME) {
+                        issuers.add(Der.raw(der, Der.only(der, name, DIRECTORY_NAME, Der.SEQUENCE)));
+                    }
+                }
+                serial = Der.number(der, pair.take(Der.INTEGER));
+                pair.end();
+            }
+            if (first == null) {
+                first = new EssCertificate(algorithm, hash, List.copyOf(issuers), serial);
+            }
         }
-        Der.Node hash = parts.isEmpty() ? null : parts.get(0);
-        if (algorithm.isEmpty() || hash == null || hash.tag() != Der.OCTET_STRING) {
-            return null;
-        }
-        return new EssCertificate(algorithm, Der.contents(der, hash));
-    }
-
-    private static X509Certificate certificate(byte[] der) {
-        try {
-            return (X509Certificate)
-                    CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
-        } catch (GeneralSecurityException | RuntimeException e) {
-            return null;
-        }
+        return first;
     }
 
     /** The TSTInfo as signed (the eContent's octets). */
@@ -500,44 +492,50 @@ public final class TimestampToken {
         return der.clone();
     }
 
-    /** The imprint's digest: {@code sha256}, {@code sha384}, {@code sha512} or {@code sha1}. */
+    /**
+     * The imprint's digest: {@code sha256}, {@code sha384}, {@code sha512} or {@code sha1}, or the object identifier of
+     * another one, which covers nothing.
+     */
     public String algorithm() {
-        return algorithm;
+        Digest digest = DIGESTS.get(info.imprint());
+        return digest == null ? info.imprint() : digest.name();
     }
 
     /** The imprint, raw. */
     public byte[] hash() {
-        return hash.clone();
+        return info.hash().clone();
     }
 
     /** The serial number, lowercase hex, leading zero bytes dropped ({@code 00} for zero). */
     public String serial() {
-        return serial;
+        byte[] bytes = info.serial().toByteArray();
+        int skip = bytes.length > 1 && bytes[0] == 0 ? 1 : 0;
+        return HexFormat.of().formatHex(bytes, skip, bytes.length);
     }
 
     /** genTime, whole seconds. */
     public Instant genTime() {
-        return Instant.ofEpochSecond(genTime);
+        return info.genTime().truncatedTo(ChronoUnit.SECONDS);
     }
 
     /** genTime in ISO 8601 (UTC), fractions as the token states them. */
     public String genTimeText() {
-        return genTimeText;
+        return info.text();
     }
 
     /** The policy, dotted. */
     public String policy() {
-        return policy;
+        return info.policy();
     }
 
-    /** The certificates the token carries that read as X.509 certificates. */
+    /** The certificates the token carries. */
     public List<X509Certificate> certificates() {
-        return certificates;
+        return carried.stream().map(CertificateFields::certificate).toList();
     }
 
     /** The nonce INTEGER as the token writes it (DER, whole), or {@code null} when it has none. */
     public byte[] nonce() {
-        return nonce == null ? null : nonce.clone();
+        return info.nonce() == null ? null : info.nonce().clone();
     }
 
     /** The token wrapped as a granted TimeStampResp, as openssl ts reads it. */
@@ -545,43 +543,49 @@ public final class TimestampToken {
         return Der.sequence(Der.sequence(Der.integer(0)), der);
     }
 
-    /** Whether the imprint is the digest of these bytes. */
+    /** Whether the imprint is the SHA-256, SHA-384 or SHA-512 of these bytes; one over another digest never is. */
     public boolean covers(byte[] data) {
-        return MessageDigest.isEqual(
-                hash,
-                digest(
-                        DIGESTS.values().stream()
-                                .filter(d -> d.name().equals(algorithm))
-                                .findFirst()
-                                .orElseThrow()
-                                .jca(),
-                        data));
+        Digest digest = sha2(info.imprint());
+        return digest != null && MessageDigest.isEqual(info.hash(), digest(digest.jca(), data));
     }
 
     /**
-     * The certificate whose key signed the token, among its own certificates and the ones given; {@code null}
-     * when none of them did, or the signed attributes do not hold. The one its signingCertificate(V2) attribute names is
-     * tried first: several certificates may share the key, a renewed one beside the old.
+     * The certificate that signed the token: the one the SignerInfo names, looked for among the token's own certificates
+     * and then the ones given, when the signature verifies with its key; {@code null} otherwise.
      *
-     * @param candidates more certificates to try: the host's own timestamp server's
+     * @param candidates more certificates to look in: the host's own timestamp server's
      */
     public X509Certificate signer(List<X509Certificate> candidates) {
-        if (signedAttributes == null || signerDigest == null || messageDigest == null) {
-            return null;
-        }
-        Digest digest = DIGESTS.get(signerDigest);
-        if (!MessageDigest.isEqual(messageDigest, digest(digest.jca(), tstInfo))) {
-            return null;
-        }
-        List<X509Certificate> all = new ArrayList<>(certificates);
-        all.addAll(candidates);
-        all.sort(Comparator.comparing(certificate -> !names(certificate)));
-        for (X509Certificate certificate : all) {
-            if (verifies(certificate.getPublicKey(), digest)) {
+        CertificateFields named = named(candidates);
+        return named != null && signedBy(named) ? named.certificate() : null;
+    }
+
+    /** The certificate the SignerInfo names, or {@code null} when it is not at hand. */
+    private CertificateFields named(List<X509Certificate> candidates) {
+        for (CertificateFields certificate : carried) {
+            if (signer.id().names(certificate)) {
                 return certificate;
             }
         }
+        for (X509Certificate candidate : candidates) {
+            try {
+                CertificateFields certificate = CertificateFields.read(candidate.getEncoded());
+                if (signer.id().names(certificate)) {
+                    return certificate;
+                }
+            } catch (CertificateEncodingException | IllegalArgumentException e) {
+                // One the host knows and cannot read helps no one find a signer.
+            }
+        }
         return null;
+    }
+
+    private boolean signedBy(CertificateFields certificate) {
+        Digest digest = sha2(signer.digest().oid());
+        return digest != null
+                && unlistedAlgorithm() == null
+                && MessageDigest.isEqual(signer.messageDigest(), digest(digest.jca(), tstInfo))
+                && verifies(certificate.certificate().getPublicKey(), digest);
     }
 
     /**
@@ -591,19 +595,17 @@ public final class TimestampToken {
      * @param candidates more certificates its signer may be
      */
     public Check check(byte[] data, List<X509Certificate> candidates) {
-        X509Certificate signer = signer(candidates);
-        boolean checkable = signedAttributes != null
-                && signerDigest != null
-                && messageDigest != null
-                && (carried > 0 || !candidates.isEmpty());
-        return new Check(covers(data), signer != null ? Boolean.TRUE : (checkable ? Boolean.FALSE : null), signer);
+        X509Certificate certificate = signer(candidates);
+        boolean checkable = unlistedAlgorithm() == null && (!carried.isEmpty() || !candidates.isEmpty());
+        return new Check(
+                covers(data), certificate != null ? Boolean.TRUE : (checkable ? Boolean.FALSE : null), certificate);
     }
 
     /**
      * The token checked as a whole, as verifying a PDF relies on it: its imprint is the digest of the data; it is
      * a CMS SignedData over a TSTInfo (the contentType attribute says so); its messageDigest is the TSTInfo's
-     * digest; the signed attributes verify with a certificate's key, among those it carries and the candidates;
-     * its signingCertificate(V2) names that certificate (RFC 3161 section 2.4.1 requires one); and genTime falls
+     * digest; the signed attributes verify with the key of the certificate it names, among those it carries and the
+     * candidates; its signingCertificate(V2) names that certificate (RFC 3161 section 2.4.1 requires one); and genTime falls
      * within that certificate's validity. Who the signer is, and whether to trust it, is for the caller.
      *
      * @param data the bytes the token should vouch for (a signature value)
@@ -611,20 +613,22 @@ public final class TimestampToken {
      */
     public Verification verifyOver(byte[] data, List<X509Certificate> candidates) {
         boolean covers = covers(data);
-        X509Certificate signer = OID_TST_INFO.equals(contentType) ? signer(candidates) : null;
+        CertificateFields named = OID_TST_INFO.equals(signer.contentType()) ? named(candidates) : null;
+        CertificateFields signedBy = named != null && signedBy(named) ? named : null;
         Problem problem;
         if (!covers) {
             problem = Problem.IMPRINT;
-        } else if (signer == null) {
+        } else if (signedBy == null) {
             problem = Problem.SIGNATURE;
-        } else if (!names(signer)) {
+        } else if (!names(signedBy)) {
             problem = Problem.BINDING;
-        } else if (!validAt(signer, genTime)) {
+        } else if (info.genTime().isBefore(signedBy.notBefore())
+                || info.genTime().isAfter(signedBy.notAfter())) {
             problem = Problem.TIME;
         } else {
             problem = null;
         }
-        return new Verification(covers, signer, problem);
+        return new Verification(covers, signedBy == null ? null : signedBy.certificate(), problem);
     }
 
     /**
@@ -633,16 +637,18 @@ public final class TimestampToken {
      * does not hold.
      */
     String uncheckedAlgorithm() {
-        if (uncheckedAlgorithm != null) {
-            return uncheckedAlgorithm;
+        String unlisted = unlistedAlgorithm();
+        if (unlisted != null) {
+            return unlisted;
         }
-        return certificates.stream().filter(this::names).anyMatch(TimestampToken::onAnotherCurve)
+        CertificateFields named = named(List.of());
+        return named != null && onAnotherCurve(named.certificate().getPublicKey())
                 ? "ECDSA on a curve other than P-256, P-384 and P-521"
                 : null;
     }
 
-    private static boolean onAnotherCurve(X509Certificate certificate) {
-        if (!(certificate.getPublicKey() instanceof ECPublicKey key)) {
+    private static boolean onAnotherCurve(PublicKey publicKey) {
+        if (!(publicKey instanceof ECPublicKey key)) {
             return false;
         }
         try {
@@ -662,46 +668,49 @@ public final class TimestampToken {
         }
     }
 
-    /** Whether the token's signingCertificate(V2) attribute names a certificate. */
+    /**
+     * Whether the token's signingCertificate(V2) attribute names a certificate: by the hash of its bytes, and by its
+     * issuer and serial number when it says them.
+     */
     public boolean names(X509Certificate certificate) {
-        if (essCertificate == null) {
+        try {
+            return names(CertificateFields.read(certificate.getEncoded()));
+        } catch (CertificateEncodingException | IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    private boolean names(CertificateFields certificate) {
+        EssCertificate named = signer.certificate();
+        if (named == null || named.algorithm() == null) {
             return false;
         }
         String jca = DIGESTS.values().stream()
-                .filter(d -> d.name().equals(essCertificate.algorithm()))
+                .filter(d -> d.name().equals(named.algorithm()))
                 .findFirst()
                 .orElseThrow()
                 .jca();
-        try {
-            return MessageDigest.isEqual(essCertificate.hash(), digest(jca, certificate.getEncoded()));
-        } catch (CertificateEncodingException e) {
-            return false;
-        }
+        return MessageDigest.isEqual(named.hash(), digest(jca, certificate.der()))
+                && (named.serial() == null
+                        || (named.serial().equals(certificate.serial())
+                                && named.issuers().stream()
+                                        .anyMatch(issuer -> Arrays.equals(issuer, certificate.issuer()))));
     }
 
     private boolean verifies(PublicKey key, Digest digest) {
-        String kind = switch (key.getAlgorithm()) {
-            case "RSA" -> "RSA";
-            case "EC", "ECDSA" -> "ECDSA";
-            case "DSA" -> "DSA";
-            default -> null;
-        };
-        if (kind == null) {
+        SignatureAlgorithm listed = SIGNATURES.get(signer.algorithm().oid());
+        if (!listed.key().equals(key.getAlgorithm()) || onAnotherCurve(key)) {
             return false;
         }
         try {
-            Signature verifier = Signature.getInstance(digest.signature() + "with" + kind);
+            Signature verifier =
+                    Signature.getInstance(digest.signature() + (listed.key().equals("EC") ? "withECDSA" : "withRSA"));
             verifier.initVerify(key);
-            verifier.update(signedAttributes);
-            return verifier.verify(signature);
+            verifier.update(signer.signedAttributes());
+            return verifier.verify(signer.value());
         } catch (GeneralSecurityException | RuntimeException e) {
             return false;
         }
-    }
-
-    private static boolean validAt(X509Certificate certificate, long seconds) {
-        return seconds >= certificate.getNotBefore().toInstant().getEpochSecond()
-                && seconds <= certificate.getNotAfter().toInstant().getEpochSecond();
     }
 
     private static byte[] digest(String algorithm, byte[] data) {

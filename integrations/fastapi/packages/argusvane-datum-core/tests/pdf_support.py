@@ -41,6 +41,7 @@ from datum_core.hooks import Awaiter
 from datum_core.submissions import AcceptedSubmission, FormRef, SubmissionContext
 from datum_core.testing.pdf_handoff import signing_handoff
 from datum_core.testing.tsa_pki import INSTANT, TsaIdentity, bytes_to_pem
+from datum_core.timestamp import _der
 from datum_core.timestamp.protocols import TimestampChannel, TimestampGrant, TransportReply
 from datum_sandbox.protocol import PDF_ABI_MIN, Sandbox
 from datum_sandbox.testing.runtime_support import program_parts
@@ -465,11 +466,14 @@ def timestamp_report(
     include_certificates: bool = True,
 ) -> dict[str, Any]:
     """Return the `timestamp` member of a signature report for a real `grant` (the facts are the kernel's, scripted)."""
+    fields = _der.read_token(grant.token)
     return {
         "time": grant.gen_time.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "tsa": tsa.leaf.subject.rfc4514_string(),
         "coversSignature": covers_signature,
         "token": b64(grant.token),
+        "toBeVerified": b64(fields.signed_attributes),
+        "signature": b64(fields.signature),
         "messageDigestMatches": message_digest_matches,
         "contentTypeMatches": content_type_matches,
         "certificateMatches": certificate_matches,

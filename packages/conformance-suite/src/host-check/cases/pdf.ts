@@ -332,6 +332,10 @@ const EC_PUBLIC_KEY = "300d06072a8648ce3d020104020000";
 const lastDigitChanged = (text: string): string =>
   text.replace(/([1-9a-f])(0+> >>)/, (_all, digit: string, rest: string) => `${digit === "1" ? "2" : "1"}${rest}`);
 
+/** The timestamped file with its token's own signature algorithm, ecdsa-with-SHA256, one nobody has assigned. */
+const tokenOfAnUnknownAlgorithm = (text: string): string =>
+  text.replace(/^([^]*)2a8648ce3d040302/, "$12a8648ce3d04037f");
+
 /** The members of a signature the case names have these values. */
 function expectVerdict(verdict: Readonly<Record<string, unknown>>, expected: Record<string, unknown>): void {
   for (const [member, value] of Object.entries(expected)) {
@@ -1170,7 +1174,7 @@ export const PDF: CapabilityModule = {
       order: 1419,
       oracle: "PdfContract#aTimestampThatDoesNotHoldIsNotCountedAndIsAWarning",
       expects:
-        "POST <api>/pdf/verify with the kit's PDF whose signature carries a timestamp -> 200, value valid, intact true, the timestamp's verified true and problem null, and no entry of warnings names the signature's field; with the last digit of the token's own signature value changed -> value still valid and intact true, the timestamp's coversSignature true, verified false, trust invalid and problem signature, and an entry of warnings names the field",
+        "POST <api>/pdf/verify with the kit's PDF whose signature carries a timestamp -> 200, value valid, intact true, the timestamp's verified true and problem null, and no entry of warnings names the signature's field; with the last digit of the token's own signature value changed -> value still valid and intact true, the timestamp's coversSignature true, verified false, trust invalid and problem signature, and an entry of warnings names the field; with the token's own signature algorithm an unknown one and its signature value as it was -> the same",
       async run(context) {
         const verdictWith = async (text: string, holds: boolean): Promise<void> => {
           const report = await reportOn(context, Buffer.from(text, "latin1"));
@@ -1194,6 +1198,7 @@ export const PDF: CapabilityModule = {
         };
         await verdictWith(SIGNED_TIMESTAMPED_PDF, true);
         await verdictWith(lastDigitChanged(SIGNED_TIMESTAMPED_PDF), false);
+        await verdictWith(tokenOfAnUnknownAlgorithm(SIGNED_TIMESTAMPED_PDF), false);
       }
     })
   ]

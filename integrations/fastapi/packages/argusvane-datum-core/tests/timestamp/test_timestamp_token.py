@@ -932,16 +932,9 @@ def test_a_negative_integer_is_refused_by_the_writer(value: int) -> None:
 
 
 # -- the SubjectKeyIdentifier is read from the bytes -------------------------------------------------------------------
-def test_the_subject_key_identifier_is_read_without_asn1cryptos_extension_walk(
-    tsa_pki: TsaPki, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Red against the pre-change reader, which asked `Certificate.key_identifier` (every extension's OID decoded)."""
+def test_the_subject_key_identifier_is_the_extensions_octets(tsa_pki: TsaPki) -> None:
     from cryptography import x509  # noqa: PLC0415
 
-    def forbidden(self: object) -> object:
-        raise AssertionError("Certificate.key_identifier was read")
-
-    monkeypatch.setattr(_der.x509.Certificate, "key_identifier", property(forbidden))
     for identity in (tsa_pki.ec, tsa_pki.rsa):
         expected = identity.leaf.extensions.get_extension_for_class(x509.SubjectKeyIdentifier).value.digest
         assert _der.read_certificate(identity.leaf_der).key_identifier == expected
