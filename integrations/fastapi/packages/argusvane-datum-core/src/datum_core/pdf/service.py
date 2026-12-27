@@ -86,6 +86,8 @@ from datum_core.pdf.request import (
     font_resources,
     iso_instant,
     known_certificates,
+    layout_signature,
+    likely_layout,
     new_document_id,
     option_snapshot,
     problems_of,
@@ -525,8 +527,11 @@ class PdfService:
         refused = self._layout_refusal(job)
         if refused is not None:
             return refused
-        covered = self._seal.covers(job.op, job.layout_id)
-        plan = self._run(lambda: self._seal.plan(job.op)) if covered else None  # a server with no key: 503, no run
+        guess = job.layout_id or likely_layout(job.definition)
+        # Without a key, only a layout asked for or a preset over every one is the 503 before any run: the answers may
+        # choose a layout that is not sealed.
+        certain = job.layout_id is not None or self._seal.covers(job.op, None) is True
+        plan = self._plan(job, guess) if certain or self._seal.can_sign(job.op) else None
         if ask_sources:
             items = self._source_items_of(job.form_key, job.definition, job.locale, job.principal)
             job = replace(job, source_items=items)
@@ -543,36 +548,25 @@ class PdfService:
         )
         for customizer in self._customizers:
             call_hook(customizer, self._awaiter, draft)
-        two_calls = covered is None  # `sign` is always covered, so its signature rides the document call: one run
         request = _document_request(job, draft, self._host_options)
         suggested = self._bindings.pdf_theme(job.form_key) if self._bindings is not None else None
         if suggested is not None and "theme" not in request:
             request["theme"] = dict(suggested)
-        if plan is not None and not two_calls:
-            request["signature"] = plan.signature()
-        produced = self._produced(kernel, request, sealed=plan is not None)
+        produced, plan = self._produced(kernel, request, job, plan)
         if job.layout_id is not None and _not_used(job.op, produced):
             # the program cannot use the layout and derived one from the form, which is not what was asked for
             logger.warning("the PDF layout %r of %s cannot be used; nothing is printed", job.layout_id, job.form_key)
             raise PdfKernelError("template", "The form's PDF layout cannot be used.")
-        printed_layout = produced.layout_id or job.layout_id
-        if covered is None:
-            plan = self._run(lambda: self._seal.plan(job.op)) if self._seal.covers(job.op, printed_layout) else None
-        pdf, handoff, warnings = produced.pdf, produced.signing, list(produced.warnings)
-        if plan is not None and two_calls:
-            prepared = self._run(
-                lambda: kernel.sign(
-                    {
-                        "pdf": {"data": b64(pdf)},
-                        "signature": plan.signature(),
-                        "env": dict(draft.env),
-                        "fonts": cast("JsonValue", list(draft.fonts)),
-                    }
-                )
-            )
-            pdf, handoff = prepared.pdf, prepared.signing
-            warnings += prepared.warnings
-        kernel_warnings = problems_of(warnings)
+        printed_layout = produced.layout_id or guess
+        if job.layout_id is None and printed_layout is not None and (not certain or printed_layout != guess):
+            # the answers chose the layout: when it is not sealed as this print was, it is printed again by its id
+            own = self._plan(job, printed_layout)
+            if own != plan:
+                if find_layout(job.definition, printed_layout) is not None:  # a layout made from the form has no id
+                    request["layoutId"] = printed_layout
+                produced, plan = self._produced(kernel, request, job, own)
+        pdf, handoff = produced.pdf, produced.signing
+        kernel_warnings = problems_of(produced.warnings)
         findings = self._validate(
             PdfResultCandidate(
                 op=job.op,
@@ -627,15 +621,35 @@ class PdfService:
             seal_note=note,
         )
 
-    def _produced(self, kernel: PdfKernel, request: Mapping[str, JsonValue], *, sealed: bool) -> PdfProduced:
-        """Run the document call; an unsealed one refused for its signature on a server with no key is the 503."""
+    def _plan(self, job: _Job, layout_id: str | None) -> SealPlan | None:
+        """Return how the PDF of `job` is sealed when it prints `layout_id`; no key for a seal it must have: 503."""
+        block = layout_signature(job.definition, layout_id)
+        return self._run(lambda: self._seal.plan(job.op, layout_id, block))
+
+    def _produced(
+        self, kernel: PdfKernel, request: Mapping[str, JsonValue], job: _Job, plan: SealPlan | None
+    ) -> tuple[PdfProduced, SealPlan | None]:
+        """Run the document call under `plan`; answer the file and the plan it was printed under.
+
+        The program refuses to print a layout that requires a signature without certificates, and its refusal does not
+        name the layout the answers chose. So an unsealed print it refuses is asked again with the certificates alone,
+        under which the layout's own settings hold; on a server with no key it is the 503.
+        """
+
+        def document(sealed: SealPlan | None) -> PdfProduced:
+            sent = dict(request) if sealed is None else {**request, "signature": sealed.signature()}
+            return self._run(lambda: kernel.document(sent))
+
         try:
-            return self._run(lambda: kernel.document(request))
+            return document(plan), plan
         except PdfKernelError as error:
-            if error.code != "signature" or sealed or self._seal.server_signer is not None:
+            if error.code != "signature" or plan is not None:
                 raise
-            logger.warning("a layout requires a signature and the server has no signing key (datum.pdf.signing)")
-            raise _Stop(_unavailable(_UNAVAILABLE, error)) from None
+            if not self._seal.can_sign(job.op):
+                logger.warning("a layout requires a signature and the server has no signing key (datum.pdf.signing)")
+                raise _Stop(_unavailable(_UNAVAILABLE, error)) from None
+        plan = self._run(lambda: self._seal.plan(job.op, None, {}))
+        return document(plan), plan
 
     def _sealed(self, kernel: PdfKernel, plan: SealPlan, pdf: bytes, handoff: PdfSigningHandoff | None) -> Sealed:
         if handoff is None:

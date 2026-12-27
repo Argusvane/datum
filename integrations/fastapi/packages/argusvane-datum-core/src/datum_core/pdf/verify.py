@@ -94,6 +94,7 @@ _ECDSA_HASHES: Final[Mapping[str, type[hashes.HashAlgorithm]]] = {
     "1.2.840.10045.4.3.4": hashes.SHA512,
 }
 _TOKEN_PROBLEMS: Final[Mapping[TimestampProblem, str]] = {
+    "unreadable": "the token cannot be read",
     "imprint": "the token is over another value",
     "signature": "its authority's signature does not verify",
     "binding": "the token names another certificate than its signer's",
@@ -678,16 +679,17 @@ def _token_of(
     tsa = _text(entries.get("tsa"))
     source = _one_of(entries.get("signerSource"), _TOKEN_SIGNER_SOURCES)
 
-    def failed(problem: TimestampProblem, why: str, signer: CertificateSummary | None = None) -> _Token:
-        return _Token(TimestampVerdict(time, tsa, covers, False, "invalid", signer, source, problem), problem=why)
+    def failed(problem: TimestampProblem, signer: CertificateSummary | None = None) -> _Token:
+        verdict = TimestampVerdict(time, tsa, covers, False, "invalid", signer, source, problem)
+        return _Token(verdict, problem=_TOKEN_PROBLEMS[problem])
 
     token_der, value = _decoded(entries.get("token")), _decoded(report.get("signature"))
     if token_der is None or value is None or not _is_instant(time):
-        return failed("unreadable", "the program's report of it is not readable")
+        return failed("unreadable")
     try:
         token = TimestampToken.parse(token_der)
     except ValueError:
-        return failed("unreadable", "the token cannot be read")
+        return failed("unreadable")
     found = token.verify_over(value, known)
     leaf = token.signer_certificate(known)  # the certificate `verify_over` judged the token under
     signed = (
@@ -707,7 +709,7 @@ def _token_of(
     elif "time" in found:
         problem = "time"
     if problem is not None or leaf is None:
-        return failed(problem or "signature", _TOKEN_PROBLEMS[problem or "signature"], signer)
+        return failed(problem or "signature", signer)
     carried = [item for item in map(_decoded, _list(entries.get("certificates"))) if item is not None]
     authority = policy.judge_authority(_chain(leaf, [*carried, *token.certificates, *known]), now=now).word
     placed = authority if authority == "site" or authority == "trusted" else "unknown"  # noqa: PLR1714 - narrows the type

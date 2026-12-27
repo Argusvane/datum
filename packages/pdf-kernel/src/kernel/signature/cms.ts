@@ -49,11 +49,11 @@ export interface SignedAttributesInput {
   subFilter: PdfSubFilterId;
   /** ISO instant; only `adbe.pkcs7.detached` carries it as an attribute. */
   signingTime: string;
-  /** A CAdES commitment type (an ETSI proof-of-* OID) and the signer's statement, signed with the rest. */
+  /** A CAdES commitment type (an `id-cti-ets-proofOf...` OID) and the signer's statement, signed with the rest. */
   commitment?: { typeOid: string; statement?: string };
 }
 
-/** The commitment types a signature may declare (ETSI EN 319 122-1) and their OIDs. */
+/** The commitment types a signature may declare and their published OIDs (ETSI TS 101 733 and RFC 5126, §5.11.1). */
 export const COMMITMENT_TYPE_OIDS = {
   origin: OID.proofOfOrigin,
   receipt: OID.proofOfReceipt,

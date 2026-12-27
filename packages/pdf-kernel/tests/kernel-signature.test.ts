@@ -224,6 +224,24 @@ describe("signing a rendered record", () => {
     expect((await verifySignatures(plain.completed.bytes)).signatures[0]?.commitment).toBeUndefined();
   });
 
+  it.each([
+    ["origin", 1],
+    ["receipt", 2],
+    ["delivery", 3],
+    ["sender", 4],
+    ["approval", 5],
+    ["creation", 6]
+  ] as const)(
+    "names the commitment %s by its published identifier, id-cti-ets %i (RFC 5126 5.11.1)",
+    async (type, arc) => {
+      const { prepared, completed } = await signWith("p256", await unsignedRecord(), { commitment: { type } });
+      // 1.2.840.113549.1.9.16.6.<arc>, the first member of the CommitmentTypeIndication, as DER.
+      const published = Buffer.from(`060b2a864886f70d01091006${`0${arc}`}`, "hex");
+      expect(Buffer.from(prepared.signing.toBeSigned, "base64").includes(published)).toBe(true);
+      expect((await verifySignatures(completed.bytes)).signatures[0]?.commitment).toEqual({ type });
+    }
+  );
+
   it("is deterministic: the same inputs prepare and (with RSA) complete to the same bytes", async () => {
     const input = await unsignedRecord();
     const first = await signWith("rsa2048", input);

@@ -1,0 +1,70 @@
+{
+  "id": "datum-host-check-chosen-layouts",
+  "version": "1",
+  "schemaVersion": "1",
+  "root": {
+    "id": "form",
+    "type": "form",
+    "configuration": {
+      "label": "Datum PDF chosen layouts fixture"
+    },
+    "children": {
+      "content": [
+        {
+          "id": "name",
+          "type": "text",
+          "configuration": {
+            "label": "Name",
+            "required": true
+          }
+        }
+      ]
+    }
+  },
+  "pdf": {
+    "defaultLayoutId": "summary",
+    "layouts": [
+      {
+        "id": "summary",
+        "kind": "generated",
+        "root": {
+          "id": "doc",
+          "type": "pdf-document",
+          "children": {}
+        }
+      },
+      {
+        "id": "signature-required",
+        "kind": "generated",
+        "when": "name = \"Grace Hopper\"",
+        "signature": {
+          "required": true
+        },
+        "root": {
+          "id": "doc",
+          "type": "pdf-document",
+          "children": {}
+        }
+      },
+      {
+        "id": "signature-own",
+        "kind": "generated",
+        "when": "name = \"Alan Turing\"",
+        "signature": {
+          "certify": "formFilling",
+          "reason": "Order filed",
+          "location": "Ottawa",
+          "commitment": {
+            "type": "approval",
+            "statement": "Approved as filed."
+          }
+        },
+        "root": {
+          "id": "doc",
+          "type": "pdf-document",
+          "children": {}
+        }
+      }
+    ]
+  }
+}

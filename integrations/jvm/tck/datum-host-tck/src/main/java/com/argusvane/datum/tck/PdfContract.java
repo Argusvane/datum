@@ -11,6 +11,7 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -123,7 +124,7 @@ public interface PdfContract extends HostContract {
                 "serial": "0A2B4C6D8E0F1122334455667788990011223344",
                 "notBefore": 1798243200,
                 "notAfter": 2492553600,
-                "fingerprint": "cf9241e7baecee535cb0a8687a60b3f54a7a08444d1108a476d0e4f1d008fbd5"
+                "fingerprint": "30e7969db37ca3838822c3429612eed6c2e3eb84bfe20004677cc4328efaf81b"
               },
               "signedDocumentId": "00112233445566778899aabbccddeeff",
               "reason": "Order approved",
@@ -168,6 +169,9 @@ public interface PdfContract extends HostContract {
 
     String ECDSA_WITH_SHA256 = "300d06082a8648ce3d040302040100";
     String EC_PUBLIC_KEY = "300d06072a8648ce3d020104020000";
+
+    /** The reason of a test seal, whatever the layout or the host's settings say. */
+    String TEST_REASON = "Test PDF, not a submission";
 
     /** Every reason a signed file has no timestamp, as {@code X-Datum-Seal-Note} says it. */
     List<String> TIMESTAMP_NOTES = List.of(
@@ -671,6 +675,7 @@ public interface PdfContract extends HostContract {
         assertThat(revised.path("certificationState").asString(""))
                 .as(revised.toString())
                 .isEqualTo("broken");
+        assertIntact(revised, false, "unknown");
         JsonNode update = revised.path("laterRevisions");
         assertThat(update.path("revisions").asInt(-1)).as(revised.toString()).isEqualTo(1);
         assertThat(update.path("permitted").asBoolean(true))
@@ -1014,6 +1019,201 @@ public interface PdfContract extends HostContract {
         assertNoKey(
                 post("/pdf", bodyOf(layoutsDocument("Grace Hopper"), "")),
                 "a default layout that requires a signature");
+        assertNoKey(
+                post("/pdf", bodyOf(chosenBy("Grace Hopper"), "")),
+                "a layout the answer chose that requires a signature");
+    }
+
+    @Test
+    @Order(1417)
+    default void aLayoutThatAsksForASignatureIsSealedOnAHostWithAKey() {
+        assumeTrue(target().pdfSigning(), "the host holds no signing key (datum.tck.pdf-signing)");
+        assumeTrue(
+                target().pdfLayouts(),
+                "the host has no fixture form " + TckFixtures.PDF_CHOSEN_LAYOUTS_FORM + " (datum.tck.pdf-layouts)");
+        assertSealed("Grace Hopper", null, TckFixtures.LAYOUT_SIGNATURE_REQUIRED);
+        assertSealed("Alan Turing", null, TckFixtures.LAYOUT_SIGNATURE_OWN);
+        assertSealed("Ada Lovelace", TckFixtures.LAYOUT_SIGNATURE_OWN, TckFixtures.LAYOUT_SIGNATURE_OWN);
+    }
+
+    /** The answers print and sign as this layout, sealed with a test certificate and with the server's own key. */
+    private void assertSealed(String name, String asked, String layout) {
+        for (String route : List.of("/pdf", "/pdf/sign")) {
+            String what = layout + " to " + route + (asked == null ? ", chosen by the answer" : ", asked for");
+            Reply reply = post(route, bodyOf(chosenBy(name), asked == null ? "" : "\"layoutId\":\"" + asked + "\""));
+            assertPdf(reply, what);
+            assertThat(decoded(reply, "X-Datum-Layout")).as(what).isEqualTo(layout);
+            boolean test = route.equals("/pdf");
+            assertThat(decoded(reply, "X-Signed-By")).as(what).isNotBlank();
+            assertThat(decoded(reply, "X-Signed-By").startsWith("Datum test seal"))
+                    .as(what + " is sealed with a test certificate")
+                    .isEqualTo(test);
+            if (test) {
+                assertThat(decoded(reply, "X-Datum-Seal-Note")).as(what).isEqualTo("timestamp.testSeal");
+            }
+            JsonNode verdict = onlySignature(reply.body());
+            assertThat(verdict.path("value").asString(""))
+                    .as(verdict.toString())
+                    .isEqualTo("valid");
+            assertIntact(verdict, true, test ? "self_signed" : "site");
+            if (test) {
+                assertThat(verdict.path("reason").asString(""))
+                        .as(verdict.toString())
+                        .isEqualTo(TEST_REASON);
+            }
+            if (layout.equals(TckFixtures.LAYOUT_SIGNATURE_OWN)) {
+                assertThat(verdict.path("certification").asString(""))
+                        .as(verdict.toString())
+                        .isEqualTo("formFilling");
+                assertThat(verdict.path("location").asString(""))
+                        .as(verdict.toString())
+                        .isEqualTo("Ottawa");
+                assertThat(verdict.path("commitment"))
+                        .isEqualTo(TckFixtures.JSON.readTree(
+                                "{\"type\":\"approval\",\"statement\":\"Approved as filed.\"}"));
+                if (!test) {
+                    assertThat(verdict.path("reason").asString(""))
+                            .as(verdict.toString())
+                            .isEqualTo("Order filed");
+                }
+            }
+        }
+    }
+
+    @Test
+    @Order(1418)
+    default void aSignatureSomethingFollowsIsIntactOnlyWhenItsCertificationPermitsIt() {
+        byte[] detailed = TckFixtures.resource(TckFixtures.SIGNED_DETAILS_PDF_RESOURCE);
+        String again = new String(
+                TckFixtures.resource(TckFixtures.SIGNED_DETAILS_COUNTERSIGNATURE_RESOURCE), StandardCharsets.US_ASCII);
+        JsonNode twice = reportOn(appended(detailed, again));
+        assertThat(twice.path("signatures")).as(twice.toString()).hasSize(2);
+        JsonNode office = signatureOf(twice, "Office");
+        JsonNode clerk = signatureOf(twice, "Clerk");
+        assertThat(office.path("value").asString("")).as(office.toString()).isEqualTo("valid");
+        assertThat(office.path("coversDocument").asBoolean(true))
+                .as(office.toString())
+                .isFalse();
+        assertIntact(office, true, "self_signed");
+        assertHeld(office, true, "allowed");
+        assertThat(office.path("laterRevisions").path("permitted").asBoolean(false))
+                .as(office.toString())
+                .isTrue();
+        JsonNode reliedOn = office.path("laterRevisions").path("reliedOnSignatures");
+        assertThat(reliedOn).as(office.toString()).hasSize(1);
+        assertThat(reliedOn.path(0).path("field").asString("")).isEqualTo("Clerk");
+        assertThat(reliedOn.path(0).path("byteRange")).isEqualTo(clerk.path("byteRange"));
+        assertThat(clerk.path("value").asString("")).as(clerk.toString()).isEqualTo("valid");
+        assertThat(clerk.path("coversDocument").asBoolean(false))
+                .as(clerk.toString())
+                .isTrue();
+        assertIntact(clerk, true, "self_signed");
+        assertThat(twice.path("documentIdSource").asString("")).isEqualTo("signed");
+
+        JsonNode wrong = reportOn(appended(detailed, lastDigitChanged(again)));
+        JsonNode second = signatureOf(wrong, "Clerk");
+        assertThat(second.path("value").asString("")).as(second.toString()).isEqualTo("invalid");
+        assertIntact(second, false, "unknown");
+        JsonNode first = signatureOf(wrong, "Office");
+        assertThat(first.path("value").asString("")).as(first.toString()).isEqualTo("valid");
+        assertIntact(first, false, "unknown");
+        assertHeld(first, false, "broken");
+        assertThat(wrong.path("documentIdSource").asString(""))
+                .as("no signature is intact")
+                .isEqualTo("current");
+
+        JsonNode rewritten = reportOn(withItsSignatureRewritten(detailed));
+        JsonNode plain = reportOn(updated(TckFixtures.resource(TckFixtures.SIGNED_PDF_RESOURCES.get("SHA-256"))));
+        for (JsonNode report : List.of(rewritten, plain)) {
+            JsonNode followed = signatureOf(report);
+            assertThat(followed.path("value").asString(""))
+                    .as(followed.toString())
+                    .isEqualTo("valid");
+            assertIntact(followed, false, "unknown");
+        }
+        assertThat(rewritten.path("documentIdSource").asString(""))
+                .as("a file changed after it was signed")
+                .isEqualTo("current");
+    }
+
+    @Test
+    @Order(1419)
+    default void aTimestampThatDoesNotHoldIsNotCountedAndIsAWarning() {
+        String stamped = new String(
+                TckFixtures.resource(TckFixtures.SIGNED_TIMESTAMPED_PDF_RESOURCE), StandardCharsets.US_ASCII);
+        assertTimestamp(stamped, true);
+        assertTimestamp(lastDigitChanged(stamped), false);
+    }
+
+    /** The signature of this file is intact, and its timestamp holds or is not counted, which the warnings tell. */
+    private void assertTimestamp(String pdf, boolean holds) {
+        JsonNode report = reportOn(pdf.getBytes(StandardCharsets.US_ASCII));
+        JsonNode verdict = signatureOf(report);
+        assertThat(verdict.path("field").asString("")).isEqualTo("Signature1");
+        assertThat(verdict.path("value").asString("")).as(verdict.toString()).isEqualTo("valid");
+        assertIntact(verdict, true, "self_signed");
+        JsonNode timestamp = verdict.path("timestamp");
+        assertThat(timestamp.path("coversSignature").asBoolean(false))
+                .as(timestamp.toString())
+                .isTrue();
+        assertThat(timestamp.path("verified").asBoolean(!holds))
+                .as(timestamp.toString())
+                .isEqualTo(holds);
+        assertThat(timestamp.path("trust").asString("")).isEqualTo(holds ? "unknown" : "invalid");
+        assertThat(timestamp.path("problem").asString(null))
+                .as(timestamp.toString())
+                .isEqualTo(holds ? null : "signature");
+        List<String> naming = new ArrayList<>();
+        report.path("warnings").forEach(warning -> {
+            if (warning.asString("").contains("Signature1")) {
+                naming.add(warning.asString(""));
+            }
+        });
+        assertThat(naming.isEmpty())
+                .as("the warnings " + report.path("warnings")
+                        + " name the signature only when its timestamp is not counted")
+                .isEqualTo(holds);
+    }
+
+    /** The text of a signed file, or of an update, with the last digit of what its {@code /Contents} holds changed. */
+    private static String lastDigitChanged(String text) {
+        return Pattern.compile("([1-9a-f])(0+> >>)")
+                .matcher(text)
+                .replaceFirst(found -> (found.group(1).equals("1") ? "2" : "1") + found.group(2));
+    }
+
+    /** The signature of this field in a report. */
+    private static JsonNode signatureOf(JsonNode report, String field) {
+        for (JsonNode signature : report.path("signatures")) {
+            if (field.equals(signature.path("field").asString(""))) {
+                return signature;
+            }
+        }
+        throw new AssertionError("no signature " + field + " in " + report);
+    }
+
+    private static void assertIntact(JsonNode verdict, boolean intact, String trust) {
+        assertThat(verdict.path("intact").asBoolean(!intact))
+                .as("intact in " + verdict)
+                .isEqualTo(intact);
+        assertThat(verdict.path("trust").asString("")).as("trust in " + verdict).isEqualTo(trust);
+    }
+
+    private static void assertHeld(JsonNode verdict, boolean laterSignaturesHold, String certificationState) {
+        assertThat(verdict.path("laterSignaturesHold").asBoolean(!laterSignaturesHold))
+                .as("laterSignaturesHold in " + verdict)
+                .isEqualTo(laterSignaturesHold);
+        assertThat(verdict.path("certificationState").asString(""))
+                .as("certificationState in " + verdict)
+                .isEqualTo(certificationState);
+    }
+
+    /** The answers of the fixture whose name chooses the layout. */
+    private static ObjectNode chosenBy(String name) {
+        return TckFixtures.envelope(
+                TckFixtures.PDF_CHOSEN_LAYOUTS_FORM,
+                TckFixtures.VERSION,
+                TckFixtures.JSON.createObjectNode().put("name", name));
     }
 
     /** The answers of the PDF layouts fixture, the ones that choose its generated layout. */

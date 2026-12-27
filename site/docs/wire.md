@@ -288,16 +288,18 @@ The headers of a print:
 | `X-Timestamped` | `true` or `false`, when the file is signed: whether the signature carries a timestamp. |
 | `X-Datum-Seal-Note` | What the file's seal lacks, as one of the codes below. A signed file whose `X-Timestamped` is `false` always has it, and one whose `X-Timestamped` is `true` never does. |
 
+A layout with a `signature` block of its own is sealed on a host that holds a key, whatever `datum.pdf.seal.enabled` and `datum.pdf.seal.layouts` say, whether it is named, the default, or the one the answers choose. What the block says (`certify`, `reason`, `location`, `commitment` and the rest) wins over the host's seal settings, except for `timestamp`: `true` in the block asks for a timestamp, and `false` does not switch off one that `datum.pdf.seal.timestamp` asks for. A `commitment.statement` that is blank or not a text counts as none. `/pdf` and `/pdf/fill` seal it with a test certificate, whose reason is always `Test PDF, not a submission`, unless `datum.pdf.seal.posted-answers` is on. On a host with no key, a layout whose block says `required` is a 503, and one that does not is printed unsigned.
+
 The codes of `X-Datum-Seal-Note`:
 
 | Code | The file |
 |---|---|
 | `timestamp.testSeal` | Signed with a test certificate, which is never timestamped. |
-| `timestamp.off` | Signed without a timestamp because none is asked for: `datum.pdf.seal.timestamp` is off. |
+| `timestamp.off` | Signed without a timestamp because none is asked for: `datum.pdf.seal.timestamp` is off, or the seal is the layout's own and does not ask for one. |
 | `timestamp.notSetUp` | Signed without a timestamp because the host has no timestamp server and no authority of its own. |
 | `timestamp.unavailable` | Signed without a timestamp because the timestamp server did not answer, refused, or sent no token with its grant. |
 | `timestamp.unusable` | Signed without a timestamp because the token that came does not hold: it is over other data or under another policy, its signature does not verify, or it is signed in a way the host does not check. |
-| `seal.missing` | Not signed, though its layout asks for a signature with `signature` settings that do not say `required`, and this host does not sign it. |
+| `seal.missing` | Not signed, though its layout asks for a signature with `signature` settings that do not say `required`, and this host has no key to sign it with. |
 
 Every value but the file's name is percent-encoded UTF-8: every byte but a letter, a digit and `-._~`, so a space is `%20`.
 
@@ -319,7 +321,7 @@ The report holds:
 - `sha256` and `bytes` of the file.
 - `signatures`, one entry per signature.
 - `documentId` and `documentIdSource` (`signed` or `current`), both null when the file carries no document key.
-- `warnings`, a list of texts.
+- `warnings`, a list of texts. The timestamp of an intact signature that is not counted, because its `problem` is not null, is one.
 - `attachments`, one entry per file embedded in the PDF: `name`, `sha256` of its bytes (base64), `size` in bytes and, when the file names one, `relationship` (its `/AFRelationship`, such as `Data`). An entry without a relationship has no such member.
 - `trustPolicy` (`name`, `revocationChecking`, `validationTime`).
 
@@ -330,12 +332,12 @@ Each signature carries every member below, on every host; one that has nothing t
 | `field` | The signature field, empty when no field links it any more. |
 | `subFilter` | The signature's format (`/SubFilter`), such as `ETSI.CAdES.detached`. Empty when the file names none. |
 | `byteRange` | The integers of its `/ByteRange`: the parts of the file that were signed. |
-| `value` | `valid`, `invalid` or `unchecked`: the signature value under the signer's key. A signature that names an algorithm its key is not for, such as an RSA one over an EC key, is `invalid`. One is `unchecked` when it carries no certificate or no signed attributes, or names an algorithm outside RSA (PKCS #1 v1.5) and ECDSA over SHA-256, SHA-384 and SHA-512; the identifier of a key type (`1.2.840.10045.2.1`) is no signature algorithm. An RSA signature whose algorithm names no digest (`rsaEncryption`, as `openssl cms` writes it) is tried with SHA-256, SHA-384 and SHA-512. |
+| `value` | `valid`, `invalid` or `unchecked`: the signature value under the signer's key. A signature that names an algorithm its key is not for, such as an RSA one over an EC key, is `invalid`. One is `unchecked` when it carries no certificate or no signed attributes, names an algorithm outside RSA (PKCS #1 v1.5) and ECDSA over SHA-256, SHA-384 and SHA-512, or when the public key the PDF program reports is not its certificate's; the identifier of a key type (`1.2.840.10045.2.1`) is no signature algorithm. An RSA signature whose algorithm names no digest (`rsaEncryption`, as `openssl cms` writes it) is tried with SHA-256, SHA-384 and SHA-512. |
 | `valueDetail` | Why the value is `unchecked`, a sentence for a person. Null for `valid` and `invalid`. |
 | `digestMatches` | The file still hashes to what was signed, over the digest the signature names: SHA-256, SHA-384 or SHA-512. A signature over any other digest reads `false`, with a warning. |
 | `certificateMatches` | The signed attributes name the signer's certificate, by its SHA-256, SHA-384 or SHA-512. |
 | `coversDocument` | Nothing was appended after the signature. |
-| `intact` | Digest, binding and value all hold. The hosts differ on a signature that something follows: see below. |
+| `intact` | Digest, binding and value all hold, and nothing follows the signature, or its certification permits what does and every later signature that rests on is intact. |
 | `signer` | The certificate the signature is checked under: `subject` and `issuer` (`CN=…, O=…`, the most specific first), `commonName` (the whole subject when it has none), `serial` (upper-case hex, an even number of digits), `notBefore` and `notAfter` (Unix seconds) and `fingerprint` (its SHA-256, lowercase hex). Null when there is no certificate that reads. |
 | `signerSource` | Where that certificate came from: `signature` (the signature carries it) or `known` (the host holds it). Null without one. |
 | `trust` | `site` (the server's own key), `site_retired`, `trusted` (a configured anchor, or a chain from one to a certificate that may sign documents), `self_signed` or `unknown`. A signature that is not intact is always `unknown`. |
@@ -352,7 +354,7 @@ Each signature carries every member below, on every host; one that has nothing t
 | `certificationState` | Whether a certification still holds: `kept` (nothing follows it), `allowed` (it permits what follows), `broken` (it does not, or a later signature it rests on does not hold), `changed` (what follows could not be judged, never a pass). Null for a signature that certifies nothing. |
 | `commitment` | What the signature commits its signer to, or null: `type` (a known type's name, else its OID) and `statement` (text or null). |
 
-Spring Boot reads `intact` from the digest, the binding and the value alone, whatever follows the signature; FastAPI also asks that nothing follows it, or that its certification permits what does and the later signatures it rests on are intact. So the first of two ordinary signatures on one file is intact on Spring Boot and not on FastAPI, where its `trust` is then `unknown`. On either host, read `coversDocument`, `laterRevisions` and `certificationState` before you accept a signature that does not cover the whole file.
+So the first of two ordinary signatures on one file is not `intact`, and its `trust` is `unknown`, though its `value` is `valid`: nothing says that its signer allowed what was added. The first is `intact` when it certifies the file for `formFilling` or `annotations`, only that was done after it, and the signature that did it is `intact` too. `laterSignaturesHold` and `certificationState` ask of the later signatures only that their digest, binding and value hold. Read `coversDocument`, `laterRevisions` and `certificationState` for what followed a signature that does not cover the whole file.
 
 ### GET /api/server/certificate
 

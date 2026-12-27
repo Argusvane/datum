@@ -445,13 +445,33 @@ class KitTest {
     }
 
     @Test
+    void theFixtureWhoseAnswersChooseASignedLayoutIsInTheJar() {
+        tools.jackson.databind.JsonNode form =
+                TckFixtures.JSON.readTree(TckFixtures.resource(TckFixtures.PDF_CHOSEN_LAYOUTS_FORM_RESOURCE));
+        assertThat(form.path("id").asString()).isEqualTo(TckFixtures.PDF_CHOSEN_LAYOUTS_FORM);
+        assertThat(form.path("version").asString()).isEqualTo(TckFixtures.VERSION);
+        assertThat(form.at("/pdf/defaultLayoutId").asString()).isEqualTo(TckFixtures.LAYOUT_GENERATED);
+        List<String> layouts = new ArrayList<>();
+        form.at("/pdf/layouts").forEach(layout -> layouts.add(layout.path("id").asString()));
+        assertThat(layouts)
+                .containsExactly(
+                        TckFixtures.LAYOUT_GENERATED,
+                        TckFixtures.LAYOUT_SIGNATURE_REQUIRED,
+                        TckFixtures.LAYOUT_SIGNATURE_OWN);
+    }
+
+    @Test
     void theSignedPdfsAreInTheJar() {
         assertThat(TckFixtures.SIGNED_PDF_RESOURCES).containsOnlyKeys("SHA-256", "SHA-384", "SHA-512");
         List<String> names = new ArrayList<>(TckFixtures.SIGNED_PDF_RESOURCES.values());
         names.add(TckFixtures.SIGNED_DETAILS_PDF_RESOURCE);
+        names.add(TckFixtures.SIGNED_TIMESTAMPED_PDF_RESOURCE);
         names.forEach(name -> assertThat(TckFixtures.resource(name))
                 .as(name)
                 .startsWith("%PDF-1.7\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII)));
+        assertThat(TckFixtures.resource(TckFixtures.SIGNED_DETAILS_COUNTERSIGNATURE_RESOURCE))
+                .as("an update that signs the detailed file again")
+                .containsSequence("/T (Clerk)".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
     }
 
     @Test

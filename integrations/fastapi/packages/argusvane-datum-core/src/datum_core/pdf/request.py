@@ -49,6 +49,8 @@ __all__ = [
     "font_resources",
     "iso_instant",
     "known_certificates",
+    "layout_signature",
+    "likely_layout",
     "new_document_id",
     "option_snapshot",
     "problems_of",
@@ -168,6 +170,26 @@ def find_layout(definition: Mapping[str, JsonValue], layout_id: str) -> Mapping[
         if isinstance(layout, dict) and layout.get("id") == layout_id:
             return layout
     return None
+
+
+def likely_layout(definition: Mapping[str, JsonValue]) -> str | None:
+    """Return the layout the program is likeliest to print when none is asked for: the default, else the first."""
+    block = definition.get("pdf")
+    if not isinstance(block, dict):
+        return None
+    default = block.get("defaultLayoutId")
+    if isinstance(default, str) and default:
+        return default
+    layouts = block.get("layouts")
+    declared = [layout.get("id") for layout in layouts if isinstance(layout, dict)] if isinstance(layouts, list) else []
+    return next((name for name in declared if isinstance(name, str) and name), None)
+
+
+def layout_signature(definition: Mapping[str, JsonValue], layout_id: str | None) -> Mapping[str, JsonValue] | None:
+    """Return the `signature` block the layout `layout_id` declares, or None."""
+    layout = None if layout_id is None else find_layout(definition, layout_id)
+    block = None if layout is None else layout.get("signature")
+    return block if isinstance(block, dict) else None
 
 
 # -- the options of sourced choices ------------------------------------------------------------------------------------

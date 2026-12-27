@@ -3,11 +3,14 @@ import goldenText from "../../golden/abi-1.0.json?raw";
 import pdfThemeText from "./fixtures/fixture-pdf-theme.json?raw";
 import hardeningRulesText from "./fixtures/hardening-rules.js?raw";
 import hostContextFormJson from "./fixtures/host-context-form.json?raw";
+import pdfChosenLayoutsFormJson from "./fixtures/pdf-chosen-layouts-form.json?raw";
 import pdfLayoutsFormJson from "./fixtures/pdf-layouts-form.json?raw";
+import signedDetailsCountersignatureText from "./fixtures/signed-details-countersignature.pdf?raw";
 import signedDetailsText from "./fixtures/signed-details.pdf?raw";
 import signedSha256Text from "./fixtures/signed-rsa-sha256.pdf?raw";
 import signedSha384Text from "./fixtures/signed-rsa-sha384.pdf?raw";
 import signedSha512Text from "./fixtures/signed-rsa-sha512.pdf?raw";
+import signedTimestampedText from "./fixtures/signed-timestamped.pdf?raw";
 import staleProgramText from "./fixtures/stale-program.js?raw";
 import { asString, isRecord, path, type JsonValue } from "./json.js";
 
@@ -64,6 +67,21 @@ export const LAYOUT_SIGNATURE = "signature";
 export const LAYOUT_SIGNATURE_REQUIRED = "signature-required";
 
 /**
+ * The id of the fixture whose answers choose a signed layout (PDF-16, PDF-17), one required text field `name` and three
+ * generated layouts: {@link LAYOUT_GENERATED}, the default, asks for no signature; "Grace Hopper" chooses
+ * {@link LAYOUT_SIGNATURE_REQUIRED}, which cannot do without one, and "Alan Turing" {@link LAYOUT_SIGNATURE_OWN}, whose
+ * `signature` block has settings of its own: {@link OWN_SIGNATURE}.
+ */
+export const CHOSEN_LAYOUTS_FORM = "datum-host-check-chosen-layouts";
+export const LAYOUT_SIGNATURE_OWN = "signature-own";
+export const OWN_SIGNATURE = {
+  certify: "formFilling",
+  reason: "Order filed",
+  location: "Ottawa",
+  commitment: { type: "approval", statement: "Approved as filed." }
+} as const;
+
+/**
  * One small PDF per digest (PDF-13), signed by one throwaway self-signed RSA key as `openssl cms -sign -cades -md <digest>`
  * signs: the signature algorithm is `rsaEncryption`, which names no digest. ASCII files, so their text is their bytes.
  */
@@ -79,6 +97,19 @@ export const SIGNED_PDFS: readonly { digest: string; text: string }[] = [
  * self-signed RSA key, as {@link SIGNED_PDFS} an ASCII file.
  */
 export const SIGNED_DETAILS_PDF = signedDetailsText;
+
+/**
+ * An update that signs {@link SIGNED_DETAILS_PDF} again (PDF-18): appended to that file it adds the field `Clerk`, signed
+ * over the whole of it by a throwaway self-signed EC key, which the first signature's certification permits. ASCII too.
+ */
+export const SIGNED_DETAILS_COUNTERSIGNATURE = signedDetailsCountersignatureText;
+
+/**
+ * A PDF whose signature `Signature1` carries a timestamp (PDF-19): the signer's and the timestamp authority's are throwaway
+ * self-signed EC keys. The token is the last thing in `/Contents`, and its own signature value the last thing in the
+ * token. ASCII too.
+ */
+export const SIGNED_TIMESTAMPED_PDF = signedTimestampedText;
 
 /**
  * The host context fixture's id and version (the `host-context` capability): `name` required, `admin_note` required and
@@ -155,7 +186,12 @@ export const FIXTURE_FILES: readonly { name: string; text: string; what: string 
   {
     name: "fixture-pdf-layouts-form.json",
     text: pdfLayoutsFormJson,
-    what: `the PDF layouts fixture form (${LAYOUTS_FORM}), only for the pdf-layouts case: add it to the host's forms beside the first`
+    what: `the PDF layouts fixture form (${LAYOUTS_FORM}), only for the pdf-layouts cases: add it to the host's forms beside the first`
+  },
+  {
+    name: "fixture-pdf-chosen-layouts-form.json",
+    text: pdfChosenLayoutsFormJson,
+    what: `the fixture form whose answers choose a signed PDF layout (${CHOSEN_LAYOUTS_FORM}), only for the pdf-layouts cases: add it to the host's forms beside the first`
   },
   {
     name: "golden.json",

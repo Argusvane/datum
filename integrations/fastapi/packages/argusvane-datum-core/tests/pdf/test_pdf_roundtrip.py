@@ -182,6 +182,25 @@ def test_the_in_process_authority_seals_and_verify_reads_the_token(pki: Document
     assert (verdict.timestamped, verdict.intact, verdict.trust) == (True, True, "site")
 
 
+@pytest.mark.parametrize("asked", ["asks", None], ids=["named", "chosen"])
+@pytest.mark.parametrize("statement", [" ", None, "\ufeff"], ids=["blank", "null", "byte-order-mark"])
+def test_a_layout_whose_commitment_statement_says_nothing_is_sealed(
+    pki: DocumentPki, statement: str | None, asked: str | None
+) -> None:
+    root = {"id": "doc", "type": "pdf-document", "children": {}}
+    block = {"commitment": {"type": "origin", "statement": statement}}
+    form = pdf_definition(
+        {"id": "plain", "kind": "generated", "root": root},
+        {"id": "asks", "kind": "generated", "when": 'name = "Ada Lovelace"', "root": root, "signature": block},
+        default="plain",
+    )
+    with real_datum(pki, form=form, seal={"enabled": False}) as (_datum, service, _events):
+        out = printed(service.render(FormRef.from_document(), envelope(), bus(), layout_id=asked))
+        verdict = verdict_of(verify(service, out.data))
+    assert (out.layout_id, verdict.value, verdict.intact) == ("asks", "valid", True)
+    assert (verdict.commitment.type, verdict.commitment.statement) == ("origin", None)
+
+
 def test_a_fill_of_an_inline_template_is_filled_and_sealed(pki: DocumentPki, session: PdfKernelSession) -> None:
     form = pdf_definition(template_layout("t1", data=fillable_template()))
     with real_datum(pki, form=form, seal={"timestamp": False}) as (_datum, service, _events):

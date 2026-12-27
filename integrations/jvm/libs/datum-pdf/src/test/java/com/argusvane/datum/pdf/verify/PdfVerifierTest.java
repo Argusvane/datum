@@ -69,6 +69,7 @@ class PdfVerifierTest {
         report.put("certificateMatches", true);
         ObjectNode signer = report.putObject("signer");
         signer.put("certificate", der(key.leaf()));
+        signer.put("publicKey", b64(key.leaf().getPublicKey().getEncoded()));
         report.put("signerSource", "signature");
         ArrayNode certificates = report.putArray("certificates");
         for (X509Certificate certificate : key.chain()) {
@@ -159,6 +160,27 @@ class PdfVerifierTest {
         ObjectNode notBase64 = rsaReport();
         notBase64.put("signature", "%%%");
         assertThat(plain().signature(notBase64).value()).isEqualTo("unchecked");
+    }
+
+    /** The program's key of the signer is the certificate's, or there is no one key to check the value under. */
+    @Test
+    void aPublicKeyThatIsNotTheCertificatesIsUnchecked() throws Exception {
+        ObjectNode another = rsaReport();
+        ObjectNode signer = (ObjectNode) another.get("signer");
+        signer.put(
+                "publicKey", b64(TestAssets.certificate("p256").getPublicKey().getEncoded()));
+        ObjectNode none = rsaReport();
+        ((ObjectNode) none.get("signer")).remove("publicKey");
+        ObjectNode notBase64 = rsaReport();
+        ((ObjectNode) notBase64.get("signer")).put("publicKey", "%%%");
+        for (ObjectNode report : List.of(another, none, notBase64)) {
+            SignatureVerdict verdict = plain().signature(report);
+            assertThat(verdict.value()).isEqualTo("unchecked");
+            assertThat(verdict.valueDetail())
+                    .isEqualTo("The program's public key of the signer is not its certificate's.");
+            assertThat(verdict.intact()).isFalse();
+            assertThat(verdict.trust()).isEqualTo("unknown");
+        }
     }
 
     @Test
@@ -312,6 +334,101 @@ class PdfVerifierTest {
         assertThat(verdict.laterRevisions().revisions()).isZero();
         assertThat(verdict.laterRevisions().reliedOnSignatures()).isEmpty();
         assertThat(verdict.certificationState()).isEqualTo("allowed");
+        assertThat(verdict.intact()).isTrue();
+        assertThat(verdict.trust()).isEqualTo("self_signed");
+    }
+
+    /** What follows a signature is permitted only by its certification, and only when the program says so whole. */
+    @Test
+    void aSignatureThatSomethingFollowsIsIntactOnlyWhenItsCertificationPermitsIt() throws Exception {
+        ObjectNode answer = TestAssets.JSON.createObjectNode();
+        answer.put("documentId", "ffffffffffffffffffffffffffffffff");
+        ObjectNode report = rsaReport();
+        answer.putArray("signatures").add(report);
+        report.put("coversDocument", false);
+        ObjectNode later = report.putObject("laterRevisions");
+        later.put("revisions", 1);
+        later.putArray("changes");
+        later.putArray("reliedOnSignatures");
+        later.put("permitted", true);
+        PdfVerification permitted = plain().complete("x", 1, answer);
+        assertThat(permitted.signatures().get(0).intact()).isTrue();
+        assertThat(permitted.documentIdSource()).isEqualTo("signed");
+        List<Runnable> refusals = List.of(
+                () -> later.put("permitted", false),
+                // an approval signature permits nothing
+                () -> later.putNull("permitted"),
+                () -> later.put("permitted", true).putNull("reliedOnSignatures"),
+                () -> report.putNull("laterRevisions"));
+        for (int i = 0; i < refusals.size(); i++) {
+            refusals.get(i).run();
+            PdfVerification refused = plain().complete("x", 1, answer);
+            SignatureVerdict verdict = refused.signatures().get(0);
+            assertThat(verdict.value()).isEqualTo("valid");
+            assertThat(verdict.intact()).as("refusal %d", i).isFalse();
+            assertThat(verdict.trust()).isEqualTo("unknown");
+            assertThat(refused.documentId()).isEqualTo("ffffffffffffffffffffffffffffffff");
+            assertThat(refused.documentIdSource()).isEqualTo("current");
+        }
+    }
+
+    /** A signature whose bytes end where given, certified and resting on those named. */
+    private static ObjectNode restingOn(ObjectNode into, int end, int... on) throws Exception {
+        ObjectNode report = rsaReport();
+        report.put("field", "S" + end);
+        report.putArray("byteRange").add(0).add(end).add(end).add(0);
+        report.put("coversDocument", on.length == 0);
+        ObjectNode later = report.putObject("laterRevisions");
+        later.put("revisions", 1);
+        later.putArray("changes");
+        later.put("permitted", true);
+        ArrayNode relied = later.putArray("reliedOnSignatures");
+        for (int other : on) {
+            relied.addObject()
+                    .put("field", "S" + other)
+                    .putArray("byteRange")
+                    .add(0)
+                    .add(other)
+                    .add(other)
+                    .add(0);
+        }
+        ((ArrayNode) into.withArray("signatures")).add(report);
+        return report;
+    }
+
+    private static List<Boolean> intact(ObjectNode answer) {
+        return plain().complete("x", 1, answer).signatures().stream()
+                .map(SignatureVerdict::intact)
+                .toList();
+    }
+
+    @Test
+    void aSignatureIsIntactOnlyWhenEveryOneItRestsOnIs() throws Exception {
+        ObjectNode chain = TestAssets.JSON.createObjectNode();
+        restingOn(chain, 1, 2, 3);
+        restingOn(chain, 2, 3);
+        ObjectNode last = restingOn(chain, 3);
+        assertThat(intact(chain)).containsExactly(true, true, true);
+        // The last is followed by something nothing permits: it is sound, so what rests on it holds, and none is
+        // intact.
+        last.put("coversDocument", false).putNull("laterRevisions");
+        assertThat(intact(chain)).containsExactly(false, false, false);
+        assertThat(plain().complete("x", 1, chain).signatures()).allMatch(SignatureVerdict::laterSignaturesHold);
+
+        ObjectNode circle = TestAssets.JSON.createObjectNode();
+        restingOn(circle, 1, 2);
+        restingOn(circle, 2, 1);
+        restingOn(circle, 3, 3);
+        restingOn(circle, 4, 5);
+        restingOn(circle, 6);
+        assertThat(intact(circle))
+                .as("on each other, on itself, on one the report has not")
+                .containsExactly(false, false, false, false, true);
+
+        ObjectNode renamed = TestAssets.JSON.createObjectNode();
+        restingOn(renamed, 1, 2);
+        restingOn(renamed, 2).put("field", "Another");
+        assertThat(intact(renamed)).as("the same bytes in another field").containsExactly(false, true);
     }
 
     private static SignatureVerdict.LaterRevisions later(int revisions, List<String> kinds, Boolean permitted) {
@@ -403,7 +520,7 @@ class PdfVerifierTest {
     }
 
     @Test
-    void laterSignaturesHoldWhenEveryLaterSignatureIsIntact() {
+    void laterSignaturesHoldWhenEveryLaterSignatureDoes() {
         SignatureVerdict first = one(List.of(0L, 100L, 200L, 50L), true, null);
         SignatureVerdict earlier = one(List.of(0L, 40L, 60L, 10L), false, null);
         assertThat(PdfVerifier.laterSignaturesHold(
@@ -513,10 +630,14 @@ class PdfVerifierTest {
         PdfVerification holds = plain().complete("x", 1, answer);
         assertThat(holds.signatures().get(0).laterSignaturesHold()).isTrue();
         assertThat(holds.signatures().get(0).certificationState()).isEqualTo("allowed");
+        assertThat(holds.signatures().get(0).intact()).isTrue();
         second.put("signature", b64(sign("p384", "SHA256withECDSA", SIGNED)));
         PdfVerification broken = plain().complete("x", 1, answer);
         assertThat(broken.signatures().get(1).intact()).isFalse();
         assertThat(broken.signatures().get(0).laterSignaturesHold()).isFalse();
+        assertThat(broken.signatures().get(0).value()).isEqualTo("valid");
+        assertThat(broken.signatures().get(0).intact()).isFalse();
+        assertThat(broken.signatures().get(0).trust()).isEqualTo("unknown");
         assertThat(broken.signatures().get(0).certificationState()).isEqualTo("broken");
     }
 
@@ -602,6 +723,26 @@ class PdfVerifierTest {
         // The program says it covers, the token says not: both must agree.
         ((ObjectNode) report.get("timestamp")).put("coversSignature", true);
         assertThat(plain().signature(report).timestamp().problem()).isEqualTo("imprint");
+    }
+
+    /** The report says which timestamp it did not count, unless the signature under it proves nothing itself. */
+    @Test
+    void aTimestampThatDoesNotHoldIsAWarning() throws Exception {
+        ObjectNode answer = TestAssets.JSON.createObjectNode();
+        ObjectNode report = timestamped(sign("rsa2048", "SHA256withRSA", SIGNED));
+        answer.putArray("signatures").add(report);
+        assertThat(plain().complete("x", 1, answer).warnings()).isEmpty();
+        ObjectNode timestamp = (ObjectNode) report.get("timestamp");
+        timestamp.put("certificateMatches", false);
+        assertThat(plain().complete("x", 1, answer).warnings())
+                .containsExactly("The timestamp of the signature Signature1 is not counted: "
+                        + "the token names another certificate than its signer's.");
+        timestamp.put("token", "%%%");
+        report.put("field", "");
+        assertThat(plain().complete("x", 1, answer).warnings())
+                .containsExactly("The timestamp of the signature (unnamed) is not counted: the token cannot be read.");
+        report.put("digestMatches", false);
+        assertThat(plain().complete("x", 1, answer).warnings()).isEmpty();
     }
 
     @Test

@@ -12,10 +12,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Added
 
+- `datum-host-check` and the Java host kit: PDF-17 holds a host with a key to sealing a layout that asks for a signature,
+  named or chosen by the answers, PDF-18 to what `intact` says of a signature that something follows, and PDF-19 to a
+  warning for a timestamp that is not counted. PDF-07 and PDF-16 check more. `--pdf-layouts` now needs a second form
+  installed, `fixture-pdf-chosen-layouts-form.json`
+  (`DatumTck.PDF_CHOSEN_LAYOUTS_FORM_LOCATION`). A host that passed before may fail. The case set is `2026.12.27-6`.
 - `datum-host-check` and the Java host kit: a new case, PKY-22, delivers a real signature made for another form, and one
   made for another version, over the same answers; both must be 422 `signature.invalid`. Run it with a signing form whose
   scope is `values`. The kits sign with the new signature format, so a host of an earlier release fails the older
-  signed cases as well. The case set is `2026.12.27-5`.
+  signed cases as well.
 - `datum-host-check` and the Java host kit: a new capability, `builder-read-only` (BRO-01 to BRO-04), checks a host
   whose form repository cannot save: every create and save is 501 `forms.readOnly` and stores nothing, the reads answer
   as ever and a translations write is stored. Both kits now accept that 501 among a reply's server errors. A
@@ -138,6 +143,21 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   password check no longer holds up the rest. If your host keeps those two routes for some people, pass one of them with
   `--person-header` (`datum.tck.person.header.<Name>` in Java) in place of `--header`, which still signs in on every
   request.
+- FastAPI (breaking): a PDF layout with a `signature` block of its own is sealed whenever the server has a key, whatever
+  `datum.pdf.seal.enabled` and `datum.pdf.seal.layouts` say, as on Spring Boot; it was printed unsigned, or refused with
+  a 500 when the block says `required`. What the block says (`certify`, `reason`, `location`, `commitment`,
+  `timestamp: true`) now wins over the seal settings (`timestamp: false` does not switch off a timestamp
+  `datum.pdf.seal.timestamp` asks for), and a test seal's reason is always
+  `Test PDF, not a submission`. A layout the answers choose is printed again by its id when it is sealed otherwise than
+  the default one; the PDF program's `sign` operation is no longer used for that.
+- Spring Boot (breaking): the PDF verify report's `intact` also asks that nothing follows the signature, or that its
+  certification permits what does and every later signature it rests on is intact, as FastAPI's does. The first of two
+  ordinary signatures on one file now reads `intact: false` and `trust: unknown`, and a document key it signed no longer
+  makes `documentIdSource` `signed`; its `value` is still `valid`.
+- Spring Boot: verify reports a signature's value `unchecked` when the public key the PDF program gives for the signer is
+  not the one in its certificate, as FastAPI does.
+- Spring Boot: the verify report's `warnings` name the timestamp of an intact signature that was not counted, and why, as
+  FastAPI's do. Both hosts give each reason in the same words.
 - Java host kit (breaking for code that calls the record's constructor): `HostTarget` has three more members,
   `webAuthnOrigin`, `passkeyOwners` and `signingWindow`. Make a target with `HostTarget.builder`. The kit now depends on
   `io.github.erdtman:java-json-canonicalization`: add it to the class path when you run `HostTck` from a jar.
@@ -476,6 +496,14 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- Spring Boot: `POST /api/pdf` answered 500 `signature` when the answers chose a layout that requires a signature, the
+  form's default layout asks for none and the server has a key. It is sealed now.
+- Spring Boot: a PDF layout whose `signature` block has a commitment with a blank or `null` `statement` answered 500
+  `signature`. It is sealed now, with the commitment's type and no statement.
+- PDF signatures (breaking): the commitment type (what the signer means: `approval`, `origin` and the rest) is written
+  under its published identifier, `1.2.840.113549.1.9.16.6.1` to `.6` (ETSI TS 101 733, RFC 5126), so other PDF readers
+  know it. Datum wrote and read `0.4.0.1733.2.1` to `.6`, which that standard gives to other attributes. The commitment
+  of a PDF signed by an earlier Datum now reads as that number instead of a name; the signature itself still holds.
 - PDFs: a PDF signed over SHA-384 or SHA-512 verifies: `digestMatches`, `certificateMatches` and `intact` compare with
   the digest the signature names. They were `false` for a genuine one, because only SHA-256 was checked.
 - The two hosts read a doubtful PDF signature the same way. One that names an RSA algorithm over an elliptic-curve key,

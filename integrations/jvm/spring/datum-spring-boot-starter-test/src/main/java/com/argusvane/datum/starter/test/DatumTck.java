@@ -37,6 +37,13 @@ public final class DatumTck {
     public static final String PDF_LAYOUTS_FORM_LOCATION = "classpath:/" + TckFixtures.PDF_LAYOUTS_FORM_RESOURCE;
 
     /**
+     * The kit's fixture whose answers choose a signed PDF layout ({@code TckFixtures.PDF_CHOSEN_LAYOUTS_FORM}) as a forms
+     * location, beside {@link #PDF_LAYOUTS_FORM_LOCATION}.
+     */
+    public static final String PDF_CHOSEN_LAYOUTS_FORM_LOCATION =
+            "classpath:/" + TckFixtures.PDF_CHOSEN_LAYOUTS_FORM_RESOURCE;
+
+    /**
      * The kit's host context fixture ({@code datum-host-context}, {@code TckFixtures.HOST_CONTEXT_FORM}) as a forms location,
      * for the {@code HostContextContract}: installed beside the application's own forms in a test deployment that also wires
      * the contract's TEST-ONLY host context provider.

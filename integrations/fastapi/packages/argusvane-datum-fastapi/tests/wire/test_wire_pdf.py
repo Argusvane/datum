@@ -10,10 +10,10 @@ The same boot answers the checks the kit has no case for: posted answers verify 
 `self_signed`, a sealed `/api/pdf/sign` names the key's subject and reads `site` with a timestamp,
 `/api/server/certificate` is the key's chain, `openssl cms -verify` accepts the signature over its ByteRange bytes and
 pyHanko finds it intact, valid and trusted against the key's root. Boot H (no key, seal off): the same run without
-`--pdf-signing` exits 0 with PDF-03, PDF-05 and PDF-07 SKIPPED, PDF-12 and PDF-16 passed and `/api/server/certificate`
-404. A host with the seal on and no key passes PDF-14 under `--pdf-seal`: every print is 503 `server.unavailable`. Boots
-I and J (`pdf_submissions_app.py`): `--capabilities flood` with FLD-03 and FLD-04 passed, and `--capabilities
-runtime-down` with RDN-03 passed against the kit's stale sandbox program. Program mode:
+`--pdf-signing` exits 0 with PDF-03, PDF-05, PDF-07 and PDF-17 SKIPPED, PDF-12 and PDF-16 passed and
+`/api/server/certificate` 404. A host with the seal on and no key passes PDF-14 under `--pdf-seal`: every print is 503
+`server.unavailable`. Boots I and J (`pdf_submissions_app.py`): `--capabilities flood` with FLD-03 and FLD-04 passed,
+and `--capabilities runtime-down` with RDN-03 passed against the kit's stale sandbox program. Program mode:
 `datum-security-check --pdf-program` passes OUT-01..15 against the packaged program (OUT-11 skips exactly when veraPDF
 is absent, OUT-12 without openssl, each with the reason).
 
@@ -144,7 +144,12 @@ def environment_for(form: Path, **more: str) -> dict[str, str]:
     return {
         **os.environ,
         "PYTHONPATH": os.pathsep.join(filter(None, [str(WIRE), os.environ.get("PYTHONPATH", "")])),
-        "DATUM_FORMS__LOCATIONS": json.dumps([str(form), str(form.with_name("fixture-pdf-layouts-form.json"))]),
+        "DATUM_FORMS__LOCATIONS": json.dumps(
+            [
+                str(form),
+                *(str(form.with_name(f"fixture-pdf-{name}-form.json")) for name in ("layouts", "chosen-layouts")),
+            ]
+        ),
         "DATUM_WEB__API__ENDPOINTS__PDF": "true",
         "DATUM_WEB__API__ENDPOINTS__FILL": "true",
         "DATUM_WEB__API__ENDPOINTS__SIGN": "true",
@@ -298,11 +303,15 @@ def test_the_wire_application_exists_and_is_the_forms_and_pdf_routers_with_setti
 
 # -- boot G: the kit, openssl and pyHanko ------------------------------------------------------------------------------
 @needs_tools
+@pytest.mark.parametrize("sealed", ["every layout", "the default layout"])
 def test_boot_g_the_kit_passes_every_pdf_case_a_host_with_a_signing_key_can_run(
-    tmp_path: Path, fixture_form: Path, pki: DocumentPki
+    tmp_path: Path, fixture_form: Path, pki: DocumentPki, sealed: str
 ) -> None:
+    """With a seal on one layout only, a layout that asks for a signature is sealed for its own sake (PDF-17)."""
     out = tmp_path / "report"
     env = environment_for(fixture_form, **key_environment(tmp_path, pki))
+    if sealed == "the default layout":
+        env["DATUM_PDF__SEAL__LAYOUTS"] = '["default"]'
     with boot(tmp_path / "uvicorn.log", env) as port:
         done = run_kit(
             HOST_CHECK,
@@ -506,7 +515,7 @@ def test_boot_h_without_a_key_the_seal_cases_are_skipped_and_the_certificate_is_
         assert status == 200
         assert "x-signed-by" not in headers
     skipped = {case for case, status in statuses.items() if status != "PASS"}
-    assert skipped == {"PDF-03", "PDF-05", "PDF-06", "PDF-07"}, statuses
+    assert skipped == {"PDF-03", "PDF-05", "PDF-06", "PDF-07", "PDF-17"}, statuses
     assert pdf.startswith(b"%PDF-")
 
 
@@ -531,7 +540,9 @@ def test_a_host_that_seals_and_holds_no_key_prints_nothing(tmp_path: Path, fixtu
         status, headers, body = post_json(port, "/api/pdf", control_one())
     statuses = report_statuses(out)
     skipped = {case for case, status in statuses.items() if status != "PASS"}
-    assert skipped == {"PDF-01", "PDF-03", "PDF-05", "PDF-06", "PDF-07", "PDF-10", "PDF-11", "PDF-16"}, statuses
+    assert skipped == {"PDF-01", "PDF-03", "PDF-05", "PDF-06", "PDF-07", "PDF-10", "PDF-11", "PDF-16", "PDF-17"}, (
+        statuses
+    )
     assert (status, json.loads(body)["errors"][0]["code"]) == (503, "server.unavailable")
     assert "retry-after" not in headers
 

@@ -87,8 +87,9 @@ Target options (each is a datum.tck.<key> of the Java kit's HostTck; --config <f
   --pdf-bindings                   the host routes datum-security-suite-b to a binding whose PDF theme is the kit's
                                    datum-host-check-pdf (fixture-pdf-theme.json) and datum-security-suite to one with
                                    another (datum.bindings.*), both installed (else PDF-06 is skipped)
-  --pdf-layouts                    the host has fixture-pdf-layouts-form.json installed (else PDF-11 and
-                                   PDF-16 are skipped)
+  --pdf-layouts                    the host has fixture-pdf-layouts-form.json and
+                                   fixture-pdf-chosen-layouts-form.json installed (else PDF-11, PDF-16 and
+                                   PDF-17 are skipped)
   --pdf-seal                       the host seals its PDFs (datum.pdf.seal.enabled): one with no signing key then prints
                                    nothing, and PDF-14 wants 503 server.unavailable in place of each file
   --tsa-client-key <key>           a client key of a timestamp server that wants one (datum.tsa.access=clients), sent as a
