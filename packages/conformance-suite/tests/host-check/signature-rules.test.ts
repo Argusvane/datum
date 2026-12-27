@@ -76,13 +76,16 @@ const OWNERS: PasskeyHostOptions = {
   register: true,
   otherForm: "datum-tck-other-signing-form",
   limits: { form: 100, address: 600 },
-  owners: { signIn: true, windowSeconds: 600 },
   dryRun: true
 };
+/** What the package itself holds a signature to. */
+const PACKAGE_FLAGS = ["--passkey-owners", "--signing-window", "600"];
 const OWNERS_FLAGS = [
-  ...["--passkey-owners", "--signing-window", "600", "--passkey-flood"],
+  ...[...PACKAGE_FLAGS, "--passkey-flood"],
   ...["--revoke-path", "/revoke", "--other-signing-form", "datum-tck-other-signing-form"]
 ];
+/** The cases on what the package leaves to its host: revoking, a second form, the end of a challenge, the limits. */
+const HOSTS_OWN = ["PKY-23", "PKY-24", "PKY-25", "PKY-26", "PKY-27"];
 /** A challenge that PKY-25 can wait for the end of; the other cases have no use for one so short. */
 const SHORT: Partial<PasskeyHostOptions> = { lifetime: 2 };
 /** A test that runs PKY-25 several times waits for that many challenges to end. */
@@ -97,40 +100,49 @@ describe("the cases signed with the kit's passkey against the TypeScript submiss
     ["optional", { mode: "optional" }],
     ["over the submission alone", { mode: "optional", scope: "submission", statement: STATEMENT }],
     ["over the values alone", { mode: "required", scope: "values" }]
-  ] as const)(
-    "passes a form whose signature is %s, and skips the rules the package has not",
-    async (_what, signing) => {
-      const result = await runOnPasskeyHost({ signing }, SIGNED.join(","));
-      const absent = [19, 20, 21, 23, 24, 25, 26, 27].map((id) => [`PKY-${id}`, true as const]);
-      const skipped = Object.fromEntries(absent) as Record<string, true>;
-      if (signing.mode === "optional") skipped["PKY-18"] = true;
-      expect(result.statuses, result.out).toEqual(all(skipped));
-      expect(result.code).toBe(0);
-      expect(result.left).toBe(0);
-      expect(result.out).toContain("the dry run is off");
-      expect(result.out).toContain("the host does not check a passkey's owner (--passkey-owners)");
-      expect(result.out).toContain("the host names no signing window (--signing-window)");
-      expect(result.out).toContain("the host names no route that revokes a passkey (--revoke-path)");
-      expect(result.out).toContain("the host names no other form that makes passkeys (--other-signing-form)");
-      expect(result.out).toMatch(/a challenge of this host holds (299|300) s: this case waits 30 s at most/);
-      expect(result.out).toContain("the host's limits are not the passkeys cases' to spend (--passkey-flood)");
-    }
-  );
+  ] as const)("passes a form whose signature is %s", async (_what, signing) => {
+    const result = await runOnPasskeyHost({ signing }, SIGNED.join(","), PACKAGE_FLAGS);
+    const absent = ["PKY-19", ...HOSTS_OWN].map((id) => [id, true as const]);
+    const skipped = Object.fromEntries(absent) as Record<string, true>;
+    if (signing.mode === "optional") skipped["PKY-18"] = true;
+    expect(result.statuses, result.out).toEqual(all(skipped));
+    expect(result.code).toBe(0);
+    expect(result.left).toBe(0);
+    expect(result.out).toContain("the dry run is off");
+  });
+
+  it("skips the rules no flag says the host has", async () => {
+    const flagged = ["PKY-20", "PKY-21", ...HOSTS_OWN];
+    const result = await runOnPasskeyHost({ signing: { mode: "required" } }, flagged.join(","));
+    expect(result.statuses, result.out).toEqual(flagged.map((id) => `${id}:SKIP`));
+    expect(result.out).toContain("the host does not check a passkey's owner (--passkey-owners)");
+    expect(result.out).toContain("the host names no signing window (--signing-window)");
+    expect(result.out).toContain("the host names no route that revokes a passkey (--revoke-path)");
+    expect(result.out).toContain("the host names no other form that makes passkeys (--other-signing-form)");
+    expect(result.out).toMatch(/a challenge of this host holds (299|300) s: this case waits 30 s at most/);
+    expect(result.out).toContain("the host's limits are not the passkeys cases' to spend (--passkey-flood)");
+  });
 
   it("passes the dry run where the host has one", async () => {
     const result = await runOnPasskeyHost({ signing: { mode: "optional" }, dryRun: true }, "PKY-19");
     expect(result.statuses, result.out).toEqual(["PKY-19:PASS"]);
   });
 
-  it(
-    "passes every case on a host that adds owners, a sign-in, a signing window, revocation and limits",
-    async () => {
-      const result = await runOnPasskeyHost({ ...OWNERS, ...SHORT }, SIGNED.join(","), OWNERS_FLAGS);
+  it.each([false, true])(
+    "passes every case, visitors may sign: %s",
+    async (anonymous) => {
+      const result = await runOnPasskeyHost({ ...OWNERS, ...SHORT, anonymous }, SIGNED.join(","), OWNERS_FLAGS);
       expect(result.statuses, result.out).toEqual(all());
       expect(result.left).toBe(0);
     },
     WAITS
   );
+
+  it("passes the browser without passkeys where the form accepts it", async () => {
+    const signing = { mode: "required", unavailable: "accept" } as const;
+    const result = await runOnPasskeyHost({ signing }, "PKY-18");
+    expect(result.statuses, result.out).toEqual(["PKY-18:PASS"]);
+  });
 
   it("skips what it cannot sign for where the submissions route is off", async () => {
     const result = await runOnPasskeyHost({ signing: { mode: "required" }, off: "/api/submissions" }, SIGNED.join(","));

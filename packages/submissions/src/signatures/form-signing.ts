@@ -1,4 +1,4 @@
-import { signatureFormatOf, signingStatementOf } from "@argusvane/datum-engine";
+import { bytesToBase64Url, signatureFormatOf, signingStatementOf } from "@argusvane/datum-engine";
 
 import {
   SubmissionServiceError,
@@ -7,17 +7,22 @@ import {
   type SignatureErrorCode
 } from "../types.js";
 import {
+  DEFAULT_SIGNING_WINDOW_SECONDS,
   isObject,
+  registeredPasskey,
   signatureEntryProblem,
   type EnvelopeSignatureReport,
-  type EnvelopeSignatureVerdict
+  type EnvelopeSignatureVerdict,
+  type EnvelopeVerifierDeps,
+  type RegisteredPasskey
 } from "./envelope.js";
 
 /**
  * What a form asks of a delivery's signature, in the order the Spring Boot host asks it
- * (`PasskeySignatureCheck` and `SubmissionSignatureVerifier`): whether the form takes one, how many there
- * are, whether a passkey made it, whether its format can be read, whether its two signing times agree, whether it
- * covers the form's scope and statement, and only then whether the rest of it can be read and verifies.
+ * (`PasskeySignatureCheck` and `SubmissionSignatureVerifier`): whether the form takes one, whether the sender may sign,
+ * how many there are, whether a passkey made it, whether its format can be read, whether its two signing times agree,
+ * whether it covers the form's scope and statement, whether the rest of it can be read, whether its passkey is known and
+ * may sign this, whether it verifies, and whether it was made inside the signing window.
  */
 
 /** How far apart a signature's two signing times may be: the Spring Boot host's default (`datum.webauthn.signed-at-skew`). */
@@ -42,6 +47,13 @@ function signingTimesAgree(outer: unknown, inner: unknown): boolean {
   return Math.abs(seconds - isoSeconds(inner)) <= SIGNED_AT_SKEW_SECONDS;
 }
 
+/** When a signature says it was made, in whole seconds since 1970, as its assertion or else its own `signedAt` says. */
+function signedAtSeconds(document: DeliveredDocument): number {
+  const signature = document.signatures?.[0];
+  const inner = isoSeconds(signature?.webauthn?.signedAt);
+  return Number.isNaN(inner) ? Math.floor((signature?.signedAt ?? NaN) / 1000) : inner;
+}
+
 const refusal = (code: SignatureErrorCode, message: string): SubmissionServiceError =>
   new SubmissionServiceError(code, message);
 
@@ -52,29 +64,79 @@ export function isSigned(document: object): boolean {
   return "payload" in document || listOf((document as { signatures?: unknown }).signatures).length > 0;
 }
 
+/** Who sends a delivery, and what their browser said of itself. */
+export interface Sender {
+  /** The person's stable id, as `RegisteredPasskey.owner` names them; none for a visitor. */
+  person: string | undefined;
+  /** Whether they may sign: a person may, a visitor only on a service that lets visitors. */
+  maySign: boolean;
+  /** The browser said it has no passkeys. */
+  passkeysUnavailable: boolean;
+}
+
+/**
+ * Refuses to start with settings that would judge signatures by no rule: an `anonymousSigning` that is no boolean, a
+ * window that is not a whole number of seconds from 1 up.
+ */
+export function checkSigningSettings(settings: {
+  anonymousSigning?: unknown;
+  envelopeVerifier?: { windowSeconds?: unknown } | undefined;
+}): void {
+  const { anonymousSigning } = settings;
+  const windowSeconds = settings.envelopeVerifier?.windowSeconds;
+  if (anonymousSigning !== undefined && typeof anonymousSigning !== "boolean") {
+    throw new TypeError(`anonymousSigning is true or false, not ${String(anonymousSigning)}`);
+  }
+  if (windowSeconds !== undefined && !(Number.isSafeInteger(windowSeconds) && (windowSeconds as number) > 0)) {
+    throw new RangeError(
+      `envelopeVerifier.windowSeconds must be a positive whole number of seconds, not ${String(windowSeconds)}`
+    );
+  }
+}
+
+/** Whether a form's signer must be verified: yes unless its settings say `"preferred"`. */
+export function requiresUserVerification(signing: FormSigningSettings | undefined): boolean {
+  return signing?.userVerification !== "preferred";
+}
+
 /**
  * Refuses a delivery whose signature this form does not take, before anything is verified. An unsigned one passes
- * unless the form requires a signature. `canVerify` says whether the service has an `envelopeVerifier`.
+ * unless the form requires a signature, and a form that does may take one where there are no passkeys:
+ * `"unavailable"` says it was taken so. `verifier` is the service's `envelopeVerifier`, when it has one.
  */
 export function requireFormSigning(
   document: DeliveredDocument,
   signing: FormSigningSettings | undefined,
-  canVerify: boolean
-): void {
+  verifier: EnvelopeVerifierDeps | undefined,
+  sender: Sender
+): "unavailable" | undefined {
   const mode = signing?.mode ?? "off";
-  if (!isSigned(document)) {
-    if (mode === "required") {
-      throw canVerify
-        ? refusal("signature.required", "The form must be signed with a passkey, and the submission is not signed.")
-        : refusal(
-            "signature.unavailable",
-            "The form must be signed with a passkey, and this service has no envelopeVerifier to check signatures with."
-          );
-    }
-    return;
-  }
+  const signed = isSigned(document);
   if (signing === undefined || mode === "off") {
-    throw refusal("signature.invalid", "The form takes no signature, and the submission is signed.");
+    if (signed) {
+      throw refusal("signature.invalid", "The form takes no signature, and the submission is signed.");
+    }
+    return undefined;
+  }
+  if (!signed && mode !== "required") {
+    return undefined;
+  }
+  if (!sender.maySign) {
+    throw refusal(
+      "signature.sign_in",
+      "Only people who are signed in can sign, and the submission came from a visitor."
+    );
+  }
+  if (!signed) {
+    if (signing.unavailable === "accept" && (sender.passkeysUnavailable || verifier === undefined)) {
+      return "unavailable";
+    }
+    throw verifier !== undefined
+      ? refusal("signature.required", "The form must be signed with a passkey, and the submission is not signed.")
+      : refusal(
+          "signature.unavailable",
+          "The form must be signed with a passkey, and this service has no envelopeVerifier to check signatures with."
+        );
   }
   // Every entry counts, a wrapped envelope's own list too: the signed text leaves that list out, so an entry
   // in it would be kept beside the signature with nothing said of it.
@@ -117,6 +179,85 @@ export function requireFormSigning(
   }
   if (problem !== undefined) {
     throw unreadable();
+  }
+  return undefined;
+}
+
+/** Whether the handle a signature carries, base64url as the browser gives it, is the one its passkey was registered under. */
+function namesHandle(handle: string, registered: string): boolean {
+  return handle === registered || handle === bytesToBase64Url(new TextEncoder().encode(registered));
+}
+
+/** Why a registered passkey may not sign this form for this person; `undefined` when it may. */
+function unusableReason(
+  passkey: RegisteredPasskey,
+  handle: string | null | undefined,
+  formId: string,
+  person: string | undefined
+): string | undefined {
+  if (passkey.revoked) {
+    return "it was revoked";
+  }
+  if (passkey.formId !== null && passkey.formId !== formId) {
+    return "it was made for another form";
+  }
+  if (passkey.owner !== null && passkey.owner !== person) {
+    return "it belongs to someone else";
+  }
+  // An authenticator may give no handle; the key still has to verify.
+  if (handle && passkey.userHandle !== null && !namesHandle(handle, passkey.userHandle)) {
+    return "it answered with another user handle";
+  }
+  return undefined;
+}
+
+const unusable = (reason: string): SubmissionServiceError =>
+  refusal("signature.unusable", `The submission's passkey cannot sign it: ${reason}.`);
+
+/** Refuses a signed document whose passkey is not registered here, or may not sign this form for this person. */
+export function requireUsablePasskey(
+  document: DeliveredDocument,
+  verifier: EnvelopeVerifierDeps | undefined,
+  formId: string,
+  person: string | undefined
+): void {
+  const assertion = isSigned(document) ? document.signatures?.[0]?.webauthn : undefined;
+  if (assertion === undefined || verifier === undefined) {
+    return;
+  }
+  const passkey = registeredPasskey(verifier, assertion.credentialId);
+  if (passkey === undefined) {
+    throw refusal("signature.unknown", "The submission's passkey is not registered here.");
+  }
+  const reason = unusableReason(passkey, assertion.userHandle, formId, person);
+  if (reason !== undefined) {
+    throw unusable(reason);
+  }
+}
+
+/** Refuses a signature whose passkey was revoked, or removed, since it was judged: asked just before its use is recorded. */
+export function requireStillRegistered(verifier: EnvelopeVerifierDeps | undefined, credentialId: string): void {
+  if (verifier === undefined || registeredPasskey(verifier, credentialId)?.revoked !== false) {
+    throw unusable("it was revoked");
+  }
+}
+
+/** Refuses a signed document whose signature says it was made too long before now, or too long after. */
+export function requireSigningWindow(
+  document: DeliveredDocument,
+  verifier: EnvelopeVerifierDeps | undefined,
+  now: Date
+): void {
+  if (!isSigned(document)) {
+    return;
+  }
+  const away = Math.abs(Math.floor(now.getTime() / 1000) - signedAtSeconds(document));
+  // Written so that a time nobody can read is outside too.
+  if (!(away <= (verifier?.windowSeconds ?? DEFAULT_SIGNING_WINDOW_SECONDS))) {
+    throw refusal(
+      "signature.invalid",
+      "The submission's signature is invalid: its signing time is outside the window this service allows."
+    );
   }
 }
 

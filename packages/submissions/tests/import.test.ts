@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createWebAuthnSigningProvider, normalizeSigningFormat, signedCanonicalOf } from "@argusvane/datum-engine";
 import {
   DEFAULT_FONT_PACK,
   createInProcessPdfProvider,
@@ -6,6 +7,7 @@ import {
   loadFontPack
 } from "@argusvane/datum-pdf-kernel";
 
+import { createSoftwareAuthenticator } from "../../../engine/tests/render/webauthn-fixture.js";
 import {
   InMemorySubmissionStore,
   createKernelValidator,
@@ -169,6 +171,84 @@ describe("a PDF back into a record", () => {
     store.listRecords = ({ filter: { digest: _digest, ...filter } = {}, ...options } = {}) =>
       list({ ...options, filter });
     expect(await service.inspectDocument({ kind: "json", text })).not.toHaveProperty("recordId");
+  });
+
+  it("takes a signed one only from the person whose passkey signed it, as a delivery is taken", async () => {
+    const [rpId, origin] = ["localhost", "http://localhost:5173"];
+    const authenticator = await createSoftwareAuthenticator({ rpId, origin, userVerified: true });
+    const provider = createWebAuthnSigningProvider({
+      rpId,
+      credentials: () => [authenticator.record()],
+      credentialsContainer: authenticator.container()
+    });
+    const pdf = await renderer();
+    const server = async () => {
+      const service = createSubmissionService({
+        store: new InMemorySubmissionStore(),
+        validator: createKernelValidator(),
+        pdf,
+        envelopeVerifier: {
+          credentials: () => ({
+            ...authenticator.record(),
+            owner: "ada",
+            formId: null,
+            revoked: false,
+            userHandle: null
+          }),
+          expectedOrigins: [origin],
+          rpId
+        }
+      });
+      await service.register(INTAKE, {
+        signing: { mode: "required" },
+        pdf: { enabled: true, sign: false, attachSubmission: true }
+      });
+      return service;
+    };
+    const document = envelopeOf(GOOD_VALUES);
+    const signatures = await provider.sign({
+      canonical: signedCanonicalOf(document, "envelope"),
+      participants: [],
+      modeId: "m",
+      format: normalizeSigningFormat({})
+    });
+    const first = await server();
+    const { record } = await first.receive({ document: { ...document, signatures } }, { person: "ada" });
+    const { bytes } = (await first.getPdf(record.id))!;
+
+    const second = await server();
+    await expect(second.importPdf(bytes)).rejects.toMatchObject({ code: "signature.sign_in" });
+    await expect(second.importPdf(bytes, { person: "bo" })).rejects.toMatchObject({ code: "signature.unusable" });
+    const imported = await second.importPdf(bytes, { person: "ada" });
+    expect(imported.record).toMatchObject({ status: "accepted", signatures: { envelope: { status: "valid" } } });
+  });
+
+  it("takes an unsigned one of a form that requires a signature only as its delivery was taken", async () => {
+    const pdf = await renderer();
+    const server = async () => {
+      const service = createSubmissionService({
+        store: new InMemorySubmissionStore(),
+        validator: createKernelValidator(),
+        pdf,
+        envelopeVerifier: { credentials: () => undefined, expectedOrigins: [], rpId: "localhost" }
+      });
+      await service.register(INTAKE, {
+        signing: { mode: "required", unavailable: "accept" },
+        pdf: { enabled: true, sign: false, attachSubmission: true }
+      });
+      return service;
+    };
+    const without = { person: "ada", passkeysUnavailable: true };
+    const first = await server();
+    const { record } = await first.receive({ document: envelopeOf(GOOD_VALUES) }, without);
+    const { bytes } = (await first.getPdf(record.id))!;
+
+    const second = await server();
+    await expect(second.importPdf(bytes, { person: "ada" })).rejects.toMatchObject({ code: "signature.required" });
+    expect((await second.importPdf(bytes, without)).record).toMatchObject({
+      status: "accepted",
+      signatures: { envelope: { status: "none" } }
+    });
   });
 
   it("refuses a PDF with neither record.json nor form fields, and one from an unknown form", async () => {

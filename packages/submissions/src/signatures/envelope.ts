@@ -16,8 +16,61 @@ import {
 } from "@argusvane/datum-engine";
 
 import { bytesToHex } from "../digest.js";
-import type { DeliveredDocument, SignatureStatus, SignatureStatusSummary } from "../types.js";
+import {
+  HostContextError,
+  type DeliveredDocument,
+  type SignatureStatus,
+  type SignatureStatusSummary
+} from "../types.js";
 import { counterWentBack, keySha256Of, signedDigestOf, type SignatureUseStore } from "./use-store.js";
+
+/**
+ * A passkey as the host registered it. Who it belongs to, the form it signs and whether it was revoked
+ * have no default: only the host knows them, so a passkey looked up without one of them stops the call
+ * ({@link HostContextError}, a 503) and never signs.
+ */
+export interface RegisteredPasskey {
+  /** The registered public key (SPKI), base64 or base64url. */
+  publicKey: string;
+  /** Its COSE algorithm; read from the key when absent. */
+  algorithm?: number;
+  name?: string;
+  /** The person it belongs to, the id `receive`'s `person` gives them; `null` for one a visitor made. It signs for nobody else. */
+  owner: string | null;
+  /** The id of the one form it signs; `null` when it signs every form. */
+  formId: string | null;
+  /** Whether it was revoked, or removed and kept for the submissions it signed: it signs nothing more. */
+  revoked: boolean;
+  /**
+   * The user handle it was registered under, as text or as the base64url the browser was given; `null` when none was
+   * kept. A signature that names another is refused.
+   */
+  userHandle: string | null;
+}
+
+/**
+ * The passkey a host registered under a credential id, held to what its rules need.
+ *
+ * @throws HostContextError when the host's answer leaves out who owns it, its form, whether it was revoked or its user handle
+ */
+export function registeredPasskey(deps: EnvelopeVerifierDeps, credentialId: string): RegisteredPasskey | undefined {
+  const passkey: unknown = deps.credentials(credentialId);
+  if (passkey === undefined || passkey === null) {
+    return undefined;
+  }
+  const { owner, formId, revoked, userHandle } = passkey as Record<string, unknown>;
+  for (const [name, value] of Object.entries({ owner, formId, userHandle })) {
+    if (value !== null && (typeof value !== "string" || value === "")) {
+      throw new HostContextError(
+        `envelopeVerifier.credentials: a passkey's ${name} is text that is not empty, or null`
+      );
+    }
+  }
+  if (typeof revoked !== "boolean") {
+    throw new HostContextError("envelopeVerifier.credentials: a passkey's revoked is true or false");
+  }
+  return passkey as RegisteredPasskey;
+}
 
 /**
  * Whether the signatures on a delivered envelope hold, attribute by attribute: a
@@ -32,14 +85,21 @@ import { counterWentBack, keySha256Of, signedDigestOf, type SignatureUseStore } 
  * whatever its provider: no verifier can rebuild what it covers.
  */
 export interface EnvelopeVerifierDeps {
-  /** The registered public key for a credential id — a relying party's store. Nothing means the credential is not known here. */
-  credentials: (credentialId: string) => { publicKey: string; algorithm?: number; name?: string } | undefined;
+  /** The passkey registered under a credential id — a relying party's store. Nothing means the credential is not known here. */
+  credentials: (credentialId: string) => RegisteredPasskey | undefined;
   /** The origins the signing page may have had. */
   expectedOrigins: readonly string[];
   rpId: string;
-  requireUserVerification: boolean;
+  /**
+   * How far from now, in whole seconds, the time a signature says it was made may be, before or after;
+   * {@link DEFAULT_SIGNING_WINDOW_SECONDS} when absent. That time is the page's claim, outside what is signed.
+   */
+  windowSeconds?: number;
   subtle?: SubtleCrypto;
 }
+
+/** The default for {@link EnvelopeVerifierDeps.windowSeconds}: ten minutes. */
+export const DEFAULT_SIGNING_WINDOW_SECONDS = 600;
 
 export type EnvelopeSignatureProvider = "webauthn" | "demo" | "unknown";
 
@@ -161,9 +221,15 @@ function narrowestScope(scopes: readonly SubmissionSigningFormat["scope"][]): "e
   return scopes.includes("submission") ? "submission" : "envelope";
 }
 
+/**
+ * The verdict on each signature, by itself: not whether the form takes it, nor whether its passkey was revoked since or
+ * who sent it. `requireUserVerification` is `true` when absent, as a form's setting is; with `false` a signature made
+ * with a touch alone holds, and its `flags.userVerified` says so (`checks.userVerified` is `true` where it is not asked).
+ */
 export async function inspectEnvelopeSignatures(
   document: DeliveredDocument,
-  deps: EnvelopeVerifierDeps
+  deps: EnvelopeVerifierDeps,
+  options: { requireUserVerification?: boolean } = {}
 ): Promise<EnvelopeSignatureReport> {
   const signatures = signaturesOf(document);
   const problems = signatures.map((signature) => signatureEntryProblem(signature));
@@ -196,7 +262,7 @@ export async function inspectEnvelopeSignatures(
     const common = {
       expectedOrigins: deps.expectedOrigins,
       rpId: deps.rpId,
-      requireUserVerification: deps.requireUserVerification,
+      requireUserVerification: options.requireUserVerification ?? true,
       // An inspection reports every scope (and the narrowest one signed, `scope`) for the caller to judge.
       expectedScope: SUBMISSION_SIGNING_SCOPES,
       ...(deps.subtle ? { subtle: deps.subtle } : {})
@@ -205,7 +271,7 @@ export async function inspectEnvelopeSignatures(
       verdicts = await verifyWebAuthnSubmission(document, {
         ...common,
         publicKeyFor: (id) => {
-          const known = deps.credentials(id);
+          const known = registeredPasskey(deps, id);
           return known
             ? { publicKey: known.publicKey, ...(known.algorithm !== undefined ? { algorithm: known.algorithm } : {}) }
             : undefined;
@@ -218,7 +284,7 @@ export async function inspectEnvelopeSignatures(
           (signature, index) =>
             problems[index] === undefined &&
             signature.webauthn &&
-            deps.credentials(signature.webauthn.credentialId) === undefined
+            registeredPasskey(deps, signature.webauthn.credentialId) === undefined
         )
       ) {
         archivedVerdicts = await verifyWebAuthnSubmission(document, common);
@@ -262,7 +328,7 @@ export async function inspectEnvelopeSignatures(
       return { ...base, status: "unverifiable", reason: `algorithm "${signature.algorithm}" has no verifier here` };
     }
     const credentialId = signature.webauthn.credentialId;
-    const known = deps.credentials(credentialId);
+    const known = registeredPasskey(deps, credentialId);
     const credential = {
       id: credentialId,
       ...(known?.name ? { name: known.name } : {}),
@@ -354,7 +420,7 @@ export async function guardSignatureUses(
   for (const [index, verdict] of report.signatures.entries()) {
     const signature = signatures[index];
     const credentialId = verdict.credential?.id;
-    const known = credentialId === undefined ? undefined : deps.credentials(credentialId);
+    const known = credentialId === undefined ? undefined : registeredPasskey(deps, credentialId);
     const text = signature === undefined ? undefined : signedCanonicalForSignature(document, signature);
     if (
       verdict.status !== "valid" ||

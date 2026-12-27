@@ -32,11 +32,15 @@ const env = (id = "f", version = "1", values: Record<string, unknown> = { name: 
 const NO_CREDENTIALS = {
   credentials: () => undefined,
   expectedOrigins: [],
-  rpId: "",
-  requireUserVerification: false
+  rpId: ""
 };
 const make = (validator: SubmissionValidator = createKernelValidator()) =>
-  createSubmissionService({ store: new InMemorySubmissionStore(), validator, envelopeVerifier: NO_CREDENTIALS });
+  createSubmissionService({
+    store: new InMemorySubmissionStore(),
+    validator,
+    envelopeVerifier: NO_CREDENTIALS,
+    anonymousSigning: true
+  });
 const refusal = (promise: Promise<unknown>) =>
   promise.then(
     () => undefined,
@@ -137,15 +141,19 @@ describe("submission service hardening", () => {
       envelopeVerifier: {
         credentials: (id) =>
           id === authenticator.id
-            ? { publicKey: authenticator.publicKey, algorithm: authenticator.algorithm }
+            ? { ...authenticator.record(), owner: null, formId: null, revoked: false, userHandle: null }
             : undefined,
         expectedOrigins: [origin],
-        rpId: rp,
-        requireUserVerification: false
-      }
+        rpId: rp
+      },
+      anonymousSigning: true
     });
     await service.register(form("f", "1"));
-    await service.register(form("f", "2"), { signing: { mode: "optional", scope: "values" } }, { open: true });
+    await service.register(
+      form("f", "2"),
+      { signing: { mode: "optional", scope: "values", userVerification: "preferred" } },
+      { open: true }
+    );
     const format = normalizeSigningFormat({ scope: "values", placement: "wrapper" });
     const [signature] = await provider.sign({
       canonical: signedCanonicalOf(env("f", "2") as never, "values"),

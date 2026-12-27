@@ -51,11 +51,10 @@ function depsFor(
   return {
     credentials: (id) =>
       authenticator && id === authenticator.id
-        ? { publicKey: authenticator.publicKey, algorithm: authenticator.algorithm, name }
+        ? { ...authenticator.record(), name, owner: null, formId: null, revoked: false, userHandle: null }
         : undefined,
     expectedOrigins: [ORIGIN],
-    rpId: RP,
-    requireUserVerification: true
+    rpId: RP
   };
 }
 

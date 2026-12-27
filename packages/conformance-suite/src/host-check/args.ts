@@ -101,10 +101,11 @@ Target options (each is a datum.tck.<key> of the Java kit's HostTck; --config <f
   --signing-form <key>             a form whose passkey signature is required (passkeys)
   --webauthn-origin <origin>       the origin the kit's software passkey signs from, one of the host's own (default: the
                                    endpoint's)
-  --passkey-owners                 the host checks who submits against a passkey's owner (Spring Boot): another person's
-                                   passkey, or a revoked one, is signature.unusable (else PKY-20 is skipped)
-  --signing-window <seconds>       how old a signature may be on this host (Spring Boot: datum.webauthn.window, 600; else
-                                   PKY-21 is skipped)
+  --passkey-owners                 the host checks who submits against a passkey's owner (Spring Boot, the TypeScript
+                                   package): another person's passkey, or a revoked one, is signature.unusable (else
+                                   PKY-20 is skipped)
+  --signing-window <seconds>       how old a signature may be on this host (Spring Boot: datum.webauthn.window; the
+                                   TypeScript package: envelopeVerifier.windowSeconds; both 600; else PKY-21 is skipped)
   --other-signing-form <key>       another form that makes passkeys, on a host where a passkey signs only for the form it was
                                    made at (Spring Boot: datum.webauthn.passkeys=form; else PKY-24 is skipped)
   --revoke-path <path>             where a TEST deployment lets the person revoke a passkey: POST <path>/<passkey id>

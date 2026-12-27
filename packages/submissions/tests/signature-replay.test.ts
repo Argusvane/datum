@@ -83,14 +83,14 @@ async function setup(
     envelopeVerifier: {
       credentials: (id) =>
         id === authenticator.id
-          ? { publicKey: authenticator.publicKey, algorithm: authenticator.algorithm }
+          ? { ...authenticator.record(), owner: null, formId: null, revoked: false, userHandle: null }
           : undefined,
       expectedOrigins: [origin],
-      rpId: rp,
-      requireUserVerification: false
-    }
+      rpId: rp
+    },
+    anonymousSigning: true
   });
-  await service.register(form, { signing: { mode: "optional" } });
+  await service.register(form, { signing: { mode: "optional", userVerification: "preferred" } });
   const sign = async (name: string) => {
     const envelope = envelopeOf(name);
     const signatures = await provider.sign({

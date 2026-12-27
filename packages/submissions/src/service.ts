@@ -69,13 +69,26 @@ import {
   type EnvelopeVerifierDeps,
   type PendingSignatureUse
 } from "./signatures/envelope.js";
-import { isSigned, requireFormSigning, requireValidSignature } from "./signatures/form-signing.js";
+import {
+  checkSigningSettings,
+  isSigned,
+  requireFormSigning,
+  requireSigningWindow,
+  requireStillRegistered,
+  requireUsablePasskey,
+  requireValidSignature,
+  requiresUserVerification,
+  type Sender
+} from "./signatures/form-signing.js";
 import { InMemorySignatureUseStore, type SignatureUse, type SignatureUseStore } from "./signatures/use-store.js";
 import { inspectPdfSignatures, type PdfSignatureReportSet } from "./signatures/pdf.js";
 import type { SubmissionStore } from "./store/submission-store.js";
 import {
   DEFAULT_SUBMISSION_SETTINGS,
   FORM_SIGNING_MODES,
+  FORM_SIGNING_UNAVAILABLE,
+  FORM_USER_VERIFICATIONS,
+  HostContextError,
   RUN_FAILED_CODES,
   SubmissionServiceError,
   catalogKeyOf,
@@ -117,11 +130,18 @@ export interface SubmissionServiceDeps {
   /**
    * The relying-party context signatures on an envelope are checked against. With it `receive` accepts a
    * signed delivery only when it carries one signature, that signature is what the form's settings ask for
-   * (`settings.signing`) and it verifies, and refuses any other (`signature.*`); `validate` judges the
-   * answers alone. Without it both refuse a signed delivery (`signing.not_set_up`, a 503), since nothing here
+   * (`settings.signing`), its passkey may sign that form for the `person` the host names and it verifies, and
+   * refuses any other (`signature.*`); `validate` judges the answers alone. Without it both refuse a signed delivery (`signing.not_set_up`, a 503), since nothing here
    * could check it, and the signatures of an inspected document are reported unverifiable.
    */
   envelopeVerifier?: EnvelopeVerifierDeps;
+  /**
+   * Whether a visitor, someone `receive` is given no `person` for, may sign; `false` when absent: only people who are
+   * signed in may, and a form that requires a signature takes nothing from anyone else. It stands apart from the
+   * `envelopeVerifier`, so a service without one can take a visitor's unsigned submission to a form whose
+   * `signing.unavailable` is `"accept"`.
+   */
+  anonymousSigning?: boolean;
   /**
    * The replay guard: the digests each passkey's key signed on records accepted here, and each
    * key's counter. A delivery whose key signed the same text before is refused (`signature.invalid`), as
@@ -274,6 +294,23 @@ export interface JudgeOptions {
   choiceOptions?: ChoiceOptions;
 }
 
+/** What the server knows of a delivery beside its body. */
+export interface ReceiveOptions extends JudgeOptions {
+  source?: SubmissionSource;
+  /**
+   * Who sends it: the stable id of the person the host signed in, the one it keeps as a passkey's `owner`. Worked
+   * out from the host's own session, never from the body. Left out, `null` or empty, the sender is a visitor, who
+   * may sign only where the service's `anonymousSigning` is `true`, and only with a passkey nobody owns. A value that is
+   * no text throws a {@link HostContextError}.
+   */
+  person?: string | null | undefined;
+  /**
+   * The browser said it has no passkeys (`saysPasskeysUnavailable` reads the request's header): an unsigned
+   * submission is then taken by a form that requires a signature and whose `signing.unavailable` is `"accept"`.
+   */
+  passkeysUnavailable?: boolean;
+}
+
 export interface ReceiveResult {
   record: SubmissionRecord;
   /** For the form to show, when the record was accepted. */
@@ -393,7 +430,7 @@ export interface SubmissionService {
    * the sandbox is then held to the form's `settings.signing` and its signature (`signature.*`), before the
    * server's hooks run; no record is written of one refused there.
    */
-  receive(input: ReceiveInput, options?: { source?: SubmissionSource } & JudgeOptions): Promise<ReceiveResult>;
+  receive(input: ReceiveInput, options?: ReceiveOptions): Promise<ReceiveResult>;
   /**
    * `receive`'s checks and verdict without keeping anything: the form looked up, the
    * journey found, the answers judged in the sandbox and by the server's hooks — no record, no
@@ -419,11 +456,16 @@ export interface SubmissionService {
   getPdf(id: string): Promise<{ bytes: Uint8Array; fileName: string; mimeType: string } | undefined>;
   /**
    * A server PDF back into a record: its `record.json`, else its template fields through a registered layout's
-   * mapping. The document goes through `receive`, so its signature is judged as any delivery's is.
+   * mapping. The document goes through `receive`, so its signature is judged as any delivery's is: a signed one is
+   * taken only from the `person` whose passkey signed it, inside the signing window, and an unsigned one of a form that
+   * requires a signature only as `receive` would, so with `passkeysUnavailable` where the form accepts that.
    */
   importPdf(
     bytes: Uint8Array,
-    options?: { fileName?: string; source?: SubmissionSource; formKey?: CatalogKey }
+    options?: { fileName?: string; formKey?: CatalogKey } & Pick<
+      ReceiveOptions,
+      "source" | "person" | "passkeysUnavailable"
+    >
   ): Promise<ImportResult>;
   inspectRecord(id: string): Promise<RecordInspection>;
   inspectDocument(input: InspectDocumentInput): Promise<DocumentInspection>;
@@ -452,20 +494,6 @@ export interface SettingsPatch {
 function titleOf(definition: FormDefinition): string | undefined {
   const title = (definition.root.configuration as { title?: unknown } | undefined)?.title;
   return typeof title === "string" && title.trim() ? title : undefined;
-}
-
-/**
- * A host context that is no plain object of JSON values, or a `today` that is no calendar date:
- * the host's mistake, never the filler's, so it is a `TypeError` for the programmer. It carries
- * the wire's word for it (`server.unavailable`) so {@link errorResponse} answers it 503 where a
- * host's provider failing is answered the same way.
- */
-export class HostContextError extends TypeError {
-  readonly code = "server.unavailable" as const;
-  constructor(message: string) {
-    super(message);
-    this.name = "HostContextError";
-  }
 }
 
 /**
@@ -651,6 +679,19 @@ function checkStructure(
   return answer.op === "check" ? answer.structureWarnings : [];
 }
 
+/** Who the host says sends a delivery: nobody it names is a visitor, and an id that is no text is the host's mistake. */
+function senderOf({ person, passkeysUnavailable }: ReceiveOptions, anonymousSigning: boolean): Sender {
+  const named: unknown = person;
+  if (named !== undefined && named !== null && typeof named !== "string") {
+    throw new HostContextError(`person must be the text id of who sends the submission, not a ${typeof named}`);
+  }
+  return {
+    person: named ? named : undefined,
+    maySign: anonymousSigning || Boolean(named),
+    passkeysUnavailable: passkeysUnavailable === true
+  };
+}
+
 /** Refuses (`bad_document`) a signing word no form has, never read as the default: `"Required"` taken for `"off"` would keep unsigned submissions. */
 function checkSigning(signing: FormSigningSettings): void {
   const oneOf = (name: string, value: unknown, words: readonly string[]): void => {
@@ -667,6 +708,12 @@ function checkSigning(signing: FormSigningSettings): void {
   }
   if (signing.statement !== undefined && typeof signing.statement !== "string") {
     throw new SubmissionServiceError("bad_document", "The form's signing statement is text.");
+  }
+  if (signing.userVerification !== undefined) {
+    oneOf("userVerification", signing.userVerification, FORM_USER_VERIFICATIONS);
+  }
+  if (signing.unavailable !== undefined) {
+    oneOf("unavailable", signing.unavailable, FORM_SIGNING_UNAVAILABLE);
   }
 }
 
@@ -896,8 +943,7 @@ function pdfFileNameOf(formId: string, recordId: string): string {
 const UNVERIFIABLE_DEPS: EnvelopeVerifierDeps = {
   credentials: () => undefined,
   expectedOrigins: [],
-  rpId: "",
-  requireUserVerification: false
+  rpId: ""
 };
 
 /**
@@ -1025,6 +1071,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
   if (rowsCap !== undefined && !(typeof rowsCap === "number" && Number.isSafeInteger(rowsCap) && rowsCap > 0)) {
     throw new RowsCapError(`rowsCap must be a positive safe integer, not ${String(rowsCap)}`);
   }
+  checkSigningSettings(deps);
   const clock = deps.clock ?? (() => new Date());
   const ids = deps.ids ?? (() => globalThis.crypto.randomUUID());
   const { store } = deps;
@@ -1446,8 +1493,15 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     };
   }
 
-  function envelopeSignatures(document: DeliveredDocument): Promise<EnvelopeSignatureReport> {
-    return inspectEnvelopeSignatures(document, deps.envelopeVerifier ?? UNVERIFIABLE_DEPS);
+  /**
+   * Each signature's own verdict. Only a delivery asks for the signer's verification (`requireUserVerification`): what a
+   * form asks for changes, and a signature it took before still holds. The report's `flags.userVerified` says it either way.
+   */
+  function envelopeSignatures(
+    document: DeliveredDocument,
+    requireUserVerification = false
+  ): Promise<EnvelopeSignatureReport> {
+    return inspectEnvelopeSignatures(document, deps.envelopeVerifier ?? UNVERIFIABLE_DEPS, { requireUserVerification });
   }
 
   /**
@@ -1639,6 +1693,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     document: DeliveredDocument,
     digest: string,
     source: SubmissionSource,
+    sender: Sender,
     hostContext: Record<string, unknown> | undefined,
     choiceOptions?: ChoiceOptions
   ): Promise<ReceiveResult> {
@@ -1648,7 +1703,11 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
     // The answers first, then the signature, then the server's hooks: the order the Spring Boot host judges in, so
     // both answer a delivery that is wrong twice with the same error, and no hook sees one its signature does not
     // vouch for.
-    const signature: { report?: EnvelopeSignatureReport; use?: PendingSignatureUse | undefined } = {};
+    const signature: {
+      report?: EnvelopeSignatureReport;
+      use?: PendingSignatureUse | undefined;
+      taken?: "unavailable" | undefined;
+    } = {};
     // Before anything is written: a hook that throws leaves no record behind.
     const verdict = await judge(
       entry,
@@ -1657,15 +1716,17 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       {
         document,
         beforeHooks: async () => {
-          requireFormSigning(document, settings.signing, deps.envelopeVerifier !== undefined);
+          signature.taken = requireFormSigning(document, settings.signing, deps.envelopeVerifier, sender);
+          requireUsablePasskey(document, deps.envelopeVerifier, entry.formId, sender.person);
           const { report, pending } = await guardSignatureUses(
             document,
-            await envelopeSignatures(document),
+            await envelopeSignatures(document, requiresUserVerification(settings.signing)),
             deps.envelopeVerifier ?? UNVERIFIABLE_DEPS,
             signatureUses,
             { counter: true }
           );
           requireValidSignature(document, report);
+          requireSigningWindow(document, deps.envelopeVerifier, clock());
           signature.report = report;
           signature.use = pending[0];
         },
@@ -1699,6 +1760,16 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       ...(verdict.logs ? { logs: verdict.logs } : {}),
       signatures: { envelope: signatureReport.summary }
     };
+    if (signature.taken === "unavailable") {
+      record.logs = [
+        ...(record.logs ?? []),
+        {
+          level: "warn",
+          message:
+            "signature.unavailable: the form requires a signature, and took this submission unsigned from where there are no passkeys"
+        }
+      ];
+    }
     if (verdict.withheld) {
       // The delivered document keeps them (its digest covers them); the stored values do not.
       record.logs = [
@@ -1743,7 +1814,15 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
           signCount,
           at: receivedAt
         };
+        // The hooks ran since the passkey was looked up: one revoked meanwhile signs nothing.
+        requireStillRegistered(deps.envelopeVerifier, credentialId);
         const outcome = await signatureUses.record(use);
+        if (outcome === "revoked") {
+          throw new SubmissionServiceError(
+            "signature.unusable",
+            "The submission's passkey cannot sign it: it was revoked."
+          );
+        }
         if (outcome !== "recorded") {
           throw new SubmissionServiceError(
             "signature.invalid",
@@ -1961,12 +2040,13 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       refuseCheckRequest(input);
       refuseOtherMembers(input);
       const source = options.source ?? "api";
+      const sender = senderOf(options, deps.anonymousSigning === true);
       const hostContext = plainHostContext(options.hostContext);
       const choiceOptions = plainChoiceOptions(options.choiceOptions);
       const { entry, document } = await documentOf(input);
       // Every delivery is a new record, a repeat of the same document too: the digest says what was
       // delivered, not whether it was delivered before.
-      return deliver(entry, document, submissionDigest(document), source, hostContext, choiceOptions);
+      return deliver(entry, document, submissionDigest(document), source, sender, hostContext, choiceOptions);
     },
 
     async validate(input, options = {}) {
@@ -2098,8 +2178,10 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
         signatureStatus = undefined;
       }
       const source = options.source ?? "pdf-import";
+      const { person, passkeysUnavailable } = options;
+      const delivery: ReceiveOptions = { source, person, ...(passkeysUnavailable ? { passkeysUnavailable } : {}) };
       const received = extracted.document
-        ? await service.receive({ document: extracted.document }, { source })
+        ? await service.receive({ document: extracted.document }, delivery)
         : await service.receive(
             {
               formId: extracted.formId,
@@ -2107,7 +2189,7 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
               values: extracted.values ?? {},
               ...(extracted.locale ? { locale: extracted.locale } : {})
             },
-            { source }
+            delivery
           );
       const record: SubmissionRecord = {
         ...received.record,
@@ -2214,7 +2296,8 @@ export function createSubmissionService(deps: SubmissionServiceDeps): Submission
       }
       const envelope = submissionEnvelopeOf(parsed.document);
       const formKey = catalogKeyOf(envelope.versionContext.form.id, envelope.versionContext.form.version);
-      const registered = (await store.getCatalogEntry(formKey)) !== undefined;
+      const entry = await store.getCatalogEntry(formKey);
+      const registered = entry !== undefined;
       const digest = submissionDigest(parsed.document);
       const match = registered ? await recordWithDigest(digest, { formKey }) : undefined;
       const report = await envelopeSignatures(parsed.document);

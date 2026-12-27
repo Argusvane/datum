@@ -188,25 +188,74 @@ const verdict = await service.validate({
 - A signed delivery (a `{ format, payload, signatures }` wrapper, or an envelope whose own `signatures` list
   is not empty) is refused with `signing.not_set_up`, a 503, by `receive` and `validate` when the service
   has no `envelopeVerifier`: nothing here could check it.
-- `receive` holds a signature to the form's `signing` settings: `mode` (`"off"`, the default, `"optional"` or
-  `"required"`), `scope` (`"envelope"` when absent) and `statement` (none when absent), which the page signs with too.
-  Like every setting they belong to one `id@version`: a new version registered without them is `"off"` again.
+- `receive` holds a signature to the form's `signing` settings, which the page signs with too: `mode` (`"off"`, the
+  default, `"optional"` or `"required"`), `scope` (`"envelope"` when absent), `statement` (none when absent),
+  `userVerification` (`"required"` when absent, or `"preferred"`, which takes a signature made with a touch alone) and
+  `unavailable` (`"refuse"` when absent, or `"accept"`). Any other word is refused when the form is registered. Like every
+  setting they belong to one `id@version`: a new version registered without them is `"off"` again.
   The answers are judged first; one the sandbox refuses is kept as rejected, whatever its signature. Then the first of
   these that applies refuses the delivery, before the server's hooks run, and nothing is kept:
+  - `signature.invalid` (422): the form takes no signature.
+  - `signature.sign_in` (422): the sender is a visitor who may not sign (see below), and signed, or the form requires a
+    signature.
   - `signature.required` (422): the form requires a signature and there is none (`signature.unavailable`, 422, when the
     service has no `envelopeVerifier`, so nothing could check one).
-  - `signature.invalid` (422): the form takes no signature, there is more than one (a wrapper's payload counts), it cannot
+  - `signature.invalid` (422): there is more than one (a wrapper's payload counts), it cannot
     be read or no passkey made it (the `demo-none` stand-in), its two signing times (`signedAt` and `webauthn.signedAt`)
     are more than 60 seconds apart, or a wrapper's list is empty.
   - `signature.stale` (409): it is in another signing format, over another scope or over another statement than the form's.
   - `signature.unknown` (422): the passkey is not registered here.
-  - `signature.invalid` (422): a check failed, it was made for another form or version (whatever the scope), the same signed document was accepted before, or a counter did not go up.
+  - `signature.unusable` (422): the passkey was revoked, was made for another form, belongs to another person, or answered
+    with another user handle than its own.
+  - `signature.invalid` (422): a check failed (the signer's verification too, where the form asks for it), it was made for
+    another form or version (whatever the scope), the same signed document was accepted before, a counter did not go up,
+    or it was made outside the signing window.
+- What only the host knows, it says in two places. `envelopeVerifier.credentials(id)` answers the passkey as the host
+  registered it, and `receive` is told who sends the delivery:
+
+  ```ts
+  const service = createSubmissionService({
+    store, validator,
+    envelopeVerifier: {
+      expectedOrigins: ["https://forms.example.org"],
+      rpId: "forms.example.org",
+      // Every member is required. owner: null, a visitor made it; formId: null, it signs every form;
+      // revoked: true, removed or revoked and kept for the submissions it signed; userHandle: null, none was kept.
+      credentials: (id) => passkeys.get(id)   // { publicKey, algorithm?, name?, owner, formId, revoked, userHandle }
+      // windowSeconds: 600    how far from now a signature's time may be, before or after (the default)
+    }
+    // anonymousSigning: false   visitors may not sign (the default)
+  });
+  await service.receive(parseReceiveRequest(body), {
+    person: session.user?.id,     // from your own session, never from the body
+    passkeysUnavailable: saysPasskeysUnavailable(request.headers["x-datum-signing"])
+  });
+  ```
+
+  - Nothing is guessed. A `receive` without a `person` comes from a visitor, who may sign only with `anonymousSigning: true`, and
+    then only with a passkey whose `owner` is `null`. A passkey without `owner`, `formId`, `revoked` or `userHandle`, or a
+    `person` that is no text, throws a `HostContextError` (503 `server.unavailable`). `createSubmissionService` throws on an
+    `anonymousSigning` that is no boolean and a `windowSeconds` that is not a whole number from 1 up.
+  - The passkey is looked up again when the signature's use is recorded, so one revoked while your hooks ran is refused
+    (`signature.unusable`). A `SignatureUseStore` in the same database as the passkeys can close the last gap: its `record`
+    answers `"revoked"` in the step that claims the use.
+  - A browser without passkeys sends `X-Datum-Signing: unavailable` with an unsigned submission. A form that requires a
+    signature takes it only with `unavailable: "accept"`; so it does on a service with no `envelopeVerifier`, header or
+    not. A visitor's is taken only with `anonymousSigning: true`, on either service (`signature.sign_in` otherwise). The
+    record's log then says `signature.unavailable`.
 - `validate` judges the answers alone. `importPdf` goes through `receive`, so a document in a PDF is held to the same, and
-  a signed one whose record was deleted here is refused as sent again. A submission kept as rejected uses no signature
+  a signed one is imported only as the `person` whose passkey signed it, inside the signing window (`importPdf(bytes, { person })`);
+  an unsigned one of a form that requires a signature needs what its delivery needed: `unavailable: "accept"` and, where there
+  is an `envelopeVerifier`, `passkeysUnavailable: true`;
+  one whose record was deleted here is refused as sent again. A submission kept as rejected uses no signature
   up: the same answers can be signed, or sent, again.
 - Every scope signs the form's id and version (the envelope's `versionContext.form`) beside the scoped part, so a
   signature made for another form or version is `signature.invalid`, though the statement and answers are the same.
-- How long ago a signature says it was made is not judged: the time is the page's claim, outside what is signed.
+- The time a signature says it was made is the page's claim, outside what is signed: the window catches a slow delivery or a
+  wrong clock, and proves nothing.
+- `inspectRecord` and `inspectDocument` report whether a signature verifies, not whether its passkey may still sign: one
+  that signed before it was revoked still reads `valid`, so keep revoked passkeys in `credentials` with `revoked: true`. Nor do they
+  hold it to the form's `userVerification`, which may have changed since: `flags.userVerified` says whether the person was checked.
 
 On HTTP it is `POST /api/submissions/validate`. The body is `{ document, scope, pageId? }`, which
 `parseValidateRequest(body)` reads strictly and returns as a `ValidateInput` (the service's own `validate`
@@ -244,7 +293,7 @@ carries the code every server host uses: `unknown_form` goes out as `form.notFou
 fixed sentence every server host sends with that code, never the error's own text. A run that
 gave no verdict is `503` with the run's own code and no `Retry-After` (the same run fails the same way), on a
 delivery and a check alike; so is an unavailable validator (`validator_unavailable`). A host context the
-host got wrong (`hostContext` that is no plain object) is a programming error and throws a `HostContextError`
+host got wrong (`hostContext` that is no plain object, a `person` that is no text, a passkey without its owner) is a programming error and throws a `HostContextError`
 (a `TypeError`) from the service, which `errorResponse` answers `503 server.unavailable`, never a 500. So is
 a `today` option that answers anything but a real calendar date as `YYYY-MM-DD` (a month 01 to 12 and a day
 that month has in that year: `2026-02-30` is refused); the day is not compared with the server's clock, and

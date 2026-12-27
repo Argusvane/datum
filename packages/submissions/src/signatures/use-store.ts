@@ -26,10 +26,11 @@ export interface SignatureUse {
 
 /**
  * What {@link SignatureUseStore.record} did: `recorded` (claimed, and the key's counter moved),
- * `replay` (this key signed this digest before) or `counter` (the key's counter is already at or
- * past this signature's, and one of them is not 0).
+ * `replay` (this key signed this digest before), `counter` (the key's counter is already at or
+ * past this signature's, and one of them is not 0) or `revoked` (the passkey was revoked or removed
+ * since it was looked up: for a store that keeps the passkeys too, and so can tell in the same step).
  */
-export type SignatureUseOutcome = "recorded" | "replay" | "counter";
+export type SignatureUseOutcome = "recorded" | "replay" | "counter" | "revoked";
 
 /**
  * The digests each key has signed on this server, and each key's counter: the replay guard

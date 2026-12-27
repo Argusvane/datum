@@ -62,8 +62,7 @@ export const GOOD_VALUES = {
 const NO_CREDENTIALS = {
   credentials: () => undefined,
   expectedOrigins: [],
-  rpId: "",
-  requireUserVerification: false
+  rpId: ""
 };
 
 function fixedClock(): () => Date {
@@ -273,6 +272,7 @@ describe("SubmissionService: inspecting documents", () => {
       store,
       validator: createKernelValidator(),
       envelopeVerifier: NO_CREDENTIALS,
+      anonymousSigning: true,
       ids: () => "rec-x"
     });
     await service.register(INTAKE);
@@ -334,7 +334,8 @@ describe("SubmissionService: signature entries of the wrong shape", () => {
     const service = createSubmissionService({
       store: new InMemorySubmissionStore(),
       validator: createKernelValidator(),
-      envelopeVerifier: NO_CREDENTIALS
+      envelopeVerifier: NO_CREDENTIALS,
+      anonymousSigning: true
     });
     await service.register(INTAKE, { signing: { mode: "optional" } });
     const document = envelopeOf(GOOD_VALUES);
