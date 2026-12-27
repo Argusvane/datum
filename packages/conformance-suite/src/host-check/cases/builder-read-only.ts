@@ -10,7 +10,7 @@ import {
 } from "../expect.js";
 import type { Reply } from "../http.js";
 import { has, path } from "../json.js";
-import { CSRF_TOKEN, REACHABLE } from "../preflight.js";
+import { PERSON_CSRF_TOKEN, REACHABLE } from "../preflight.js";
 import {
   BUILD_FORM,
   CHANGES,
@@ -96,7 +96,7 @@ async function storingNothing(context: CaseContext, run: (loaded: Reply) => Prom
 
 export const BUILDER_READ_ONLY: CapabilityModule = {
   capability: "builder-read-only",
-  probes: [REACHABLE, CSRF_TOKEN, BUILD_FORM],
+  probes: [REACHABLE, PERSON_CSRF_TOKEN, BUILD_FORM],
   assumption: (target) =>
     target.buildForm === undefined ? "the host names no form a person may build (--build-form)" : undefined,
   cases: [

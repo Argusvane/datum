@@ -8,6 +8,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -19,15 +20,15 @@ import tools.jackson.databind.node.ObjectNode;
  * report of exactly fourteen members in one order, accepted or refused, the same on every host. What a delivery is
  * refused for before any run (400, 404, 409, 413, 415, 503 {@code signing.not_set_up}) the dry run is refused for too. The
  * body is {@code {document}} and nothing else, as a
- * delivery's is.
+ * delivery's is. Every dry run goes out as {@link HostTarget.Who#PERSON}, since a host may keep the route for its form
+ * authors.
  */
 public interface SubmissionsDryRunContract extends HostContract {
 
     @Test
     @Order(1150)
     default void aDryRunReportsTheValuesTheKernelKeptForTheGoldenDocument() {
-        Reply reply =
-                http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
+        Reply reply = dryRun(TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         JsonNode report = reply.json();
         assertThat(report.path("outcome").asString()).isEqualTo("accepted");
@@ -55,8 +56,7 @@ public interface SubmissionsDryRunContract extends HostContract {
     @Test
     @Order(1151)
     default void anAcceptedDryRunIsOneFlatReportOfFourteenMembers() {
-        Reply reply =
-                http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
+        Reply reply = dryRun(TckFixtures.wrapped(TckFixtures.envelope("CTL-01")));
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         JsonNode report = reply.json();
         assertTheReportShape(report);
@@ -82,8 +82,7 @@ public interface SubmissionsDryRunContract extends HostContract {
     @Test
     @Order(1152)
     default void aRefusedDryRunKeepsTheSameShapeAndNamesTheStage() {
-        Reply reply =
-                http().postJson(target().api("/submissions/test"), TckFixtures.wrapped(TckFixtures.envelope("CTL-02")));
+        Reply reply = dryRun(TckFixtures.wrapped(TckFixtures.envelope("CTL-02")));
         assertThat(reply.status()).as(reply.toString()).isEqualTo(200);
         JsonNode report = reply.json();
         assertTheReportShape(report);
@@ -115,7 +114,17 @@ public interface SubmissionsDryRunContract extends HostContract {
     }
 
     private Reply dryRun(String body) {
-        return http().postJson(target().api("/submissions/test"), body);
+        return dryRun("application/json", body);
+    }
+
+    private Reply dryRun(String contentType, String body) {
+        return http().send(
+                        "POST",
+                        target().api("/submissions/test"),
+                        contentType,
+                        body.getBytes(StandardCharsets.UTF_8),
+                        HostTarget.Who.PERSON,
+                        Map.of());
     }
 
     /** An unknown journey is found before any run: the report says what was sent and that nothing ran. */
@@ -160,8 +169,7 @@ public interface SubmissionsDryRunContract extends HostContract {
                 .assertRefused(409, "form.outdated", "a stale version");
         dryRun("{\"document\":{\"pad\":\"" + "x".repeat(1024 * 1024 + 16) + "\"}}")
                 .assertRefused(413, "bad_document", "a huge body");
-        http().post(target().api("/submissions/test"), "text/plain", "{}".getBytes(StandardCharsets.UTF_8))
-                .assertRefused(415, "unsupported_media_type", "text/plain");
+        dryRun("text/plain", "{}").assertRefused(415, "unsupported_media_type", "text/plain");
     }
 
     /**

@@ -123,6 +123,20 @@ describe("host-context (HCX-01..04)", () => {
     expect(result.out).toContain("fixture-host-context-form.json");
   });
 
+  it("says before the cases that the dry run refuses a visitor, whom they post as, with a person named too", async () => {
+    const guarded = await host({
+      fault: (request, response) => {
+        if (request.target !== "/api/submissions/test" || request.headers.authorization === "Bearer ada") return false;
+        response.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        response.end(JSON.stringify({ errors: [{ code: "unauthorized", message: "Sign in." }] }));
+        return true;
+      }
+    });
+    const result = await run(guarded.url, "--person-header", "Authorization=Bearer ada", "--only", "HCX-03");
+    expect(result.code).toBe(1);
+    expect(result.out).toMatch(/preflight visitor-dry-run-switch: UNKNOWN .* -> 401 unauthorized/);
+  });
+
   it("is listed and explained, with the fixtures it needs", async () => {
     const list = await check(["list"]);
     expect(list.out).toMatch(/HCX-01[\s\S]*HCX-04[\s\S]*FLD-01/);

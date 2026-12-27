@@ -14,12 +14,23 @@ import tools.jackson.databind.node.ObjectNode;
  * The inspect route ({@code POST /inspect}, off unless {@code datum.web.api.endpoints.inspect=true}). The body is an
  * {@code op} and one of {@code definition} or {@code form}, and nothing else. The answer is the sandbox program's as it
  * gave it, its own refusal included, in a 200. The route is an author's: switch it on in a test deployment, or restrict
- * it. How it reads its body is {@link ConventionsContract}'s.
+ * it. How it reads its body is {@link ConventionsContract}'s. Every question goes out as {@link HostTarget.Who#PERSON}, since a host may keep the
+ * route for its form authors.
  */
 public interface InspectContract extends HostContract {
 
     private Reply inspect(String body) {
-        return http().postJson(target().api("/inspect"), body);
+        return inspect("application/json", body);
+    }
+
+    private Reply inspect(String contentType, String body) {
+        return http().send(
+                        "POST",
+                        target().api("/inspect"),
+                        contentType,
+                        body.getBytes(StandardCharsets.UTF_8),
+                        HostTarget.Who.PERSON,
+                        Map.of());
     }
 
     /** {@code {op, definition}} with the fixture form's definition. */
@@ -94,8 +105,7 @@ public interface InspectContract extends HostContract {
     @Order(1165)
     default void aDefinitionTooDeepTheWrongTypeAndAHugeBodyAreRefused() {
         inspect(tooDeep().toString()).assertRefused(422, "definition.tooDeep", "a definition nested too deep");
-        http().post(target().api("/inspect"), "text/plain", "{}".getBytes(StandardCharsets.UTF_8))
-                .assertRefused(415, "unsupported_media_type", "text/plain");
+        inspect("text/plain", "{}").assertRefused(415, "unsupported_media_type", "text/plain");
         inspect("{\"op\":\"check\",\"definition\":{\"pad\":\"" + "x".repeat(1024 * 1024 + 16) + "\"}}")
                 .assertRefused(413, "bad_document", "a huge body");
     }

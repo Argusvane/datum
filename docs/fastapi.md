@@ -1666,9 +1666,9 @@ What each capability needs from the application under test:
 | `submissions` | `datum.web.api.endpoints.submissions` and `.validate` (every route is opt-in) |
 | `forms` | `datum.web.api.endpoints.definition` |
 | `assets` | `datum.web.assets.enabled` and `routers.assets(datum)` included |
-| `submissions-test` | `datum.web.api.endpoints.test`, with `routers.authoring(datum, dependencies=[...])` included |
-| `inspect` | `datum.web.api.endpoints.inspect`, on the same router |
-| `conventions` | nothing of its own: it sends its bodies to the JSON write routes of the other capabilities you name |
+| `submissions-test` | `datum.web.api.endpoints.test`, with `routers.authoring(datum, dependencies=[...])` included, and `--person-header` (`datum.tck.person.header.<Name>` in the Java kit) for someone who may use the route, where the host keeps it for some people |
+| `inspect` | `datum.web.api.endpoints.inspect`, on the same router, and the same `--person-header` |
+| `conventions` | nothing of its own: it sends its bodies to the JSON write routes of the other capabilities you name, and `--person-header` for someone who may use those routes, where the host asks for a sign-in |
 | `data-sources` | `datum.web.api.endpoints.data_sources` and a TEST-ONLY provider of the kit's two sources: `datum_core.testing.data_sources.ContractDataSources()` in `data_sources` |
 | `problem-details` | a test deployment of its own with `datum.web.api.problem_details`, `datum.web.api.endpoints.definition` and `datum.web.api.endpoints.submissions` |
 | `builder` | `datum.builder.enabled`, a writable repository, and `routers.builder(datum, dependencies=[...])` with a dependency that lets the test person build and refuses the others (401 or 403, any body); the kit names the form a person may build (`--build-form`) |

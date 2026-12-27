@@ -2,7 +2,7 @@ import { hostCase, type CapabilityModule } from "../case.js";
 import { assume, check, expectCode, expectHeader, expectRefusal, expectStatus } from "../expect.js";
 import { delivered, envelope, FORM } from "../fixtures.js";
 import type { Reply } from "../http.js";
-import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE } from "../preflight.js";
+import { CSRF_TOKEN, FIXTURE_FORM, PERSON_CSRF_TOKEN, REACHABLE, SUBMIT_ROUTE } from "../preflight.js";
 
 /** Retry-After as a number of whole seconds, at least one. */
 const WHOLE_SECONDS = /[1-9][0-9]*/;
@@ -30,7 +30,7 @@ const LONGEST_WINDOW = 120;
  */
 export const FLOOD: CapabilityModule = {
   capability: "flood",
-  probes: [REACHABLE, CSRF_TOKEN, SUBMIT_ROUTE, FIXTURE_FORM],
+  probes: [REACHABLE, CSRF_TOKEN, PERSON_CSRF_TOKEN, SUBMIT_ROUTE, FIXTURE_FORM],
   cases: [
     hostCase({
       id: "FLD-01",

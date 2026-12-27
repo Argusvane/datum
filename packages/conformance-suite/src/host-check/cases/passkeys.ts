@@ -19,7 +19,7 @@ import {
   type Control
 } from "../fixtures.js";
 import { asBoolean, asString, isRecord, path, type JsonValue } from "../json.js";
-import { CSRF_TOKEN, REACHABLE } from "../preflight.js";
+import { CSRF_TOKEN, PERSON_CSRF_TOKEN, REACHABLE } from "../preflight.js";
 import type { Who } from "../target.js";
 import {
   JSON_ACCEPT,
@@ -107,7 +107,7 @@ export const PASSKEYS: CapabilityModule = {
   capability: "passkeys",
   // No module-level assumption: the Java contract assumes a signing form per method (form()), and PKY-04 never needs one,
   // so with no --signing-form PKY-04 alone runs, as in HostTck.
-  probes: [REACHABLE, CSRF_TOKEN, PASSKEY_ROUTE],
+  probes: [REACHABLE, CSRF_TOKEN, PERSON_CSRF_TOKEN, PASSKEY_ROUTE],
   cases: [
     hostCase({
       id: "PKY-01",

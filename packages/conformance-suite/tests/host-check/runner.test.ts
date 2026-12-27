@@ -336,6 +336,129 @@ describe("datum-host-check against a good host", () => {
     expect(posts.filter((entry) => authors.includes(entry.target))).toEqual(signedIn);
   });
 
+  describe("the inspect, dry-run and conventions cases", () => {
+    const routes = [
+      "/api/inspect",
+      "/api/pdf",
+      "/api/submissions",
+      "/api/submissions/test",
+      "/api/submissions/validate"
+    ];
+    const person = ["--person-header", "Authorization=Bearer ada"];
+    const run = (url: string, ...more: string[]): ReturnType<typeof check> =>
+      check(["--endpoint", url, "--capabilities", "submissions-test,inspect,conventions", ...more]);
+    const guarded = (options: MockHostOptions = {}): Promise<MockHost> =>
+      host({
+        pdf: "up",
+        ...options,
+        fault: refusedAs(
+          401,
+          "unauthorized",
+          (request) => routes.includes(request.target) && request.headers.authorization !== "Bearer ada"
+        )
+      });
+    const failures = (out: string): (string | undefined)[] =>
+      [...out.matchAll(/^FAIL (\S+)/gm)].map((match) => match[1]);
+
+    it.each([
+      ["", {}, []],
+      [", with its CSRF token", { csrf: true }, ["--csrf", "cookie:XSRF-TOKEN:X-XSRF-TOKEN"]]
+    ] as [string, MockHostOptions, string[]][])(
+      "are sent as the person, on a host that asks for a sign-in%s",
+      async (_, options, more) => {
+        const strict = await guarded(options);
+        const result = await run(strict.url, ...person, ...more);
+        expect(result.code, result.out).toBe(0);
+        // CNV-05 needs the builder.
+        expect(result.out).toContain("16 passed, 0 failed, 1 skipped");
+        for (const entry of strict.seen.filter((seen) => seen.method === "POST"))
+          expect(entry.headers.authorization, entry.target).toBe("Bearer ada");
+      }
+    );
+
+    it("send to every route the other capabilities bring as the person, whose own cases stay a visitor's", async () => {
+      const strict = await guarded();
+      const only = "SUB-04,PDF-06,CNV-01,CNV-02,CNV-03,CNV-04";
+      const { out } = await check(
+        ["--endpoint", strict.url, "--capabilities", "submissions,pdf,conventions", "--only", only].concat(person)
+      );
+      expect(failures(out), out).toEqual(["SUB-04"]);
+      const signedIn = strict.seen.filter((entry) => entry.headers.authorization !== undefined);
+      expect([...new Set(signedIn.map((entry) => entry.target))].sort()).toEqual([
+        "/api/pdf",
+        "/api/submissions",
+        "/api/submissions/validate"
+      ]);
+    });
+
+    it("are a visitor's when the run names no person", async () => {
+      const open = await host();
+      const result = await run(open.url);
+      expect(result.code, result.out).toBe(0);
+      expect(open.seen.filter((entry) => entry.headers.authorization !== undefined)).toEqual([]);
+      const refused = await run((await guarded()).url);
+      expect(refused.code).toBe(1);
+      expect(failures(refused.out)).toHaveLength(16);
+    });
+
+    it("say a route is off when only the person is told so", async () => {
+      const off = await host({
+        off: ["inspect"],
+        fault: refusedAs(
+          401,
+          "unauthorized",
+          (request) => request.target === "/api/inspect" && request.headers.authorization !== "Bearer ada"
+        )
+      });
+      const result = await check(["--endpoint", off.url, "--capabilities", "inspect", ...person]);
+      expect(result.code, result.out).toBe(3);
+      expect(result.out + result.err).toContain("the inspect route is off");
+    });
+
+    const recipe = ["--csrf", "cookie:XSRF-TOKEN:X-XSRF-TOKEN"];
+    /** A host that checks the CSRF token and keeps the cookie from the callers `matches` picks. */
+    const cookieKeptFrom = (
+      matches: (request: SeenRequest) => boolean,
+      more: MockHostOptions = {}
+    ): Promise<MockHost> =>
+      host({
+        ...more,
+        csrf: true,
+        fault: (request, response) => {
+          if (request.method !== "GET" || request.target !== "/" || !matches(request)) return false;
+          response.writeHead(200, { "Content-Type": "text/html" });
+          response.end("<html></html>");
+          return true;
+        }
+      });
+    const signedIn = (request: SeenRequest): boolean => request.headers.authorization !== undefined;
+
+    it.each(["submissions-test", "inspect", "conventions"])(
+      "end as inconclusive, naming the person, when the person gets no CSRF token cookie (%s)",
+      async (capabilities) => {
+        const strict = await cookieKeptFrom(signedIn);
+        const result = await check(
+          ["--endpoint", strict.url, "--capabilities", capabilities].concat(person).concat(recipe)
+        );
+        expect(result.code, result.out + result.err).toBe(3);
+        expect(result.out).toMatch(
+          /preflight person-csrf-token: MISSING .* as the person of --person-header sets none: leave XSRF-TOKEN out of a Cookie given with --person-header/
+        );
+        expect(strict.seen.filter((entry) => entry.method === "POST")).toEqual([]);
+      }
+    );
+
+    it.each([[[]], [["definition"]]] as [NonNullable<MockHostOptions["off"]>][])(
+      "need no CSRF token cookie for a visitor (routes off: %j)",
+      async (off) => {
+        const strict = await cookieKeptFrom((request) => !signedIn(request), { off });
+        const result = await run(strict.url, ...person, ...recipe);
+        expect(result.code, result.out + result.err).toBe(0);
+        expect(result.out).toContain("16 passed, 0 failed, 1 skipped");
+      }
+    );
+  });
+
   it("skips FLD-04 when the inspect route is off", async () => {
     const off = await check(["--endpoint", (await host({ off: ["inspect"] })).url, "--capabilities", "flood"]);
     expect(off.code, off.out).toBe(0);

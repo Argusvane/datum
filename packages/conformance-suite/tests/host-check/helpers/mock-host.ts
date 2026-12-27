@@ -648,13 +648,14 @@ export async function startMockHost(options: MockHostOptions = {}): Promise<Mock
       return;
     }
     if (method === "POST" && options.pdf !== undefined && (path === "/api/pdf" || path === "/api/pdf/verify")) {
-      const wanted = path === "/api/pdf" ? "application/json" : "application/pdf";
-      if (headers["content-type"] !== wanted) {
+      const type = headers["content-type"];
+      if (path === "/api/pdf" ? !isJsonType(type) : type !== "application/pdf") {
         error(response, 415, "unsupported_media_type");
         return;
       }
       countAddress();
       if (overAddressLimit()) addressFlood(response);
+      else if (path === "/api/pdf" && body.length > 1024 * 1024) error(response, 413, "bad_document");
       // A print that does not parse names no form, so only the address counts it.
       else if (body.toString() !== "{" && (pdfs[path] += 1) > limit)
         error(response, 429, "flood", { "Retry-After": "60" });

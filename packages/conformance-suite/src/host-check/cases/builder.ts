@@ -21,7 +21,7 @@ import {
 } from "../expect.js";
 import { asString, isRecord, path } from "../json.js";
 import { TransportError, type Reply } from "../http.js";
-import { CSRF_TOKEN, REACHABLE } from "../preflight.js";
+import { CSRF_TOKEN, PERSON_CSRF_TOKEN, REACHABLE } from "../preflight.js";
 import type { Who } from "../target.js";
 
 /**
@@ -238,7 +238,7 @@ export const BUILD_FORM: Probe = {
 
 export const BUILDER: CapabilityModule = {
   capability: "builder",
-  probes: [REACHABLE, CSRF_TOKEN, BUILD_FORM],
+  probes: [REACHABLE, CSRF_TOKEN, PERSON_CSRF_TOKEN, BUILD_FORM],
   assumption: (target) =>
     target.buildForm === undefined ? "the host names no form a person may build (--build-form)" : undefined,
   cases: [
