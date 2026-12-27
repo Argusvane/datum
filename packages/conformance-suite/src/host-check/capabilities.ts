@@ -36,19 +36,20 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   "submissions-test": {
     holds:
       "POST /submissions/test reports the golden values in one flat report, refused before any run as a delivery is; a bare document and any member beside the document refused (400)",
-    needs: "the dry-run route switched on (Spring Boot: datum.web.api.endpoints.test=true)"
+    needs:
+      "the dry-run route switched on (Spring Boot: datum.web.api.endpoints.test=true); --person-header for someone who may use it, where the host keeps it for some people"
   },
   inspect: {
     holds:
       "POST /inspect asks the sandbox program about a posted definition or a form the host serves: each documented op, the program's own refusal relayed in the 200, anything but op and one of definition or form refused (400), 404, 413, 415 and 422 definition.tooDeep",
     needs:
-      "the fixture form installed and the inspect route switched on (Spring Boot: datum.web.api.endpoints.inspect=true; FastAPI: DATUM_WEB__API__ENDPOINTS__INSPECT=true). It is an author's route: a test deployment only, unless it is restricted"
+      "the fixture form installed and the inspect route switched on (Spring Boot: datum.web.api.endpoints.inspect=true; FastAPI: DATUM_WEB__API__ENDPOINTS__INSPECT=true). It is an author's route: a test deployment only, unless it is restricted, with --person-header for someone who may ask"
   },
   conventions: {
     holds:
       "the reading rules of every JSON write route the other named capabilities bring (submissions, submissions-test, inspect, pdf, builder): only application/json in UTF-8 (415), strict JSON that is never echoed and an object (400 bad_document), the body limit with a Content-Length and chunked (413), judged after the type and before the parse; the author's copy is no-store",
     needs:
-      "at least one of those capabilities in the same run, and the default body limit of 1 MiB; with builder also --build-form and the person's headers"
+      "at least one of those capabilities in the same run, and the default body limit of 1 MiB; --person-header for someone who may use the routes, where the host asks for a sign-in; with builder also --build-form and an author's headers"
   },
   forms: {
     holds:

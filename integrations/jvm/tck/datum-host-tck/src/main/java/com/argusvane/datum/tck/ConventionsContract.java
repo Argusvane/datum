@@ -18,7 +18,8 @@ import tools.jackson.databind.node.ObjectNode;
  * the order those are judged in. The routes are those of the capabilities the target names or whose contracts the test
  * class implements too, so one test holds the submission, check, dry-run, inspect, PDF and builder routes alike. Every
  * body is refused as it is read, so nothing is judged by the kernel, stored or counted against a form; the address
- * limit counts each one that is read.
+ * limit counts each one that is read. Every request goes out as {@link HostTarget.Who#PERSON}, since a host may ask for a
+ * sign-in on any of these routes.
  */
 public interface ConventionsContract extends HostContract {
 
@@ -26,11 +27,11 @@ public interface ConventionsContract extends HostContract {
     String ECHO = "ZZECHOZZ";
 
     /**
-     * A JSON write route, who may call it, and a good body for it.
+     * A JSON write route and a good body for it.
      *
      * @param good the body, whose member {@code marked} (an answer, or a definition's label) is {@link #ECHO}
      */
-    record WriteRoute(String path, HostTarget.Who who, String good, String marked) {
+    record WriteRoute(String path, String good, String marked) {
 
         /**
          * The good body with one fault in it each, by name: a host that reads JSON less strictly answers something else
@@ -70,14 +71,14 @@ public interface ConventionsContract extends HostContract {
         ObjectNode document = TckFixtures.envelope(TckFixtures.VERSION, values);
         String wrapped = TckFixtures.wrapped(document);
         if (has(Capability.SUBMISSIONS, SubmissionsContract.class)) {
-            routes.add(new WriteRoute("/submissions", HostTarget.Who.VISITOR, wrapped, "name"));
+            routes.add(new WriteRoute("/submissions", wrapped, "name"));
             ObjectNode check = TckFixtures.JSON.createObjectNode();
             check.set("document", document);
             check.put("scope", "journey");
-            routes.add(new WriteRoute("/submissions/validate", HostTarget.Who.VISITOR, check.toString(), "name"));
+            routes.add(new WriteRoute("/submissions/validate", check.toString(), "name"));
         }
         if (has(Capability.SUBMISSIONS_TEST, SubmissionsDryRunContract.class)) {
-            routes.add(new WriteRoute("/submissions/test", HostTarget.Who.VISITOR, wrapped, "name"));
+            routes.add(new WriteRoute("/submissions/test", wrapped, "name"));
         }
         if (has(Capability.INSPECT, InspectContract.class)) {
             ObjectNode definition = TckFixtures.form();
@@ -85,14 +86,14 @@ public interface ConventionsContract extends HostContract {
             ObjectNode question = TckFixtures.JSON.createObjectNode();
             question.put("op", "inspect");
             question.set("definition", definition);
-            routes.add(new WriteRoute("/inspect", HostTarget.Who.VISITOR, question.toString(), "label"));
+            routes.add(new WriteRoute("/inspect", question.toString(), "label"));
         }
         if (has(Capability.PDF, PdfContract.class)) {
-            routes.add(new WriteRoute("/pdf", HostTarget.Who.VISITOR, wrapped, "name"));
+            routes.add(new WriteRoute("/pdf", wrapped, "name"));
         }
         if (has(Capability.BUILDER, BuilderContract.class) && target().buildForm() != null) {
             // No definition, so a host that reads a faulty one stores no form.
-            routes.add(new WriteRoute("/forms", HostTarget.Who.PERSON, "{\"label\":\"" + ECHO + "\"}", "label"));
+            routes.add(new WriteRoute("/forms", "{\"label\":\"" + ECHO + "\"}", "label"));
         }
         Assumptions.assumeFalse(
                 routes.isEmpty(),
@@ -106,7 +107,7 @@ public interface ConventionsContract extends HostContract {
     }
 
     private Reply send(WriteRoute route, String contentType, byte[] body) {
-        return http().send("POST", target().api(route.path()), contentType, body, route.who(), Map.of());
+        return http().send("POST", target().api(route.path()), contentType, body, HostTarget.Who.PERSON, Map.of());
     }
 
     private static byte[] bytes(String text) {
@@ -175,7 +176,8 @@ public interface ConventionsContract extends HostContract {
                     413,
                     "bad_document",
                     route.path() + ": a body over the limit");
-            Reply chunked = http().postChunked(target().api(route.path()), "application/json", over, route.who());
+            Reply chunked =
+                    http().postChunked(target().api(route.path()), "application/json", over, HostTarget.Who.PERSON);
             refused(chunked, 413, "bad_document", route.path() + ": a body over the limit, chunked");
             Reply wrongType = send(route, "text/plain", over);
             assertThat(wrongType.status())

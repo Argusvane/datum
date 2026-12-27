@@ -1,4 +1,5 @@
 import type { Probe, ProbeContext, ProbeOutcome } from "./case.js";
+import { CaseFailure } from "./expect.js";
 import {
   checked,
   ECHO_SOURCE,
@@ -12,6 +13,7 @@ import {
 } from "./fixtures.js";
 import { TransportError } from "./http.js";
 import { asString, isRecord, path } from "./json.js";
+import type { Who } from "./target.js";
 
 /**
  * The probes the capabilities share. The run is INCONCLUSIVE (exit 3) when a probe finds the set-up
@@ -37,33 +39,46 @@ export const REACHABLE: Probe = {
 };
 
 /**
- * The `--csrf` recipe can be followed: `GET <endpoint>/` hands the visitor the named token cookie. A host
- * without one would fail every write case for a reason that is the set-up's (a recipe the host does not
- * use), not its wire contract's. Without `--csrf` there is nothing to check. Every capability that writes,
- * its probes included, lists this probe before its first POST.
+ * The `--csrf` recipe can be followed: `GET <endpoint>/` hands `who` the named token cookie. A host without
+ * one would fail every write case for a reason that is the set-up's (a recipe the host does not use, or a
+ * person whose headers already carry the cookie), not its wire contract's. Without `--csrf` there is nothing
+ * to check. Every capability that writes, its probes included, lists this probe, before its first POST, for
+ * the visitor, the person or both, whoever its writes are sent as.
  */
-export const CSRF_TOKEN: Probe = {
-  id: "csrf-token",
-  checks: "with --csrf cookie:<cookie>:<header>, GET <endpoint>/ sets the named token cookie",
-  async run(context: ProbeContext): Promise<ProbeOutcome> {
-    const recipe = context.target.csrf;
-    if (recipe === undefined) return { status: "ok", message: "no --csrf recipe given" };
-    let token;
-    try {
-      token = await context.csrfToken("visitor");
-    } catch (error) {
-      if (error instanceof TransportError)
-        return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
-      throw error;
+function csrfTokenProbe(id: string, who: "visitor" | "person"): Probe {
+  return {
+    id,
+    checks: `with --csrf cookie:<cookie>:<header>, GET <endpoint>/ as the ${who} sets the named token cookie`,
+    async run(context: ProbeContext): Promise<ProbeOutcome> {
+      const { baseUrl, csrf: recipe, personHeaders } = context.target;
+      if (recipe === undefined) return { status: "ok", message: "no --csrf recipe given" };
+      let token;
+      try {
+        token = await context.csrfToken(who);
+      } catch (error) {
+        if (error instanceof TransportError)
+          return { status: "missing", message: `cannot reach ${baseUrl}: ${error.message}` };
+        throw error;
+      }
+      const named = who === "person" && Object.keys(personHeaders).length > 0;
+      const asked = named ? " as the person of --person-header" : "";
+      if (token !== undefined) return { status: "ok", message: `GET /${asked} hands out the ${recipe.cookie} cookie` };
+      const own = named
+        ? `leave ${recipe.cookie} out of a Cookie given with --person-header, since a host may set no new one for a person who sends it and the kit fetches its own; `
+        : "";
+      return {
+        status: "missing",
+        message: `--csrf names the cookie ${recipe.cookie}, but GET ${baseUrl}/${asked} sets none: ${own}drop --csrf when the host checks no CSRF token, or name the cookie its CSRF filter sets (Spring Security: CookieCsrfTokenRepository, XSRF-TOKEN)`
+      };
     }
-    return token !== undefined
-      ? { status: "ok", message: `GET / hands out the ${recipe.cookie} cookie` }
-      : {
-          status: "missing",
-          message: `--csrf names the cookie ${recipe.cookie}, but GET ${context.target.baseUrl}/ sets none: drop --csrf when the host checks no CSRF token, or name the cookie its CSRF filter sets (Spring Security: CookieCsrfTokenRepository, XSRF-TOKEN)`
-        };
-  }
-};
+  };
+}
+
+/** The visitor's token, for the capabilities that write as a visitor. */
+export const CSRF_TOKEN = csrfTokenProbe("csrf-token", "visitor");
+
+/** The person's token, for the capabilities that write as the person. */
+export const PERSON_CSRF_TOKEN = csrfTokenProbe("person-csrf-token", "person");
 
 /**
  * The code of a Datum error body (`{errors: [{code}]}`), or "" when the body is not one. A switched-off
@@ -84,14 +99,14 @@ function datumCode(reply: { isJson(): boolean; json(): unknown }): string {
  * rather than read as a host fault by the cases. Only a 404 without a Datum code means "off": a 404 with
  * one is a route that is on and answers wrongly, which SUB-04 (or DRY-01) then fails.
  */
-function postRouteSwitch(id: string, path: string, what: string, property: string): Probe {
+function postRouteSwitch(id: string, path: string, what: string, property: string, who: Who = "visitor"): Probe {
   return {
     id,
-    checks: `POST <api>${path} with Content-Type text/plain answers 415 (${what} is on), not 404`,
+    checks: `${who === "person" ? "as the person, " : ""}POST <api>${path} with Content-Type text/plain answers 415 (${what} is on), not 404`,
     async run(context: ProbeContext): Promise<ProbeOutcome> {
       let reply;
       try {
-        reply = await context.probe("POST", context.api(path), { contentType: "text/plain", body: "{}" });
+        reply = await context.probe("POST", context.api(path), { contentType: "text/plain", body: "{}", who });
       } catch (error) {
         if (error instanceof TransportError)
           return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
@@ -134,6 +149,15 @@ export const DRY_RUN_SWITCH = postRouteSwitch(
   "dry-run-switch",
   "/submissions/test",
   "the dry-run route",
+  "datum.web.api.endpoints.test",
+  "person"
+);
+
+/** The dry-run route as a visitor, whom the host-context cases post there as. */
+export const VISITOR_DRY_RUN_SWITCH = postRouteSwitch(
+  "visitor-dry-run-switch",
+  "/submissions/test",
+  "the dry-run route",
   "datum.web.api.endpoints.test"
 );
 
@@ -142,7 +166,8 @@ export const INSPECT_ROUTE = postRouteSwitch(
   "inspect-route",
   "/inspect",
   "the inspect route",
-  "datum.web.api.endpoints.inspect"
+  "datum.web.api.endpoints.inspect",
+  "person"
 );
 
 /**
@@ -278,6 +303,12 @@ export const FIXTURE_FORM: Probe = {
       } catch (error) {
         if (error instanceof TransportError)
           return { status: "missing", message: `cannot reach ${context.target.baseUrl}: ${error.message}` };
+        // The visitor has no CSRF token: a capability whose cases write as the person needs none.
+        if (error instanceof CaseFailure)
+          return {
+            status: "unknown",
+            message: `the fixture form could not be read (${error.message}); the cases will tell`
+          };
         throw error;
       }
       if (

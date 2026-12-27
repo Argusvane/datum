@@ -5,11 +5,11 @@ import type { Reply } from "../http.js";
 import { has, isRecord, path, type JsonValue } from "../json.js";
 import {
   CSRF_TOKEN,
-  DRY_RUN_SWITCH,
   HOST_CONTEXT_FORM_PROBE,
   REACHABLE,
   SUBMIT_ROUTE,
-  VALIDATE_ROUTE
+  VALIDATE_ROUTE,
+  VISITOR_DRY_RUN_SWITCH
 } from "../preflight.js";
 
 /**
@@ -77,7 +77,7 @@ function isAccepted(body: unknown): boolean {
 
 export const HOST_CONTEXT: CapabilityModule = {
   capability: "host-context",
-  probes: [REACHABLE, CSRF_TOKEN, SUBMIT_ROUTE, VALIDATE_ROUTE, DRY_RUN_SWITCH, HOST_CONTEXT_FORM_PROBE],
+  probes: [REACHABLE, CSRF_TOKEN, SUBMIT_ROUTE, VALIDATE_ROUTE, VISITOR_DRY_RUN_SWITCH, HOST_CONTEXT_FORM_PROBE],
   cases: [
     hostCase({
       id: "HCX-01",

@@ -3,15 +3,16 @@ import { assume, expectCacheDirective, expectCode, expectNotContains, expectStat
 import { checked, delivered, envelopeOf, form, validValues, VERSION, wrapped } from "../fixtures.js";
 import type { Reply, SendOptions } from "../http.js";
 import type { JsonValue } from "../json.js";
-import { CSRF_TOKEN, REACHABLE } from "../preflight.js";
-import type { HostTarget, Who } from "../target.js";
+import { PERSON_CSRF_TOKEN, REACHABLE } from "../preflight.js";
+import type { HostTarget } from "../target.js";
 
 /**
  * CNV: the reading rules every JSON write route shares (the Java kit's ConventionsContract, @Order
  * 1171-1175): the content types it takes, what is strict JSON, the body limit and the order those are
  * judged in. The routes are those of the capabilities the run names, so one case holds the submission, check,
  * dry-run, inspect, PDF and builder routes alike. Every body is refused as it is read, so nothing is
- * judged by the kernel, stored or counted against a form; the address limit counts each one that is read.
+ * judged by the kernel, stored or counted against a form; the address limit counts each one that is read. Every
+ * request goes out as the person (`--person-header`), since a host may ask for a sign-in on any of these routes.
  */
 
 /** A text no reply may carry: a refusal never echoes the body. */
@@ -57,10 +58,9 @@ function beside(good: string, name: string, member: string): string {
 /** The route that creates a form. */
 const BUILDER_CREATE = "/forms";
 
-/** A JSON write route, who may call it, and a good body for it with the member that holds {@link ECHO}. */
+/** A JSON write route, and a good body for it with the member that holds {@link ECHO}. */
 interface WriteRoute {
   path: string;
-  who: Who;
   good: string;
   marked: string;
 }
@@ -70,23 +70,22 @@ function writeRoutes(target: HostTarget): WriteRoute[] {
   const named = new Set(target.capabilities);
   const routes: WriteRoute[] = [];
   const document = envelopeOf(VERSION, { ...validValues(), name: ECHO });
-  const visitor = (path: string, good: string, marked = "name"): void =>
-    void routes.push({ path, who: "visitor", good, marked });
+  const add = (path: string, good: string, marked = "name"): void => void routes.push({ path, good, marked });
   if (named.has("submissions")) {
-    visitor("/submissions", delivered(document));
-    visitor("/submissions/validate", checked(document, "journey"));
+    add("/submissions", delivered(document));
+    add("/submissions/validate", checked(document, "journey"));
   }
-  if (named.has("submissions-test")) visitor("/submissions/test", wrapped(document));
+  if (named.has("submissions-test")) add("/submissions/test", wrapped(document));
   if (named.has("inspect")) {
     const definition = form();
     const root = definition["root"] as Record<string, JsonValue>;
     root["configuration"] = { ...(root["configuration"] as Record<string, JsonValue>), label: ECHO };
-    visitor("/inspect", JSON.stringify({ op: "inspect", definition }), "label");
+    add("/inspect", JSON.stringify({ op: "inspect", definition }), "label");
   }
-  if (named.has("pdf")) visitor("/pdf", wrapped(document));
+  if (named.has("pdf")) add("/pdf", wrapped(document));
   if (named.has("builder") && target.buildForm !== undefined) {
     // No definition, so a host that reads a faulty one stores no form.
-    routes.push({ path: BUILDER_CREATE, who: "person", good: `{${MARKED("label")}}`, marked: "label" });
+    add(BUILDER_CREATE, `{${MARKED("label")}}`, "label");
   }
   return routes;
 }
@@ -96,7 +95,7 @@ function bytes(before: string, middle: readonly number[], after: string): Uint8A
 }
 
 function send(context: CaseContext, route: WriteRoute, options: SendOptions): Promise<Reply> {
-  return context.http.send("POST", context.api(route.path), { who: route.who, ...options });
+  return context.http.send("POST", context.api(route.path), { who: "person", ...options });
 }
 
 function routesOf(context: CaseContext): readonly WriteRoute[] {
@@ -108,11 +107,11 @@ function routesOf(context: CaseContext): readonly WriteRoute[] {
   return routes;
 }
 
-const EACH = "for each JSON write route of the named capabilities";
+const EACH = "as the person, for each JSON write route of the named capabilities";
 
 export const CONVENTIONS: CapabilityModule = {
   capability: "conventions",
-  probes: [REACHABLE, CSRF_TOKEN],
+  probes: [REACHABLE, PERSON_CSRF_TOKEN],
   cases: [
     hostCase({
       id: "CNV-01",

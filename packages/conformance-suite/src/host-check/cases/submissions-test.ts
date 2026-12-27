@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { hostCase, type CapabilityModule } from "../case.js";
+import { hostCase, type CapabilityModule, type CaseContext } from "../case.js";
 import {
   check,
   expectEqual,
@@ -21,8 +21,9 @@ import {
   signedDocuments,
   wrapped
 } from "../fixtures.js";
+import type { Reply } from "../http.js";
 import { isRecord, path, shown } from "../json.js";
-import { CSRF_TOKEN, DRY_RUN_SWITCH, FIXTURE_FORM, REACHABLE } from "../preflight.js";
+import { DRY_RUN_SWITCH, FIXTURE_FORM, PERSON_CSRF_TOKEN, REACHABLE } from "../preflight.js";
 
 /**
  * DRY: the dry-run route (`POST /submissions/test`, off unless the host switches it on; Spring Boot:
@@ -30,8 +31,11 @@ import { CSRF_TOKEN, DRY_RUN_SWITCH, FIXTURE_FORM, REACHABLE } from "../prefligh
  * valid document, exactly as the golden file has them (the Java kit's SubmissionsDryRunContract), and is one flat report of
  * exactly fourteen members in one order, accepted or refused, the same on every host. What a delivery is refused for
  * before any run (400, 404, 409, 413, 415, 503 signing.not_set_up) the dry run is refused for too. The body is `{document}` and nothing else, as a
- * delivery's is: a bare document and a member beside the document (a `logLevel`, say) are 400.
+ * delivery's is: a bare document and a member beside the document (a `logLevel`, say) are 400. Every dry
+ * run goes out as the person (`--person-header`), since a host may keep the route for its form authors.
  */
+const dryRun = (context: CaseContext, body: string): Promise<Reply> =>
+  context.http.postJson(context.api("/submissions/test"), body, "person");
 
 /** The report's members, in the order they come and the wire page lists them. No other member is allowed. */
 export const DRY_RUN_MEMBERS = [
@@ -125,7 +129,7 @@ export function expectDryRunShape(report: unknown): void {
 
 export const SUBMISSIONS_TEST: CapabilityModule = {
   capability: "submissions-test",
-  probes: [REACHABLE, CSRF_TOKEN, DRY_RUN_SWITCH, FIXTURE_FORM],
+  probes: [REACHABLE, PERSON_CSRF_TOKEN, DRY_RUN_SWITCH, FIXTURE_FORM],
   cases: [
     hostCase({
       id: "DRY-01",
@@ -133,9 +137,9 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       order: 1150,
       oracle: "SubmissionsDryRunContract#aDryRunReportsTheValuesTheKernelKeptForTheGoldenDocument",
       expects:
-        "POST <api>/submissions/test {document: CTL-01} -> 200, outcome accepted, values equal to the golden file's CTL-01 values",
+        "as the person, POST <api>/submissions/test {document: CTL-01} -> 200, outcome accepted, values equal to the golden file's CTL-01 values",
       async run(context) {
-        const reply = await context.http.postJson(context.api("/submissions/test"), wrapped(envelope("CTL-01")));
+        const reply = await dryRun(context, wrapped(envelope("CTL-01")));
         expectStatus(reply, 200);
         const report = reply.json();
         expectEqual(textAt(report, "outcome"), "accepted", "outcome");
@@ -148,9 +152,9 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       order: 1151,
       oracle: "SubmissionsDryRunContract#anAcceptedDryRunIsOneFlatReportOfFourteenMembers",
       expects:
-        "POST <api>/submissions/test {document: CTL-01} -> 200, a report of exactly the 14 members in their order, stage null, no findings, values and sandbox objects, serverRules [secret], document text, digest its SHA-256 and the one a delivery of CTL-01 answers",
+        "as the person, POST <api>/submissions/test {document: CTL-01} -> 200, a report of exactly the 14 members in their order, stage null, no findings, values and sandbox objects, serverRules [secret], document text, digest its SHA-256 and the one a delivery of CTL-01 answers",
       async run(context) {
-        const reply = await context.http.postJson(context.api("/submissions/test"), wrapped(envelope("CTL-01")));
+        const reply = await dryRun(context, wrapped(envelope("CTL-01")));
         expectStatus(reply, 200);
         const report = reply.json();
         expectDryRunShape(report);
@@ -173,9 +177,9 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       order: 1152,
       oracle: "SubmissionsDryRunContract#aRefusedDryRunKeepsTheSameShapeAndNamesTheStage",
       expects:
-        "POST <api>/submissions/test {document: CTL-02} -> 200, the same 14 members, outcome rejected, stage sandbox, findings with all six keys and severity error, digest 64 hex",
+        "as the person, POST <api>/submissions/test {document: CTL-02} -> 200, the same 14 members, outcome rejected, stage sandbox, findings with all six keys and severity error, digest 64 hex",
       async run(context) {
-        const reply = await context.http.postJson(context.api("/submissions/test"), wrapped(envelope("CTL-02")));
+        const reply = await dryRun(context, wrapped(envelope("CTL-02")));
         expectStatus(reply, 200);
         const report = reply.json();
         expectDryRunShape(report);
@@ -193,15 +197,14 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       order: 1153,
       oracle: "SubmissionsDryRunContract#aDryRunTakesTheDocumentAndNothingElse",
       expects:
-        "POST <api>/submissions/test {document: CTL-01} with logLevel debug, or scope journey, beside the document -> 400 bad_document; the bare CTL-01 document, no {document} wrapper -> 400 bad_document",
+        "as the person, POST <api>/submissions/test {document: CTL-01} with logLevel debug, or scope journey, beside the document -> 400 bad_document; the bare CTL-01 document, no {document} wrapper -> 400 bad_document",
       async run(context) {
         const document = envelope("CTL-01");
-        const url = context.api("/submissions/test");
         for (const member of [{ logLevel: "debug" }, { scope: "journey" }]) {
-          const beside = await context.http.postJson(url, JSON.stringify({ document, ...member }));
+          const beside = await dryRun(context, JSON.stringify({ document, ...member }));
           expectRefusal(beside, 400, "bad_document", "a dry run with another member");
         }
-        const bare = await context.http.postJson(url, JSON.stringify(document));
+        const bare = await dryRun(context, JSON.stringify(document));
         expectRefusal(bare, 400, "bad_document", "a bare document");
       }
     }),
@@ -211,13 +214,10 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       order: 1154,
       oracle: "SubmissionsDryRunContract#aRefusalBeforeAnyRunReportsWhatWasSentAndNoRun",
       expects:
-        "POST <api>/submissions/test with CTL-01's answers, one key the form does not define and a journey it does not have -> 200, outcome rejected, stage journey, the one finding journey.unknown with a null field, sent equal to the answers as sent; values, document, digest, sandbox and signature null, the lists and logs empty",
+        "as the person, POST <api>/submissions/test with CTL-01's answers, one key the form does not define and a journey it does not have -> 200, outcome rejected, stage journey, the one finding journey.unknown with a null field, sent equal to the answers as sent; values, document, digest, sandbox and signature null, the lists and logs empty",
       async run(context) {
         const sent = { ...controlValues("CTL-01"), not_a_field: "kept" };
-        const reply = await context.http.postJson(
-          context.api("/submissions/test"),
-          wrapped(journeyEnvelope(sent, { id: "no-such" }))
-        );
+        const reply = await dryRun(context, wrapped(journeyEnvelope(sent, { id: "no-such" })));
         expectStatus(reply, 200);
         const report = reply.json();
         expectDryRunShape(report);
@@ -241,9 +241,8 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       order: 1155,
       oracle: "SubmissionsDryRunContract#aDryRunIsRefusedAsADeliveryIs",
       expects:
-        "POST <api>/submissions/test: a document with no version -> 400 bad_document; a form that does not exist -> 404 form.notFound; version 0 -> 409 form.outdated; text/plain -> 415 unsupported_media_type; a body over 1 MiB -> 413 bad_document",
+        "as the person, POST <api>/submissions/test: a document with no version -> 400 bad_document; a form that does not exist -> 404 form.notFound; version 0 -> 409 form.outdated; text/plain -> 415 unsupported_media_type; a body over 1 MiB -> 413 bad_document",
       async run(context) {
-        const url = context.api("/submissions/test");
         const named = (form: Record<string, string>): string => {
           const document = envelope("CTL-01");
           (document["versionContext"] as Record<string, unknown>)["form"] = form;
@@ -257,9 +256,10 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
           ["a stale version", 409, "form.outdated", wrapped(envelopeOf("0", controlValues("CTL-01")))],
           ["a huge body", 413, "bad_document", `{"document":{"pad":"${"x".repeat(1024 * 1024 + 16)}"}}`]
         ] as const) {
-          expectRefusal(await context.http.postJson(url, body), status, code, what);
+          expectRefusal(await dryRun(context, body), status, code, what);
         }
-        expectRefusal(await context.http.post(url, "text/plain", "{}"), 415, "unsupported_media_type", "text/plain");
+        const wrongType = await context.http.post(context.api("/submissions/test"), "text/plain", "{}", "person");
+        expectRefusal(wrongType, 415, "unsupported_media_type", "text/plain");
       }
     }),
     hostCase({
@@ -268,11 +268,11 @@ export const SUBMISSIONS_TEST: CapabilityModule = {
       order: 1156,
       oracle: "SubmissionsDryRunContract#aSignedDocumentIsNotDryRunUnchecked",
       expects:
-        "POST <api>/submissions/test with the wrapper {format, payload: CTL-01, signatures}, one entry in its list and none, and with CTL-01 carrying a signatures list of one entry, none of them made by a passkey -> on a host with no passkey verification 503 signing.not_set_up each; on one that has it (--capabilities names passkeys) 200 with outcome rejected at stage signature",
+        "as the person, POST <api>/submissions/test with the wrapper {format, payload: CTL-01, signatures}, one entry in its list and none, and with CTL-01 carrying a signatures list of one entry, none of them made by a passkey -> on a host with no passkey verification 503 signing.not_set_up each; on one that has it (--capabilities names passkeys) 200 with outcome rejected at stage signature",
       async run(context) {
         const verifies = context.target.capabilities.includes("passkeys");
         for (const [what, document] of signedDocuments()) {
-          const reply = await context.http.postJson(context.api("/submissions/test"), wrapped(document));
+          const reply = await dryRun(context, wrapped(document));
           if (verifies) {
             expectStatus(reply, 200, what);
             expectEqual(textAt(reply.json(), "outcome"), "rejected", `${what}: outcome`);
