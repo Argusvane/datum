@@ -88,7 +88,9 @@ describe("canonical submission", () => {
       },
       submission: { locale: "en", values: { B: 1, a: 2 } }
     };
-    expect(signedCanonicalOf(envelope, "values")).toBe('{"document":{"B":1,"a":2},"statement":null}');
+    expect(signedCanonicalOf(envelope, "values")).toBe(
+      '{"document":{"B":1,"a":2},"form":{"id":"f","version":"1"},"statement":null}'
+    );
   });
 
   it("registers and resolves submission modes", () => {

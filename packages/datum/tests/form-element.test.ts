@@ -1895,9 +1895,10 @@ describe("<datum-form> signing", () => {
       trigger: { componentId: "sign" },
       format: { scope: "values", placement: "embedded" }
     });
-    // The signed text is always the wrapped shape: the scoped document beside the statement (none here).
+    // The signed text is always the wrapped shape: the scoped document, the form and the statement (none here).
     expect(JSON.parse(requests[0]!.canonical)).toMatchObject({
       document: { fullName: "Ada Lovelace" },
+      form: { id: "sample-form", version: "2.0.0" },
       statement: null
     });
 
@@ -1974,6 +1975,7 @@ describe("<datum-form> signing", () => {
     expect(requests[0]).toMatchObject({ signWith: "site", statement: "I agree." });
     expect(JSON.parse(requests[0]!.canonical)).toEqual({
       document: { fullName: "Ada Lovelace" },
+      form: { id: "sample-form", version: "2.0.0" },
       statement: "I agree."
     });
 

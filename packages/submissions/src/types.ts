@@ -209,9 +209,9 @@ export interface SignatureStatusSummary {
   count: number;
   status: SignatureStatus;
   /**
-   * What the signatures cover, when there are any, the narrowest of them: `"values"` (the
-   * answers only, not the form id, version or locale), `"submission"` (answers and locale), or `"envelope"`. A `valid` status says nothing
-   * about this without it.
+   * What the signatures cover beside the form's id and version, when there are any, the narrowest of
+   * them: `"values"` (the answers only, not the locale or journey), `"submission"` (answers, locale and
+   * journey), or `"envelope"`. A `valid` status says nothing about this without it.
    */
   scope?: "envelope" | "submission" | "values";
 }

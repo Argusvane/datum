@@ -11,17 +11,18 @@ import { createSoftwareAuthenticator, type SoftwareAuthenticator } from "./webau
 /*
  * verifyWebAuthnSubmission judges the signer's choices, not only the assertion: a signature must
  * have been made under the scope the verifier expects (`expectedScope`, default "envelope", the
- * scope that names the form), so one moved to a submission of another form does not verify, and
- * it must cover the statement the verifier expects (`expectedStatement`) when one is given.
+ * whole document), and it must cover the statement the verifier expects (`expectedStatement`) when
+ * one is given. Every scope covers the form and its version, so a signature moved to a submission
+ * of another does not verify.
  * `participantId` is a label the signature does not cover: the verdict reports it as given.
  */
 
 const RP = "localhost";
 const ORIGIN = "http://localhost:5173";
 
-const envelopeFor = (formId: string): CanonicalSubmission => ({
+const envelopeFor = (formId: string, version = "1"): CanonicalSubmission => ({
   versionContext: {
-    form: { id: formId, version: "1" },
+    form: { id: formId, version },
     client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
   },
   submission: { locale: "en", values: { consent: true } }
@@ -72,29 +73,20 @@ describe("verifyWebAuthnSubmission and the signature's scope", () => {
     expect(expected).toMatchObject({ valid: true, checks: { scope: true } });
   });
 
-  it("refuses an envelope signature moved to a submission of another form", async () => {
-    const { authenticator, signature } = await signed(envelopeFor("petition-a"), "envelope");
-    const [own] = await verifyWebAuthnSubmission(
-      { ...envelopeFor("petition-a"), signatures: [signature] },
-      optionsFor(authenticator)
-    );
-    expect(own).toMatchObject({ valid: true, checks: { scope: true } });
-
-    const [moved] = await verifyWebAuthnSubmission(
-      { ...envelopeFor("petition-b"), signatures: [signature] },
-      optionsFor(authenticator)
-    );
-    expect(moved).toMatchObject({ valid: false, checks: { challenge: false } });
-  });
-
-  it("refuses a values-scoped signature moved to another form under the default scope", async () => {
-    const { authenticator, signature } = await signed(envelopeFor("petition-a"), "values");
-    const [moved] = await verifyWebAuthnSubmission(
-      { ...envelopeFor("petition-b"), signatures: [signature] },
-      optionsFor(authenticator)
-    );
-    expect(moved).toMatchObject({ valid: false, checks: { scope: false } });
-  });
+  it.each(["envelope", "submission", "values"] as const)(
+    "refuses a signature of scope %s moved to a submission of another form or version",
+    async (scope) => {
+      const { authenticator, signature } = await signed(envelopeFor("petition-a"), scope);
+      const judged = async (envelope: CanonicalSubmission) => {
+        const document = { ...envelope, signatures: [signature] };
+        return (await verifyWebAuthnSubmission(document, { ...optionsFor(authenticator), expectedScope: scope }))[0];
+      };
+      expect(await judged(envelopeFor("petition-a"))).toMatchObject({ valid: true, checks: { scope: true } });
+      const moved = { valid: false, checks: { scope: true, challenge: false, signature: true } };
+      expect(await judged(envelopeFor("petition-b"))).toMatchObject(moved);
+      expect(await judged(envelopeFor("petition-a", "2"))).toMatchObject(moved);
+    }
+  );
 });
 
 describe("verifyWebAuthnSubmission and the signing statement", () => {

@@ -22,6 +22,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -288,6 +290,30 @@ class SubmissionSignatureVerifierTest {
         ((ObjectNode) signature(body).get("webauthn")).put("algorithm", CoseKey.ES256);
         ((ObjectNode) signature(body).get("webauthn")).put("publicKey", "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE");
         assertThat(site.verify(body, required(""), VISITOR).status()).isEqualTo(SignatureVerification.Status.VALID);
+    }
+
+    /** A signature is one for the form and the version it was made for, under every scope. */
+    @ParameterizedTest
+    @ValueSource(strings = {"envelope", "submission", "values"})
+    void aSignatureIsForItsOwnForm(String scope) {
+        FormSigning form = FormSigning.builder()
+                .mode(FormSigning.Mode.REQUIRED)
+                .scope(scope)
+                .build();
+        SoftwareAuthenticator authenticator = new SoftwareAuthenticator();
+        site.register(authenticator);
+        ObjectNode own = site.signed(authenticator, Map.of("fullName", "Ada"), Map.of("scope", scope));
+        for (Map.Entry<String, String> made :
+                List.of(Map.entry("another-form", "1.0.0"), Map.entry("petition", "2.0.0"))) {
+            ObjectNode envelope = SoftwareAuthenticator.envelope(made.getKey(), Map.of("fullName", "Ada"));
+            ((ObjectNode) envelope.get("versionContext").get("form")).put("version", made.getValue());
+            ObjectNode moved = authenticator.signSubmission(envelope, Map.of("scope", scope));
+            moved.set("versionContext", own.get("versionContext"));
+            SignatureVerification verdict = site.verify(moved, form, VISITOR);
+            assertThat(verdict.status()).as(made.toString()).isEqualTo(SignatureVerification.Status.INVALID);
+            assertThat(verdict.code()).as(made.toString()).isEqualTo("challenge");
+        }
+        assertThat(site.verify(own, form, VISITOR).status()).isEqualTo(SignatureVerification.Status.VALID);
     }
 
     /** Per-form passkeys sign their form only; another account's passkey signs nothing for this one. */

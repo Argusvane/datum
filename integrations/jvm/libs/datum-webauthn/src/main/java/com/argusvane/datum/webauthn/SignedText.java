@@ -14,9 +14,10 @@ import tools.jackson.databind.node.ObjectNode;
  * shared {@code webauthn-engine.json}).
  *
  * <p>The envelope without its signatures; the part the scope names (the envelope, its submission, or the
- * submission's values); always wrapped as {@code {"document": <the part>, "statement": <the statement, or null>}},
- * so a signature with a statement is never the same text as one without; in RFC 8785. Its SHA-256 is the WebAuthn
- * challenge the engine signed.
+ * submission's values); always wrapped as {@code {"document": <the part>, "form": {"id", "version"}, "statement": <the
+ * statement, or null>}}, so a signature made for one form or version is never the same text as one for another, whatever
+ * the scope, nor one with a statement the same as one without; in RFC 8785. Its SHA-256 is the WebAuthn challenge the
+ * engine signed.
  *
  * <p>JCS is datum-core's {@link Jcs}, which formats numbers exactly as ECMAScript's Number::toString does (one
  * formatter shared with {@code CanonicalJson}, held to a node-generated oracle of more than 340,000 doubles and to
@@ -59,6 +60,10 @@ public final class SignedText {
         };
         ObjectNode wrapped = JsonNodeFactory.instance.objectNode();
         wrapped.set("document", part);
+        JsonNode form = member(member(unsigned, "versionContext"), "form");
+        ObjectNode signedFor = wrapped.putObject("form");
+        signedFor.set("id", member(form, "id"));
+        signedFor.set("version", member(form, "version"));
         if (statement == null || statement.isEmpty()) {
             wrapped.putNull("statement");
         } else {

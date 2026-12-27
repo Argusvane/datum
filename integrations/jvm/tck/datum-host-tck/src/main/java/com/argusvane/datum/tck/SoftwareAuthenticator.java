@@ -318,8 +318,8 @@ public final class SoftwareAuthenticator {
     }
 
     /**
-     * Signs a submission envelope the way the page glue does: JCS of the scoped part, or of
-     * {document, statement}; the result embedded in the envelope or around it in a wrapper.
+     * Signs a submission envelope the way the page glue does: JCS of {document, form, statement}, with the scoped part
+     * and the envelope's form id and version; the result embedded in the envelope or around it in a wrapper.
      *
      * @param options scope, placement, statement, canonicalization (String), signedAt (Long, ms), and the
      *     assertion's uv, origin, counter, crossOrigin, topOrigin, type, rpId and flags
@@ -338,6 +338,10 @@ public final class SoftwareAuthenticator {
         String statement = (String) options.get("statement");
         ObjectNode wrapped = JSON.createObjectNode();
         wrapped.set("document", part);
+        JsonNode form = envelope.path("versionContext").path("form");
+        ObjectNode signedFor = wrapped.putObject("form");
+        signedFor.set("id", form.get("id"));
+        signedFor.set("version", form.get("version"));
         if (statement != null) {
             wrapped.put("statement", statement);
         } else {

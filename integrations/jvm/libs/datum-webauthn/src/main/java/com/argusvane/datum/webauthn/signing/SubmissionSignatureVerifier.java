@@ -42,8 +42,8 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>The client's two signing times (the result's and the assertion's) must agree within 60 seconds
  *       ({@code signed_at}).</li>
  *   <li>The scope must be the form's ({@code scope}); the statement the form's ({@code statement}).</li>
- *   <li>The signed text is rebuilt in JCS from the scoped part of the delivered envelope, and from
- *       {document, statement} with a statement; one with no canonical form is {@code canonical}.</li>
+ *   <li>The signed text is rebuilt in JCS as {document, form, statement}: the scoped part of the delivered envelope, the
+ *       key and version of the form it names, and the statement or null. One with no canonical form is {@code canonical}.</li>
  *   <li>The passkey must be registered here ({@code unknown}), not revoked ({@code revoked}), usable on this
  *       form ({@code form}) and by this person ({@code owner}), answering with its own user handle
  *       ({@code handle}).</li>

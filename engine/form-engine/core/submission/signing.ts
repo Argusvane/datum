@@ -31,6 +31,7 @@ export type SubmissionCanonicalization = "jcs";
  * How a submission is signed: `scope` is what the canonical string — and so the
  * hash a signer sees — covers: the whole canonical envelope without `signatures` (the
  * default), only its `submission` block (`{ locale, values }`), or the `values` object alone.
+ * The form's key and version are signed beside it in every scope.
  * `placement` is where the signatures land: `"embedded"` inside the canonical envelope as
  * `signatures[]` (the wrapper is inside the submission), or `"wrapper"` — the envelope kept
  * untouched as the `payload` of a {@link SignedSubmissionDocument} (the submission is inside
@@ -112,8 +113,8 @@ export function signingStatementOf(value: unknown): string | undefined {
 export interface SigningRequest {
   /**
    * The exact text being signed: the canonical `{ "document": <the format.scope part of the
-   * envelope>, "statement": <the statement, or null> }` in the format's canonicalization (see
-   * `signedCanonicalOf`).
+   * envelope>, "form": <its form's id and version>, "statement": <the statement, or null> }` in
+   * the format's canonicalization (see `signedCanonicalOf`).
    */
   canonical: string;
   participants: SignatureParticipant[];

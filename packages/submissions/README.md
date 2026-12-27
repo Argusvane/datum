@@ -200,12 +200,12 @@ const verdict = await service.validate({
     are more than 60 seconds apart, or a wrapper's list is empty.
   - `signature.stale` (409): it is in another signing format, over another scope or over another statement than the form's.
   - `signature.unknown` (422): the passkey is not registered here.
-  - `signature.invalid` (422): a check failed, the same signed document was accepted before, or a counter did not go up.
+  - `signature.invalid` (422): a check failed, it was made for another form or version (whatever the scope), the same signed document was accepted before, or a counter did not go up.
 - `validate` judges the answers alone. `importPdf` goes through `receive`, so a document in a PDF is held to the same, and
   a signed one whose record was deleted here is refused as sent again. A submission kept as rejected uses no signature
   up: the same answers can be signed, or sent, again.
-- A signature over `"values"` covers neither the form nor its version, and one over `"submission"` not the form: a form
-  with such a scope takes a signature made for another form with the same scope, statement and answers.
+- Every scope signs the form's id and version (the envelope's `versionContext.form`) beside the scoped part, so a
+  signature made for another form or version is `signature.invalid`, though the statement and answers are the same.
 - How long ago a signature says it was made is not judged: the time is the page's claim, outside what is signed.
 
 On HTTP it is `POST /api/submissions/validate`. The body is `{ document, scope, pageId? }`, which

@@ -61,6 +61,8 @@ provider still wins for its own submit.
   `"wrapper"` (the envelope untouched as the `payload` of a `SignedSubmissionDocument`)
 - how the text is written, `canonicalization: "jcs"`, the only value.
 
+Whatever the scope, the signed text also names the form and its version (point 6).
+
 `normalizeSigningFormat` builds the format to sign under from a host's options, and always writes
 `digest: "sha-256"` and `canonicalization: "jcs"`, whatever the options say.
 
@@ -85,11 +87,21 @@ resolves the format as the call's `signing` over the dependencies' `signing` ove
 these answers are true") travel as `SubmissionSigningOptions` (the format's parts plus `statement?:
 string`), which `FormRuntimeDependencies.signing`, `SubmitOptions.signing` and `<datum-form>`'s
 `signing` take; a call's statement replaces the host's, an empty string is none. The signed text is
-always `canonicalizeJcs({ "document": <the scoped part>, "statement": <the statement, or null> })`:
+always `canonicalizeJcs({ "document": <the scoped part>, "form": { "id", "version" }, "statement":
+<the statement, or null> })`:
 with no statement the wrapper is still there, with `"statement": null`, so a signature with a
 statement is never the same text as one without (a values-scope signature with statement S over X
 would otherwise be the text of a statement-less signature over answers `{document: X, statement:
 S}`). No unwrapped form is signed or accepted.
+
+`form` is the `versionContext.form` of the envelope, in every scope, so a signature is one for the
+form it was made for: made for form A, it is invalid (its challenge does not match) on form B even
+when the answers, the statement and the scope are the same. The version is signed with the key
+because the `envelope` scope already covers both, and because the version decides what was asked:
+the same answers under the same key can answer other questions in another version. Nothing is lost
+by it, since a delivery names the version it was filled in under and a host takes only a version it
+serves. `envelope` says the form twice; one shape for every scope is simpler for a verifier in
+another language than a rule per scope. A document that names no form signs a `null` for each.
 
 `SigningRequest.canonical` is that exact text and `SigningRequest.statement` the words (a provider
 shows them, the WebAuthn provider records them); `SignatureResult.statement` carries them on every
@@ -129,7 +141,7 @@ A host refuses a signature outside its signing window, or whose two copies of th
 more than a set skew, and for a time a third party vouches for it timestamps the receipt (RFC 3161) once
 the submission is stored.
 
-Nothing in the signed string is per submission: the same answers, statement and format give the same
+Nothing in the signed string is per submission: the same form, version, answers, statement and format give the same
 canonical string and so the same challenge, so a server that refuses replays by digest also refuses
 an honest second submission with identical answers (ADR 0064 keys a submission on a per-attempt key
 for that reason). Both shipped hosts refuse replays that way: the Spring Boot host's `PasskeyUseStore`

@@ -382,7 +382,8 @@ jobs:
 
       # The relying party's origin is the boot's own port (a passkey is bound to the origin a browser writes). The fixture
       # form has no signing settings, so the submissions cases hold a host that verifies passkeys to refusing a signature
-      # on a form that takes none; its copy requires one, and is the signing form, since the kit knows its answers. The kit
+      # on a form that takes none; its copy requires one, and is the signing form, since the kit knows its answers. It is
+      # signed over the answers alone, the scope that says the least of the form a signature was made for (PKY-22). The kit
       # signs with a software passkey of its own.
       - name: Host check (Node kit), passkeys
         run: |
@@ -392,6 +393,7 @@ jobs:
           setsid nohup java -jar "$jar" --server.port=18088 --datum.webauthn.origins=http://localhost:18088 \
             "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-form-b.json" \
             --datum.webauthn.forms.datum-security-suite-b.mode=required \
+            --datum.webauthn.forms.datum-security-suite-b.scope=values \
             --datum.webauthn.forms.datum-security-suite-b.user-verification=required \
             "--datum.webauthn.forms.datum-security-suite-b.statement=I confirm that these answers are mine." > jvm-reports/passkeys.log 2>&1 &
           # The passkeys example serves no assets, so its readiness probe is the public definition of its form.

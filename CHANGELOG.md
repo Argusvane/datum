@@ -12,6 +12,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Added
 
+- `datum-host-check` and the Java host kit: a new case, PKY-22, delivers a real signature made for another form, and one
+  made for another version, over the same answers; both must be 422 `signature.invalid`. Run it with a signing form whose
+  scope is `values`. The kits sign with the new signature format, so a host of an earlier release fails the older
+  signed cases as well. The case set is `2026.12.27-5`.
 - `datum-host-check` and the Java host kit: a new capability, `builder-read-only` (BRO-01 to BRO-04), checks a host
   whose form repository cannot save: every create and save is 501 `forms.readOnly` and stores nothing, the reads answer
   as ever and a translations write is stored. Both kits now accept that 501 among a reply's server errors. A
@@ -121,10 +125,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Changed
 
+- **A passkey signature is tied to the form it was made for (breaking: the signature format changed).** The signed text
+  now names the form's key and version under every `signing-scope`: `{ "document": …, "form": { "id", "version" },
+  "statement": … }`. A signature over the answers alone (`values`) or the submission block (`submission`) could be sent
+  again with another form that signs the same way and has the same answers; Spring Boot and
+  `@argusvane/datum-submissions` now refuse it with 422 `signature.invalid`. Use the browser bundle and the server from
+  the same release, since neither reads the other's old signatures. A server of your own that verifies passkey signatures
+  has to add `form` to the text it rebuilds: see the
+  [integration recipes](docs/integration-recipes.md#verifying-a-passkey-signature-in-your-own-server-adr-0063). A
+  signature stored by an earlier release no longer verifies.
 - `datum-host-check` and the Java host kit: the flood cases sign in only for the inspect route and the dry run, so a slow
   password check no longer holds up the rest. If your host keeps those two routes for some people, pass one of them with
   `--person-header` (`datum.tck.person.header.<Name>` in Java) in place of `--header`, which still signs in on every
-  request. The case set is `2026.12.27-4`.
+  request.
 - Java host kit (breaking for code that calls the record's constructor): `HostTarget` has three more members,
   `webAuthnOrigin`, `passkeyOwners` and `signingWindow`. Make a target with `HostTarget.builder`. The kit now depends on
   `io.github.erdtman:java-json-canonicalization`: add it to the class path when you run `HostTck` from a jar.

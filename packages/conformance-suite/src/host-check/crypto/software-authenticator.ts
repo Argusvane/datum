@@ -199,14 +199,17 @@ export class SoftwareAuthenticator {
 
   /**
    * An envelope signed as the form page signs it: the challenge is the SHA-256 of the canonical text of
-   * `{document: <the scoped part>, statement}`; the signature goes into the envelope, or beside it in a wrapper.
+   * `{document: <the scoped part>, form: {id, version}, statement}`; the signature goes into the envelope, or beside it
+   * in a wrapper.
    */
   async sign(envelope: Record<string, JsonValue>, options: SignOptions): Promise<Record<string, JsonValue>> {
     const { scope, placement, at = Date.now() } = options;
     const statement = options.statement === "" ? null : options.statement;
     const submission = envelope["submission"] as Record<string, JsonValue>;
     const part = { values: submission["values"], submission }[scope] ?? envelope;
-    const challenge = base64Url(sha256(canonicalJson({ document: part, statement })));
+    const { form } = envelope["versionContext"] as { form: { id: string; version: string } };
+    const signedFor = { id: form.id, version: form.version };
+    const challenge = base64Url(sha256(canonicalJson({ document: part, form: signedFor, statement })));
     const webauthn = await this.assertion(challenge, options, at);
     const format = { scope, placement, digest: "sha-256", canonicalization: "jcs" };
     const signature: JsonValue = {

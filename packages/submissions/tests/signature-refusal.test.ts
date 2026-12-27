@@ -30,9 +30,9 @@ const form: FormDefinition = {
     children: { content: [{ id: "name", type: "text", configuration: { required: true } }] }
   }
 };
-const envelopeOf = (values: Record<string, unknown>, id = "f") => ({
+const envelopeOf = (values: Record<string, unknown>, id = "f", version = "1") => ({
   versionContext: {
-    form: { id, version: "1" },
+    form: { id, version },
     client: { runtimeVersion: "1", rendererVersion: "1", schemaVersion: "1" }
   },
   submission: { locale: "en", values }
@@ -85,14 +85,14 @@ async function setup(signing: FormSigningSettings = { mode: "optional" }, verifi
   const sign = async (
     authenticator: typeof known,
     values: Record<string, unknown>,
-    over: { scope?: "envelope" | "submission" | "values"; statement?: string; form?: string } = {}
+    over: { scope?: "envelope" | "submission" | "values"; statement?: string; form?: string; version?: string } = {}
   ) => {
     const provider = createWebAuthnSigningProvider({
       rpId,
       credentials: () => [authenticator.record()],
       credentialsContainer: authenticator.container()
     });
-    const envelope = envelopeOf(values, over.form);
+    const envelope = envelopeOf(values, over.form, over.version);
     const { scope = "envelope", statement } = over;
     const signatures = await provider.sign({
       canonical: signedCanonicalOf(envelope as never, scope, statement),
@@ -181,9 +181,9 @@ describe("a signed delivery whose signature does not verify", () => {
 });
 
 describe("the signature a form takes", () => {
-  it("covers the form's scope: one over the answers alone, made for form g, is not taken for form f", async () => {
+  it("covers the form's scope: one over the answers alone is not taken where the whole envelope is signed", async () => {
     const { known, stranger, store, service, sign } = await setup();
-    const { signatures } = await sign(known, { name: "Ada" }, { scope: "values", form: "g" });
+    const { signatures } = await sign(known, { name: "Ada" }, { scope: "values" });
     expect(await answer(service, { ...envelopeOf({ name: "Ada" }), signatures })).toEqual([409, "signature.stale"]);
     const submission = await sign(known, { name: "Ada" }, { scope: "submission" });
     expect(await answer(service, submission)).toEqual([409, "signature.stale"]);
@@ -196,6 +196,21 @@ describe("the signature a form takes", () => {
     expect(await answer(service, { ...envelopeOf({ name: "Ada" }), signatures })).toEqual([200]);
     expect(await answer(service, await sign(known, { name: "Bo" }))).toEqual([409, "signature.stale"]);
   });
+
+  it.each(["envelope", "submission", "values"] as const)(
+    "was made for the form and its version, under scope %s",
+    async (scope) => {
+      const { known, store, service, sign } = await setup({ mode: "required", scope });
+      const own = await sign(known, { name: "Ada" }, { scope });
+      for (const made of [{ form: "g" }, { version: "2" }]) {
+        const { signatures } = await sign(known, { name: "Ada" }, { scope, ...made });
+        const moved = { ...envelopeOf({ name: "Ada" }), signatures };
+        expect(await answer(service, moved), JSON.stringify(made)).toEqual([422, "signature.invalid"]);
+      }
+      expect(await store.countRecords()).toBe(0);
+      expect(await answer(service, own)).toEqual([200]);
+    }
+  );
 
   it("covers the form's statement, exactly", async () => {
     const { known, service, sign } = await setup({ mode: "optional", statement: STATEMENT });

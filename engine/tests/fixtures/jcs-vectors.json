@@ -46,7 +46,7 @@
   },
   {
     "name": "envelope-with-statement",
-    "input": "{\"statement\": \"I confirm these answers are true.\", \"document\": {\"versionContext\": {\"form\": {\"version\": \"3\", \"id\": \"intake\"}, \"client\": {\"schemaVersion\": \"1\", \"runtimeVersion\": \"1\", \"rendererVersion\": \"1\"}}, \"submission\": {\"values\": {\"Text2\": \"x\", \"text_1\": \"y\", \"text1\": \"z\", \"amount\": 12.50, \"items\": [{\"qty\": 2, \"name\": \"Café\"}]}, \"locale\": \"fr-CA\"}}}",
-    "canonical": "{\"document\":{\"submission\":{\"locale\":\"fr-CA\",\"values\":{\"Text2\":\"x\",\"amount\":12.5,\"items\":[{\"name\":\"Café\",\"qty\":2}],\"text1\":\"z\",\"text_1\":\"y\"}},\"versionContext\":{\"client\":{\"rendererVersion\":\"1\",\"runtimeVersion\":\"1\",\"schemaVersion\":\"1\"},\"form\":{\"id\":\"intake\",\"version\":\"3\"}}},\"statement\":\"I confirm these answers are true.\"}"
+    "input": "{\"statement\": \"I confirm these answers are true.\", \"document\": {\"versionContext\": {\"form\": {\"version\": \"3\", \"id\": \"intake\"}, \"client\": {\"schemaVersion\": \"1\", \"runtimeVersion\": \"1\", \"rendererVersion\": \"1\"}}, \"submission\": {\"values\": {\"Text2\": \"x\", \"text_1\": \"y\", \"text1\": \"z\", \"amount\": 12.50, \"items\": [{\"qty\": 2, \"name\": \"Café\"}]}, \"locale\": \"fr-CA\"}}, \"form\": {\"version\": \"3\", \"id\": \"intake\"}}",
+    "canonical": "{\"document\":{\"submission\":{\"locale\":\"fr-CA\",\"values\":{\"Text2\":\"x\",\"amount\":12.5,\"items\":[{\"name\":\"Café\",\"qty\":2}],\"text1\":\"z\",\"text_1\":\"y\"}},\"versionContext\":{\"client\":{\"rendererVersion\":\"1\",\"runtimeVersion\":\"1\",\"schemaVersion\":\"1\"},\"form\":{\"id\":\"intake\",\"version\":\"3\"}}},\"form\":{\"id\":\"intake\",\"version\":\"3\"},\"statement\":\"I confirm these answers are true.\"}"
   }
 ]

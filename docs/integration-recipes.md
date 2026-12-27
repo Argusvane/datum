@@ -132,7 +132,9 @@ For each WebAuthn signature on the document:
 1. Take the envelope (the `payload` under the wrapper placement, else the document) and remove
    `signatures`.
 2. Take the part `format.scope` names: the envelope, its `submission`, or its `submission.values`.
-3. Always wrap the part as `{ "document": <part>, "statement": <statement> }`, with the
+3. Always wrap the part as `{ "document": <part>, "form": { "id": …, "version": … }, "statement":
+   <statement> }`. `form` holds the two members of the envelope's `versionContext.form`, whatever the
+   scope, so a signature made for another form or version does not verify. `statement` is the
    signature's `statement` when it is a non-empty string and `null` otherwise (an empty one is
    none). The wrapper is there with no statement too, so a signature with a statement never signs
    the same text as one without.

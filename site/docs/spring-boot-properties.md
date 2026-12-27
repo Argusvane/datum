@@ -297,7 +297,7 @@ These apply to every form. `datum.webauthn.forms.<key>.*` overrides each per for
 | Property | Default | Meaning |
 |---|---|---|
 | `datum.webauthn.mode` | `off` | Whether a form's submissions are signed with a passkey. `off`: not signed. `optional`: a visitor may sign. `required`: a visitor must sign. |
-| `datum.webauthn.scope` | `envelope` | What a signature covers. `envelope`: the whole submission envelope. `submission`: the submission document. `values`: the answers only. |
+| `datum.webauthn.scope` | `envelope` | What a signature covers. `envelope`: the whole submission envelope. `submission`: the submission document. `values`: the answers only. The form's key and version are covered in each. |
 | `datum.webauthn.placement` | `embedded` | Where signatures land, as the page is told (the verifier reads both). `embedded`: inside the submission. `wrapper`: wrapping the submission. |
 | `datum.webauthn.user-verification` | `preferred` | The user verification a signature asks for. `required`: the authenticator must verify the user. `preferred`: asked for, not demanded. |
 | `datum.webauthn.statement` | empty | The statement the signer sees and signs; empty for none. |
