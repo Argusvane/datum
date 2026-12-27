@@ -10,6 +10,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,9 +54,17 @@ class MovedPasskeyRoutesIT {
     private final HttpClient client =
             HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
 
-    private HttpResponse<String> send(String method, String path, String body) throws Exception {
+    private HttpResponse<String> send(String method, String path, String body, String user) throws Exception {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .header("Accept", "application/json");
+        if (body != null) {
+            // The cookie recipe takes any token that is in the cookie and in the header.
+            request.header("Cookie", "XSRF-TOKEN=t").header("X-XSRF-TOKEN", "t");
+        }
+        if (user != null) {
+            byte[] credentials = (user + ":" + user).getBytes(StandardCharsets.UTF_8);
+            request.header("Authorization", "Basic " + Base64.getEncoder().encodeToString(credentials));
+        }
         if (body != null) {
             request.header("Content-Type", "application/json");
         }
@@ -80,11 +89,31 @@ class MovedPasskeyRoutesIT {
 
     @Test
     void theRoutesAreMappedUnderTheBeansBase() throws Exception {
-        assertThat(send("GET", "/keys/passkeys?form=petition", null).statusCode())
+        assertThat(send("GET", "/keys/passkeys?form=petition", null, null).statusCode())
                 .as("the routes are mapped under the bean's base")
                 .isEqualTo(200);
-        assertThat(send("GET", "/api/webauthn/passkeys?form=petition", null).statusCode())
+        assertThat(send("GET", "/api/webauthn/passkeys?form=petition", null, null)
+                        .statusCode())
                 .as("and not under the property's")
                 .isEqualTo(404);
+    }
+
+    /**
+     * Who may do what is Spring Security's: nobody dry-runs here (the chain refuses in Datum's JSON, 401 for a
+     * visitor and 403 {@code access.denied} for a signed-in person), and nobody may use a form's Test context to make a
+     * passkey (Datum's own rule, {@code signing.context}, since {@code datum.webauthn.test-roles} names no role).
+     */
+    @Test
+    void nobodyDryRunsOrUsesTheTestContextHere() throws Exception {
+        HttpResponse<String> dryRun = send("POST", "/api/submissions/test", "{}", "ada");
+        assertThat(dryRun.statusCode()).as(dryRun.body()).isEqualTo(403);
+        assertThat(dryRun.body()).contains("\"access.denied\"");
+        HttpResponse<String> visitor = send("POST", "/api/submissions/test", "{}", null);
+        assertThat(visitor.statusCode()).as(visitor.body()).isEqualTo(401);
+        assertThat(visitor.body()).contains("\"unauthorized\"");
+        HttpResponse<String> testContext =
+                send("POST", "/keys/challenge", "{\"form\":\"petition\",\"context\":\"test\"}", "ada");
+        assertThat(testContext.statusCode()).as(testContext.body()).isEqualTo(403);
+        assertThat(testContext.body()).contains("\"signing.context\"");
     }
 }

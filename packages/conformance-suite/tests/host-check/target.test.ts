@@ -84,13 +84,21 @@ describe("the target (KitTest.aTargetIsReadFromProperties)", () => {
     expect(plain.webAuthnOrigin).toBe("http://localhost:8080");
     expect(plain.passkeyOwners).toBe(false);
     expect(plain.signingWindow).toBeUndefined();
+    expect(plain.otherSigningForm).toBeUndefined();
+    expect(plain.revokePath).toBeUndefined();
+    expect(plain.passkeyFlood).toBe(false);
     const spring = targetOf([
       ...["--endpoint", "http://localhost:8080", "--webauthn-origin", "https://id.example"],
-      ...["--passkey-owners", "--signing-window", "600"]
+      ...["--passkey-owners", "--signing-window", "600", "--passkey-flood"],
+      ...["--other-signing-form", "petition", "--revoke-path", "/host-check/revoke"]
     ]);
     expect(spring.webAuthnOrigin).toBe("https://id.example");
     expect(spring.passkeyOwners).toBe(true);
     expect(spring.signingWindow).toBe(600);
+    expect(spring.otherSigningForm).toBe("petition");
+    expect(spring.revokePath).toBe("/host-check/revoke");
+    expect(spring.passkeyFlood).toBe(true);
+    expect(() => targetOf(["--endpoint", "http://x", "--revoke-path", "revoke"])).toThrow(/revoke-path/);
     const wrong = ["--endpoint", "http://x", "--signing-window", "10m"];
     expect(() => targetOf(wrong)).toThrow(/signing-window takes seconds > 0/);
   });

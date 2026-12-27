@@ -9,6 +9,8 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.math.BigInteger;
 import java.net.http.HttpRequest;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -62,6 +64,23 @@ class KitTest {
                         status,
                         java.net.http.HttpHeaders.of(headers, (name, value) -> true),
                         body.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void aReplySaysHowFarTheHostsClockIsAhead() {
+        Instant now = Instant.parse("2026-12-27T10:00:00.250Z");
+        assertThat(dated(Map.of("Date", List.of("Sun, 27 Dec 2026 10:00:05 GMT")))
+                        .clockAhead(now))
+                .isEqualTo(Duration.ofMillis(4750));
+        assertThat(dated(Map.of("Date", List.of("Sun, 27 Dec 2026 09:59:00 GMT")))
+                        .clockAhead(now))
+                .isEqualTo(Duration.ofMillis(-60_250));
+        assertThat(dated(Map.of("Date", List.of("soon"))).clockAhead(now)).isZero();
+        assertThat(dated(Map.of()).clockAhead(now)).isZero();
+    }
+
+    private static Reply dated(Map<String, List<String>> headers) {
+        return new Reply(200, java.net.http.HttpHeaders.of(headers, (name, value) -> true), new byte[0]);
     }
 
     @Test
@@ -184,6 +203,9 @@ class KitTest {
         properties.setProperty("datum.tck.webauthn-origin", "https://id.example");
         properties.setProperty("datum.tck.passkey-owners", "true");
         properties.setProperty("datum.tck.signing-window", "600");
+        properties.setProperty("datum.tck.other-signing-form", "petition");
+        properties.setProperty("datum.tck.revoke-path", "/host-check/revoke");
+        properties.setProperty("datum.tck.passkey-flood", "true");
         properties.setProperty("datum.tck.header.X-Tenant", "a");
         properties.setProperty("datum.tck.person.header.Authorization", "Bearer p");
         HostTarget target = HostTck.target(properties);
@@ -205,6 +227,9 @@ class KitTest {
             assertThat(copy.webAuthnOrigin()).isEqualTo("https://id.example");
             assertThat(copy.passkeyOwners()).isTrue();
             assertThat(copy.signingWindow()).isEqualTo(600);
+            assertThat(copy.otherSigningForm()).isEqualTo("petition");
+            assertThat(copy.revokePath()).isEqualTo("/host-check/revoke");
+            assertThat(copy.passkeyFlood()).isTrue();
         }
         HostTarget plain = HostTarget.of("http://localhost:8080/app/");
         assertThat(plain.webAuthnOrigin()).isEqualTo("http://localhost:8080");
@@ -219,8 +244,15 @@ class KitTest {
                         assertThat(HostTarget.of(url).webAuthnOrigin()).as(url).isEqualTo(origin));
         assertThat(plain.passkeyOwners()).isFalse();
         assertThat(plain.signingWindow()).isZero();
+        assertThat(plain.otherSigningForm()).isNull();
+        assertThat(plain.revokePath()).isNull();
+        assertThat(plain.passkeyFlood()).isFalse();
         properties.setProperty("datum.tck.signing-window", "10m");
         assertThatThrownBy(() -> HostTck.target(properties)).hasMessageContaining("signing-window takes seconds > 0");
+        properties.setProperty("datum.tck.signing-window", "600");
+        properties.setProperty("datum.tck.revoke-path", "revoke");
+        assertThatThrownBy(() -> HostTck.target(properties)).hasMessageContaining("revoke-path must start with");
+        properties.remove("datum.tck.revoke-path");
         assertThat(target.headers()).containsEntry("X-Tenant", "a");
         HttpRequest.Builder request = HttpRequest.newBuilder(java.net.URI.create("https://forms.example/"));
         target.decorator().decorate(request, "GET", HostTarget.Who.PERSON);

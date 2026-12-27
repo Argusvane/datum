@@ -44,6 +44,8 @@ const KEY_FLAGS: Readonly<Record<string, string>> = {
   "--webauthn-origin": "webauthn-origin",
   "--signing-window": "signing-window",
   "--signing-form": "signing-form",
+  "--other-signing-form": "other-signing-form",
+  "--revoke-path": "revoke-path",
   "--build-form": "build-form",
   "--csrf": "csrf",
   "--timeout": "timeout"
@@ -54,7 +56,8 @@ const SWITCH_FLAGS: Readonly<Record<string, string>> = {
   "--pdf-bindings": "pdf-bindings",
   "--pdf-layouts": "pdf-layouts",
   "--pdf-seal": "pdf-seal",
-  "--passkey-owners": "passkey-owners"
+  "--passkey-owners": "passkey-owners",
+  "--passkey-flood": "passkey-flood"
 };
 const HEADER_FLAGS: Readonly<Record<string, string>> = {
   "--header": "header.",
@@ -102,6 +105,12 @@ Target options (each is a datum.tck.<key> of the Java kit's HostTck; --config <f
                                    passkey, or a revoked one, is signature.unusable (else PKY-20 is skipped)
   --signing-window <seconds>       how old a signature may be on this host (Spring Boot: datum.webauthn.window, 600; else
                                    PKY-21 is skipped)
+  --other-signing-form <key>       another form that makes passkeys, on a host where a passkey signs only for the form it was
+                                   made at (Spring Boot: datum.webauthn.passkeys=form; else PKY-24 is skipped)
+  --revoke-path <path>             where a TEST deployment lets the person revoke a passkey: POST <path>/<passkey id>
+                                   answers 2xx (else PKY-23 is skipped)
+  --passkey-flood                  the passkeys cases may spend the host's limits (PKY-26, PKY-27): a boot of its own, with
+                                   --only, since every request after them is a 429
   --build-form <key>               a form the builder cases may read and save as the person (builder)
   --header Name=Value              on every request (repeatable)
   --person-header Name=Value       on the signed-in person's requests (repeatable)

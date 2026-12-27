@@ -331,6 +331,10 @@ public final class PasskeysApi {
         if (token == null || !token.isString() || assertion == null || !assertion.isObject()) {
             throw new PasskeyException("passkey.bad_request", 400, READ_FAILED, null);
         }
+        // Before the challenge is looked at: a revoked passkey is 409 whatever its token is.
+        if (passkey.isRevoked()) {
+            throw revokedRefusal();
+        }
         Optional<PasskeyChallenges.ClaimedChallenge> claimed =
                 challenges.claim(token.asString(), "check", "passkey:" + passkey.id(), subject.uid());
         if (claimed.isEmpty()

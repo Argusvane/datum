@@ -69,15 +69,25 @@ describe("the signature cases against the TypeScript submissions service", () =>
 });
 
 /** The cases from PKY-10 on, which sign with the kit's own passkey. */
-const SIGNED = Array.from({ length: 13 }, (_none, at) => `PKY-${at + 10}`);
+const SIGNED = Array.from({ length: 18 }, (_none, at) => `PKY-${at + 10}`);
 const OWNERS: PasskeyHostOptions = {
   signing: { mode: "required", statement: STATEMENT },
   userVerification: "required",
   register: true,
+  otherForm: "datum-tck-other-signing-form",
+  limits: { form: 100, address: 600 },
   owners: { signIn: true, windowSeconds: 600 },
   dryRun: true
 };
-const OWNERS_FLAGS = ["--passkey-owners", "--signing-window", "600"];
+const OWNERS_FLAGS = [
+  ...["--passkey-owners", "--signing-window", "600", "--passkey-flood"],
+  ...["--revoke-path", "/revoke", "--other-signing-form", "datum-tck-other-signing-form"]
+];
+/** A challenge that PKY-25 can wait for the end of; the other cases have no use for one so short. */
+const SHORT: Partial<PasskeyHostOptions> = { lifetime: 2 };
+/** A test that runs PKY-25 several times waits for that many challenges to end. */
+const WAITS = 30_000;
+const ownersOf = (id: string): PasskeyHostOptions => ({ ...OWNERS, ...(id === "PKY-25" ? SHORT : {}) });
 const all = (skipped: Record<string, true> = {}): string[] =>
   SIGNED.map((id) => `${id}:${skipped[id] === true ? "SKIP" : "PASS"}`);
 
@@ -91,7 +101,8 @@ describe("the cases signed with the kit's passkey against the TypeScript submiss
     "passes a form whose signature is %s, and skips the rules the package has not",
     async (_what, signing) => {
       const result = await runOnPasskeyHost({ signing }, SIGNED.join(","));
-      const skipped: Record<string, true> = { "PKY-19": true, "PKY-20": true, "PKY-21": true };
+      const absent = [19, 20, 21, 23, 24, 25, 26, 27].map((id) => [`PKY-${id}`, true as const]);
+      const skipped = Object.fromEntries(absent) as Record<string, true>;
       if (signing.mode === "optional") skipped["PKY-18"] = true;
       expect(result.statuses, result.out).toEqual(all(skipped));
       expect(result.code).toBe(0);
@@ -99,6 +110,10 @@ describe("the cases signed with the kit's passkey against the TypeScript submiss
       expect(result.out).toContain("the dry run is off");
       expect(result.out).toContain("the host does not check a passkey's owner (--passkey-owners)");
       expect(result.out).toContain("the host names no signing window (--signing-window)");
+      expect(result.out).toContain("the host names no route that revokes a passkey (--revoke-path)");
+      expect(result.out).toContain("the host names no other form that makes passkeys (--other-signing-form)");
+      expect(result.out).toMatch(/a challenge of this host holds (299|300) s: this case waits 30 s at most/);
+      expect(result.out).toContain("the host's limits are not the passkeys cases' to spend (--passkey-flood)");
     }
   );
 
@@ -107,17 +122,33 @@ describe("the cases signed with the kit's passkey against the TypeScript submiss
     expect(result.statuses, result.out).toEqual(["PKY-19:PASS"]);
   });
 
-  it("passes every case on a host that adds owners, a sign-in and a signing window", async () => {
-    const result = await runOnPasskeyHost(OWNERS, SIGNED.join(","), OWNERS_FLAGS);
-    expect(result.statuses, result.out).toEqual(all());
-    expect(result.left).toBe(0);
-  });
+  it(
+    "passes every case on a host that adds owners, a sign-in, a signing window, revocation and limits",
+    async () => {
+      const result = await runOnPasskeyHost({ ...OWNERS, ...SHORT }, SIGNED.join(","), OWNERS_FLAGS);
+      expect(result.statuses, result.out).toEqual(all());
+      expect(result.left).toBe(0);
+    },
+    WAITS
+  );
 
   it("skips what it cannot sign for where the submissions route is off", async () => {
     const result = await runOnPasskeyHost({ signing: { mode: "required" }, off: "/api/submissions" }, SIGNED.join(","));
     expect(result.out).toContain("the submissions route is off");
     expect(result.statuses, result.out).toEqual(SIGNED.map((id, at) => `${id}:${at < 4 ? "PASS" : "SKIP"}`));
   });
+
+  it.each([
+    ["behind", -5_000],
+    ["ahead of", 3_600_000]
+  ])(
+    "PKY-25 waits by the host's clock where that is %s the kit's",
+    async (_what, clockAhead) => {
+      const result = await runOnPasskeyHost({ ...OWNERS, ...SHORT, clockAhead }, "PKY-25", OWNERS_FLAGS);
+      expect(result.statuses, result.out).toEqual(["PKY-25:PASS"]);
+    },
+    WAITS
+  );
 
   // Every refusal a case waits for, turned into a 200 one at a time: the case must see each of them.
   it.each([
@@ -132,35 +163,42 @@ describe("the cases signed with the kit's passkey against the TypeScript submiss
     ["PKY-18", 3],
     ["PKY-20", 3],
     ["PKY-21", 2],
-    ["PKY-22", 2]
-  ] as const)("%s fails a host that takes any one of the %i requests it refuses", async (id, refusals) => {
-    const taking = async (which: number): Promise<{ result: HostRun; seen: number }> => {
-      let seen = 0;
-      const result = await runOnPasskeyHost(
-        {
-          ...OWNERS,
-          answered: ({ route, answer }) => {
-            // The runner's request for "/" and the case's own probe of the submissions route (415) are no rule of it.
-            if (answer[0] < 400 || answer[0] === 415 || route === "/") return answer;
-            seen += 1;
-            return seen === which ? [200, {}] : answer;
-          }
-        },
-        id,
-        OWNERS_FLAGS
-      );
-      return { result, seen };
-    };
-    const good = await taking(0);
-    expect(good.result.statuses, good.result.out).toEqual([`${id}:PASS`]);
-    expect(good.seen).toBe(refusals);
-    for (let which = 1; which <= refusals; which += 1) {
-      const { result } = await taking(which);
-      expect(result.statuses, `refusal ${which}: ${result.out}`).toEqual([`${id}:FAIL`]);
-      expect(result.left, `refusal ${which}: passkeys left`).toBe(0);
-      expect(result.code).toBe(1);
-    }
-  });
+    ["PKY-22", 2],
+    ["PKY-23", 4],
+    ["PKY-24", 1],
+    ["PKY-25", 2]
+  ] as const)(
+    "%s fails a host that takes any one of the %i requests it refuses",
+    async (id, refusals) => {
+      const taking = async (which: number): Promise<{ result: HostRun; seen: number }> => {
+        let seen = 0;
+        const result = await runOnPasskeyHost(
+          {
+            ...ownersOf(id),
+            answered: ({ route, answer }) => {
+              // The runner's request for "/" and the case's own probe of the submissions route (415) are no rule of it.
+              if (answer[0] < 400 || answer[0] === 415 || route === "/") return answer;
+              seen += 1;
+              return seen === which ? [200, {}] : answer;
+            }
+          },
+          id,
+          OWNERS_FLAGS
+        );
+        return { result, seen };
+      };
+      const good = await taking(0);
+      expect(good.result.statuses, good.result.out).toEqual([`${id}:PASS`]);
+      expect(good.seen).toBe(refusals);
+      for (let which = 1; which <= refusals; which += 1) {
+        const { result } = await taking(which);
+        expect(result.statuses, `refusal ${which}: ${result.out}`).toEqual([`${id}:FAIL`]);
+        expect(result.left, `refusal ${which}: passkeys left`).toBe(0);
+        expect(result.code).toBe(1);
+      }
+    },
+    WAITS
+  );
 
   /** The answer with these members of its body changed. */
   const but = ([status, body]: Answer, changed: object): Answer => [status, { ...(body as object), ...changed }];
@@ -327,15 +365,96 @@ describe("the cases signed with the kit's passkey against the TypeScript submiss
         answered: ({ route, answer }) =>
           route.endsWith("/test") ? but(answer, { outcome: "accepted", signature: {} }) : answer
       }
-    ]
+    ],
+    [
+      "PKY-23",
+      "does not say that a passkey was revoked",
+      "the person's list: revoked",
+      { answered: ({ route, answer }) => (route.endsWith("/passkeys") ? each(answer, { revoked: false }) : answer) }
+    ],
+    [
+      "PKY-23",
+      "offers a form a revoked passkey",
+      "the form's list has a revoked passkey",
+      { broken: "offers-revoked-passkeys" }
+    ],
+    [
+      "PKY-23",
+      "looks at a revoked passkey's token first",
+      "a check with no challenge: expected HTTP 409",
+      { broken: "looks-at-the-token-first" }
+    ],
+    [
+      "PKY-24",
+      "does not say where a passkey was made",
+      "made at datum-tck-other-signing-form: formId",
+      { answered: ({ route, answer }) => (route.endsWith("/passkeys") ? each(answer, { formId: null }) : answer) }
+    ],
+    [
+      "PKY-24",
+      "offers a form another form's passkey",
+      "has a passkey made at datum-tck-other-signing-form",
+      { broken: "offers-any-form-the-passkey" }
+    ],
+    [
+      "PKY-24",
+      "takes a passkey made at another form",
+      "a passkey made at another form: expected HTTP 422",
+      { broken: "signs-for-any-form" }
+    ],
+    [
+      "PKY-25",
+      "takes a challenge that has expired",
+      "a registration that came too late: expected HTTP 400",
+      { ...SHORT, broken: "takes-late-tokens" }
+    ],
+    ...(
+      [
+        ["PKY-26", "never says 429 for a check-challenge", "a check-challenge, after 120", "counts-no-check-challenge"],
+        ["PKY-26", "counts before it knows the form", "expected HTTP 403", "counts-before-the-form-is-known"],
+        ["PKY-26", "counts the account with a form", "a challenge for the account", "counts-an-account-with-a-form"],
+        [
+          "PKY-26",
+          "looks at the token before its limit",
+          "a registration at the form",
+          "looks-at-a-registration-first"
+        ],
+        ["PKY-26", "names no time to come back", "Retry-After", "says-no-retry-after"],
+        ["PKY-27", "counts what it has read", "a body over 64 KiB: expected HTTP 429", "counts-after-the-body"],
+        ["PKY-27", "counts its routes apart", "a submission from the same address", "counts-the-routes-apart"],
+        ["PKY-27", "names no time to come back", "Retry-After", "says-no-retry-after"]
+      ] as const
+    ).map(([id, what, message, broken]): [string, string, string, Partial<PasskeyHostOptions>] => [
+      id,
+      what,
+      message,
+      { broken }
+    ]),
+    // What is not throttled, answered as if it were.
+    ...(
+      [
+        ["PKY-26", "throttles the check", "webauthn/passkeys/{id}/check", "/check"],
+        ["PKY-26", "throttles the DELETE", "webauthn/passkeys/{id}", "the DELETE"],
+        ["PKY-27", "throttles the check", "webauthn/passkeys/{id}/check", "/check"]
+      ] as const
+    ).map(([id, what, route, message]): [string, string, string, Partial<PasskeyHostOptions>] => {
+      let limited = false;
+      const answered: PasskeyHostOptions["answered"] = (exchange) => {
+        limited ||= exchange.answer[0] === 429;
+        return limited && exchange.route === route
+          ? [429, { errors: [{ code: "flood", message: "Too many requests. Try again later." }] }]
+          : exchange.answer;
+      };
+      return [id, what, message, { answered }];
+    })
   ])("%s fails a host that %s", async (id, _what, message, changed) => {
     const result = await runOnPasskeyHost({ ...OWNERS, ...changed }, id, OWNERS_FLAGS);
     expect(result.statuses, result.out).toEqual([`${id}:FAIL`]);
     expect(result.out).toContain(message);
   });
 
-  // PKY-12 and PKY-18 send nothing here that is taken but the registration, which every case needs.
-  it.each(SIGNED.filter((id) => id !== "PKY-12" && id !== "PKY-18"))(
+  // PKY-12 and PKY-18 send nothing here that is taken but the registration, which every case needs; PKY-27 none at all.
+  it.each(SIGNED.filter((id) => !["PKY-12", "PKY-18", "PKY-27"].includes(id)))(
     "%s fails a host that refuses the last request it takes",
     async (id) => {
       const posts = /register$|check$|submissions$|test$/;
@@ -343,7 +462,7 @@ describe("the cases signed with the kit's passkey against the TypeScript submiss
         let seen = 0;
         const result = await runOnPasskeyHost(
           {
-            ...OWNERS,
+            ...ownersOf(id),
             answered: ({ method, route, answer }) => {
               if (method !== "POST" || !posts.test(route) || answer[0] >= 400) return answer;
               seen += 1;
@@ -360,6 +479,7 @@ describe("the cases signed with the kit's passkey against the TypeScript submiss
       expect(seen).toBeGreaterThan(0);
       const last = await failing(seen);
       expect(last.result.statuses, last.result.out).toEqual([`${id}:FAIL`]);
-    }
+    },
+    WAITS
   );
 });

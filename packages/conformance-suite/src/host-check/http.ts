@@ -154,6 +154,16 @@ export class Reply {
     return this.headerMap.get(name.toLowerCase())?.[0];
   }
 
+  /**
+   * How far the host's clock is ahead of the kit's, in milliseconds, by this reply's `Date`; 0 where it sends none. Asked
+   * as the reply arrives, it is never more than the clocks differ, and up to a second or two less: a `Date` is whole
+   * seconds, and some hosts write the same one for a second.
+   */
+  public clockAhead(now = Date.now()): number {
+    const date = Date.parse(this.header("date") ?? "");
+    return Number.isNaN(date) ? 0 : date - now;
+  }
+
   /** Every value of a header (Set-Cookie). */
   public headerValues(name: string): readonly string[] {
     return this.headerMap.get(name.toLowerCase()) ?? [];

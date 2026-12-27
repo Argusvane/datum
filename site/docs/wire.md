@@ -507,7 +507,7 @@ The challenge, register and check-challenge routes are throttled; the others on 
 7. The per-form throttle (429).
 8. The work.
 
-A passkey that was revoked is 409 on the check routes, after step 5. The application's own registration hooks may refuse a challenge or a registration with 403, 409 or 422 and codes of their own.
+A passkey that was revoked is 409 on the check routes, after step 5 and before its challenge is looked at. The application's own registration hooks may refuse a challenge or a registration with 403, 409 or 422 and codes of their own.
 
 | Route | Request | Success |
 |---|---|---|
@@ -519,6 +519,8 @@ A passkey that was revoked is 409 on the check routes, after step 5. The applica
 | `POST /api/webauthn/passkeys/{id}/check` | `{ "token", "assertion" }` | 200. `{ "ok": true, "lastUsed": <epoch seconds> }`. |
 
 A read with `form` answers 200 on a host where passkeys are not set up: `ready` is `false`, and the page decides by `mode` and `unavailable`. A visitor's `passkeys` is always `[]`.
+
+A passkey your application revoked stays in its owner's list with `revoked: true`, and no form's list has it. With `datum.webauthn.passkeys=form`, a passkey made at a form is in that form's list only and signs only for it; one made on the account is in every form's list.
 
 Only the owner may list, remove or check a passkey; one that is not yours is 404 `passkey.notFound`, as one that does not exist.
 

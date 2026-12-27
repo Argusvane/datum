@@ -17,7 +17,9 @@ import org.springframework.boot.test.web.server.LocalServerPort;
  * host test kit's passkeys contract, as the passkeys example holds the servlet stack to it. The signing form has the other
  * settings here: user verification is preferred, a browser without passkeys passes ({@code unavailable=accept}), and the
  * signature covers the submission in a wrapper. The dry run is on, and the author may use it (SecurityConfiguration), so the
- * contract's dry-run case runs here. The passkeys are in memory, which is for a test alone.
+ * contract's dry-run case runs here. A challenge holds ten seconds, and the contract's last cases spend the throttle's
+ * limits, 110 requests for a form and the default 600 for an address: a run stays under both until then, in one window. The
+ * passkeys are in memory, which is for a test alone.
  */
 @Tag("real-runtime")
 @SpringBootTest(
@@ -29,7 +31,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
             "spring.ssl.bundle.jks.pdf-signer.keystore.password=",
             "spring.ssl.bundle.jks.pdf-signer.keystore.type=",
             "datum.pdf.seal.enabled=false",
-            "datum.web.throttle.limit=100",
+            "datum.web.throttle.limit=110",
+            "datum.web.throttle.window=10m",
             "datum.web.api.endpoints.test=true",
             "datum.forms.locations=" + DatumTck.FIXTURE_FORM_B_LOCATION,
             "datum.webauthn.enabled=true",
@@ -38,6 +41,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
             // The software authenticator is an http://localhost origin; the test server's own origin carries its port.
             "datum.webauthn.origins=http://localhost",
             "datum.webauthn.window=300s",
+            // The shortest a challenge may hold: the contract waits for one to expire.
+            "datum.webauthn.challenge-ttl=10s",
             "datum.webauthn.secret=an-example-secret-that-is-at-least-32-bytes-long",
             "datum.webauthn.forms.datum-security-suite-b.mode=required",
             "datum.webauthn.forms.datum-security-suite-b.scope=submission",
@@ -57,6 +62,7 @@ class PasskeysOnWebFluxIT implements PasskeysContract {
                 .webAuthnOrigin("http://localhost")
                 .passkeyOwners(true)
                 .signingWindow(300)
+                .passkeyFlood(true)
                 .decorator((request, method, who) -> {
                     String user = switch (who) {
                         case PERSON -> "author";

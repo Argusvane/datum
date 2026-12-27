@@ -11,12 +11,22 @@ import {
   type Overrides,
   type SignOptions
 } from "../crypto/software-authenticator.js";
-import { assume, check, expectEqual, expectRefusal, expectSet, expectStatus, textAt } from "../expect.js";
+import { assume, check, expectEqual, expectHeader, expectRefusal, expectSet, expectStatus, textAt } from "../expect.js";
 import { controlValues, delivered, envelopeFor, FORM, FORM_B, VERSION } from "../fixtures.js";
 import type { Reply } from "../http.js";
 import { asBoolean, isRecord, path, shown, type JsonValue } from "../json.js";
 import type { Who } from "../target.js";
-import { JSON_ACCEPT, post, readyBlock, refused, routeIsOff, signingForm, webauthn } from "./passkey-routes.js";
+import {
+  JSON_ACCEPT,
+  NO_SUCH_FORM,
+  PASSKEY_ID,
+  post,
+  readyBlock,
+  refused,
+  routeIsOff,
+  signingForm,
+  webauthn
+} from "./passkey-routes.js";
 
 /**
  * PKY-10 onwards: the passkey rules that need a passkey, with the kit's {@link SoftwareAuthenticator} (the Java kit's
@@ -97,6 +107,23 @@ async function registered(context: CaseContext, signing: unknown, counts = true)
   return passkey;
 }
 
+/** A passkey the person registered at this form. */
+async function registeredAt(context: CaseContext, signing: unknown, form: string): Promise<SoftwareAuthenticator> {
+  const passkey = await authenticator(context, signing);
+  const body = registration(passkey, await registrationOptions(context, { form }), { form });
+  expectStatus(await register(context, body), 201, `the registration at ${form}`);
+  return passkey;
+}
+
+const checkChallenge = (context: CaseContext, id: string, who: Who = "person"): Promise<Reply> =>
+  context.http.send("POST", webauthn(context, `/passkeys/${id}/check-challenge`), { who, headers: JSON_ACCEPT });
+
+/** The body that answers this check-challenge with an assertion of the passkey. */
+const checkOf = async (passkey: SoftwareAuthenticator, options: unknown): Promise<string> => {
+  const assertion = await passkey.assertion(textAt(options, "challenge"));
+  return JSON.stringify({ token: textAt(options, "token"), assertion });
+};
+
 /** The entry of a passkey in someone's list (of a form's passkeys, with `query`), or undefined. */
 async function listed(context: CaseContext, id: string, who: Who, query = ""): Promise<unknown> {
   const reply = await context.http.get(webauthn(context, `/passkeys${query}`), who, JSON_ACCEPT);
@@ -167,6 +194,35 @@ const signatureOf = (document: Record<string, JsonValue>): Record<string, JsonVa
   (document["signatures"] as Record<string, JsonValue>[])[0] as Record<string, JsonValue>;
 
 const MINUTE = 60_000;
+
+/** The longest a challenge may hold for PKY-25 to wait for its end, in seconds. */
+const LONGEST_LIFETIME = 30;
+/** The most requests PKY-26 sends to meet a per-form limit, and PKY-27 to meet an address limit. */
+const FORM_TRIES = 120;
+const ADDRESS_TRIES = 700;
+
+const sleepUntil = (epochMs: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, Math.max(0, epochMs - Date.now())));
+
+/** Options no host issued, for a registration that is refused before its token is looked at. */
+const LATE_OPTIONS = { token: "never-issued", challenge: "AAAA", user: { id: "AAAA" } };
+
+/** 429 flood, with a Retry-After of whole seconds. */
+function expectFlood(reply: Reply, what: string): void {
+  expectRefusal(reply, 429, "flood", what);
+  expectHeader(reply, "Retry-After", /[1-9][0-9]*/, what);
+}
+
+/** Asks until the answer is a 429, at most `tries` times; every answer before it has this status. */
+async function askUntilFlood(ask: () => Promise<Reply>, tries: number, before: number, what: string): Promise<void> {
+  expectStatus(await ask(), before, `${what}, the first request`);
+  let last = await ask();
+  for (let sent = 2; sent < tries && last.status !== 429; sent += 1) {
+    expectStatus(last, before, `${what}, request ${sent}`);
+    last = await ask();
+  }
+  expectFlood(last, `${what}, after ${tries} requests`);
+}
 
 const CASES: readonly HostCase[] = [
   hostCase({
@@ -658,6 +714,183 @@ const CASES: readonly HostCase[] = [
         expectRefusal(await deliver(await madeFor(id, version)), 422, "signature.invalid", what);
       }
       expectStatus(await deliver(own), 200, "made for the form");
+    }
+  }),
+  hostCase({
+    id: "PKY-23",
+    capability: "passkeys",
+    order: 1623,
+    oracle: "PasskeysContract#aRevokedPasskeyIsKeptAndSignsNothing",
+    expects:
+      "with --revoke-path: a passkey that signed a submission (200), then revoked by POST <revoke path>/<passkey id> as the person -> the person's list has it with revoked: true, and the form's list does not; its check-challenge, and a check with a good assertion over a challenge from before, or with a token nobody issued -> 409 passkey.revoked; a submission it signs -> 422 signature.unusable; DELETE of it -> 200 {id, status: removed}",
+    async run(context) {
+      const { revokePath, baseUrl } = context.target;
+      assume(revokePath !== undefined, "the host names no route that revokes a passkey (--revoke-path)");
+      const { signing, sign, deliver } = await signer(context);
+      const passkey = await registered(context, signing);
+      expectStatus(await deliver(await sign(passkey, "Kit Fourteen")), 200, "before it was revoked");
+      const issued = await checkChallenge(context, passkey.id);
+      expectStatus(issued, 200, "the check-challenge before it was revoked");
+      const told = await context.http.send("POST", `${baseUrl}${revokePath}/${passkey.id}`, {
+        who: "person",
+        headers: JSON_ACCEPT
+      });
+      check(told.status >= 200 && told.status < 300, () => `the host did not revoke the passkey: ${told.describe()}`);
+
+      expectEqual(path(await listed(context, passkey.id, "person"), "revoked"), true, "the person's list: revoked");
+      const offered = await listed(context, passkey.id, "person", `?form=${FORM_B}`);
+      check(offered === undefined, () => `the form's list has a revoked passkey: ${shown(offered)}`);
+      expectRefusal(await checkChallenge(context, passkey.id), 409, "passkey.revoked", "its check-challenge");
+      const route = `/passkeys/${passkey.id}/check`;
+      const good = await checkOf(passkey, issued.json());
+      expectRefusal(
+        await post(context, route, good, "person"),
+        409,
+        "passkey.revoked",
+        "a check over a good challenge"
+      );
+      const unknown = JSON.stringify({ ...(JSON.parse(good) as object), token: "never-issued" });
+      expectRefusal(await post(context, route, unknown, "person"), 409, "passkey.revoked", "a check with no challenge");
+      const late = await deliver(await sign(passkey, "Kit Fifteen"));
+      expectRefusal(late, 422, "signature.unusable", "a submission it signs");
+      const reply = await remove(context, passkey.id, "person");
+      expectStatus(reply, 200, "the DELETE");
+      expectEqual(path(reply.json(), "status"), "removed", "the status of a passkey a stored submission names");
+    }
+  }),
+  hostCase({
+    id: "PKY-24",
+    capability: "passkeys",
+    order: 1624,
+    oracle: "PasskeysContract#aPasskeyMadeAtOneFormSignsNoOther",
+    expects:
+      "with --other-signing-form, on a host that makes passkeys at its forms: a passkey made at that form names it as formId in the person's list, is in that form's list and not in the signing form's, and a submission of the signing form it signs -> 422 signature.unusable; one made at the signing form is in its list and not in the other's, and signs the same answers -> 200",
+    async run(context) {
+      const { otherSigningForm } = context.target;
+      assume(otherSigningForm !== undefined, "the host names no other form that makes passkeys (--other-signing-form)");
+      const { signing, sign, deliver } = await signer(context);
+      assume(asBoolean(path(signing, "register")), "the host makes no passkeys at its forms");
+      const elsewhere = await registeredAt(context, signing, otherSigningForm);
+      const own = await registeredAt(context, signing, FORM_B);
+      for (const [passkey, form, other] of [
+        [elsewhere, otherSigningForm, FORM_B],
+        [own, FORM_B, otherSigningForm]
+      ] as const) {
+        expectEqual(path(await listed(context, passkey.id, "person"), "formId"), form, `made at ${form}: formId`);
+        const offered = await listed(context, passkey.id, "person", `?form=${form}`);
+        check(offered !== undefined, () => `the list of ${form} has not the passkey made at it`);
+        const wrong = await listed(context, passkey.id, "person", `?form=${other}`);
+        check(wrong === undefined, () => `the list of ${other} has a passkey made at ${form}: ${shown(wrong)}`);
+      }
+      const foreign = await deliver(await sign(elsewhere, "Kit Sixteen"));
+      expectRefusal(foreign, 422, "signature.unusable", "a passkey made at another form");
+      expectStatus(await deliver(await sign(own, "Kit Sixteen")), 200, "a passkey made at the form");
+    }
+  }),
+  hostCase({
+    id: "PKY-25",
+    capability: "passkeys",
+    order: 1625,
+    oracle: "PasskeysContract#aChallengeServesNothingOnceItHasExpired",
+    expects:
+      "where a challenge holds 30 seconds or less (expires, against the host's clock by its Date header, or the kit's where it sends none): a registration and a check, each right but sent when the challenge has expired -> 400 passkey.challenge; the same passkey registered, and the other checked, over a new challenge -> 201 and 200. The case waits for the two to expire",
+    async run(context) {
+      const signing = await readyBlock(context);
+      const issued = await post(context, "/challenge", "{}", "person");
+      const ahead = issued.clockAhead();
+      expectStatus(issued, 200, "the challenge");
+      const options = issued.json();
+      const holds = Number(path(options, "expires")) - (Date.now() + ahead) / 1000;
+      // A lifetime reads up to a second long, since the Date is whole seconds.
+      assume(
+        holds <= LONGEST_LIFETIME + 1,
+        `a challenge of this host holds ${Math.round(holds)} s: this case waits ${LONGEST_LIFETIME} s at most`
+      );
+      const passkey = await authenticator(context, signing);
+      const body = registration(passkey, options, {});
+      const tested = await registered(context, signing);
+      const route = `/passkeys/${tested.id}/check`;
+      const asked = await checkChallenge(context, tested.id);
+      expectStatus(asked, 200, "the check-challenge");
+      const answer = await checkOf(tested, asked.json());
+      const last = Math.max(Number(path(options, "expires")), Number(path(asked.json(), "expires")));
+      // A challenge holds through the second it expires in.
+      await sleepUntil((last + 1) * 1000 + 100 - ahead);
+      expectRefusal(await register(context, body), 400, "passkey.challenge", "a registration that came too late");
+      expectRefusal(
+        await post(context, route, answer, "person"),
+        400,
+        "passkey.challenge",
+        "a check that came too late"
+      );
+      const again = registration(passkey, await registrationOptions(context, {}), {});
+      expectStatus(await register(context, again), 201, "the registration over a new challenge");
+      const fresh = await checkChallenge(context, tested.id);
+      expectStatus(fresh, 200, "a new check-challenge");
+      expectStatus(
+        await post(context, route, await checkOf(tested, fresh.json()), "person"),
+        200,
+        "the check over a new challenge"
+      );
+    }
+  }),
+  hostCase({
+    id: "PKY-26",
+    capability: "passkeys",
+    order: 1626,
+    oracle: "PasskeysContract#thePasskeyRoutesCountWhatIsAskedOfAForm",
+    expects:
+      "with --passkey-flood, on a host whose per-form limit is under 120 and whose address limit is over twice that plus 20 (the case meets the per-form limit twice, from one address), as the person: POST /challenge for the signing form (skipped where the block does not say register) up to 120 times, 200 each until 429 flood with a Retry-After of whole seconds; past the limit a register at that form -> 429 flood (its token is not looked at) and a context of no kind -> 403 signing.context, which is judged before the limit; what does not name the form is not held to its count: a body that is no object -> 400, a form that is not signed -> 404 signing.off and a challenge for the account -> 200; then check-challenge of a passkey up to 120 times, the same way, and past that limit check-challenge of a passkey nobody has -> 404 passkey.notFound; the check, the lists and the DELETE are not throttled: 400 passkey.bad_request, 200 and 200",
+    async run(context) {
+      assume(context.target.passkeyFlood, "the host's limits are not the passkeys cases' to spend (--passkey-flood)");
+      const signing = await readyBlock(context);
+      const form = signingForm(context);
+      const passkey = await registered(context, signing);
+      const ask = (body: object): Promise<Reply> => post(context, "/challenge", JSON.stringify(body), "person");
+      if (asBoolean(path(signing, "register"))) {
+        await askUntilFlood(() => ask({ form }), FORM_TRIES, 200, "a challenge for the form");
+        const late = registration(await authenticator(context, signing), LATE_OPTIONS, { form });
+        expectFlood(await register(context, late), "a registration at the form");
+        await refused(context, "/challenge", { form, context: "tck" }, "person", 403, "signing.context");
+        await refused(context, "/challenge", [], "person", 400, "passkey.bad_request");
+        await refused(context, "/challenge", { form: NO_SUCH_FORM }, "person", 404, "signing.off");
+        expectStatus(await ask({}), 200, "a challenge for the account");
+      }
+      await askUntilFlood(() => checkChallenge(context, passkey.id), FORM_TRIES, 200, "a check-challenge");
+      expectRefusal(await checkChallenge(context, PASSKEY_ID), 404, "passkey.notFound", "a passkey nobody has");
+      await refused(context, `/passkeys/${passkey.id}/check`, {}, "person", 400, "passkey.bad_request");
+      for (const query of ["", `?form=${form}`]) {
+        check((await listed(context, passkey.id, "person", query)) !== undefined, "a list has not the passkey");
+      }
+      expectStatus(await remove(context, passkey.id, "person"), 200, "the DELETE");
+    }
+  }),
+  hostCase({
+    id: "PKY-27",
+    capability: "passkeys",
+    order: 1627,
+    oracle: "PasskeysContract#thePasskeyRoutesCountAnAddressBeforeTheyReadABody",
+    expects:
+      "with --passkey-flood, from an address with budget left: POST /challenge as a visitor with the body { up to 700 times, 400 each until 429 flood with a Retry-After of whole seconds; past the limit { on /register, a body over 64 KiB (not 413) and check-challenge of a passkey nobody has (not 404) -> 429 flood; { on <api>/submissions -> 429 flood where that route is on, since the routes share one count; text/plain -> 415, and the check of a passkey nobody has -> 404 passkey.notFound and the person's list -> 200, neither of them counted",
+    async run(context) {
+      assume(context.target.passkeyFlood, "the host's limits are not the passkeys cases' to spend (--passkey-flood)");
+      await readyBlock(context);
+      const broken = (): Promise<Reply> => post(context, "/challenge", "{", "visitor");
+      await askUntilFlood(broken, ADDRESS_TRIES, 400, "a body that does not parse");
+      expectFlood(await post(context, "/register", "{", "visitor"), "a registration that does not parse");
+      const large = JSON.stringify({ label: "x".repeat(65536) });
+      expectFlood(await post(context, "/challenge", large, "visitor"), "a body over 64 KiB");
+      expectFlood(await checkChallenge(context, PASSKEY_ID), "a check-challenge");
+      const submission = await context.http.postJson(context.api("/submissions"), "{");
+      if (!routeIsOff(submission)) expectFlood(submission, "a submission from the same address");
+      const typed = await context.http.send("POST", webauthn(context, "/challenge"), {
+        contentType: "text/plain",
+        body: "{}",
+        headers: JSON_ACCEPT
+      });
+      expectRefusal(typed, 415, "unsupported_media_type", "text/plain past the limit");
+      await refused(context, `/passkeys/${PASSKEY_ID}/check`, {}, "person", 404, "passkey.notFound");
+      await listed(context, PASSKEY_ID, "person");
     }
   })
 ];

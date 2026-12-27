@@ -40,6 +40,11 @@ import java.util.Set;
  * @param passkeyOwners    whether the host checks who submits against a passkey's owner ({@code signature.unusable})
  * @param signingWindow    how old or new a signature may be, in seconds ({@code datum.webauthn.window}); 0 for a host
  *                         that has no window
+ * @param otherSigningForm another form that makes passkeys, on a host where a passkey signs only for the form it was made
+ *                         at ({@code datum.webauthn.passkeys=form}); null for any other host
+ * @param revokePath       where a TEST deployment revokes a passkey: {@code POST <baseUrl><revokePath>/<passkey id>} as its
+ *                         owner answers 2xx; null for a host with no such route
+ * @param passkeyFlood     whether the passkeys contract may spend the host's throttle limits: every request after it is a 429
  */
 public record HostTarget(
         String baseUrl,
@@ -61,7 +66,10 @@ public record HostTarget(
         String tsaClientKey,
         String webAuthnOrigin,
         boolean passkeyOwners,
-        long signingWindow) {
+        long signingWindow,
+        String otherSigningForm,
+        String revokePath,
+        boolean passkeyFlood) {
 
     /**
      * The cookie-token CSRF recipe, as the Node kit's {@code --csrf}: the token is the cookie the host sets (any reply, or a
@@ -223,7 +231,10 @@ public record HostTarget(
                 null,
                 null,
                 false,
-                0);
+                0,
+                null,
+                null,
+                false);
     }
 
     /** A host at {@code baseUrl} with every default path and nothing else declared. */
@@ -261,6 +272,9 @@ public record HostTarget(
         builder.webAuthnOrigin = webAuthnOrigin;
         builder.passkeyOwners = passkeyOwners;
         builder.signingWindow = signingWindow;
+        builder.otherSigningForm = otherSigningForm;
+        builder.revokePath = revokePath;
+        builder.passkeyFlood = passkeyFlood;
         return builder;
     }
 
@@ -292,6 +306,9 @@ public record HostTarget(
         private String webAuthnOrigin;
         private boolean passkeyOwners;
         private long signingWindow;
+        private String otherSigningForm;
+        private String revokePath;
+        private boolean passkeyFlood;
 
         private Builder(String baseUrl) {
             this.baseUrl = baseUrl;
@@ -400,6 +417,24 @@ public record HostTarget(
             return this;
         }
 
+        /** Another form that makes passkeys, where a passkey signs only for the form it was made at; null (the default) for none. */
+        public Builder otherSigningForm(String otherSigningForm) {
+            this.otherSigningForm = otherSigningForm;
+            return this;
+        }
+
+        /** The path, after the base URL, where a test deployment revokes a passkey; null (the default) for none. */
+        public Builder revokePath(String revokePath) {
+            this.revokePath = revokePath;
+            return this;
+        }
+
+        /** Whether the passkeys contract may spend the host's throttle limits. */
+        public Builder passkeyFlood(boolean passkeyFlood) {
+            this.passkeyFlood = passkeyFlood;
+            return this;
+        }
+
         public HostTarget build() {
             return new HostTarget(
                     baseUrl,
@@ -421,7 +456,10 @@ public record HostTarget(
                     tsaClientKey,
                     webAuthnOrigin,
                     passkeyOwners,
-                    signingWindow);
+                    signingWindow,
+                    otherSigningForm,
+                    revokePath,
+                    passkeyFlood);
         }
     }
 }
