@@ -14,9 +14,9 @@ At the TSA-name site the call-count row proves the bytes, not the cost: asn1cryp
 costs only about 1.02 to 1.2 times more, so a naive per-token build of the TSA name stays inside the budget there. The
 real guard of the build-once rule is the warm-issue row (no asn1crypto `dump()`, no second `fixed_parts`).
 
-The readers' OID cost: asn1crypto works out an OBJECT IDENTIFIER's dotted form in time
-quadratic in its length, so `read_token`, `read_reply` and `read_certificate` first walk the raw DER (definite lengths
-in their shortest form only, nesting capped) and refuse any OID over 64 content octets before asn1crypto sees it; a
+The readers' OID cost: an OBJECT IDENTIFIER's dotted form takes time quadratic in its length to work out, so
+`read_token`, `read_reply` and `read_certificate` first walk the raw DER (definite lengths in their shortest form
+only, nesting capped) and refuse any OID over 64 content octets, or with an arc over 20, before one is written out; a
 256,000-octet OID at each site is refused well inside 3 s.
 """
 
@@ -261,6 +261,11 @@ def oid_of_octets(count: int) -> bytes:
     return tlv(0x06, b"\x2b" + b"\x81" * (count - 2) + b"\x01")
 
 
+def oid_of_arcs(count: int) -> bytes:
+    """An OBJECT IDENTIFIER TLV with `count` content octets, every arc but the first pair one octet long."""
+    return tlv(0x06, b"\x2b" + b"\x01" * (count - 1))
+
+
 def replaced(raw: bytes, path: tuple[int, ...], new: bytes) -> bytes:
     """Return `raw` with the TLV at `path` (child indexes) replaced by `new`, every enclosing length rewritten."""
     if not path:
@@ -332,14 +337,21 @@ def test_a_certificate_with_a_256000_octet_extension_oid_is_refused_inside_3_sec
 
 def test_an_oid_of_64_content_octets_is_read_and_one_of_65_is_refused(tsa_pki: TsaPki) -> None:
     leaf = tsa_pki.ec.leaf_der
-    at_cap = _der.read_certificate(replaced(leaf, (0, 7, 0, 0, 0), oid_of_octets(64)))
+    at_cap = _der.read_certificate(replaced(leaf, (0, 7, 0, 0, 0), oid_of_arcs(64)))
     assert at_cap.serial == _der.read_certificate(leaf).serial
     with pytest.raises(ValueError, match="not a certificate"):
-        _der.read_certificate(replaced(leaf, (0, 7, 0, 0, 0), oid_of_octets(65)))
+        _der.read_certificate(replaced(leaf, (0, 7, 0, 0, 0), oid_of_arcs(65)))
     _, token = a_grant(tsa_pki.ec)
-    assert _der.read_token(token_with_policy(token, oid_of_octets(64))).policy.startswith("1.3.")
+    assert _der.read_token(token_with_policy(token, oid_of_arcs(64))).policy.startswith("1.3.")
     with pytest.raises(ValueError, match="not a timestamp token"):
-        _der.read_token(token_with_policy(token, oid_of_octets(65)))
+        _der.read_token(token_with_policy(token, oid_of_arcs(65)))
+
+
+def test_an_arc_of_20_octets_is_read_and_one_of_21_is_refused(tsa_pki: TsaPki) -> None:
+    _, token = a_grant(tsa_pki.ec)
+    assert _der.read_token(token_with_policy(token, oid_of_octets(21))).policy.startswith("1.3.")
+    with pytest.raises(ValueError, match="not a timestamp token"):
+        _der.read_token(token_with_policy(token, oid_of_octets(22)))
 
 
 def a_registered_id_name(octets: int) -> bytes:
@@ -420,15 +432,17 @@ def nested(depth: int) -> bytes:
 
 
 def test_a_certificate_nested_past_the_depth_cap_is_refused_and_the_real_one_reads(tsa_pki: TsaPki) -> None:
-    """A Name value nested 100 SEQUENCEs deep: asn1crypto never reads it (red against the pre-change reader)."""
+    """The parameters of the certificate's signature algorithm, which nothing reads, nested in SEQUENCEs."""
     leaf = tsa_pki.ec.leaf_der
-    issuer = parse(leaf).children[0].children[3]
-    attribute = issuer.children[0].children[0]
-    deep = tlv(0x30, tlv(0x31, tlv(0x30, attribute.children[0].raw + nested(100))))
+
+    def with_parameters(parameters: bytes) -> bytes:
+        algorithm = parse(leaf).children[1]
+        named = tlv(0x30, algorithm.children[0].raw + parameters)
+        return replaced(replaced(leaf, (0, 2), named), (1,), named)
+
     with pytest.raises(ValueError, match="not a certificate"):
-        _der.read_certificate(replaced(leaf, (0, 3), deep))
-    shallow = tlv(0x30, tlv(0x31, tlv(0x30, attribute.children[0].raw + nested(8))))
-    assert _der.read_certificate(replaced(leaf, (0, 3), shallow)).issuer == shallow
+        _der.read_certificate(with_parameters(nested(100)))
+    assert _der.read_certificate(with_parameters(nested(8))).issuer == _der.read_certificate(leaf).issuer
 
 
 def test_the_content_level_leniencies_stay_accepted(tsa_pki: TsaPki) -> None:

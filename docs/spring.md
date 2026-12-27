@@ -531,9 +531,9 @@ no body of another status, so a 4xx reads as the status alone). The
 in-process `TimestampAuthority` is a `Timestamper` too but never counts as yours. Two beans of yours stop the start unless
 one is `@Primary`. `info.datum.timestamp` says `custom`, `server`, `site` or `none`. The named server's client checks the
 token it is given (RFC 3161 section 2.2): it must be over the bytes that were sent, carry the certificate that signed it,
-verify with it, name it, and fall within its validity. It must be signed with RSA (PKCS #1 v1.5), ECDSA (P-256, P-384 or
-P-521) or DSA, over SHA-256, SHA-384 or SHA-512 (SHA-1 is still read): a server that signs another way, with RSASSA-PSS or
-Ed25519 say, costs the timestamp, and the message says that its token is signed in a way this host does not check. A token
+verify with it, name it, and fall within its validity. It must be signed with RSA (PKCS #1 v1.5) or ECDSA (P-256, P-384 or
+P-521) over SHA-256, SHA-384 or SHA-512, by an algorithm that fits the certificate's key and names the token's own digest:
+a server that signs another way, with RSASSA-PSS or Ed25519 say, costs the timestamp, and the message says that its token is signed in a way this host does not check. A token
 that does not hold is a `sealing.timestamp` warning and a seal without a timestamp, and a `TimestampClientException` where
 you call `stamp` yourself. A token from a `Timestamper` bean of yours is checked when the PDF is verified like any other:
 the binding does not take its word.

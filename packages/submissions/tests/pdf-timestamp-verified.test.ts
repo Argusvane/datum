@@ -44,7 +44,10 @@ const signerOf = (publicKey: string, certificate = SIGNER_CERTIFICATE) => ({
 
 async function reportWith(
   tsaSignature: "genuine" | "forged",
-  token: { hash: Hash; signatureAlgorithm: string } = { hash: "SHA-256", signatureAlgorithm: ECDSA_SHA256 }
+  token: { hash: Hash; signatureAlgorithm: string; digestAlgorithm?: Hash } = {
+    hash: "SHA-256",
+    signatureAlgorithm: ECDSA_SHA256
+  }
 ): Promise<PdfSignatureReport> {
   const signer = await keyPair();
   const tsa = await keyPair();
@@ -70,7 +73,7 @@ async function reportWith(
     timestamp: {
       time: "2026-03-01T00:00:00Z",
       coversSignature: true,
-      digestAlgorithm: DIGEST_OIDS[token.hash],
+      digestAlgorithm: DIGEST_OIDS[token.digestAlgorithm ?? token.hash],
       toBeVerified: base64(tokenAttributes),
       signatureAlgorithm: token.signatureAlgorithm,
       signature: "",
@@ -105,14 +108,22 @@ describe("a timestamp token's time", () => {
 
   it.each([
     ["SHA-384", "1.2.840.10045.4.3.3"],
-    ["SHA-512", "1.2.840.10045.4.3.4"],
-    // id-ecPublicKey names no hash: the token's own digest algorithm does.
-    ["SHA-512", "1.2.840.10045.2.1"]
+    ["SHA-512", "1.2.840.10045.4.3.4"]
   ] as const)("is checked with the hash the token was signed with (%s, %s)", async (hash, signatureAlgorithm) => {
     const genuine = await inspect(await reportWith("genuine", { hash, signatureAlgorithm }));
     expect(genuine.checks.timestampVerified).toBe(true);
     const forged = await inspect(await reportWith("forged", { hash, signatureAlgorithm }));
     expect(forged.checks.timestampVerified).toBe(false);
+  });
+
+  it.each([
+    ["whose algorithm names another digest than the token's", "SHA-384", "1.2.840.10045.4.3.3", "SHA-256", false],
+    ["whose algorithm is a key's (id-ecPublicKey)", "SHA-256", "1.2.840.10045.2.1", "SHA-256", false],
+    ["whose algorithm is unknown", "SHA-256", "1.2.840.10045.4.3.127", "SHA-256", undefined]
+  ] as const)("is only a claim under a signature %s", async (_what, hash, signatureAlgorithm, digest, verified) => {
+    const verdict = await inspect(await reportWith("genuine", { hash, signatureAlgorithm, digestAlgorithm: digest }));
+    expect(verdict.checks.timestampVerified).toBe(verified);
+    expect(verdict.checks.validAtSigning).toBe(false);
   });
 
   it("stands alone only for an authority whose certificate is listed or this server's", async () => {

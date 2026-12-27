@@ -72,8 +72,8 @@ export interface PdfSignatureVerdict {
     timestampCoversSignature: boolean | undefined;
     /**
      * The timestamp token holds whole: the TSA's signature over its signed attributes verifies under
-     * the certificate the token names (WebCrypto), the messageDigest is the TSTInfo's, the content
-     * type is TSTInfo, the signing-certificate attribute binds that certificate, and the imprint is
+     * the certificate the token names (WebCrypto), by an algorithm that fits the token's digest, the
+     * messageDigest is the TSTInfo's, the content type is TSTInfo, the signing-certificate attribute binds that certificate, and the imprint is
      * this signature value's. Only then is its time used as the signing time; otherwise it is a
      * claim. It says nothing of who the authority is. The time of one whose own certificate is
      * trusted here stands alone; anyone can run another, and add its token after the fact, so there
@@ -131,12 +131,26 @@ const ALGORITHM_WORDS: Record<string, string> = {
 };
 
 const SHA256 = "2.16.840.1.101.3.4.2.1";
+const SHA384 = "2.16.840.1.101.3.4.2.2";
+const SHA512 = "2.16.840.1.101.3.4.2.3";
 
 /** The hashes the kernel checks that others are as long as (SHA3), by dotted OID: WebCrypto's names. */
 const LONG_DIGESTS = new Map([
-  ["2.16.840.1.101.3.4.2.2", "SHA-384"],
-  ["2.16.840.1.101.3.4.2.3", "SHA-512"]
+  [SHA384, "SHA-384"],
+  [SHA512, "SHA-512"]
 ]);
+
+/** The digest each signature algorithm of a timestamp token names; `rsaEncryption` leaves it to the token. */
+const TOKEN_DIGESTS = new Map([
+  ["1.2.840.113549.1.1.11", SHA256],
+  ["1.2.840.113549.1.1.12", SHA384],
+  ["1.2.840.113549.1.1.13", SHA512],
+  ["1.2.840.10045.4.3.2", SHA256],
+  ["1.2.840.10045.4.3.3", SHA384],
+  ["1.2.840.10045.4.3.4", SHA512]
+]);
+/** id-ecPublicKey: a key's algorithm, which no signature is made with. */
+const EC_PUBLIC_KEY = "1.2.840.10045.2.1";
 
 export function algorithmWord(oid: string): string {
   return ALGORITHM_WORDS[oid] ?? oid;
@@ -194,6 +208,8 @@ async function timestampHolds(
     !toBeVerified ||
     (!signature && !timestamp.signatureP1363) ||
     !signatureAlgorithm ||
+    signatureAlgorithm === EC_PUBLIC_KEY ||
+    (TOKEN_DIGESTS.get(signatureAlgorithm) ?? digestAlgorithm) !== digestAlgorithm ||
     !signer
   ) {
     return false;

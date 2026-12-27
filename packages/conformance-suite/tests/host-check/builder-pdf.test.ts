@@ -531,6 +531,8 @@ interface PdfFaults {
   seals?: boolean;
   /** What verify reports of the kit's timestamped file, wrongly. */
   timestampedReport?: Record<string, unknown>;
+  /** Verify counts the kit's timestamped file whatever signature algorithm its token names. */
+  takesUnknownTokenAlgorithm?: boolean;
   /** Every seal has a timestamp, and verify reports this one. */
   timestamp?: Record<string, unknown>;
   /** The certificate route answers HEAD as its GET. */
@@ -745,11 +747,13 @@ const TIMESTAMP = {
 /** What a host reports of the kit's timestamped file, or of one that differs from it, or undefined for another file. */
 function reportOnTimestamped(
   pdf: Buffer,
-  fault: Record<string, unknown> | undefined
+  fault: Record<string, unknown> | undefined,
+  takesUnknownAlgorithm = false
 ): Record<string, unknown> | undefined {
   const text = pdf.toString("latin1");
   if (text.slice(0, 1000) !== SIGNED_TIMESTAMPED_PDF.slice(0, 1000)) return undefined;
-  const holds = text === SIGNED_TIMESTAMPED_PDF;
+  const holds =
+    (takesUnknownAlgorithm ? text.replace("2a8648ce3d04037f", "2a8648ce3d040302") : text) === SIGNED_TIMESTAMPED_PDF;
   const token = { ...TIMESTAMP, site: false, trust: "unknown" };
   const bad = { ...token, verified: false, trust: "invalid", signer: null, problem: "signature" };
   const verdict = { ...verdictOf(PDF), ...KIT_FILE, field: "Signature1", timestamp: holds ? token : bad };
@@ -977,7 +981,7 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
       const text = body.toString("latin1");
       if (!text.startsWith("%PDF-")) return err(400, "pdf.notAPdf");
       if (!text.includes("%%EOF")) return err(400, "pdf.unreadable");
-      const timestamped = reportOnTimestamped(body, faults.timestampedReport);
+      const timestamped = reportOnTimestamped(body, faults.timestampedReport, faults.takesUnknownTokenAlgorithm);
       if (timestamped !== undefined) return ok(timestamped, { "Cache-Control": "no-store" });
       const twice = verdictsOfFileSignedTwice(text)?.map((verdict) => ({ ...verdict, ...faults.verdict?.(body) }));
       if (twice !== undefined) return ok(reportOf(body, twice, true), { "Cache-Control": "no-store" });
@@ -1199,6 +1203,13 @@ describe("PDF", () => {
     const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-19"]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(message);
+  });
+
+  it("fails PDF-19 on a host that counts a timestamp of an unknown signature algorithm", async () => {
+    const url = await pdfHost({ takesUnknownTokenAlgorithm: true });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-19"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(/verified of the timestamp/);
   });
 
   it("fails PDF-17 on a host that refuses a layout the answer chose because it requires a signature", async () => {

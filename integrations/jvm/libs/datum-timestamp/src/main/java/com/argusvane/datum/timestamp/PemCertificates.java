@@ -28,6 +28,16 @@ public final class PemCertificates {
             java.util.regex.Pattern.compile("-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----");
 
     /**
+     * A certificate a file or a message carries (DER), read as a timestamp token's own are: RFC 5280's structure and
+     * names of text, the same on every host.
+     *
+     * @throws IllegalArgumentException when the bytes are not one
+     */
+    public static X509Certificate readDer(byte[] der) {
+        return CertificateFields.read(der).certificate();
+    }
+
+    /**
      * Every certificate in the text, in order; none for a null or certificate-free text.
      *
      * @throws IllegalArgumentException when the text is not readable PEM or a certificate block is damaged

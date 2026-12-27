@@ -278,7 +278,7 @@ def test_a_blocked_dependency_names_its_extra_for_every_landed_name(blocked: str
                 getattr(p, name)
             except ModuleNotFoundError as exc:
                 assert {extra!r} in str(exc), (name, str(exc))
-                assert exc.name == {blocked!r}, (name, exc.name)
+                assert exc.name.partition('.')[0] == {blocked!r}, (name, exc.name)
             else:
                 raise AssertionError(name + " resolved without {blocked}")
         assert p.PdfTrustVerdict("unknown").word == "unknown"

@@ -346,13 +346,13 @@ Each signature carries every member below, on every host; one that has nothing t
 | `field` | The signature field, empty when no field links it any more. |
 | `subFilter` | The signature's format (`/SubFilter`), such as `ETSI.CAdES.detached`. Empty when the file names none. |
 | `byteRange` | The integers of its `/ByteRange`: the parts of the file that were signed. |
-| `value` | `valid`, `invalid` or `unchecked`: the signature value under the signer's key. A signature that names an algorithm its key is not for, such as an RSA one over an EC key, is `invalid`. One is `unchecked` when it carries no certificate or no signed attributes, names an algorithm outside RSA (PKCS #1 v1.5) and ECDSA over SHA-256, SHA-384 and SHA-512, or when the public key the PDF program reports is not its certificate's; the identifier of a key type (`1.2.840.10045.2.1`) is no signature algorithm. An RSA signature whose algorithm names no digest (`rsaEncryption`, as `openssl cms` writes it) is tried with SHA-256, SHA-384 and SHA-512. |
+| `value` | `valid`, `invalid` or `unchecked`: the signature value under the signer's key. A signature that names an algorithm its key is not for, such as an RSA one over an EC key, is `invalid`. One is `unchecked` when it carries no certificate that reads or no signed attributes, names an algorithm outside RSA (PKCS #1 v1.5) and ECDSA over SHA-256, SHA-384 and SHA-512, or when the public key the PDF program reports is not its certificate's; the identifier of a key type (`1.2.840.10045.2.1`) is no signature algorithm. An RSA signature whose algorithm names no digest (`rsaEncryption`, as `openssl cms` writes it) is tried with SHA-256, SHA-384 and SHA-512. |
 | `valueDetail` | Why the value is `unchecked`, a sentence for a person. Null for `valid` and `invalid`. |
 | `digestMatches` | The file still hashes to what was signed, over the digest the signature names: SHA-256, SHA-384 or SHA-512. A signature over any other digest reads `false`, with a warning. |
 | `certificateMatches` | The signed attributes name the signer's certificate, by its SHA-256, SHA-384 or SHA-512. |
 | `coversDocument` | Nothing was appended after the signature. |
 | `intact` | Digest, binding and value all hold, and nothing follows the signature, or its certification permits what does and every later signature that rests on is intact. |
-| `signer` | The certificate the signature is checked under: `subject` and `issuer` (`CN=…, O=…`, the most specific first), `commonName` (the whole subject when it has none), `serial` (upper-case hex, an even number of digits), `notBefore` and `notAfter` (Unix seconds) and `fingerprint` (its SHA-256, lowercase hex). Null when there is no certificate that reads. |
+| `signer` | The certificate the signature is checked under: `subject` and `issuer` (`CN=…, O=…`, the most specific first), `commonName` (the whole subject when it has none), `serial` (upper-case hex, an even number of digits, after a `-` for a negative one), `notBefore` and `notAfter` (Unix seconds) and `fingerprint` (its SHA-256, lowercase hex). An empty subject is an empty text, and an `x500UniqueIdentifier` is `2.5.4.45=#` and the hex of its DER. Null when there is no certificate that [reads](#a-certificate-that-reads). |
 | `signerSource` | Where that certificate came from: `signature` (the signature carries it) or `known` (the host holds it). Null without one. |
 | `trust` | `site` (the server's own key), `site_retired`, `trusted` (a configured anchor, or a chain from one to a certificate that may sign documents), `self_signed` or `unknown`. A signature that is not intact is always `unknown`. |
 | `signedDocumentId` | The document key in the revision the signature covers, or null. |
@@ -362,13 +362,35 @@ Each signature carries every member below, on every host; one that has nothing t
 | `changedAfter` | The entries of the signature that a later update rewrote, each name with its value now, or null for one it removed. `{}` when none was. |
 | `trustedAt` | When the chain was judged, ISO 8601, for a signature whose `trust` is `trusted`; null for any other. |
 | `certification` | What the signature certifies the file against: `noChanges`, `formFilling` or `annotations`. Null for a signature that certifies nothing. |
-| `timestamp` | The signature's RFC 3161 token, or null: `time` (ISO 8601, empty when it cannot be read), `tsa` (the authority it names, or null), `coversSignature`, `verified` (the token is over this signature and its own signature holds), `trust` (its authority: `site`, `trusted` or `unknown`; `invalid` for a token that does not hold), `site` (`true` for the server's own authority), `signer` (`subject`, `commonName` and `fingerprint` of the authority's certificate, or null), `signerSource` (`token`, `known` or null) and `problem` (null for a token that holds, else the first of `unreadable`, `imprint`, `signature`, `binding` and `time` that is wrong). The token is judged for itself, also in a signature that is not intact. |
+| `timestamp` | The signature's RFC 3161 token, or null: `time` (ISO 8601, empty when it cannot be read), `tsa` (the authority it names, or null), `coversSignature`, `verified` (the token is over this signature and its own signature holds), `trust` (its authority: `site`, `trusted` or `unknown`; `invalid` for a token that does not hold), `site` (`true` for the server's own authority), `signer` (`subject`, `commonName` and `fingerprint` of the authority's certificate, or null), `signerSource` (`token`, `known` or null) and `problem` (null for a token that holds, else the first thing wrong with it, [below](#what-is-wrong-with-a-timestamp)). The token is judged for itself, also in a signature that is not intact. |
 | `laterRevisions` | What the updates after the signature changed, or null when it covers the whole file or they could not be judged: `revisions` (how many), `changes` (each with `ref`, `kind` and `detail`), `permitted` (whether the certification permits all of them, null for a signature that certifies nothing) and `reliedOnSignatures` (`field` and `byteRange` of each later signature that judgement rests on). |
 | `laterSignaturesHold` | Whether every later signature the judgement of those changes rests on holds. `true` when there is none. |
 | `certificationState` | Whether a certification still holds: `kept` (nothing follows it), `allowed` (it permits what follows), `broken` (it does not, or a later signature it rests on does not hold), `changed` (what follows could not be judged, never a pass). Null for a signature that certifies nothing. |
 | `commitment` | What the signature commits its signer to, or null: `type` (a known type's name, else its OID) and `statement` (text or null). |
 
 So the first of two ordinary signatures on one file is not `intact`, and its `trust` is `unknown`, though its `value` is `valid`: nothing says that its signer allowed what was added. The first is `intact` when it certifies the file for `formFilling` or `annotations`, only that was done after it, and the signature that did it is `intact` too. `laterSignaturesHold` and `certificationState` ask of the later signatures only that their digest, binding and value hold. Read `coversDocument`, `laterRevisions` and `certificationState` for what followed a signature that does not cover the whole file.
+
+#### What is wrong with a timestamp
+
+A `timestamp` that does not hold names one `problem`, the first of these that is true of its token. Every host names the same one.
+
+| `problem` | The token |
+| --- | --- |
+| `unreadable` | does not read: it is not DER in the structure of RFC 3161, it has no signer or several, it has no signed attributes, or a certificate it carries does not read. |
+| `imprint` | is over another value than this signature's, or names it by a digest other than SHA-256, SHA-384 and SHA-512. |
+| `signature` | is not shown to be its authority's: neither the token nor the host holds the certificate it names its signer by, the digest or the signature does not verify, or the signature algorithm is not one to rely on. That is any algorithm but RSA (PKCS #1 v1.5) and ECDSA (P-256, P-384, P-521) over SHA-256, SHA-384 or SHA-512, one the certificate's key is not for, and one that names another digest than the token does. |
+| `binding` | names, in its signed attributes, another certificate than its signer's, or none. |
+| `time` | says a time outside its signer's certificate's validity. |
+
+A token the PDF program cannot take apart at all leaves `timestamp` null, with an entry in `warnings`.
+
+#### A certificate that reads
+
+Every host reads a signer's certificate, and each one a timestamp's token carries, by one rule. It is DER in the structure of RFC 5280, and:
+
+- each part of a name is text, but for an `x500UniqueIdentifier`, which may be a BIT STRING. The issuer is not empty. The subject may be empty when a critical `subjectAltName` names it.
+- an RSA key has NULL parameters. An elliptic curve key is an uncompressed point on P-224, P-256, P-384, P-521, secp256k1 or a Brainpool `r1` curve of 256, 384 or 512 bits.
+- no extension comes twice, and each one a path is judged by (key usage, basic constraints, names, policies) has the structure its type defines.
 
 ### GET /api/server/certificate
 

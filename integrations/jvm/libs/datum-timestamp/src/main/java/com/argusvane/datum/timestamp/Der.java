@@ -7,8 +7,10 @@ import java.math.BigInteger;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -49,12 +51,16 @@ final class Der {
     static final int OCTET_STRING = 0x04;
     static final int NULL = 0x05;
     static final int OID = 0x06;
+    static final int UTC_TIME = 0x17;
     static final int GENERALIZED_TIME = 0x18;
     static final int SEQUENCE = 0x30;
     static final int SET = 0x31;
 
     /** The longest object identifier read, in content bytes. */
     static final int MAX_OID_BYTES = 64;
+
+    /** How deep constructed elements nest inside each other; a token carrying certificates needs about 20. */
+    static final int MAX_DEPTH = 64;
 
     /** The longest arc read, in bytes: 140 bits, room for a 2.25 UUID arc. */
     static final int MAX_ARC_BYTES = 20;
@@ -206,6 +212,18 @@ final class Der {
         if ((tag & 0x1f) == 0x1f) {
             throw new IllegalArgumentException("DER: multi-byte tags are not read.");
         }
+        Element element = length(der, offset, limit);
+        return new Node(tag, offset, element.start(), element.end());
+    }
+
+    /** Where an element's contents start and end. */
+    private record Element(int start, int end) {}
+
+    /** The bounds of an element from its length, which follows the tag's last byte. */
+    private static Element length(byte[] der, int offset, int limit) {
+        if ((long) offset + 2 > limit) {
+            throw new IllegalArgumentException("DER: truncated.");
+        }
         int first = der[offset + 1] & 0xff;
         long start = offset + 2L;
         long length;
@@ -228,7 +246,7 @@ final class Der {
         if (start + length > limit) {
             throw new IllegalArgumentException("DER: an element runs past its parent.");
         }
-        return new Node(tag, offset, (int) start, (int) (start + length));
+        return new Element((int) start, (int) (start + length));
     }
 
     /** The one element the bytes hold, nothing after it. */
@@ -238,6 +256,156 @@ final class Der {
             throw new IllegalArgumentException("DER: bytes after the element.");
         }
         return node;
+    }
+
+    /**
+     * Walks the bytes as one DER element, whatever it holds, and refuses what no reader here is given: an indefinite
+     * length or one not in its shortest form, an element past its parent, bytes after the element, more than
+     * {@link #MAX_DEPTH} elements inside each other, and an object identifier longer than {@link #MAX_OID_BYTES}. So
+     * the parts of a token nobody reads are held to DER too. Nothing recurses.
+     *
+     * @throws IllegalArgumentException when the bytes are not one such element
+     */
+    static void require(byte[] der) {
+        Deque<Integer> ends = new ArrayDeque<>();
+        int limit = der.length;
+        int at = 0;
+        do {
+            if (at + 2 > limit) {
+                throw new IllegalArgumentException("DER: truncated.");
+            }
+            int tag = der[at] & 0xff;
+            int header = at;
+            if ((tag & 0x1f) == 0x1f) {
+                header = highTag(der, at + 1, limit) - 1;
+            }
+            Element element = length(der, header, limit);
+            if ((tag & 0x20) != 0) {
+                if (ends.size() + 1 > MAX_DEPTH) {
+                    throw new IllegalArgumentException("DER: elements nested too deep.");
+                }
+                ends.push(limit);
+                limit = element.end();
+                at = element.start();
+            } else {
+                // An OBJECT IDENTIFIER, a RELATIVE-OID, or a GeneralName's registeredID.
+                if ((tag == OID || tag == 0x0d || tag == 0x88) && element.end() - element.start() > MAX_OID_BYTES) {
+                    throw new IllegalArgumentException(
+                            String.format("DER: an object identifier longer than %d bytes.", MAX_OID_BYTES));
+                }
+                at = element.end();
+            }
+            while (at == limit && !ends.isEmpty()) {
+                limit = ends.pop();
+            }
+        } while (!ends.isEmpty());
+        if (at != der.length) {
+            throw new IllegalArgumentException("DER: bytes after the element.");
+        }
+    }
+
+    /** Where a tag number of more than one byte ends: base-128 digits, the first never zero, four at most. */
+    private static int highTag(byte[] der, int at, int limit) {
+        for (int count = 0; count < 4 && at + count < limit; count++) {
+            int octet = der[at + count] & 0xff;
+            if (count == 0 && octet == 0x80) {
+                break;
+            }
+            if (octet < 0x80) {
+                return at + count + 1;
+            }
+        }
+        throw new IllegalArgumentException("DER: bad tag.");
+    }
+
+    /**
+     * The elements inside one constructed element, taken in order: a missing, a misplaced and an extra one are refused,
+     * so a structure is read as it is defined.
+     */
+    static final class Fields {
+
+        private final byte[] der;
+        private final List<Node> nodes;
+        private int at;
+
+        Fields(byte[] der, Node node, int tag) {
+            if (node.tag() != tag) {
+                throw new IllegalArgumentException("DER: another element than the structure defines.");
+            }
+            this.der = der;
+            this.nodes = children(der, node);
+        }
+
+        /** The next element when it has this tag, or {@code null}. */
+        Node optional(int tag) {
+            return at < nodes.size() && nodes.get(at).tag() == tag ? nodes.get(at++) : null;
+        }
+
+        /** The next element, which must have this tag. */
+        Node take(int tag) {
+            Node node = optional(tag);
+            if (node == null) {
+                throw new IllegalArgumentException("DER: an element the structure asks for is missing.");
+            }
+            return node;
+        }
+
+        /** The next element whatever its tag, or {@code null}. */
+        Node any() {
+            return at < nodes.size() ? nodes.get(at++) : null;
+        }
+
+        /** Every element left. */
+        List<Node> rest() {
+            List<Node> left = nodes.subList(at, nodes.size());
+            at = nodes.size();
+            return left;
+        }
+
+        /** Nothing may be left. */
+        void end() {
+            if (at < nodes.size()) {
+                throw new IllegalArgumentException("DER: an element the structure does not define.");
+            }
+        }
+
+        /** The next element, a SEQUENCE, opened. */
+        Fields sequence() {
+            return new Fields(der, take(SEQUENCE), SEQUENCE);
+        }
+    }
+
+    /** The one element inside another, of these tags. */
+    static Node only(byte[] der, Node node, int tag, int inner) {
+        Fields fields = new Fields(der, node, tag);
+        Node found = fields.take(inner);
+        fields.end();
+        return found;
+    }
+
+    /** The elements of a SET OF or SEQUENCE OF: one or more, all of one tag. */
+    static List<Node> several(byte[] der, Node node, int tag, int inner) {
+        List<Node> found = new Fields(der, node, tag).rest();
+        if (found.isEmpty() || found.stream().anyMatch(item -> item.tag() != inner)) {
+            throw new IllegalArgumentException("DER: not a list of what the structure defines.");
+        }
+        return found;
+    }
+
+    /** An INTEGER's value, whatever its tag (an implicit one has another); a non-minimal form is read by value. */
+    static BigInteger number(byte[] der, Node node) {
+        if (node.start() == node.end()) {
+            throw new IllegalArgumentException("DER: an integer without a value.");
+        }
+        return new BigInteger(contents(der, node));
+    }
+
+    /** An INTEGER's value; one written with a zero byte it does not need is refused. */
+    static BigInteger shortest(byte[] der, Node node) {
+        if (node.end() - node.start() > 1 && der[node.start()] == 0 && der[node.start() + 1] >= 0) {
+            throw new IllegalArgumentException("DER: an integer not in its shortest form.");
+        }
+        return number(der, node);
     }
 
     /** The elements inside a constructed element, in order. */

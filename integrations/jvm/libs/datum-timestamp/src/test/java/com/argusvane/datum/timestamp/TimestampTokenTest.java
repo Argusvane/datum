@@ -147,21 +147,34 @@ class TimestampTokenTest {
     }
 
     @Test
-    void aSignerTheTokenDoesNotNameIsABindingProblem() throws Exception {
-        // The same key under another certificate: the signature verifies with it, the signingCertificateV2 names the
-        // original.
+    void theSignersNameUnderAnotherCertificateIsABindingProblem() throws Exception {
+        // The same key, issuer and serial under another certificate: the signature verifies with it, the
+        // signingCertificateV2 names the original.
         TsaKey key = Fixtures.key("tsa");
-        X509Certificate twin = twin(key);
-        TimestampAuthority authority =
-                new TimestampAuthority(TsaKeyMaterial.of(key), null, null, Clock.systemUTC(), entry -> 4);
-        TimestampToken bare = TimestampToken.parse(authority
-                .issue(TimestampQuery.parse(TimestampQuery.forData(DATA, "sha256", false, null, null)))
-                .token());
+        X509Certificate twin = twin(key, key.leaf().getSerialNumber());
+        TimestampToken bare = withoutCertificates(key);
         TimestampToken.Verification verification = bare.verifyOver(DATA, List.of(twin));
         assertThat(verification.signer()).isEqualTo(twin);
         assertThat(verification.problem()).isEqualTo(TimestampToken.Problem.BINDING);
         assertThat(bare.names(twin)).isFalse();
         assertThat(bare.names(key.leaf())).isTrue();
+    }
+
+    @Test
+    void aCertificateOfTheSignersKeyTheTokenDoesNotNameIsNoSigner() throws Exception {
+        TsaKey key = Fixtures.key("tsa");
+        TimestampToken.Verification verification =
+                withoutCertificates(key).verifyOver(DATA, List.of(twin(key, BigInteger.valueOf(42))));
+        assertThat(verification.signer()).isNull();
+        assertThat(verification.problem()).isEqualTo(TimestampToken.Problem.SIGNATURE);
+    }
+
+    private static TimestampToken withoutCertificates(TsaKey key) {
+        TimestampAuthority authority =
+                new TimestampAuthority(TsaKeyMaterial.of(key), null, null, Clock.systemUTC(), entry -> 4);
+        return TimestampToken.parse(authority
+                .issue(TimestampQuery.parse(TimestampQuery.forData(DATA, "sha256", false, null, null)))
+                .token());
     }
 
     @Test
@@ -216,11 +229,11 @@ class TimestampTokenTest {
                 .hasMessage("The reply carries no token.");
     }
 
-    private static X509Certificate twin(TsaKey key) throws Exception {
+    private static X509Certificate twin(TsaKey key, BigInteger serial) throws Exception {
         X509Certificate leaf = key.leaf();
         JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
-                X500Name.getInstance(leaf.getSubjectX500Principal().getEncoded()),
-                BigInteger.valueOf(42),
+                X500Name.getInstance(leaf.getIssuerX500Principal().getEncoded()),
+                serial,
                 Date.from(Instant.parse("2026-01-01T00:00:00Z")),
                 Date.from(Instant.parse("2126-01-01T00:00:00Z")),
                 X500Name.getInstance(leaf.getSubjectX500Principal().getEncoded()),

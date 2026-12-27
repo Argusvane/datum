@@ -43,14 +43,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal, cast
 
-from cryptography import x509
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
-from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 
 from datum_core.pdf._certificates import CertificateSummary, summary_of
 from datum_core.pdf.protocols import PdfTrustVerdict, PdfTrustWord, PdfValidationTime, PdfValueVerdict
 from datum_core.pdf.trust import PdfTrustPolicy, PdfTrustPolicySummary
+from datum_core.timestamp import _der
 from datum_core.timestamp.token import TimestampToken
 from datum_sandbox.json import JsonValue
 from datum_sandbox.protocol import PdfVerified
@@ -77,8 +77,10 @@ it rests on does not hold. `changed`: something follows and the program could no
 """
 
 type TimestampProblem = Literal["unreadable", "imprint", "signature", "binding", "time"]
-"""Why a token does not hold: it does not read, it covers another value, its authority's signature does not verify, its
-certificate is not the one it names, or its time is outside that certificate's validity."""
+"""Why a token does not hold, the first of these: it (or a certificate it carries) does not read, it covers another
+value, its authority's signature does not verify under the certificate it names its signer by (none found, or an
+algorithm that is not listed or does not fit the key or the digest), its signed attributes name another certificate, or
+its time is outside that certificate's validity."""
 
 _RSA_HASHES: Final[Mapping[str, tuple[type[hashes.HashAlgorithm], ...]]] = {
     # rsaEncryption names no digest (RFC 3370 section 3.2, what `openssl cms` writes), and the report does not carry
@@ -423,7 +425,7 @@ def _value_of(  # noqa: PLR0911 - one answer per refusal
     if not isinstance(signer, dict) or certificate is None:
         return "unchecked", _NO_CERTIFICATE
     try:
-        loaded = x509.load_der_x509_certificate(certificate)
+        spki = _der.read_certificate(certificate).spki
     except ValueError:
         return "unchecked", _NO_CERTIFICATE
     to_be_verified, value = _decoded(report.get("toBeVerified")), _decoded(report.get("signature"))
@@ -433,15 +435,14 @@ def _value_of(  # noqa: PLR0911 - one answer per refusal
     rsa_hashes, ec_hash = _RSA_HASHES.get(algorithm), _ECDSA_HASHES.get(algorithm)
     if rsa_hashes is None and ec_hash is None:
         return "unchecked", f"The signature algorithm {algorithm or '?'} is not checked here."
-    try:
-        key = loaded.public_key()
-        spki = key.public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
-    except (ValueError, TypeError, UnsupportedAlgorithm):
-        return "invalid", None  # a key no algorithm of the list is for
     # `publicKey` is required by the ABI: a missing or unreadable one, or one that is not the certificate's, leaves no
     # one key to check under
     if _decoded(signer.get("publicKey")) != spki:
         return "unchecked", _OTHER_KEY
+    try:
+        key = _der.public_key_of(spki)
+    except ValueError:
+        return "invalid", None  # a key no algorithm of the list is for
     try:
         if rsa_hashes is not None and isinstance(key, rsa.RSAPublicKey):
             return ("valid" if _rsa_holds(key, value, to_be_verified, rsa_hashes) else "invalid"), None
@@ -668,7 +669,7 @@ def _token_of(
     """Return the signature's token, checked for itself; None for a signature without one.
 
     The program's facts and the host's own check must agree. The problems are looked for in the order of
-    `TimestampProblem`, and the first is the one told.
+    `TimestampProblem`, and the first is the one told: every host reports the same one.
     """
     timestamp = report.get("timestamp")
     if timestamp is None:
@@ -684,7 +685,9 @@ def _token_of(
         return _Token(verdict, problem=_TOKEN_PROBLEMS[problem])
 
     token_der, value = _decoded(entries.get("token")), _decoded(report.get("signature"))
-    if token_der is None or value is None or not _is_instant(time):
+    # without the authority's signed attributes and signature the program could not read who signed the token
+    unread = not _decoded(entries.get("toBeVerified")) or not _decoded(entries.get("signature"))
+    if not token_der or not value or unread or not _is_instant(time):
         return failed("unreadable")
     try:
         token = TimestampToken.parse(token_der)

@@ -9,15 +9,26 @@ import com.argusvane.datum.timestamp.TimestampToken;
 import com.argusvane.datum.timestamp.TsaKey;
 import com.argusvane.datum.timestamp.TsaKeyMaterial;
 import com.argusvane.datum.timestamp.store.InMemoryTsaLog;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x509.Extension;
+import org.bouncycastle.asn1.x509.GeneralName;
+import org.bouncycastle.asn1.x509.GeneralNames;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -160,6 +171,80 @@ class PdfVerifierTest {
         ObjectNode notBase64 = rsaReport();
         notBase64.put("signature", "%%%");
         assertThat(plain().signature(notBase64).value()).isEqualTo("unchecked");
+    }
+
+    /** What each byte is of a certificate, and the bit that makes it another thing. */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+        // The type of the subject's last name part: a constructed string.
+        "a name that is no text, 0603550403, 5, 0x20, true",
+        "a common name of bits, 0603550403, 5, 0x0f, true",
+        "a version that does not exist, a003020102, 4, 0x20, false",
+        "a date that is no date, 170d, 4, 0x40, true"
+    })
+    void aSignersCertificateThatDoesNotReadIsNoCertificate(
+            String what, String near, int after, String bit, boolean last) throws Exception {
+        ObjectNode report = rsaReport();
+        ObjectNode signer = (ObjectNode) report.get("signer");
+        String certificate = HexFormat.of()
+                .formatHex(Certificates.decode(signer.get("certificate").stringValue()));
+        int at = (last ? certificate.lastIndexOf(near) : certificate.indexOf(near)) / 2 + after;
+        byte[] damaged = HexFormat.of().parseHex(certificate);
+        damaged[at] ^= (byte) (int) Integer.decode(bit);
+        signer.put("certificate", b64(damaged));
+        SignatureVerdict verdict = plain().signature(report);
+        assertThat(verdict.signer()).isNull();
+        assertThat(verdict.value()).isEqualTo("unchecked");
+        assertThat(verdict.valueDetail()).isEqualTo("The signature carries no signer certificate.");
+        assertThat(verdict.intact()).isFalse();
+    }
+
+    /** A signer named by its critical subjectAltName alone, and one with an x500UniqueIdentifier, which is bits. */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+        "no subject, 3000, '', ''",
+        "a unique identifier of bits,"
+                + " 301b310c300a06035504030c03416461310b3009060355042d03020012, '2.5.4.45=#03020012, CN=Ada', Ada"
+    })
+    void aSignersCertificateWithAnUnusualSubjectIsRead(String what, String subject, String text, String commonName)
+            throws Exception {
+        X500Name name = X500Name.getInstance(HexFormat.of().parseHex(subject));
+        X509Certificate leaf = issued(name, BigInteger.valueOf(5));
+        X509Certificate ca = TestAssets.certificate("demo-ca");
+        PdfVerifier anchored = verifier(new PdfTrust(List::of, List.of(), List.of(ca), List::of, Clock.systemUTC()));
+        ObjectNode report = rsaReport();
+        ((ObjectNode) report.get("signer")).put("certificate", der(leaf));
+        report.putArray("certificates").add(der(leaf));
+        SignatureVerdict verdict = anchored.signature(report);
+        assertThat(verdict.value()).isEqualTo("valid");
+        assertThat(verdict.intact()).isTrue();
+        assertThat(verdict.trust()).isEqualTo("trusted");
+        assertThat(verdict.signer().subject()).isEqualTo(text);
+        assertThat(verdict.signer().commonName()).isEqualTo(commonName);
+    }
+
+    @Test
+    void aNegativeSerialIsItsHexAfterASign() throws Exception {
+        assertThat(Certificates.serial(issued(new X500Name("CN=Ada"), BigInteger.valueOf(-0x7b))))
+                .isEqualTo("-7B");
+    }
+
+    /** A certificate of the {@code rsa2048} key from the demo CA, with a critical subjectAltName. */
+    private static X509Certificate issued(X500Name subject, BigInteger serial) throws Exception {
+        TsaKey ca = TestAssets.identity("demo-ca");
+        JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
+                X500Name.getInstance(ca.leaf().getSubjectX500Principal().getEncoded()),
+                serial,
+                ca.leaf().getNotBefore(),
+                ca.leaf().getNotAfter(),
+                subject,
+                TestAssets.certificate("rsa2048").getPublicKey());
+        builder.addExtension(
+                Extension.subjectAlternativeName,
+                true,
+                new GeneralNames(new GeneralName(GeneralName.rfc822Name, "ada@example.org")));
+        return new JcaX509CertificateConverter()
+                .getCertificate(builder.build(new JcaContentSignerBuilder("SHA256withRSA").build(ca.privateKey())));
     }
 
     /** The program's key of the signer is the certificate's, or there is no one key to check the value under. */
@@ -800,15 +885,16 @@ class PdfVerifierTest {
 
     @Test
     void aTokenWhoseSigningCertificateNamesAnotherCertificateIsABindingProblem() throws Exception {
-        // A token signed by the TSA's key whose ESSCertIDv2 names another certificate of the same key: the signature
-        // holds with the carried TSA certificate, the binding does not. The program's flags all say true.
+        // A token signed by the TSA's key whose ESSCertIDv2 names another certificate of the same key, issuer and
+        // serial: the signature holds with the carried TSA certificate, the binding does not. The program's flags all
+        // say true.
         byte[] value = sign("rsa2048", "SHA256withRSA", SIGNED);
         TsaKey tsa = TestAssets.identity("tsa");
         X509Certificate real = tsa.leaf();
         org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder twin =
                 new org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder(
-                        real.getSubjectX500Principal(),
-                        java.math.BigInteger.valueOf(4242),
+                        real.getIssuerX500Principal(),
+                        real.getSerialNumber(),
                         real.getNotBefore(),
                         real.getNotAfter(),
                         real.getSubjectX500Principal(),
