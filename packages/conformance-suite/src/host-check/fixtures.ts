@@ -7,6 +7,7 @@ import pdfChosenLayoutsFormJson from "./fixtures/pdf-chosen-layouts-form.json?ra
 import pdfLayoutsFormJson from "./fixtures/pdf-layouts-form.json?raw";
 import signedDetailsCountersignatureText from "./fixtures/signed-details-countersignature.pdf?raw";
 import signedDetailsText from "./fixtures/signed-details.pdf?raw";
+import signedNoChangesText from "./fixtures/signed-no-changes.pdf?raw";
 import signedSha256Text from "./fixtures/signed-rsa-sha256.pdf?raw";
 import signedSha384Text from "./fixtures/signed-rsa-sha384.pdf?raw";
 import signedSha512Text from "./fixtures/signed-rsa-sha512.pdf?raw";
@@ -67,19 +68,25 @@ export const LAYOUT_SIGNATURE = "signature";
 export const LAYOUT_SIGNATURE_REQUIRED = "signature-required";
 
 /**
- * The id of the fixture whose answers choose a signed layout (PDF-16, PDF-17), one required text field `name` and three
+ * The id of the fixture whose answers choose a signed layout (PDF-16, PDF-17), one required text field `name` and five
  * generated layouts: {@link LAYOUT_GENERATED}, the default, asks for no signature; "Grace Hopper" chooses
- * {@link LAYOUT_SIGNATURE_REQUIRED}, which cannot do without one, and "Alan Turing" {@link LAYOUT_SIGNATURE_OWN}, whose
- * `signature` block has settings of its own: {@link OWN_SIGNATURE}.
+ * {@link LAYOUT_SIGNATURE_REQUIRED}, which cannot do without one and names no certification, "Alan Turing"
+ * {@link LAYOUT_SIGNATURE_OWN}, whose `signature` block has settings of its own: {@link OWN_SIGNATURE}, "Katherine
+ * Johnson" {@link LAYOUT_SIGNATURE_LOOSE}, whose block says `false` to a certification and to a timestamp, and "Dorothy
+ * Vaughan" {@link LAYOUT_SIGNATURE_ROOT}, whose block, {@link ROOT_SIGNATURE}, is on the configuration of its root, where
+ * the builder writes it.
  */
 export const CHOSEN_LAYOUTS_FORM = "datum-host-check-chosen-layouts";
 export const LAYOUT_SIGNATURE_OWN = "signature-own";
+export const LAYOUT_SIGNATURE_LOOSE = "signature-loose";
+export const LAYOUT_SIGNATURE_ROOT = "signature-root";
 export const OWN_SIGNATURE = {
   certify: "formFilling",
   reason: "Order filed",
   location: "Ottawa",
   commitment: { type: "approval", statement: "Approved as filed." }
 } as const;
+export const ROOT_SIGNATURE = { ...OWN_SIGNATURE, certify: "noChanges" } as const;
 
 /**
  * One small PDF per digest (PDF-13), signed by one throwaway self-signed RSA key as `openssl cms -sign -cades -md <digest>`
@@ -103,6 +110,12 @@ export const SIGNED_DETAILS_PDF = signedDetailsText;
  * over the whole of it by a throwaway self-signed EC key, which the first signature's certification permits. ASCII too.
  */
 export const SIGNED_DETAILS_COUNTERSIGNATURE = signedDetailsCountersignatureText;
+
+/**
+ * A PDF whose signature `Signature1` certifies it for no changes at all (PDF-18), by a throwaway self-signed EC key.
+ * ASCII too.
+ */
+export const SIGNED_NO_CHANGES_PDF = signedNoChangesText;
 
 /**
  * A PDF whose signature `Signature1` carries a timestamp (PDF-19): the signer's and the timestamp authority's are throwaway

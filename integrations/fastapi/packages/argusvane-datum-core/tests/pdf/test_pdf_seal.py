@@ -26,6 +26,7 @@ from pdf_support import (
     b64,
     common_name,
     completion,
+    generated_layout,
     pdf_definition,
     signature_request,
     started_pdf,
@@ -676,6 +677,11 @@ def asking(layout_id: str, **block: Any) -> dict[str, Any]:
     return {**template_layout(layout_id), "signature": block}
 
 
+def asking_on_its_root(layout_id: str, **block: Any) -> dict[str, Any]:
+    root = {"id": "doc", "type": "pdf-document", "configuration": {"signature": block}, "children": {}}
+    return {**generated_layout(layout_id), "root": root}
+
+
 def chooses(rig: Any, layout_id: str, *, required: bool = False) -> None:
     """Have the answers choose `layout_id`, which the program refuses to print unsealed when it is `required`."""
 
@@ -717,9 +723,93 @@ def test_the_keys_of_a_layouts_signature_win_over_the_presets_and_its_commitment
         (document,) = rig.runtime.requests("document")
         completed = completion(rig)
     settings = document["signature"]
-    assert set(settings) == {"certificates", "location", "timestamp"}, "the program merges the layout's own keys"
+    assert set(settings) == {"certificates", "certify", "location", "timestamp"}, "the program merges the layout's own"
+    assert settings["certify"] == "noChanges", "the preset's, which is stricter than the layout's"
     assert (settings["location"], settings["timestamp"], out.timestamped) == ("Ottawa", True, True)
     assert completed["commitment"] == commitment
+
+
+@pytest.mark.parametrize(
+    ("preset", "own", "sent"),
+    [
+        ("noChanges", {}, "noChanges"),
+        ("noChanges", {"certify": False}, "noChanges"),
+        ("noChanges", {"certify": ""}, "noChanges"),
+        ("noChanges", {"certify": "formFilling"}, "noChanges"),
+        ("noChanges", {"certify": "annotations"}, "noChanges"),
+        ("formFill", {"certify": "noChanges"}, "noChanges"),
+        ("formFill", {"certify": "formFilling"}, "formFilling"),
+        ("formFill", {"certify": "annotations"}, "formFilling"),
+        ("annotate", {"certify": "formFilling"}, "formFilling"),
+        ("annotate", {"certify": False}, "annotations"),
+        ("none", {"certify": "annotations"}, "annotations"),
+        ("none", {"certify": "noChanges"}, "noChanges"),
+        ("none", {"certify": False}, False),
+        ("none", {}, False),
+        ("noChanges", {"certify": None}, "noChanges"),
+        # a word the program does not know: the request names no level in its place
+        ("noChanges", {"certify": "FormFilling"}, "absent"),
+        ("noChanges", {"certify": True}, "absent"),
+        ("noChanges", {"certify": 0}, "absent"),
+    ],
+)
+def test_a_layout_tightens_the_presets_lock_and_never_loosens_it(
+    pki: DocumentPki, preset: str, own: dict[str, Any], sent: object
+) -> None:
+    config = {"pdf": {"seal": {"enabled": True, "timestamp": False, "certify": preset}}}
+    for layout in (asking("own", **own), asking_on_its_root("own", **own)):
+        form = pdf_definition(template_layout("plain"), layout)
+        with started_pdf(config, signer=pki.signer, form=form) as rig:
+            chooses(rig, "own")
+            for print_it in (rig.render, rig.render_submission, rig.sign):
+                for layout_id in ("own", None):  # named in the request, and chosen by the answers
+                    assert printed(print_it(layout_id=layout_id)).layout_id == "own"
+                    settings = rig.runtime.requests("document")[-1]["signature"]
+                    assert settings.get("certify", "absent") == sent
+                    assert type(settings.get("certify", "absent")) is type(sent)
+
+
+def test_a_block_on_the_layouts_root_is_the_layouts_own(pki: DocumentPki, tsa_pki: TsaPki) -> None:
+    """The builder writes the block there; one on the layout wins, whatever it says, as in the program."""
+    commitment = {"type": "approval", "statement": "As submitted."}
+    block = {"reason": "The layout's", "timestamp": True, "commitment": commitment}
+    under = asking_on_its_root("under", required=True)
+    form = pdf_definition(
+        asking_on_its_root("own", **block),
+        asking_on_its_root("required", required=True),
+        {**under, "signature": None},
+        {**template_layout("template"), "root": under["root"]},
+    )
+    seal = {"enabled": False, "reason": "The preset's", "timestamp": False}
+    with started_pdf({"pdf": {"seal": seal}}, signer=pki.signer, tsa=tsa_pki.rsa, form=form) as rig:
+        out = printed(rig.render_submission(layout_id="own"))
+        assert (out.seal, out.timestamped) == ("server", True)
+        assert completion(rig)["commitment"] == commitment
+        printed(rig.sign(layout_id="own"))
+        assert "reason" not in signature_request(rig), "the program merges the layout's own"
+        for layout_id in ("under", "template"):
+            assert printed(rig.render_submission(layout_id=layout_id)).seal == "none"
+    with started_pdf({"pdf": {"seal": seal}}, form=form) as rig:
+        assert isinstance(rig.render(layout_id="required"), Unavailable)
+
+
+@pytest.mark.parametrize("preset", [{"enabled": False}, {"enabled": True, "layouts": ["plain"]}])
+def test_a_layout_the_preset_does_not_seal_keeps_its_own_certification(
+    pki: DocumentPki, preset: dict[str, Any]
+) -> None:
+    form = pdf_definition(template_layout("plain"), asking("own", certify="formFilling"))
+    config = {"pdf": {"seal": {"timestamp": False, **preset}}}
+    with started_pdf(config, signer=pki.signer, form=form) as rig:
+        printed(rig.render_submission(layout_id="own"))
+        assert "certify" not in signature_request(rig), "left to the program to merge"
+
+
+def test_a_layouts_timestamp_false_does_not_switch_off_the_presets(pki: DocumentPki, tsa_pki: TsaPki) -> None:
+    form = pdf_definition(asking("own", timestamp=False))
+    with started_pdf({"pdf": {"seal": SECOND}}, signer=pki.signer, tsa=tsa_pki.rsa, form=form) as rig:
+        out = printed(rig.render_submission(layout_id="own"))
+        assert signature_request(rig)["timestamp"] is True
+    assert (out.timestamped, out.seal_note) == (True, None)
 
 
 def test_a_layout_the_answers_choose_is_printed_again_by_its_id_under_its_own_seal(pki: DocumentPki) -> None:

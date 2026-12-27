@@ -276,6 +276,20 @@ def test_a_revision_appended_after_the_certification_reads_not_intact(pki: Docum
     assert verdict.intact is False
 
 
+def test_a_comment_after_a_seal_breaks_the_one_that_permits_no_change_and_not_the_one_that_does(
+    pki: DocumentPki,
+) -> None:
+    found = {}
+    for certify in ("noChanges", "formFill"):
+        with real_datum(pki, seal={"timestamp": False, "certify": certify}) as (_d, service, _e):
+            out = printed(service.render_submission(accepted_submission()))
+            verdict = verdict_of(verify(service, out.data + b"\n% added after the signature\n"))
+        assert verdict.later_revisions is not None
+        assert (verdict.value, verdict.later_revisions.permitted) == ("valid", True)
+        found[certify] = (verdict.certification_state, verdict.intact, verdict.trust)
+    assert found == {"noChanges": ("broken", False, "unknown"), "formFill": ("allowed", True, "site")}
+
+
 # -- other people's signatures -----------------------------------------------------------------------------------------
 def test_a_foreign_signer_with_a_valid_value_is_intact_and_not_trusted(
     pki: DocumentPki, session: PdfKernelSession

@@ -12,11 +12,16 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Added
 
+- `datum-host-check` and the Java host kit: PDF-17 also holds a host to a seal that no PDF layout can loosen, and PDF-07
+  and PDF-18 to `intact: false` for a signature whose certification is broken. PDF-17 also has a layout whose `signature`
+  block is on its root, and PDF-05 and PDF-07 now pass a host whose seal certifies nothing
+  (`datum.pdf.seal.certify=none`). The kit's form `fixture-pdf-chosen-layouts-form.json` has two more layouts, so install
+  it again. A host that passed before may fail.
 - `datum-host-check` and the Java host kit: five new passkey cases. PKY-23 holds a host to what it says of a revoked
   passkey, PKY-24 to a passkey that signs only for the form it was made at, PKY-25 to a challenge that has expired, and
   PKY-26 and PKY-27 to the 429s of the passkey routes. Each is skipped until you set the host up for it: see
   `--revoke-path`, `--other-signing-form` and `--passkey-flood` (`datum.tck.revoke-path` and so on in Java). The case
-  set is `2026.12.27-9`.
+  set is `2026.12.27-10`.
 - `datum-host-check` and the Java host kit: PDF-17 holds a host with a key to sealing a layout that asks for a signature,
   named or chosen by the answers, PDF-18 to what `intact` says of a signature that something follows, and PDF-19 to a
   warning for a timestamp that is not counted, one whose signature algorithm nobody knows included. PDF-07 and PDF-16
@@ -141,6 +146,20 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Changed
 
+- Spring Boot and FastAPI (breaking): a PDF layout can no longer ask for a weaker lock than the host's seal. Of the
+  layout's `certify` and `datum.pdf.seal.certify`, the stricter is used: `noChanges`, then `formFilling`, then
+  `annotations`, then none. Before, the layout's won. The host's default is `noChanges`, so where its seal applies, which
+  on `/pdf/sign` is every layout, a layout that allows form filling or annotations, or asks for no certification, is now
+  locked. To let layouts choose, set `datum.pdf.seal.certify` to `none`. That is also what a layout over a PDF that is
+  signed already needs. A layout's `timestamp: false` still does not switch off a timestamp the host asks for.
+- Spring Boot and FastAPI (breaking): a layout's `signature` block counts where the builder writes it too, on the
+  `configuration` of the layout's root. Both hosts read only one on the layout itself. So a layout made in the builder is
+  now sealed whenever the server has a key, its `certify`, `reason`, `location`, `commitment` and `timestamp: true` hold,
+  and one that says `required` is a 503 on a host with no key.
+- Spring Boot and FastAPI (breaking): the PDF verify report's `intact` is `false` whenever `certificationState` is
+  `broken`. A PDF certified for no changes and followed only by a comment read `intact: true` before. Its signer now
+  reads `trust: unknown`, its document key no longer counts as signed, and an earlier signature that rests on it is not
+  intact either.
 - **The verify report judges a timestamp by one stricter rule on every host (breaking).** `timestamp.problem` is the first
   of `unreadable`, `imprint`, `signature`, `binding` and `time`, and Spring Boot and FastAPI name the same one. Before,
   the two could name different problems for the same damaged token, or one could count a token the other refused. What
@@ -171,7 +190,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   request.
 - FastAPI (breaking): a PDF layout with a `signature` block of its own is sealed whenever the server has a key, whatever
   `datum.pdf.seal.enabled` and `datum.pdf.seal.layouts` say, as on Spring Boot; it was printed unsigned, or refused with
-  a 500 when the block says `required`. What the block says (`certify`, `reason`, `location`, `commitment`,
+  a 500 when the block says `required`. What the block says (`reason`, `location`, `commitment`,
   `timestamp: true`) now wins over the seal settings (`timestamp: false` does not switch off a timestamp
   `datum.pdf.seal.timestamp` asks for), and a test seal's reason is always
   `Test PDF, not a submission`. A layout the answers choose is printed again by its id when it is sealed otherwise than

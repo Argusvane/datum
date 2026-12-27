@@ -228,8 +228,8 @@ The catalog starts with the `datum` binding the bundles carry, which suggests th
 | `datum.pdf.signing.tsa.policy` | none | The `reqPolicy` object identifier (dotted) every request carries, for a server that issues under several policies. Unset asks for none. Read only with `url`. |
 | `datum.pdf.seal.enabled` | `false` | Seal issued PDFs with the server's key. Without a key, every PDF it would seal is 503 `server.unavailable`, and the start warns. |
 | `datum.pdf.seal.layouts` | all layouts | A list of the layouts to seal; empty seals every layout. |
-| `datum.pdf.seal.certify` | `noChanges` | The kind of signature. `noChanges`: certifying, no change allowed afterwards. `formFill`: certifying, form filling allowed. `annotate`: certifying, form filling and annotations allowed. `none`: an approval signature, not a certifying one. |
-| `datum.pdf.seal.timestamp` | `true` | Ask a timestamp server for a token over the seal, when one is available. |
+| `datum.pdf.seal.certify` | `noChanges` | The kind of signature. A layout's own `certify` is used when it is stricter, never when it is weaker. `noChanges`: certifying, no change allowed afterwards. `formFill`: certifying, form filling allowed. `annotate`: certifying, form filling and annotations allowed. `none`: an approval signature, not a certifying one. |
+| `datum.pdf.seal.timestamp` | `true` | Ask a timestamp server for a token over the seal, when one is available. A layout's `timestamp: false` does not switch it off. |
 | `datum.pdf.seal.reason` | none | The signature's reason. |
 | `datum.pdf.seal.location` | none | The signature's location. |
 | `datum.pdf.seal.visible` | unset | `false` for an invisible signature; unset or `true` keeps the default appearance. |

@@ -12,6 +12,7 @@ import {
   OWN_SIGNATURE,
   SIGNED_DETAILS_COUNTERSIGNATURE,
   SIGNED_DETAILS_PDF,
+  SIGNED_NO_CHANGES_PDF,
   SIGNED_PDFS,
   SIGNED_TIMESTAMPED_PDF
 } from "../../src/host-check/fixtures.js";
@@ -535,6 +536,8 @@ interface PdfFaults {
   takesUnknownTokenAlgorithm?: boolean;
   /** Every seal has a timestamp, and verify reports this one. */
   timestamp?: Record<string, unknown>;
+  /** The layout whose own block switches the host's timestamp off. */
+  untimestamped?: string;
   /** The certificate route answers HEAD as its GET. */
   certificateByHead?: boolean;
   /** Answers in place of the host's own when it returns one. */
@@ -676,6 +679,9 @@ const OTHER_ALGORITHMS: Record<string, Record<string, unknown>> = {
   "300d06072a8648ce3d020104020000": { value: "unchecked", valueDetail: "The signature algorithm is not checked here." }
 };
 
+/** What the kit adds after a signed file to change no object of it. */
+const COMMENT = "\n% added after the signature\n";
+
 /** What a host reports of a signed file of the kit, whole or with an update after it, or undefined for another file. */
 function verdictOfKitFile(text: string): Record<string, unknown> | undefined {
   const updateOf = (whole: boolean) => ({
@@ -684,6 +690,14 @@ function verdictOfKitFile(text: string): Record<string, unknown> | undefined {
     trust: whole ? "self_signed" : "unknown",
     laterRevisions: whole ? null : { revisions: 1, changes: [], permitted: null, reliedOnSignatures: [] }
   });
+  if (text === `${SIGNED_DETAILS_PDF}${COMMENT}`) {
+    const allowed = { coversDocument: false, certificationState: "allowed" };
+    return { ...verdictOf(PDF), ...KIT_FILE, ...DETAILED_FILE, trust: "self_signed", ...allowed };
+  }
+  if (text.startsWith(SIGNED_NO_CHANGES_PDF)) {
+    const broken = { certification: "noChanges", certificationState: "broken" };
+    return { ...verdictOf(PDF), ...KIT_FILE, ...updateOf(false), ...broken };
+  }
   if (text.startsWith(SIGNED_DETAILS_PDF)) {
     const whole = text === SIGNED_DETAILS_PDF;
     const changes = whole ? {} : { changedAfter: { reason: "Order refused", location: null } };
@@ -725,8 +739,8 @@ function verdictsOfFileSignedTwice(text: string): Record<string, unknown>[] | un
 function verdictOfChosenPrint(text: string): Record<string, unknown> | undefined {
   const [, layout, route] = /% chosen (\S+) (\S+)/.exec(text) ?? [];
   if (layout === undefined) return undefined;
-  const { certify, reason, location, commitment } = OWN_SIGNATURE;
-  const own = layout === "signature-own" ? { certification: certify, reason, location, commitment } : {};
+  const { reason, location, commitment } = OWN_SIGNATURE;
+  const own = layout === "signature-own" || layout === "signature-root" ? { reason, location, commitment } : {};
   const sealed = route === "/api/pdf" ? { reason: "Test PDF, not a submission" } : { trust: "site" };
   return { ...verdictOf(PDF), ...own, ...sealed };
 }
@@ -804,13 +818,20 @@ const LAYOUTS: Record<string, string | undefined> = {
   unmapped: "unusable",
   signature: "generated",
   "signature-required": "generated",
-  "signature-own": "generated"
+  "signature-own": "generated",
+  "signature-loose": "generated",
+  "signature-root": "generated"
 };
 
 /** The layout each of the kit's layouts forms prints for a name, and the one it prints for any other. */
 const CHOSEN_BY: Record<string, Record<string, string> | undefined> = {
   [LAYOUTS_FORM]: { "Ada Lovelace": "summary" },
-  [CHOSEN_LAYOUTS_FORM]: { "Grace Hopper": "signature-required", "Alan Turing": "signature-own" }
+  [CHOSEN_LAYOUTS_FORM]: {
+    "Grace Hopper": "signature-required",
+    "Alan Turing": "signature-own",
+    "Katherine Johnson": "signature-loose",
+    "Dorothy Vaughan": "signature-root"
+  }
 };
 const DEFAULT_LAYOUTS: Record<string, string | undefined> = {
   [LAYOUTS_FORM]: "signature-required",
@@ -961,7 +982,7 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
             ? {
                 "X-Signed-By": url === "/api/pdf/sign" ? SERVER_NAME : TEST_NAME,
                 "X-Signature-Field": "Signature1",
-                ...(faults.timestamp !== undefined
+                ...(faults.timestamp !== undefined && faults.untimestamped !== layout
                   ? { "X-Timestamped": "true" }
                   : {
                       "X-Timestamped": "false",
@@ -1193,6 +1214,109 @@ describe("PDF", () => {
     const result = await run(["--endpoint", url, "--capabilities", "pdf", ...switches]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(message);
+  });
+
+  const says = (text: string) => (pdf: Buffer) => pdf.includes(text);
+  it.each([
+    [
+      "lets a layout loosen its lock",
+      "PDF-17",
+      says("% chosen signature-own"),
+      { certification: "formFilling" },
+      /certification of signature-own to \/pdf, chosen by the answer/
+    ],
+    [
+      "lets a layout switch its certification off",
+      "PDF-17",
+      says("% chosen signature-loose /api/pdf/sign"),
+      { certification: null },
+      /certification of signature-loose to \/pdf\/sign/
+    ],
+    [
+      "does not read a layout's block from its root",
+      "PDF-17",
+      says("% chosen signature-root"),
+      { location: null, commitment: null },
+      /location of the signature/
+    ],
+    [
+      "leaves out the lock a layout asks for on its root",
+      "PDF-17",
+      says("% chosen signature-root"),
+      { certification: "formFilling" },
+      /certification of signature-root to \/pdf, chosen by the answer/
+    ],
+    [
+      "gives a state to a signature that certifies nothing",
+      "PDF-05",
+      () => true,
+      { certification: null },
+      /certificationState of the signature/
+    ],
+    [
+      "calls a signature intact that certifies nothing and is followed by a comment",
+      "PDF-07",
+      (pdf: Buffer) => pdf.length > PDF.length && !pdf.includes("/Prev"),
+      { certification: null, certificationState: null, intact: true },
+      /intact of the signature/
+    ],
+    [
+      "calls a signature intact whose certification a comment broke",
+      "PDF-07",
+      (pdf: Buffer) => pdf.length > PDF.length && !pdf.includes("/Prev"),
+      { intact: true },
+      /intact of the signature/
+    ],
+    [
+      "calls a signature intact that permits no change and is followed by a comment",
+      "PDF-18",
+      says(SIGNED_NO_CHANGES_PDF),
+      { intact: true },
+      /intact of the signature/
+    ],
+    [
+      "breaks a certification over a comment that changes nothing it forbids",
+      "PDF-18",
+      (pdf: Buffer) => pdf.toString("latin1") === SIGNED_DETAILS_PDF + COMMENT,
+      { certificationState: "broken" },
+      /certificationState of the signature/
+    ]
+  ] as const)("fails a host that %s on %s", async (_what, id, of, wrong, message) => {
+    const url = await pdfHost({ verdict: (pdf) => (of(pdf) ? wrong : {}) });
+    const switches = ["--pdf-signing", "--pdf-layouts", "--only", id];
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", ...switches]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(message);
+  });
+
+  it("PDF-05 and PDF-07 pass a host whose seal certifies nothing", async () => {
+    const url = await pdfHost({
+      verdict: (pdf) => {
+        const none = { certification: null, certificationState: null };
+        if (!pdf.includes("/Prev")) return none;
+        const { laterRevisions } = verdictOf(pdf);
+        return { ...none, laterRevisions: { ...(laterRevisions as object), permitted: null } };
+      }
+    });
+    const switches = ["--pdf-signing", "--only", "PDF-05,PDF-07"];
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", ...switches]);
+    expect(result.code, result.out).toBe(0);
+  });
+
+  it("PDF-17 fails a host whose layout switches the timestamp off", async () => {
+    const only17 = async (faults: PdfFaults) => {
+      const url = await pdfHost({
+        timestamp: TIMESTAMP,
+        printHeaders: { "X-Datum-Seal-Note": "timestamp.testSeal" },
+        ...faults
+      });
+      return run(["--endpoint", url, "--capabilities", "pdf", "--pdf-signing", "--pdf-layouts", "--only", "PDF-17"]);
+    };
+    const kept = await only17({});
+    expect(kept.code, kept.out).toBe(0);
+    const dropped = await only17({ untimestamped: "signature-loose" });
+    expect(dropped.code, dropped.out).toBe(1);
+    expect(dropped.out).toMatch(/X-Timestamped of signature-loose/);
   });
 
   it.each([

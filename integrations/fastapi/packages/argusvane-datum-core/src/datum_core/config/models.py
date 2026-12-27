@@ -231,6 +231,11 @@ class Certify(DatumWord):
         """The word the PDF program reads in a signature request: ``False`` for an approval signature."""
         return _CERTIFY_PROGRAM_WORDS.get(self, False)
 
+    def stricter(self, other: "Certify") -> "Certify":
+        """Return which of the two permits less after the signature: any certification before ``none``."""
+        order = tuple(Certify)
+        return min(self, other, key=order.index)
+
 
 _CERTIFY_ALIASES: Final = {
     "nochanges": "noChanges", "1": "noChanges",
@@ -618,12 +623,14 @@ class Seal(_Section):
     layouts: tuple[str, ...] = words("Layouts sealed; empty means all.")
     certify: Certify = Field(
         default=Certify.NO_CHANGES,
-        description="Kind of signature: noChanges, formFill, annotate or none (an approval signature).",
+        description="Kind of signature: noChanges, formFill, annotate or none (an approval signature). A layout's own"
+        " is used when it is stricter, never when it is weaker.",
     )
     timestamp: bool = flag(
         True,
         "Ask a timestamp token for each seal made with the server's key when a timestamp source is set up"
-        " (datum.W011 otherwise); the test seal of posted answers is never timestamped.",
+        " (datum.W011 otherwise), whatever a layout's timestamp: false says; the test seal of posted answers is never"
+        " timestamped.",
     )
     reason: str | None = text(None, "Signature reason.")
     location: str | None = text(None, "Signature location.")

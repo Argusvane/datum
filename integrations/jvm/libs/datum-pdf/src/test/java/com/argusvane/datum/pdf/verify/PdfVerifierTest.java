@@ -429,6 +429,7 @@ class PdfVerifierTest {
         ObjectNode answer = TestAssets.JSON.createObjectNode();
         answer.put("documentId", "ffffffffffffffffffffffffffffffff");
         ObjectNode report = rsaReport();
+        report.putObject("certification").put("permissions", "formFilling");
         answer.putArray("signatures").add(report);
         report.put("coversDocument", false);
         ObjectNode later = report.putObject("laterRevisions");
@@ -461,6 +462,7 @@ class PdfVerifierTest {
     private static ObjectNode restingOn(ObjectNode into, int end, int... on) throws Exception {
         ObjectNode report = rsaReport();
         report.put("field", "S" + end);
+        report.putObject("certification").put("permissions", "formFilling");
         report.putArray("byteRange").add(0).add(end).add(end).add(0);
         report.put("coversDocument", on.length == 0);
         ObjectNode later = report.putObject("laterRevisions");
@@ -514,6 +516,37 @@ class PdfVerifierTest {
         restingOn(renamed, 1, 2);
         restingOn(renamed, 2).put("field", "Another");
         assertThat(intact(renamed)).as("the same bytes in another field").containsExactly(false, true);
+    }
+
+    /** Bytes that change no object follow each: the program permits them, and the certification is broken all the same. */
+    @Test
+    void aSignatureWhoseCertificationIsBrokenIsNotIntactNorIsOneThatRestsOnIt() throws Exception {
+        ObjectNode chain = TestAssets.JSON.createObjectNode();
+        chain.put("documentId", "ffffffffffffffffffffffffffffffff");
+        restingOn(chain, 1, 2);
+        ObjectNode locked = restingOn(chain, 2);
+        locked.putObject("certification").put("permissions", "noChanges");
+        assertThat(intact(chain)).as("nothing follows the second").containsExactly(true, true);
+        locked.put("coversDocument", false);
+        PdfVerification broken = plain().complete("x", 1, chain);
+        assertThat(broken.signatures())
+                .extracting(SignatureVerdict::certificationState)
+                .containsExactly("allowed", "broken");
+        assertThat(broken.signatures()).allSatisfy(verdict -> {
+            assertThat(verdict.value()).isEqualTo("valid");
+            assertThat(verdict.laterSignaturesHold()).isTrue();
+            assertThat(verdict.intact()).isFalse();
+            assertThat(verdict.trust()).isEqualTo("unknown");
+        });
+        assertThat(broken.documentIdSource()).isEqualTo("current");
+
+        // The signature's own dictionary says otherwise now, though the program called the changes permitted.
+        ObjectNode rewritten = TestAssets.JSON.createObjectNode();
+        restingOn(rewritten, 1)
+                .put("coversDocument", false)
+                .putObject("changedAfter")
+                .put("reason", "Another");
+        assertThat(intact(rewritten)).containsExactly(false);
     }
 
     private static SignatureVerdict.LaterRevisions later(int revisions, List<String> kinds, Boolean permitted) {

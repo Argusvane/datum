@@ -445,7 +445,9 @@ public final class PdfService {
 
     /**
      * A submission's PDF sealed with the server's key whatever the preset says (the Java sign sample's endpoint):
-     * the preset's certification, reason, location and timestamp, the printed layout's own block winning key by key.
+     * the preset's certification, reason, location and timestamp, the printed layout's own block winning key by key,
+     * except that the stricter of the two certifications is used and that the block's {@code timestamp: false} does not
+     * switch off the preset's timestamp.
      *
      * @throws PdfUnavailableException when the server has no signing key
      */

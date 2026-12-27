@@ -21,17 +21,20 @@ The `signature` block of a PDF layout and the `signature` option of a button are
 
 ### The server signs
 
-A host with its own certificate can seal every PDF it issues. Turn the seal on and give the host a key (a PKCS#12 file or a PEM key and certificate chain). Any PDF viewer's signature panel then validates the record. A layout's `signature` block says how its documents are sealed; a host with a key seals such a layout even with the host's own seal off, and what the block says wins over the host's settings. The one exception is `timestamp`: `false` does not switch off a timestamp that the host's seal asks for.
+A host with its own certificate can seal every PDF it issues. Turn the seal on and give the host a key (a PKCS#12 file or a PEM key and certificate chain). Any PDF viewer's signature panel then validates the record. A layout's `signature` block, one of its [document settings](/pdf-layouts#document-settings), says how its documents are sealed; a host with a key seals such a layout even with the host's own seal off, and what the block says wins over the host's settings, with two exceptions:
+
+- `certify`: the stricter of the layout's and the host's is used. A layout can tighten the host's lock, never loosen it, and `false` does not switch off a certification the host asks for.
+- `timestamp`: the host decides. `true` asks for a timestamp, and `false` does not switch off one that the host's seal asks for.
 
 | Key | Meaning | Default |
 |---|---|---|
 | `field` | The name of the `pdf-signature` block, of a signature component drawn as `field`, or of a template's signature field, the signature lands in | A new field of its own |
-| `certify` | `noChanges`, `formFilling` or `annotations` to certify the document, or `false` for an approval signature | `false` |
+| `certify` | `noChanges`, `formFilling` or `annotations` to certify the document, or `false` for an approval signature. A host's stricter setting wins | `false` |
 | `reason`, `location`, `contactInfo`, `name` | What the signature says about itself. `reason` is translated per locale; `name` defaults to the certificate's common name | None |
 | `subFilter` | `ETSI.CAdES.detached` (PAdES) or `adbe.pkcs7.detached` (the older Adobe profile) | `ETSI.CAdES.detached` |
 | `appearance` | `false` for an invisible signature, or where and how it is drawn: `page` (from 1), `rect` as `[x, y, width, height]` in points from the page's top left, `lines` (the text), `fontId`, `fontSize` | Visible, 180 by 48 points at the bottom left of the last page, saying who signed, when and why. A named `field` takes the field's place |
 | `commitment` | What the signer means by signing: `type` (`approval`, `origin`, `receipt`, `delivery`, `sender` or `creation`) and a `statement`. Unlike `reason`, it is a signed attribute, which `verify` reads back | None |
-| `timestamp` | `true` asks for an RFC 3161 timestamp token and reserves room for it | `false` |
+| `timestamp` | `true` asks for an RFC 3161 timestamp token and reserves room for it. `false` does not switch off a host's | `false` |
 | `placeholderBytes` | The room reserved for the signature, in bytes, up to 65,536. It must leave 1 KiB beside the certificates | Worked out from the certificates, at least 8 KiB |
 | `required` | Refuse to produce a PDF that cannot be signed, instead of producing it unsigned | `false` |
 
@@ -51,7 +54,7 @@ The `pdf-signature` component places a named signature field in a layout, with a
 
 ### The document-modification policy
 
-`certify` is the document-modification policy. `noChanges` is the server's record: any later change breaks the signature. `formFilling` still allows fields to be filled and further signatures added, and `annotations` also allows annotations. A certifying signature must be the document's first.
+`certify` is the document-modification policy. `noChanges` is the server's record: any later change breaks the signature. `formFilling` still allows fields to be filled and further signatures added, and `annotations` also allows annotations. A certifying signature must be the document's first. If a layout prints on a PDF that is signed already, set the host's `datum.pdf.seal.certify` to `none`: the layout alone cannot ask for an approval signature there.
 
 ### Timestamps
 
@@ -182,7 +185,7 @@ A server host offers the same through its PDF routes: render, fill, sign and ver
 - The digest.
 - The certification level.
 - Any timestamp.
-- What followed it, when something did, and whether its certification still holds (`laterRevisions`, `certificationState`).
+- What followed it, when something did, and whether its certification still holds (`laterRevisions`, `certificationState`). A signature whose certification is `broken` is not intact.
 - Who signed (`signer`), and what the signature says of itself (`reason`, `location`, `name`, `signingTime`).
 - Whether the signer's certificate is trusted: `unknown` for a signature that is not intact, and never `trusted` for a certificate that may not sign documents, such as a web server's, unless you list that certificate itself as an anchor.
 

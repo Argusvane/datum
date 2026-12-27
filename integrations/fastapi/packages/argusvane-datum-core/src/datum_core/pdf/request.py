@@ -186,9 +186,19 @@ def likely_layout(definition: Mapping[str, JsonValue]) -> str | None:
 
 
 def layout_signature(definition: Mapping[str, JsonValue], layout_id: str | None) -> Mapping[str, JsonValue] | None:
-    """Return the `signature` block the layout `layout_id` declares, or None."""
+    """Return the `signature` block of the layout `layout_id`, or None, read where the program reads it.
+
+    On the layout when the key is there, whatever its value, else, for a generated layout, on its root's
+    `configuration`, where the builder writes it.
+    """
     layout = None if layout_id is None else find_layout(definition, layout_id)
-    block = None if layout is None else layout.get("signature")
+    if layout is None:
+        return None
+    if "signature" not in layout and layout.get("kind") == "generated":
+        root = layout.get("root")
+        configuration = root.get("configuration") if isinstance(root, dict) else None
+        layout = configuration if isinstance(configuration, dict) else {}
+    block = layout.get("signature")
     return block if isinstance(block, dict) else None
 
 

@@ -260,6 +260,25 @@ abstract class KernelScenarios {
                 .isEqualTo("allowed");
     }
 
+    /** The comment that form filling permits breaks a certification that permits nothing. */
+    @Test
+    void aCommentAfterASealThatPermitsNoChangeLeavesItNotIntact() {
+        PdfService pdf = PdfService.builder()
+                .runtime(runtime)
+                .signer(TestAssets.signer("p256"))
+                .seal(SealPreset.on().withTimestamp(false))
+                .build();
+        PdfResult sealed = pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults());
+        byte[] appended = (new String(sealed.bytes(), StandardCharsets.ISO_8859_1) + "\n% appended\n")
+                .getBytes(StandardCharsets.ISO_8859_1);
+        SignatureVerdict later = pdf.verify(appended).signatures().get(0);
+        assertThat(later.value()).isEqualTo("valid");
+        assertThat(later.laterRevisions().permitted()).isTrue();
+        assertThat(later.certificationState()).isEqualTo("broken");
+        assertThat(later.intact()).isFalse();
+        assertThat(later.trust()).isEqualTo("unknown");
+    }
+
     @Test
     void aTokenTheProgramRefusesCostsTheTimestampNotTheSeal() {
         TimestampAuthority authority = authority();

@@ -1508,6 +1508,8 @@ included), the catalog's `/Metadata` and the stream it names. What lands in each
   `other`. A widget removed from a page is `other`.
 - A failure to read the later revisions is the warning `signature.revisions`, and the signature
   then has no `laterRevisions`.
+- Bytes that change no object (a comment after the last `%%EOF`) are no change, so `permitted` is
+  true under every permission, P=1 included. `coversDocument` is false.
 
 The kernel does not turn this into a verdict about the file. The host maps `permitted` and the
 signature check onto its own states: kept (nothing follows), allowed (changes follow and
@@ -1516,7 +1518,8 @@ signature check onto its own states: kept (nothing follows), allowed (changes fo
 signature with `coversDocument: false` and no `laterRevisions`, is changes the host cannot judge,
 never a pass. A certification is intact only if every signature in
 `laterRevisions.reliedOnSignatures` is itself valid (digest, binding, value) as the host checks it;
-the program verifies none.
+the program verifies none. Datum's server hosts call a `noChanges` certification broken by any byte
+after it, whatever `permitted` says, and a broken certification is never intact there.
 
 **How the classifier reads.** Later revisions are classified against an adversary who plants
 decoys, so the classifier reads as a reader does and does not trust the attacker's structure:

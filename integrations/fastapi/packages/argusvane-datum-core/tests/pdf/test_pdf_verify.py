@@ -557,7 +557,23 @@ def test_a_certification_with_something_after_it_reads_as_the_other_hosts_read_i
         certification=certification,
         later_revisions=later_revisions(permitted=permitted),
     )
-    assert state_of(pki, report).certification_state == state
+    verdict = state_of(pki, report)
+    assert (verdict.certification_state, verdict.intact) == (state, state == "allowed")
+    assert (verdict.value, verdict.trust) == ("valid", "trusted" if state == "allowed" else "unknown")
+
+
+def test_a_signature_whose_certification_is_broken_is_not_intact_nor_is_one_that_rests_on_it(pki: DocumentPki) -> None:
+    """Bytes that change no object: the program permits them, and `noChanges` is broken all the same."""
+    certifying, later = relied(pki)
+    later["certification"] = {"permissions": "noChanges"}
+    with started_pdf(pdf_trust_policy=policy(pki)) as rig:
+        whole = verified(rig, certifying, later)
+        later["coversDocument"] = False
+        later["laterRevisions"] = later_revisions(permitted=True)
+        broken = verified(rig, certifying, later)
+    assert [v.intact for v in whole.signatures] == [True, True]
+    assert [v.certification_state for v in broken.signatures] == ["allowed", "broken"]
+    assert [(v.value, v.intact, v.trust) for v in broken.signatures] == [("valid", False, "unknown")] * 2
 
 
 def test_a_signature_whose_own_dictionary_changed_afterwards_breaks_its_certification(pki: DocumentPki) -> None:
@@ -570,7 +586,8 @@ def test_a_signature_whose_own_dictionary_changed_afterwards_breaks_its_certific
         pki.signer, covers_document=False, certification="formFilling", later_revisions=later_revisions(permitted=True)
     )
     by_entry["changedAfter"] = {"reason": "Another reason"}
-    assert [state_of(pki, report).certification_state for report in (by_kind, by_entry)] == ["broken", "broken"]
+    verdicts = [state_of(pki, report) for report in (by_kind, by_entry)]
+    assert [(v.certification_state, v.intact) for v in verdicts] == [("broken", False)] * 2
 
 
 def test_the_certification_is_the_signed_revisions_not_what_a_later_update_says(pki: DocumentPki) -> None:

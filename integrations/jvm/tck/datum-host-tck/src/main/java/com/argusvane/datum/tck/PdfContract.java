@@ -13,8 +13,11 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import javax.naming.InvalidNameException;
 import javax.naming.ldap.LdapName;
 import org.junit.jupiter.api.Order;
@@ -169,6 +172,9 @@ public interface PdfContract extends HostContract {
 
     String ECDSA_WITH_SHA256 = "300d06082a8648ce3d040302040100";
     String EC_PUBLIC_KEY = "300d06072a8648ce3d020104020000";
+
+    /** A line after a signed file that changes no object of it. */
+    String COMMENT = "\n% added after the signature\n";
 
     /** The reason of a test seal, whatever the layout or the host's settings say. */
     String TEST_REASON = "Test PDF, not a submission";
@@ -564,9 +570,9 @@ public interface PdfContract extends HostContract {
         assertThat(verdict.path("laterRevisions").isNull())
                 .as(verdict.toString())
                 .isTrue();
-        assertThat(verdict.path("certificationState").asString(""))
+        assertThat(verdict.path("certificationState").asString(null))
                 .as(verdict.toString())
-                .isEqualTo("kept");
+                .isEqualTo(verdict.path("certification").isNull() ? null : "kept");
         assertThat(verdict.path("signingTime").asString("")).matches("\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d.*");
     }
 
@@ -653,7 +659,7 @@ public interface PdfContract extends HostContract {
                 .as("a signature that is not intact places no signer: " + broken)
                 .isEqualTo("unknown");
 
-        JsonNode followed = onlySignature(appended(reply.body(), "\n% added after the signature\n"));
+        JsonNode followed = onlySignature(appended(reply.body(), COMMENT));
         assertThat(followed.path("coversDocument").asBoolean(true))
                 .as(followed.toString())
                 .isFalse();
@@ -664,23 +670,32 @@ public interface PdfContract extends HostContract {
                         && later.path("reliedOnSignatures").isArray())
                 .as("laterRevisions says what followed: " + followed)
                 .isTrue();
-        assertThat(followed.path("certificationState").asString(""))
-                .as("something follows the signature: " + followed)
-                .isIn("allowed", "broken", "changed");
+        boolean certifies = !followed.path("certification").isNull();
+        if (certifies) {
+            assertThat(followed.path("certificationState").asString(""))
+                    .as("something follows the signature: " + followed)
+                    .isIn("allowed", "broken", "changed");
+        } else {
+            assertThat(followed.path("certificationState").isNull())
+                    .as("a signature that certifies nothing: " + followed)
+                    .isTrue();
+        }
+        boolean allowed = "allowed".equals(followed.path("certificationState").asString(""));
+        assertIntact(followed, allowed, allowed ? "self_signed" : "unknown");
 
         JsonNode revised = onlySignature(updated(reply.body()));
         assertThat(revised.path("coversDocument").asBoolean(true))
                 .as(revised.toString())
                 .isFalse();
-        assertThat(revised.path("certificationState").asString(""))
+        assertThat(revised.path("certificationState").asString(null))
                 .as(revised.toString())
-                .isEqualTo("broken");
+                .isEqualTo(certifies ? "broken" : null);
         assertIntact(revised, false, "unknown");
         JsonNode update = revised.path("laterRevisions");
         assertThat(update.path("revisions").asInt(-1)).as(revised.toString()).isEqualTo(1);
-        assertThat(update.path("permitted").asBoolean(true))
-                .as("an update the seal does not allow: " + revised)
-                .isFalse();
+        assertThat(update.path("permitted"))
+                .as("an update the seal does not allow, null for a seal that certifies nothing: " + revised)
+                .isEqualTo(TckFixtures.JSON.readTree(certifies ? "false" : "null"));
         assertThat(update.path("changes").isEmpty())
                 .as("laterRevisions lists what the update changed: " + revised)
                 .isFalse();
@@ -1031,13 +1046,31 @@ public interface PdfContract extends HostContract {
         assumeTrue(
                 target().pdfLayouts(),
                 "the host has no fixture form " + TckFixtures.PDF_CHOSEN_LAYOUTS_FORM + " (datum.tck.pdf-layouts)");
-        assertSealed("Grace Hopper", null, TckFixtures.LAYOUT_SIGNATURE_REQUIRED);
-        assertSealed("Alan Turing", null, TckFixtures.LAYOUT_SIGNATURE_OWN);
-        assertSealed("Ada Lovelace", TckFixtures.LAYOUT_SIGNATURE_OWN, TckFixtures.LAYOUT_SIGNATURE_OWN);
+        // What the host asks for on each route: the signature of the layout that leaves both to it, printed first.
+        Map<String, HostSeal> hosts = new HashMap<>();
+        assertSealed("Grace Hopper", null, TckFixtures.LAYOUT_SIGNATURE_REQUIRED, hosts);
+        assertSealed("Alan Turing", null, TckFixtures.LAYOUT_SIGNATURE_OWN, hosts);
+        assertSealed("Ada Lovelace", TckFixtures.LAYOUT_SIGNATURE_OWN, TckFixtures.LAYOUT_SIGNATURE_OWN, hosts);
+        assertSealed("Katherine Johnson", null, TckFixtures.LAYOUT_SIGNATURE_LOOSE, hosts);
+        assertSealed("Dorothy Vaughan", null, TckFixtures.LAYOUT_SIGNATURE_ROOT, hosts);
     }
 
-    /** The answers print and sign as this layout, sealed with a test certificate and with the server's own key. */
-    private void assertSealed(String name, String asked, String layout) {
+    /** What a host's own settings give a signature: its certification, or null, and its {@code X-Timestamped}. */
+    record HostSeal(String certification, String timestamped) {}
+
+    /** Which of two certifications permits less after the signature; null, an approval signature, permits the most. */
+    private static String stricter(String one, String other) {
+        return Stream.of("noChanges", "formFilling", "annotations")
+                .filter(level -> level.equals(one) || level.equals(other))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * The answers print and sign as this layout, sealed with a test certificate and with the server's own key, and the
+     * layout never loosens the host's seal.
+     */
+    private void assertSealed(String name, String asked, String layout, Map<String, HostSeal> hosts) {
         for (String route : List.of("/pdf", "/pdf/sign")) {
             String what = layout + " to " + route + (asked == null ? ", chosen by the answer" : ", asked for");
             Reply reply = post(route, bodyOf(chosenBy(name), asked == null ? "" : "\"layoutId\":\"" + asked + "\""));
@@ -1061,10 +1094,21 @@ public interface PdfContract extends HostContract {
                         .as(verdict.toString())
                         .isEqualTo(TEST_REASON);
             }
-            if (layout.equals(TckFixtures.LAYOUT_SIGNATURE_OWN)) {
-                assertThat(verdict.path("certification").asString(""))
-                        .as(verdict.toString())
-                        .isEqualTo("formFilling");
+            String certification = verdict.path("certification").asString(null);
+            String timestamped = reply.header("X-Timestamped").orElse(null);
+            HostSeal host = hosts.computeIfAbsent(route, key -> new HostSeal(certification, timestamped));
+            boolean root = layout.equals(TckFixtures.LAYOUT_SIGNATURE_ROOT);
+            boolean own = root || layout.equals(TckFixtures.LAYOUT_SIGNATURE_OWN);
+            assertThat(certification)
+                    .as("certification of " + what)
+                    .isEqualTo(
+                            own
+                                    ? stricter(host.certification(), root ? "noChanges" : "formFilling")
+                                    : host.certification());
+            if (layout.equals(TckFixtures.LAYOUT_SIGNATURE_LOOSE)) {
+                assertThat(timestamped).as("X-Timestamped of " + what).isEqualTo(host.timestamped());
+            }
+            if (own) {
                 assertThat(verdict.path("location").asString(""))
                         .as(verdict.toString())
                         .isEqualTo("Ottawa");
@@ -1134,6 +1178,26 @@ public interface PdfContract extends HostContract {
         assertThat(rewritten.path("documentIdSource").asString(""))
                 .as("a file changed after it was signed")
                 .isEqualTo("current");
+
+        JsonNode allowed = onlySignature(appended(detailed, COMMENT));
+        assertThat(allowed.path("value").asString("")).as(allowed.toString()).isEqualTo("valid");
+        assertThat(allowed.path("coversDocument").asBoolean(true))
+                .as(allowed.toString())
+                .isFalse();
+        assertHeld(allowed, true, "allowed");
+        assertIntact(allowed, true, "self_signed");
+        JsonNode locked = reportOn(appended(TckFixtures.resource(TckFixtures.SIGNED_NO_CHANGES_PDF_RESOURCE), COMMENT));
+        JsonNode broken = signatureOf(locked);
+        assertThat(broken.path("value").asString("")).as(broken.toString()).isEqualTo("valid");
+        assertThat(broken.path("coversDocument").asBoolean(true))
+                .as(broken.toString())
+                .isFalse();
+        assertThat(broken.path("certification").asString("")).isEqualTo("noChanges");
+        assertHeld(broken, true, "broken");
+        assertIntact(broken, false, "unknown");
+        assertThat(locked.path("documentIdSource").asString(""))
+                .as("no signature is intact: " + locked)
+                .isNotEqualTo("signed");
     }
 
     @Test

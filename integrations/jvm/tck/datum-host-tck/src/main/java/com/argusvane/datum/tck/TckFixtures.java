@@ -96,13 +96,18 @@ public final class TckFixtures {
 
     /**
      * The form of the fixture whose answers choose a signed layout ({@link PdfContract}), one required text field
-     * {@code name} and three generated layouts: {@link #LAYOUT_GENERATED}, the default, asks for no signature; "Grace
-     * Hopper" chooses {@link #LAYOUT_SIGNATURE_REQUIRED}, which cannot do without one, and "Alan Turing"
-     * {@link #LAYOUT_SIGNATURE_OWN}, whose {@code signature} block has settings of its own.
+     * {@code name} and five generated layouts: {@link #LAYOUT_GENERATED}, the default, asks for no signature; "Grace
+     * Hopper" chooses {@link #LAYOUT_SIGNATURE_REQUIRED}, which cannot do without one and names no certification, "Alan
+     * Turing" {@link #LAYOUT_SIGNATURE_OWN}, whose {@code signature} block has settings of its own, "Katherine
+     * Johnson" {@link #LAYOUT_SIGNATURE_LOOSE}, whose block says {@code false} to a certification and to a timestamp, and
+     * "Dorothy Vaughan" {@link #LAYOUT_SIGNATURE_ROOT}, whose block is on the configuration of its root, where the builder
+     * writes it, and certifies for {@code noChanges}.
      */
     public static final String PDF_CHOSEN_LAYOUTS_FORM = "datum-host-check-chosen-layouts";
 
     public static final String LAYOUT_SIGNATURE_OWN = "signature-own";
+    public static final String LAYOUT_SIGNATURE_LOOSE = "signature-loose";
+    public static final String LAYOUT_SIGNATURE_ROOT = "signature-root";
 
     /** That fixture as a class-path resource, the Node kit's {@code pdf-chosen-layouts-form.json} byte for byte. */
     public static final String PDF_CHOSEN_LAYOUTS_FORM_RESOURCE = RESOURCES + "pdf-chosen-layouts-form.json";
@@ -131,6 +136,12 @@ public final class TckFixtures {
      */
     public static final String SIGNED_DETAILS_COUNTERSIGNATURE_RESOURCE =
             RESOURCES + "signed-details-countersignature.pdf";
+
+    /**
+     * A small PDF ({@link PdfContract}) whose signature {@code Signature1} certifies it for no changes at all, the Node
+     * kit's byte for byte: signed by a throwaway self-signed EC key.
+     */
+    public static final String SIGNED_NO_CHANGES_PDF_RESOURCE = RESOURCES + "signed-no-changes.pdf";
 
     /**
      * A small PDF ({@link PdfContract}) whose signature {@code Signature1} carries a timestamp, the Node kit's byte for

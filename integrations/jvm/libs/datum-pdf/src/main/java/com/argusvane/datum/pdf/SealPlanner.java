@@ -13,14 +13,14 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * What sealing one PDF takes, decided from the host's {@link SealPreset}, the printed layout's own {@code signature}
  * block and the {@link SealMode}, before anything is rendered: the {@link SealPlan}. The preset's keys go in where
- * the layout has none of its own; the certificates are always the key's, never the request's.
+ * the layout has none of its own, except {@code certify}, where the stricter of the two goes in; the certificates are
+ * always the key's, never the request's.
  */
 final class SealPlanner {
 
     /** The keys of a layout's {@code signature} block that win over the preset's (a {@code PdfSignatureSettings} subset). */
     static final List<String> LAYOUT_KEYS = List.of(
             "subFilter",
-            "certify",
             "field",
             "name",
             "reason",
@@ -140,19 +140,14 @@ final class SealPlanner {
         }
         ObjectNode spec = NODES.objectNode();
         if (formSeals) {
-            String certify = seal.certify().kernelWord();
-            if (certify == null) {
-                spec.put("certify", false);
-            } else {
-                spec.put("certify", certify);
-            }
+            putCertify(spec, declared == null ? null : declared.get("certify"));
             putText(spec, "reason", seal.reason());
             putText(spec, "location", seal.location());
             if (Boolean.FALSE.equals(seal.visible())) {
                 spec.put("appearance", false);
             }
         }
-        // The layout's own keys win: the program merges the request's over them, so the preset's are left out where
+        // The layout's other keys win: the program merges the request's over them, so the preset's are left out where
         // the layout has its own.
         for (String name : LAYOUT_KEYS) {
             if (declared != null && declared.has(name)) {
@@ -162,6 +157,7 @@ final class SealPlanner {
         if (test) {
             spec.put("reason", TestSeal.REASON);
         }
+        // The preset decides: a layout may ask for a timestamp, and its false does not switch off the preset's.
         boolean wantsTimestamp = (formSeals && seal.timestamp())
                 || (declared != null
                         && declared.path("timestamp").isBoolean()
@@ -173,6 +169,44 @@ final class SealPlanner {
         ArrayNode certificates = spec.putArray("certificates");
         key.certificatesBase64().forEach(certificates::add);
         return new SealPlan(spec, key, timestamp, noTimestamp, layoutCommitment(declared), null, false, null, test);
+    }
+
+    /**
+     * The stricter of the preset's certification and the layout's. For a layout's word the program does not know none is
+     * sent: no level is known to be as strict as the one it asked for. The program does not use such a layout, or, when
+     * the block is on the layout's root, refuses to sign it.
+     */
+    private void putCertify(ObjectNode spec, JsonNode declared) {
+        SealPreset.Certify own = layoutCertify(declared);
+        if (own == null) {
+            return;
+        }
+        String word = seal.certify().stricter(own).kernelWord();
+        if (word == null) {
+            spec.put("certify", false);
+        } else {
+            spec.put("certify", word);
+        }
+    }
+
+    /**
+     * A layout's {@code certify} as the program reads it: absent, JSON null, {@code false} and {@code ""} (the designer's
+     * approval signature) name no certification; null for a word the program does not know.
+     */
+    private static SealPreset.Certify layoutCertify(JsonNode declared) {
+        if (declared == null || declared.isNull() || (declared.isBoolean() && !declared.booleanValue())) {
+            return SealPreset.Certify.NONE;
+        }
+        String word = declared.isString() ? declared.stringValue() : null;
+        if ("".equals(word)) {
+            return SealPreset.Certify.NONE;
+        }
+        for (SealPreset.Certify level : SealPreset.Certify.values()) {
+            if (level.kernelWord() != null && level.kernelWord().equals(word)) {
+                return level;
+            }
+        }
+        return null;
     }
 
     /** Why a seal of the server's key asks no timestamp, or null when it asks one. */

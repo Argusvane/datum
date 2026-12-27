@@ -23,6 +23,7 @@ import java.util.Base64;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -166,9 +167,9 @@ class SealingTest {
 
         pdf.renderSubmission(definition(), values(), "en", "certified", PdfOptions.defaults());
         JsonNode certified = runtime.requests("document").get(1).get("signature");
-        assertThat(certified.has("certify"))
-                .as("the layout's certify wins: left to the program to merge")
-                .isFalse();
+        assertThat(certified.path("certify").asString())
+                .as("the stricter of the two: the layout's")
+                .isEqualTo("formFilling");
         assertThat(certified.has("reason")).isFalse();
         assertThat(certified.path("location").asString()).isEqualTo("Ottawa");
         // The layout's commitment is repeated on complete, as the kernel needs it.
@@ -187,6 +188,141 @@ class SealingTest {
         JsonNode plain = second.requests("document").get(0).get("signature");
         assertThat(plain.path("certify").isBoolean()).isTrue();
         assertThat(plain.path("certify").asBoolean()).isFalse();
+    }
+
+    /** The stricter of the preset's certification and the layout's is used, whichever says it. */
+    @ParameterizedTest
+    @CsvSource({
+        // the preset, the layout's certify as JSON (none: absent), the request's
+        "NO_CHANGES, none, '\"noChanges\"'",
+        "NO_CHANGES, false, '\"noChanges\"'",
+        "NO_CHANGES, '\"\"', '\"noChanges\"'",
+        "NO_CHANGES, '\"formFilling\"', '\"noChanges\"'",
+        "NO_CHANGES, '\"annotations\"', '\"noChanges\"'",
+        "FORM_FILL, '\"noChanges\"', '\"noChanges\"'",
+        "FORM_FILL, '\"formFilling\"', '\"formFilling\"'",
+        "FORM_FILL, '\"annotations\"', '\"formFilling\"'",
+        "ANNOTATE, '\"formFilling\"', '\"formFilling\"'",
+        "ANNOTATE, false, '\"annotations\"'",
+        "NONE, '\"annotations\"', '\"annotations\"'",
+        "NONE, '\"noChanges\"', '\"noChanges\"'",
+        "NONE, false, false",
+        "NONE, none, false",
+        "NO_CHANGES, null, '\"noChanges\"'",
+        // a word the program does not know: the request names no level in its place
+        "NO_CHANGES, '\"FormFilling\"', none",
+        "NO_CHANGES, true, none"
+    })
+    void aLayoutTightensThePresetsLockAndNeverLoosensIt(SealPreset.Certify preset, String own, String sent) {
+        ObjectNode block = TestAssets.JSON.createObjectNode();
+        if (!own.equals("none")) {
+            block.set("certify", TestAssets.JSON.readTree(own));
+        }
+        for (ObjectNode definition : List.of(asking(block), askingOnItsRoot(block))) {
+            for (PdfService.SealMode mode :
+                    List.of(PdfService.SealMode.PRESET, PdfService.SealMode.TEST, PdfService.SealMode.FORCE)) {
+                // Named in the request, and chosen by the answers.
+                for (String layout : Arrays.asList("summary", null)) {
+                    ScriptedPdfRuntime runtime = choosesTheLayout("summary");
+                    builder(runtime)
+                            .signer(TestAssets.signer("rsa2048"))
+                            .seal(SealPreset.on().withCertify(preset))
+                            .build()
+                            .renderSubmission(definition, values(), "en", layout, PdfOptions.defaults(), mode);
+                    List<ObjectNode> requests = runtime.requests("document");
+                    JsonNode certify =
+                            requests.get(requests.size() - 1).path("signature").get("certify");
+                    assertThat(certify == null ? "none" : certify.toString())
+                            .as("%s %s %s", mode, layout, definition.at("/pdf/layouts/1"))
+                            .isEqualTo(sent);
+                }
+            }
+        }
+    }
+
+    /** The definition whose layout {@code summary} has this signature block. */
+    private static ObjectNode asking(ObjectNode block) {
+        ObjectNode definition = definition();
+        ((ObjectNode) definition.at("/pdf/layouts/1")).set("signature", block);
+        return definition;
+    }
+
+    /** {@link #asking}, the block where the builder writes it: on the configuration of the layout's root. */
+    private static ObjectNode askingOnItsRoot(ObjectNode block) {
+        ObjectNode definition = definition();
+        ObjectNode layout = (ObjectNode) definition.at("/pdf/layouts/1");
+        layout.put("kind", "generated");
+        layout.withObject("/root/configuration").set("signature", block);
+        return definition;
+    }
+
+    /** One on the layout wins over the root's, whatever it says, as in the program. */
+    @Test
+    void aBlockOnTheLayoutsRootIsTheLayoutsOwn() {
+        ObjectNode block = (ObjectNode)
+                TestAssets.JSON.readTree(
+                        "{\"required\":true,\"timestamp\":true,\"commitment\":{\"type\":\"approval\",\"statement\":\"As submitted.\"}}");
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
+        PdfService pdf = builder(runtime)
+                .signer(TestAssets.signer("rsa2048"))
+                .timestamper(authority(), "site")
+                .build();
+        PdfResult sealed =
+                pdf.renderSubmission(askingOnItsRoot(block), values(), "en", "summary", PdfOptions.defaults());
+        assertThat(sealed.timestamped()).isTrue();
+        assertThat(runtime.requests("complete").get(0).at("/signing/commitment"))
+                .isEqualTo(block.get("commitment"));
+
+        ObjectNode under = askingOnItsRoot(block);
+        ((ObjectNode) under.at("/pdf/layouts/1")).putNull("signature");
+        ObjectNode template = askingOnItsRoot(block);
+        ((ObjectNode) template.at("/pdf/layouts/1")).put("kind", "template");
+        for (ObjectNode definition : List.of(under, template)) {
+            assertThat(PdfLayouts.signature(definition, "summary")).isNull();
+        }
+
+        PdfService noKey = builder(new ScriptedPdfRuntime()).build();
+        assertThatThrownBy(() -> noKey.renderSubmission(
+                        askingOnItsRoot(block), values(), "en", "summary", PdfOptions.defaults()))
+                .isInstanceOf(PdfUnavailableException.class);
+    }
+
+    /** A layout sealed for its own sake, by a preset that is off or does not list it, has its own certification. */
+    @Test
+    void aLayoutThePresetDoesNotSealKeepsItsOwnCertification() {
+        for (SealPreset preset : List.of(
+                SealPreset.OFF,
+                new SealPreset(true, List.of("copy"), SealPreset.Certify.NO_CHANGES, true, null, null, null))) {
+            ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
+            builder(runtime)
+                    .signer(TestAssets.signer("rsa2048"))
+                    .seal(preset)
+                    .build()
+                    .renderSubmission(definition(), values(), "en", "certified", PdfOptions.defaults());
+            assertThat(runtime.requests("document").get(0).get("signature").has("certify"))
+                    .as("left to the program to merge")
+                    .isFalse();
+        }
+    }
+
+    @Test
+    void aLayoutsTimestampFalseDoesNotSwitchOffThePresets() {
+        ObjectNode definition = definition();
+        ((ObjectNode) definition.at("/pdf/layouts/1")).putObject("signature").put("timestamp", false);
+        ScriptedPdfRuntime runtime = new ScriptedPdfRuntime();
+        PdfResult result = builder(runtime)
+                .signer(TestAssets.signer("rsa2048"))
+                .seal(SealPreset.on())
+                .timestamper(authority(), "site")
+                .build()
+                .renderSubmission(definition, values(), "en", "summary", PdfOptions.defaults());
+        assertThat(result.timestamped()).isTrue();
+        assertThat(runtime.requests("document")
+                        .get(0)
+                        .path("signature")
+                        .path("timestamp")
+                        .asBoolean())
+                .isTrue();
     }
 
     @Test
@@ -386,14 +522,19 @@ class SealingTest {
 
     /** A program whose answers choose the layout {@code required}, which it refuses to print without certificates. */
     private static ScriptedPdfRuntime choosesTheRequiredLayout() {
+        return choosesTheLayout("required");
+    }
+
+    /** A program whose answers choose this layout. */
+    private static ScriptedPdfRuntime choosesTheLayout(String layout) {
         ScriptedPdfRuntime program = new ScriptedPdfRuntime();
         return new ScriptedPdfRuntime()
-                .on("document", body -> shapesOf(program, body.deepCopy().put("layoutId", "required")))
+                .on("document", body -> shapesOf(program, body.deepCopy().put("layoutId", layout)))
                 .on("complete", body -> shapesOf(program, body))
                 .on(
                         "build",
-                        body ->
-                                "{\"ok\":true,\"op\":\"build\",\"layoutId\":\"required\",\"document\":{},\"warnings\":[]}");
+                        body -> "{\"ok\":true,\"op\":\"build\",\"layoutId\":\"" + layout
+                                + "\",\"document\":{},\"warnings\":[]}");
     }
 
     @Test
