@@ -42,7 +42,7 @@ anywhere else, use https and set `datum.webauthn.rp-id` and `origins` to match.
 | what to do with a signed submission | `PasskeysExampleApplication.petitionHandler()`; it runs only after the signature verified and its digest was claimed |
 
 Everything on the wire is the starters': `/api/forms/petition/definition`, `/api/submissions`, and the passkey endpoints
-below. There is no controller in this application.
+below. The one controller in this application is for tests (below).
 
 ## The passkey endpoints (`datum.webauthn.path`, default `/api/webauthn`)
 
@@ -93,3 +93,10 @@ address limit (`datum.web.throttle.address-limit`), which counts a request befor
 unsigned refused, signed accepted, the same signed document sent again refused as a replay, a changed document refused,
 and a removed passkey refused. The authenticator is the host test kit's, and the kit's passkeys contract runs there too,
 with registrations and signatures of its own.
+
+## The `host-check` profile
+
+`HostCheckConfiguration` and `application-host-check.yml` prepare the example for the external kit, `datum-host-check`, and are
+for a test deployment only. The profile adds the kit's two forms, and it opens two routes to anyone who is signed in: the dry run,
+and `POST /host-check/revoke/{credentialId}`, which revokes the caller's own passkey through `PasskeyRepository.revoke`. Datum has no
+route for that. The example's own rules stay as they are for every other request.

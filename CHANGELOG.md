@@ -12,6 +12,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Added
 
+- `datum-host-check` and the Java host kit: five new passkey cases. PKY-23 holds a host to what it says of a revoked
+  passkey, PKY-24 to a passkey that signs only for the form it was made at, PKY-25 to a challenge that has expired, and
+  PKY-26 and PKY-27 to the 429s of the passkey routes. Each is skipped until you set the host up for it: see
+  `--revoke-path`, `--other-signing-form` and `--passkey-flood` (`datum.tck.revoke-path` and so on in Java). The case
+  set is `2026.12.27-8`.
 - `datum-host-check` and the Java host kit: PDF-17 holds a host with a key to sealing a layout that asks for a signature,
   named or chosen by the answers, PDF-18 to what `intact` says of a signature that something follows, and PDF-19 to a
   warning for a timestamp that is not counted. PDF-07 and PDF-16 check more. `--pdf-layouts` now needs a second form
@@ -129,7 +134,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `bad_request`, `unauthorized`, `form.outdated`, `signature.stale`, `forms.readOnly`, `definition.tooDeep`,
   `definition.tooCostly` and the PDF program's refusals. The new case PRB-02 checks that a problem document's `detail`
   and its first error's `message` are both that sentence; `problem-details` now needs the submissions route too. A host
-  of your own may fail them on its first run. The case set is `2026.12.27-7`.
+  of your own may fail them on its first run.
 - FastAPI: every 500 carries `X-Datum-Correlation-Id`, the id its log entry has, as on Spring Boot, with problem details
   on or off.
 
@@ -163,8 +168,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   not the one in its certificate, as FastAPI does.
 - Spring Boot: the verify report's `warnings` name the timestamp of an intact signature that was not counted, and why, as
   FastAPI's do. Both hosts give each reason in the same words.
-- Java host kit (breaking for code that calls the record's constructor): `HostTarget` has three more members,
-  `webAuthnOrigin`, `passkeyOwners` and `signingWindow`. Make a target with `HostTarget.builder`. The kit now depends on
+- Java host kit (breaking for code that calls the record's constructor): `HostTarget` has six more members,
+  `webAuthnOrigin`, `passkeyOwners`, `signingWindow`, `otherSigningForm`, `revokePath` and `passkeyFlood`. Make a target with `HostTarget.builder`. The kit now depends on
   `io.github.erdtman:java-json-canonicalization`: add it to the class path when you run `HostTck` from a jar.
 - **Spring Boot (breaking): a form's definition is no longer served by its hash.** `GET /api/forms/{key}/definition?sha256=...`
   is 400 `bad_request` with `field: "sha256"`, on FastAPI too, which used to ignore the parameter and answer with the
@@ -521,6 +526,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- Spring Boot: the test of a revoked passkey (`POST /api/webauthn/passkeys/{id}/check`) is 409 `passkey.revoked`
+  whatever its token is, as the [wire reference](site/docs/wire.md) says. With a token that was spent, had expired or
+  was never issued it was 400 `passkey.challenge`, which told the page to try again.
 - Spring Boot: `POST /api/pdf` answered 500 `signature` when the answers chose a layout that requires a signature, the
   form's default layout asks for none and the server has a key. It is sealed now.
 - Spring Boot: a PDF layout whose `signature` block has a commitment with a blank or `null` `statement` answered 500

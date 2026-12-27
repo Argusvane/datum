@@ -4,6 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpHeaders;
 import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import tools.jackson.databind.JsonNode;
 
@@ -32,6 +37,21 @@ public record Reply(int status, HttpHeaders headers, byte[] body) {
     /** The first value of a header. */
     public Optional<String> header(String name) {
         return headers.firstValue(name);
+    }
+
+    /**
+     * How far the host's clock is ahead of the kit's, by this reply's {@code Date}; zero where it sends none. Asked as the
+     * reply arrives ({@code now}), it is never more than the clocks differ, and up to a second or two less: a {@code Date}
+     * is whole seconds, and some hosts write the same one for a second.
+     */
+    Duration clockAhead(Instant now) {
+        try {
+            return header("Date")
+                    .map(date -> Duration.between(now, ZonedDateTime.parse(date, DateTimeFormatter.RFC_1123_DATE_TIME)))
+                    .orElse(Duration.ZERO);
+        } catch (DateTimeException notADate) {
+            return Duration.ZERO;
+        }
     }
 
     /** The media type of the body without parameters, lower case ({@code application/json}), or "". */

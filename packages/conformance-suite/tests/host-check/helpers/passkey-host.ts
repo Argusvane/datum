@@ -35,6 +35,7 @@ import {
   type BrokenRule,
   type Expected
 } from "./passkey-book.js";
+import { Throttle, type Limits } from "./passkey-throttle.js";
 
 /** One request and the answer the host is about to give, to change into a broken host's. */
 export interface Exchange {
@@ -52,6 +53,14 @@ export interface PasskeyHostOptions {
   userVerification?: "required" | "preferred";
   /** The form's passkeys are made at the form, not only on the account. */
   register?: boolean;
+  /** Another form that takes passkeys: a passkey made at a form then signs for that form alone (with `owners`). */
+  otherForm?: string;
+  /** How long a challenge holds, in seconds (300 when absent). */
+  lifetime?: number;
+  /** How far the clock that ends a challenge is ahead of the kit's, in milliseconds (behind it when negative). */
+  clockAhead?: number;
+  /** What the host takes before it answers 429 (no limit when absent). */
+  limits?: Limits;
   /**
    * The rules the Spring Boot host adds to the package's: a passkey signs for its owner alone, a removed one is known and
    * unusable, a visitor is asked to sign in, and a signature is made inside the window.
@@ -112,7 +121,10 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
 }> {
   const { signing, told = signing, owners, userVerification = "preferred" } = options;
   const origins: string[] = [];
-  const book = new PasskeyBook("localhost", () => origins, userVerification);
+  const { lifetime = 300, clockAhead = 0, otherForm } = options;
+  const formBound = otherForm !== undefined;
+  const book = new PasskeyBook("localhost", () => origins, { userVerification, lifetime, clockAhead, formBound });
+  const throttle = new Throttle(options.limits, options.broken);
   if (options.broken !== "dry-run-uses-up") book.broken = options.broken;
   const recorded = new InMemorySignatureUseStore();
   const uses = options.broken === "refuses-a-counter-of-zero" ? counting(recorded) : recorded;
@@ -158,7 +170,9 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
     if (signature === undefined) return undefined;
     const passkey = book.find(signature.webauthn?.credentialId ?? "");
     if (passkey === undefined) return undefined;
-    if (passkey.removed || passkey.owner !== person) return refusal(422, "signature.unusable");
+    const foreign = !book.serves(passkey, FORM_B) && options.broken !== "signs-for-any-form";
+    if (passkey.removed || passkey.revoked || foreign || passkey.owner !== person)
+      return refusal(422, "signature.unusable");
     const away = Math.abs(Date.now() - (signature.signedAt ?? 0));
     return away > owners.windowSeconds * 1000 ? refusal(422, "signature.invalid") : undefined;
   };
@@ -202,7 +216,8 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
 
   const passkeys = async (method: string, url: URL, person: string | undefined, body: unknown): Promise<Answer> => {
     const [, action, id = "", check = ""] = url.pathname.slice("/api/webauthn".length).split("/");
-    const inForm = url.searchParams.get("form") !== null;
+    const listFor = url.searchParams.get("form");
+    const inForm = listFor !== null;
     if (action === "passkeys" && id === "") {
       const block = {
         ...{ scope: "envelope", placement: "embedded", statement: "", userVerification, unavailable: "refuse" },
@@ -210,11 +225,25 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
         ...{ rpId: "localhost", ready: true, register: options.register ?? false },
         ...{ signIn: person === undefined && owners?.signIn === true, signedIn: person !== undefined }
       };
-      return [200, { passkeys: book.list(person, inForm), ...(inForm ? { signing: block } : {}) }];
+      return [200, { passkeys: book.list(person, listFor), ...(inForm ? { signing: block } : {}) }];
     }
-    if (action === "passkeys") return book.one(method, id, check, person, body);
+    if (action === "passkeys") {
+      const known = book.find(id);
+      const counted =
+        check === "check-challenge" && known?.owner === person && options.broken !== "counts-no-check-challenge";
+      if (counted && throttle.form("")) return refusal(429, "flood");
+      return book.one(method, id, check, person, body);
+    }
     if (person === undefined) return refusal(403, "signing.sign_in");
-    const { form: where = "" } = body as { form?: string };
+    if (Array.isArray(body)) return refusal(400, "passkey.bad_request");
+    const { form: where = "", context = "", token } = body as { form?: string; context?: string; token?: string };
+    const early = options.broken === "counts-before-the-form-is-known";
+    if (early && throttle.form(where)) return refusal(429, "flood");
+    if (!["", FORM_B, otherForm].includes(where)) return refusal(404, "signing.off");
+    if (context !== "") return refusal(403, "signing.context");
+    if (options.broken === "looks-at-a-registration-first" && token === "never-issued")
+      return refusal(400, "passkey.challenge");
+    if (!early && throttle.form(where)) return refusal(429, "flood");
     const bound = `${person} ${where}`;
     return action === "challenge" ? book.challenge(person, bound) : book.register(person, bound, body as object);
   };
@@ -230,7 +259,21 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
     const nothing: Answer = [404, { status: 404, error: "Not Found", path: url.pathname }];
     if (url.pathname === options.off) return nothing;
     if (type === "text/plain") return refusal(415, "unsupported_media_type");
-    const body = parseStrictJson(text === "" ? "{}" : text);
+    const counted = method === "POST" && /\/(challenge|register|check-challenge|submissions)$/.test(url.pathname);
+    const late = options.broken === "counts-after-the-body";
+    const route = url.pathname.endsWith("/submissions") ? "submissions" : "passkeys";
+    if (counted && !late && throttle.address(route)) return refusal(429, "flood");
+    if (text.length > 65536 && counted) return refusal(413, "payload_too_large");
+    let body: unknown;
+    try {
+      body = parseStrictJson(text === "" ? "{}" : text);
+    } catch {
+      if (counted && late && throttle.address(route)) return refusal(429, "flood");
+      return refusal(400, "passkey.bad_request");
+    }
+    if (counted && late && throttle.address(route)) return refusal(429, "flood");
+    const [, revoking, revoked = ""] = url.pathname.split("/");
+    if (revoking === "revoke") return book.revoke(revoked, person) ? [200, {}] : nothing;
     if (url.pathname.startsWith("/api/webauthn/")) return passkeys(method, url, person, body);
     if (url.pathname === "/api/submissions") return submit(body, person);
     if (url.pathname === "/api/submissions/test" && options.dryRun === true) return dryRun(body);
@@ -261,7 +304,9 @@ export async function startPasskeyHost(options: PasskeyHostOptions): Promise<{
       }
       const route = (request.url ?? "").replace("/api/", "").replace(/(?<=passkeys\/)[^/?]+/, "{id}");
       const [status, body] = options.answered?.({ method, route, answer: said }) ?? said;
-      response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      const retry = status === 429 && options.broken !== "says-no-retry-after" ? { "Retry-After": "30" } : {};
+      response.setHeader("Date", new Date(Date.now() + clockAhead).toUTCString());
+      response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store", ...retry });
       response.end(JSON.stringify(body));
     })();
   });

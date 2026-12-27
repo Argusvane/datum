@@ -1,0 +1,34 @@
+# TEST DEPLOYMENT ONLY: the profile "host-check" prepares this example for an external `datum-host-check` run.
+# Never enable it where real submissions are taken: it opens the dry run to everyone who is signed in, and a route that
+# revokes a passkey (HostCheckConfiguration).
+#
+#   datum-host-check fixtures --out <dir>
+#   java -jar datum-example-passkeys-*-exec.jar --spring.profiles.active=host-check \
+#        --datum.example.host-check-fixtures=<dir> --datum.webauthn.origins=http://localhost:8080
+#
+# The placeholder has no default on purpose: without the directory the application refuses to start.
+datum:
+  forms:
+    # Beside the petition: the kit's fixture form, which has no signing settings and so takes no signature, and its copy,
+    # the signing form, whose answers the kit knows.
+    locations: classpath:/datum/forms/*.json,file:${datum.example.host-check-fixtures}/fixture-form.json,file:${datum.example.host-check-fixtures}/fixture-form-b.json
+  web:
+    api:
+      endpoints:
+        # The dry-run route (PKY-19).
+        test: true
+    # The kit's cases send more than a minute's default budget of one address. The cases that spend the limits lower both
+    # again on the command line (limit 20, address-limit 100).
+    throttle:
+      limit: 1000
+      address-limit: 5000
+  webauthn:
+    # A passkey signs only for the form it was made at (PKY-24, with the petition as the other form).
+    passkeys: form
+    forms:
+      datum-security-suite-b:
+        mode: required
+        # The answers alone, the scope that says the least of the form a signature was made for (PKY-22).
+        scope: values
+        user-verification: required
+        statement: I confirm that these answers are mine.

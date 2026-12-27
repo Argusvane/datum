@@ -382,28 +382,35 @@ jobs:
           for i in $(seq 1 90); do curl -sS -o /dev/null "http://localhost:18087/tsa/certificates" && break; sleep 2; done
           node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18087 --capabilities tsa --out jvm-reports/host-check-tsa-server
 
-      # The relying party's origin is the boot's own port (a passkey is bound to the origin a browser writes). The fixture
-      # form has no signing settings, so the submissions cases hold a host that verifies passkeys to refusing a signature
-      # on a form that takes none; its copy requires one, and is the signing form, since the kit knows its answers. It is
-      # signed over the answers alone, the scope that says the least of the form a signature was made for (PKY-22). The kit
-      # signs with a software passkey of its own.
+      # The relying party's origin is the boot's own port (a passkey is bound to the origin a browser writes). The profile
+      # host-check (application-host-check.yml) adds the kit's fixture form, which has no signing settings, so the submissions
+      # cases hold a host that verifies passkeys to refusing a signature on a form that takes none; and its copy, which
+      # requires one and is the signing form, since the kit knows its answers. It also opens the dry run (PKY-19) and a route
+      # that revokes a passkey (PKY-23) to people who are signed in, binds a passkey to its form (PKY-24), and raises the
+      # throttle's limits, since the cases send more submissions of one form in a minute than the default 60. The kit signs
+      # with a software passkey of its own.
+      # The second boot is for the three cases that need a short challenge or spend the limits (PKY-25 to PKY-27): the
+      # shortest lifetime a challenge may have, which PKY-25 waits out, and low limits in a window that outlasts the run.
       - name: Host check (Node kit), passkeys
         run: |
           jar="$(ls integrations/jvm/examples/passkeys/target/*-exec.jar)"
           kit="$RUNNER_TEMP/host-check-passkeys"
           node packages/conformance-suite/dist/host-check.mjs fixtures --out "$kit"
-          setsid nohup java -jar "$jar" --server.port=18088 --datum.webauthn.origins=http://localhost:18088 \
-            "--datum.forms.locations=classpath:/datum/forms/*.json,file:$kit/fixture-form.json,file:$kit/fixture-form-b.json" \
-            --datum.webauthn.forms.datum-security-suite-b.mode=required \
-            --datum.webauthn.forms.datum-security-suite-b.scope=values \
-            --datum.webauthn.forms.datum-security-suite-b.user-verification=required \
-            "--datum.webauthn.forms.datum-security-suite-b.statement=I confirm that these answers are mine." > jvm-reports/passkeys.log 2>&1 &
+          profile=(--spring.profiles.active=host-check "--datum.example.host-check-fixtures=$kit")
+          setsid nohup java -jar "$jar" --server.port=18088 --datum.webauthn.origins=http://localhost:18088 "${profile[@]}" > jvm-reports/passkeys.log 2>&1 &
+          setsid nohup java -jar "$jar" --server.port=18096 --datum.webauthn.origins=http://localhost:18096 "${profile[@]}" \
+            --datum.webauthn.challenge-ttl=10s --datum.web.throttle.limit=20 --datum.web.throttle.address-limit=100 --datum.web.throttle.window=2m > jvm-reports/passkeys-limits.log 2>&1 &
           # The passkeys example serves no assets, so its readiness probe is the public definition of its form.
-          for i in $(seq 1 90); do curl -fsS "http://localhost:18088/api/forms/petition/definition" > /dev/null && break; sleep 2; done
-          curl -fsS -o /dev/null "http://localhost:18088/api/forms/petition/definition"
+          for port in 18088 18096; do
+            for i in $(seq 1 90); do curl -fsS "http://localhost:$port/api/forms/petition/definition" > /dev/null && break; sleep 2; done
+            curl -fsS -o /dev/null "http://localhost:$port/api/forms/petition/definition"
+          done
+          people=(--person-header "Authorization=Basic $(printf 'ada:ada' | base64)" --other-person-header "Authorization=Basic $(printf 'grace:grace' | base64)"
+            --csrf cookie:XSRF-TOKEN:X-XSRF-TOKEN)
           node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18088 --capabilities submissions,passkeys --signing-form datum-security-suite-b --passkey-owners --signing-window 600 \
-            --person-header "Authorization=Basic $(printf 'ada:ada' | base64)" --other-person-header "Authorization=Basic $(printf 'grace:grace' | base64)" \
-            --csrf cookie:XSRF-TOKEN:X-XSRF-TOKEN --out jvm-reports/host-check-passkeys
+            --other-signing-form petition --revoke-path /host-check/revoke "${people[@]}" --out jvm-reports/host-check-passkeys
+          node packages/conformance-suite/dist/host-check.mjs --endpoint http://localhost:18096 --capabilities passkeys --only PKY-25,PKY-26,PKY-27 --passkey-flood --signing-form datum-security-suite-b \
+            "${people[@]}" --out jvm-reports/host-check-passkeys-limits
 
       # The same example with no relying party named: what a host answers before passkeys are set up (PKY-08, which the
       # boot above skips).

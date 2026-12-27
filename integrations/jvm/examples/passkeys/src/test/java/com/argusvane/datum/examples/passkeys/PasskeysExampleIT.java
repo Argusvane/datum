@@ -37,7 +37,8 @@ import tools.jackson.databind.node.ObjectNode;
  * that was removed. The authenticator is the host test kit's software one; a browser does the same with a real one. The
  * wire contract of the endpoints and of a signed submission is the kit's passkeys contract, run here as ada and grace
  * after the story, with the rules this host has beside the wire's own: a passkey signs for its owner, inside the signing
- * window ({@code datum.webauthn.window}, 600 seconds). Its submissions contract runs too,
+ * window ({@code datum.webauthn.window}, 600 seconds). The application runs under its host-check profile
+ * ({@link HostCheckConfiguration}), as it does for the Node kit. Its submissions contract runs too,
  * over a form that takes no signature: a host that verifies passkeys accepts no signature it did not verify there either.
  */
 @Tag("real-runtime")
@@ -46,17 +47,12 @@ import tools.jackson.databind.node.ObjectNode;
         properties = {
             // The software authenticator is an http://localhost origin; the application's own origin carries its port.
             "datum.webauthn.origins=http://localhost",
-            // The kit's two forms beside the petition: one with no signing settings, so it takes no signature, and the
-            // copy, which requires one and whose answers the kit knows (the petition's it does not).
+            // The host-check profile (application-host-check.yml), with the kit's two forms from the class path: the
+            // petition
+            // is the other signing form, a passkey signs only for the form it was made at, and the dry run is open.
+            "spring.profiles.active=host-check",
             "datum.forms.locations=classpath:/datum/forms/*.json," + DatumTck.FIXTURE_FORM_LOCATION + ","
-                    + DatumTck.FIXTURE_FORM_B_LOCATION,
-            "datum.webauthn.forms.datum-security-suite-b.mode=required",
-            // The answers alone, the scope that says the least of the form a signature was made for.
-            "datum.webauthn.forms.datum-security-suite-b.scope=values",
-            "datum.webauthn.forms.datum-security-suite-b.statement=I confirm that these answers are mine.",
-            "datum.webauthn.forms.datum-security-suite-b.user-verification=required",
-            "datum.web.throttle.limit=100",
-            "datum.web.throttle.address-limit=0"
+                    + DatumTck.FIXTURE_FORM_B_LOCATION
         })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class PasskeysExampleIT implements PasskeysContract, SubmissionsContract {
@@ -135,6 +131,8 @@ class PasskeysExampleIT implements PasskeysContract, SubmissionsContract {
                 .webAuthnOrigin("http://localhost")
                 .passkeyOwners(true)
                 .signingWindow(600)
+                .otherSigningForm("petition")
+                .revokePath("/host-check/revoke")
                 .capabilities(Set.of(Capability.PASSKEYS, Capability.SUBMISSIONS))
                 .decorator((request, method, who) -> {
                     String csrf;
@@ -242,28 +240,6 @@ class PasskeysExampleIT implements PasskeysContract, SubmissionsContract {
                 send("POST", "/api/webauthn/challenge", Map.of("form", "petition", "context", "submit"), null);
         assertThat(anonymous.status()).isEqualTo(403);
         assertThat(anonymous.code()).isEqualTo("signing.sign_in");
-    }
-
-    /**
-     * Who may do what is Spring Security's: nobody dry-runs here (the chain refuses in Datum's JSON, 401 for a
-     * visitor and 403 {@code access.denied} for a signed-in person), and nobody may use a form's Test context to make a
-     * passkey (Datum's own rule, {@code signing.context}, since {@code datum.webauthn.test-roles} names no role).
-     */
-    @Test
-    @Order(1)
-    void nobodyDryRunsOrUsesTheTestContextHere() throws Exception {
-        Reply dryRun = send("POST", "/api/submissions/test", Map.of("document", envelope("Ada Lovelace")), "ada");
-        assertThat(dryRun.status()).as(dryRun.body()).isEqualTo(403);
-        assertThat(dryRun.code()).isEqualTo("access.denied");
-        Reply visitor = send("POST", "/api/submissions/test", Map.of("document", envelope("Ada Lovelace")), null);
-        assertThat(visitor.status()).as(visitor.body()).isEqualTo(401);
-        assertThat(visitor.code()).isEqualTo("unauthorized");
-        Reply testContext =
-                send("POST", "/api/webauthn/challenge", Map.of("form", "petition", "context", "test"), "ada");
-        assertThat(testContext.status()).as(testContext.body()).isEqualTo(403);
-        assertThat(testContext.code()).isEqualTo("signing.context");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM datum_passkey", Integer.class))
-                .isZero();
     }
 
     @Test

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -14,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -37,7 +39,9 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>The host names a form that asks for a signature ({@link HostTarget#signingForm()}), makes requests as
  * {@link HostTarget.Who#PERSON} and {@link HostTarget.Who#OTHER_PERSON}, and takes passkeys used on
  * {@link HostTarget#webAuthnOrigin()}. {@link HostTarget#passkeyOwners()} and {@link HostTarget#signingWindow()} name two
- * rules not every host has.
+ * rules not every host has. {@link HostTarget#revokePath()} and {@link HostTarget#otherSigningForm()} are what a test
+ * deployment offers for a revoked passkey and one made at another form, and with {@link HostTarget#passkeyFlood()} the last
+ * two cases spend the host's limits, so nothing may run after them.
  */
 public interface PasskeysContract extends HostContract {
 
@@ -873,7 +877,7 @@ public interface PasskeysContract extends HostContract {
     }
 
     private JsonNode checkOptions(SoftwareAuthenticator passkey) {
-        Reply issued = ask("POST", "/passkeys/" + passkey.id() + "/check-challenge", HostTarget.Who.PERSON);
+        Reply issued = checkChallenge(passkey.id());
         assertThat(issued.status()).as("the check-challenge: " + issued).isEqualTo(200);
         return issued.json();
     }
@@ -1139,5 +1143,224 @@ public interface PasskeysContract extends HostContract {
                 .put("id", TckFixtures.FORM_B)
                 .put("version", TckFixtures.VERSION);
         return document;
+    }
+
+    @Test
+    @Order(1623)
+    default void aRevokedPasskeyIsKeptAndSignsNothing() {
+        String revokePath = target().revokePath();
+        assumeTrue(revokePath != null, "the host names no route that revokes a passkey (revoke-path)");
+        JsonNode signing = deliveryBlock();
+        SoftwareAuthenticator passkey = registered(signing);
+        taken(sign(signing, passkey, "Kit Fourteen"), "before it was revoked");
+        JsonNode issued = checkOptions(passkey);
+        Reply told = http().send(
+                        "POST",
+                        target().baseUrl() + revokePath + "/" + passkey.id(),
+                        null,
+                        null,
+                        HostTarget.Who.PERSON,
+                        Map.of("Accept", "application/json"));
+        assertThat(told.status())
+                .as("the host did not revoke the passkey: " + told)
+                .isBetween(200, 299);
+
+        JsonNode own = listed(passkey.id(), HostTarget.Who.PERSON, "");
+        assertThat(own.path("revoked").isBoolean() && own.path("revoked").asBoolean())
+                .as("the person's list: revoked in " + own)
+                .isTrue();
+        assertNotListed(
+                passkey.id(),
+                HostTarget.Who.PERSON,
+                "?form=" + TckFixtures.FORM_B,
+                "the form's list has a revoked passkey");
+        checkChallenge(passkey.id()).assertRefused(409, "passkey.revoked", "its check-challenge");
+        ObjectNode good = passkey.assertion(challengeOf(issued));
+        check(passkey, issued, good).assertRefused(409, "passkey.revoked", "a check over a good challenge");
+        JsonNode unknown = TckFixtures.JSON.createObjectNode().put("token", "never-issued");
+        check(passkey, unknown, good).assertRefused(409, "passkey.revoked", "a check with no challenge");
+        deliver(sign(signing, passkey, "Kit Fifteen"))
+                .assertRefused(422, "signature.unusable", "a submission it signs");
+        Reply reply = remove(passkey.id(), HostTarget.Who.PERSON);
+        assertThat(reply.status()).as("the DELETE: " + reply).isEqualTo(200);
+        assertThat(reply.json().path("status").asString())
+                .as("the status of a passkey a stored submission names")
+                .isEqualTo("removed");
+    }
+
+    private Reply checkChallenge(String id) {
+        return ask("POST", "/passkeys/" + id + "/check-challenge", HostTarget.Who.PERSON);
+    }
+
+    @Test
+    @Order(1624)
+    default void aPasskeyMadeAtOneFormSignsNoOther() {
+        String other = target().otherSigningForm();
+        assumeTrue(other != null, "the host names no other form that makes passkeys (other-signing-form)");
+        JsonNode signing = deliveryBlock();
+        assumeTrue(signing.path("register").asBoolean(), "the host makes no passkeys at its forms");
+        SoftwareAuthenticator elsewhere = registeredAt(signing, other);
+        SoftwareAuthenticator own = registeredAt(signing, TckFixtures.FORM_B);
+        assertOfferedOnlyAt(elsewhere, other, TckFixtures.FORM_B);
+        assertOfferedOnlyAt(own, TckFixtures.FORM_B, other);
+        deliver(sign(signing, elsewhere, "Kit Sixteen"))
+                .assertRefused(422, "signature.unusable", "a passkey made at another form");
+        taken(sign(signing, own, "Kit Sixteen"), "a passkey made at the form");
+    }
+
+    /** A passkey the person registered at this form. */
+    private SoftwareAuthenticator registeredAt(JsonNode signing, String form) {
+        SoftwareAuthenticator passkey = authenticator(signing);
+        Reply reply = register(registration(passkey, registrationOptions(form), form, Map.of()));
+        assertThat(reply.status())
+                .as("the registration at " + form + ": " + reply)
+                .isEqualTo(201);
+        return passkey;
+    }
+
+    private void assertOfferedOnlyAt(SoftwareAuthenticator passkey, String form, String other) {
+        JsonNode entry = listed(passkey.id(), HostTarget.Who.PERSON, "");
+        assertThat(entry.path("formId").asString())
+                .as("made at " + form + ": formId in " + entry)
+                .isEqualTo(form);
+        assertThat(listed(passkey.id(), HostTarget.Who.PERSON, "?form=" + form).isMissingNode())
+                .as("the list of " + form + " has not the passkey made at it")
+                .isFalse();
+        assertNotListed(
+                passkey.id(),
+                HostTarget.Who.PERSON,
+                "?form=" + other,
+                "the list of " + other + " has a passkey made at " + form);
+    }
+
+    /** The longest a challenge may hold for the expiry case to wait for its end, in seconds. */
+    int LONGEST_LIFETIME = 30;
+
+    /** The case waits for two challenges to expire, on a host whose challenges hold no longer than {@link #LONGEST_LIFETIME}, by the host's clock. */
+    @Test
+    @Order(1625)
+    default void aChallengeServesNothingOnceItHasExpired() throws InterruptedException {
+        JsonNode signing = readyBlock();
+        Reply issued = post("/challenge", body(null, null), HostTarget.Who.PERSON);
+        Duration ahead = issued.clockAhead(Instant.now());
+        assertThat(issued.status()).as("the challenge: " + issued).isEqualTo(200);
+        JsonNode options = issued.json();
+        long holds = Math.round(
+                options.path("expires").asLong() - Instant.now().plus(ahead).toEpochMilli() / 1000.0);
+        // A lifetime reads up to a second long, since the Date is whole seconds.
+        assumeTrue(
+                holds <= LONGEST_LIFETIME + 1,
+                "a challenge of this host holds " + holds + " s: this case waits " + LONGEST_LIFETIME + " s at most");
+        SoftwareAuthenticator passkey = authenticator(signing);
+        ObjectNode body = registration(passkey, options, null, Map.of());
+        SoftwareAuthenticator tested = registered(signing);
+        JsonNode asked = checkOptions(tested);
+        ObjectNode answer = tested.assertion(challengeOf(asked));
+        long last =
+                Math.max(options.path("expires").asLong(), asked.path("expires").asLong());
+        // A challenge holds through the second it expires in.
+        Thread.sleep(Math.max(0, (last + 1) * 1000 + 100 - ahead.toMillis() - System.currentTimeMillis()));
+        register(body).assertRefused(400, "passkey.challenge", "a registration that came too late");
+        check(tested, asked, answer).assertRefused(400, "passkey.challenge", "a check that came too late");
+        Reply again = register(registration(passkey, registrationOptions(null), null, Map.of()));
+        assertThat(again.status())
+                .as("the registration over a new challenge: " + again)
+                .isEqualTo(201);
+        JsonNode fresh = checkOptions(tested);
+        Reply good = check(tested, fresh, tested.assertion(challengeOf(fresh)));
+        assertThat(good.status()).as("the check over a new challenge: " + good).isEqualTo(200);
+    }
+
+    /** The most requests the next case sends to meet a per-form limit, and the one after it to meet an address limit. */
+    int FORM_TRIES = 120;
+
+    int ADDRESS_TRIES = 700;
+
+    /**
+     * Meets the per-form limit twice, from one address: the host's address limit is over twice its per-form limit plus 20.
+     * What does not name the signing form is not held to that form's count; a context of no kind is judged before it.
+     */
+    @Test
+    @Order(1626)
+    default void thePasskeyRoutesCountWhatIsAskedOfAForm() {
+        assumeTrue(target().passkeyFlood(), "the host's limits are not the passkeys cases' to spend (passkey-flood)");
+        JsonNode signing = readyBlock();
+        String form = form();
+        SoftwareAuthenticator passkey = registered(signing);
+        HostTarget.Who person = HostTarget.Who.PERSON;
+        if (signing.path("register").asBoolean()) {
+            askUntilFlood(
+                    () -> post("/challenge", body(form, null), person), FORM_TRIES, 200, "a challenge for the form");
+            JsonNode never = TckFixtures.JSON.readTree(
+                    "{\"token\":\"never-issued\",\"challenge\":\"AAAA\",\"user\":{\"id\":\"AAAA\"}}");
+            assertFlood(
+                    register(registration(authenticator(signing), never, form, Map.of())),
+                    "a registration at the form");
+            refused("/challenge", body(form, "tck"), person, 403, "signing.context");
+            refused("/challenge", "[]", person, 400, "passkey.bad_request");
+            refused("/challenge", body(NO_SUCH_FORM, null), person, 404, "signing.off");
+            Reply account = post("/challenge", body(null, null), person);
+            assertThat(account.status())
+                    .as("a challenge for the account: " + account)
+                    .isEqualTo(200);
+        }
+        askUntilFlood(() -> checkChallenge(passkey.id()), FORM_TRIES, 200, "a check-challenge");
+        checkChallenge(PASSKEY_ID).assertRefused(404, "passkey.notFound", "a passkey nobody has");
+        refused("/passkeys/" + passkey.id() + "/check", "{}", person, 400, "passkey.bad_request");
+        for (String query : new String[] {"", "?form=" + form}) {
+            assertThat(listed(passkey.id(), person, query).isMissingNode())
+                    .as("a list has not the passkey")
+                    .isFalse();
+        }
+        Reply removed = remove(passkey.id(), person);
+        assertThat(removed.status()).as("the DELETE: " + removed).isEqualTo(200);
+    }
+
+    @Test
+    @Order(1627)
+    default void thePasskeyRoutesCountAnAddressBeforeTheyReadABody() {
+        assumeTrue(target().passkeyFlood(), "the host's limits are not the passkeys cases' to spend (passkey-flood)");
+        readyBlock();
+        HostTarget.Who visitor = HostTarget.Who.VISITOR;
+        askUntilFlood(() -> post("/challenge", "{", visitor), ADDRESS_TRIES, 400, "a body that does not parse");
+        assertFlood(post("/register", "{", visitor), "a registration that does not parse");
+        assertFlood(post("/challenge", "{\"label\":\"" + "x".repeat(65536) + "\"}", visitor), "a body over 64 KiB");
+        assertFlood(checkChallenge(PASSKEY_ID), "a check-challenge");
+        Reply submission = http().postJson(target().api("/submissions"), "{");
+        if (!isRouteOff(submission)) {
+            assertFlood(submission, "a submission from the same address");
+        }
+        http().send(
+                        "POST",
+                        path("/challenge"),
+                        "text/plain",
+                        "{}".getBytes(StandardCharsets.UTF_8),
+                        visitor,
+                        Map.of("Accept", "application/json"))
+                .assertRefused(415, "unsupported_media_type", "text/plain past the limit");
+        refused("/passkeys/" + PASSKEY_ID + "/check", "{}", HostTarget.Who.PERSON, 404, "passkey.notFound");
+        assertNotListed(PASSKEY_ID, HostTarget.Who.PERSON, "", "a passkey nobody has");
+    }
+
+    /** 429 {@code flood}, with a {@code Retry-After} of whole seconds. */
+    private static void assertFlood(Reply reply, String what) {
+        reply.assertRefused(429, "flood", what);
+        assertThat(reply.header("Retry-After").orElse(""))
+                .as(what + ": Retry-After")
+                .matches("[1-9][0-9]*");
+    }
+
+    /** Asks until the answer is a 429, at most {@code tries} times; every answer before it has the status {@code before}. */
+    private static void askUntilFlood(Supplier<Reply> ask, int tries, int before, String what) {
+        Reply last = ask.get();
+        assertThat(last.status()).as(what + ", the first request: " + last).isEqualTo(before);
+        last = ask.get();
+        for (int sent = 2; sent < tries && last.status() != 429; sent++) {
+            assertThat(last.status())
+                    .as(what + ", request " + sent + ": " + last)
+                    .isEqualTo(before);
+            last = ask.get();
+        }
+        assertFlood(last, what + ", after " + tries + " requests");
     }
 }

@@ -180,11 +180,11 @@ async function start(options: Options = {}): Promise<{ url: string; server: Serv
       }
       if (url.pathname === "/api/webauthn/passkeys" && request.method === "GET") {
         const form = url.searchParams.get("form");
-        if (form === null) return json(response, 200, { passkeys: book.list(who, false) });
+        if (form === null) return json(response, 200, { passkeys: book.list(who, null) });
         const [status, code] = formRefusal(form);
         if (status !== 0) return refuse(response, status, code);
         return json(response, 200, {
-          passkeys: book.list(who, true),
+          passkeys: book.list(who, form),
           signing: {
             mode: "required",
             scope: "document",
@@ -385,7 +385,12 @@ describe("passkeys", () => {
       "PKY-19:SKIP",
       "PKY-20:SKIP",
       "PKY-21:SKIP",
-      "PKY-22:SKIP"
+      "PKY-22:SKIP",
+      "PKY-23:SKIP",
+      "PKY-24:SKIP",
+      "PKY-25:SKIP",
+      "PKY-26:SKIP",
+      "PKY-27:SKIP"
     ]);
   });
 
@@ -429,7 +434,12 @@ describe("passkeys", () => {
       "PKY-19:SKIP",
       "PKY-20:SKIP",
       "PKY-21:SKIP",
-      "PKY-22:SKIP"
+      "PKY-22:SKIP",
+      "PKY-23:SKIP",
+      "PKY-24:SKIP",
+      "PKY-25:SKIP",
+      "PKY-26:SKIP",
+      "PKY-27:SKIP"
     ]);
   });
 

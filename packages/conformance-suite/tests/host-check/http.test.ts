@@ -102,6 +102,24 @@ describe("HostHttp (the Java kit's HostHttp and Reply)", () => {
     }
   });
 
+  it("reads how far the host's clock is ahead from the Date of a reply", async () => {
+    let date = "Sun, 27 Dec 2026 10:00:05 GMT";
+    const host = await serve((request, body, response) =>
+      reply(200, "application/json", "{}", { Date: date })(request, body, response)
+    );
+    const http = new HostHttp(target(host.url));
+    const now = Date.UTC(2026, 11, 27, 10, 0, 0, 250);
+    try {
+      expect((await http.get("/api/x")).clockAhead(now)).toBe(4750);
+      date = "Sun, 27 Dec 2026 09:59:00 GMT";
+      expect((await http.get("/api/x")).clockAhead(now)).toBe(-60_250);
+      date = "soon";
+      expect((await http.get("/api/x")).clockAhead(now)).toBe(0);
+    } finally {
+      http.close();
+    }
+  });
+
   it("fails a server error on any reply: a 500 fails, a typed 503 does not, an untyped 503 does", async () => {
     let next: Handler = reply(500, "application/json", '{"errors":[{"code":"internal"}]}');
     const host = await serve((request, body, response) => next(request, body, response));

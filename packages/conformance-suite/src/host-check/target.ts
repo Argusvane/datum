@@ -37,6 +37,12 @@ export interface HostTarget {
   /** A client key of the timestamp server under test (access=clients); undefined for an open server. */
   tsaClientKey: string | undefined;
   signingForm: string | undefined;
+  /** Another form that makes passkeys, where a passkey signs only for the form it was made at (PKY-24). */
+  otherSigningForm: string | undefined;
+  /** Where a test deployment revokes a passkey: `POST <baseUrl><revokePath>/<passkey id>` as its owner (PKY-23). */
+  revokePath: string | undefined;
+  /** The passkeys cases may spend the host's limits (PKY-26, PKY-27). */
+  passkeyFlood: boolean;
   buildForm: string | undefined;
   /** Sent with every request. */
   headers: Record<string, string>;
@@ -163,6 +169,9 @@ export function targetFrom(properties: ReadonlyMap<string, string>): HostTarget 
     pdfSeal: parseBoolean(get("pdf-seal")),
     tsaClientKey: blankIsUnset(get("tsa-client-key")),
     signingForm: blankIsUnset(get("signing-form")),
+    otherSigningForm: blankIsUnset(get("other-signing-form")),
+    revokePath: blankIsUnset(path("revoke-path", "")),
+    passkeyFlood: parseBoolean(get("passkey-flood")),
     buildForm: blankIsUnset(get("build-form")),
     headers,
     personHeaders,
