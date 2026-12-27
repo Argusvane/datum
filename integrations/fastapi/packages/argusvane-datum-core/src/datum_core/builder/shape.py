@@ -3,14 +3,15 @@
 Run before any hook or guest, and again on what the customizers left. A value that is not an object is refused; then the
 raw and component depth (`assert_shallow`, iterative); then the id, version and schemaVersion (each text that is not
 blank), the version's length, the root, every component's id and type, and the sandbox ABI's floors: 10,000 components,
-2000 options a component and 50,000 in all. At most 200 problems are reported. The walk is iterative and stops once a
-floor is passed, so a hostile tree costs one bounded pass.
+2000 options a component and 50,000 in all; last, the PDF layout ids. At most 200 problems are reported. The walk is
+iterative and stops once a floor is passed, so a hostile tree costs one bounded pass.
 
 A problem's message is a sentence for the author (`describe`, which words the kernel's findings too); its field is where
 it is (`definition`, `definition.version`, `root`, or `root > slot > id` as the kernel writes a location, an id longer
 than 64 characters named by its position).
 """
 
+import re
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Final, cast
@@ -50,6 +51,8 @@ TOO_DEEP: Final = "definition.tooDeep"
 _WHOLE: Final = "definition"
 _ID_LABEL: Final = 64
 _SLOT_LABEL: Final = 32
+_LAYOUT_ID: Final = re.compile(r"[A-Za-z0-9_.:-]{1,128}")
+"""A PDF layout id is part of its PDF's address (the layout a PDF request names), so it is a URL-safe word."""
 _UNDRAWN_TYPES: Final = frozenset({"journey-field", "journey-value"})
 
 
@@ -202,12 +205,29 @@ def read_shape(value: object) -> Refused | None:
     root = definition.get("root")
     if not isinstance(root, dict):
         problems.append(HookProblem(_WHOLE, "definition.root.missing", 'The definition needs a "root" component.'))
-        return _refused(*problems)
-    if root.get("type") != "form":
+    elif root.get("type") != "form":
         problems.append(_problem("definition.root.type", "root"))
     else:
         problems.extend(_components(cast("Mapping[str, object]", root)))
+    problems.extend(_layouts(definition.get("pdf")))
     return _refused(*problems) if problems else None
+
+
+def _layouts(pdf: object) -> list[HookProblem]:
+    """List the PDF layout ids that cannot be part of an address; the kernel names a layout that has no id."""
+    problems: list[HookProblem] = []
+    for layout in _members(pdf, "layouts"):
+        layout_id = layout.get("id")
+        if not isinstance(layout_id, str) or not layout_id or _LAYOUT_ID.fullmatch(layout_id):
+            continue
+        message = (
+            f'The PDF layout id "{layout_id[:_ID_LABEL]}" may hold only letters, digits, "_", ".", ":" and "-", at most'
+            " 128: it is part of the PDF's address."
+        )
+        problems.append(HookProblem("pdf", "pdf.layout.invalid", message))
+        if len(problems) == MAX_PROBLEMS:
+            break
+    return problems
 
 
 def _components(root: Mapping[str, object]) -> list[HookProblem]:

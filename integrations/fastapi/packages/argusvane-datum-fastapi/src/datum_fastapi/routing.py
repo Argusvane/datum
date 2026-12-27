@@ -68,6 +68,7 @@ __all__ = [
     "PublicCopyRoute",
     "claims_author_copy",
     "route_class_for",
+    "serves_datum",
     "write",
 ]
 
@@ -165,6 +166,11 @@ class DatumRoute(APIRoute):
 def route_class_for(datum: Datum, base: type[DatumRoute] = DatumRoute) -> type[DatumRoute]:
     """Return the subclass of `base` (a `DatumRoute`) that maps with `datum`'s error translators and error settings."""
     return type(base.__name__, (base,), {"datum": datum})
+
+
+def serves_datum(scope: Scope) -> bool:
+    """Whether the route a request matched is one of Datum's: FastAPI names it in the scope, whatever the prefix."""
+    return isinstance(scope.get("route"), DatumRoute)
 
 
 HASH_PARAMETER: Final = "sha256"

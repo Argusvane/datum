@@ -94,6 +94,10 @@ export const members = (value: unknown): string[] => (isRecord(value) ? Object.k
 export const UNUSABLE_ID =
   "A new form's id is 1 to 128 letters, digits, dots, hyphens or underscores: it is the form's address.";
 
+/** What every host says of a PDF layout id that cannot be part of an address; it shows 64 characters of the id. */
+export const unusableLayoutId = (id: string): string =>
+  `The PDF layout id "${id.slice(0, 64)}" may hold only letters, digits, "_", ".", ":" and "-", at most 128: it is part of the PDF's address.`;
+
 /** What every host says of each problem of a catalogue: fixed words, since `field` says where. */
 export const CATALOG_PROBLEMS = {
   list: "A catalog is an object of locale codes.",
@@ -497,7 +501,7 @@ export const BUILDER: CapabilityModule = {
       order: 1709,
       oracle: "BuilderContract#aDefinitionThatIsRefusedSaysWhereAndWhyInTheSamePlaceOnEveryHost",
       expects:
-        "PUT without a version -> 422 definition.version.invalid at definition.version; without an id -> definition.id.invalid at definition.id; without a schemaVersion -> definition.schemaVersion.invalid at definition.schemaVersion; a 65-character version -> definition.version.tooLong at definition.version; 40 nested groups -> definition.tooDeep; a component with 2,001 options -> option.tooMany at that component; a risky pattern -> a message with the pattern in it; each with a kernel list as long as errors and nothing stored",
+        "PUT without a version -> 422 definition.version.invalid at definition.version; without an id -> definition.id.invalid at definition.id; without a schemaVersion -> definition.schemaVersion.invalid at definition.schemaVersion; a 65-character version -> definition.version.tooLong at definition.version; 40 nested groups -> definition.tooDeep; a component with 2,001 options -> option.tooMany at that component; a risky pattern -> a message with the pattern in it; a PDF layout id with a slash, a space or an accent, or of 129 characters, saved or created -> pdf.layout.invalid at pdf in the fixed sentence every host has for it; the layout ids Tck9_.:- and 128 letters without a version -> definition.version.invalid alone; each with a kernel list as long as errors and nothing stored",
       async run(context) {
         const loaded = await load(context);
         const form = formOf(context);
@@ -536,6 +540,31 @@ export const BUILDER: CapabilityModule = {
           })
         );
         expectContains(textAt(risky.json(), "errors", 0, "message"), "(a|a?)+", "the message about the pattern");
+        const savedAndCreated = async (layoutId: string, change: (it: Definition) => void = () => undefined) => {
+          const root = { id: "tckpage", type: "section", configuration: {} };
+          const wrong: Definition = {
+            ...copy(loaded),
+            pdf: { layouts: [{ id: layoutId, kind: "generated", root }] }
+          };
+          change(wrong);
+          return [
+            await put(context, form, wrong, "person", undefined),
+            await write(context, "POST", context.api("/forms"), { ...wrong, id: "datum-tck-layout" })
+          ];
+        };
+        for (const id of ["tck/layout", "tck layout", "tckl\u00e4yout", "l".repeat(129)]) {
+          for (const reply of await savedAndCreated(id)) {
+            expectRefused(reply, "pdf.layout.invalid", "pdf");
+            expectEqual(textAt(reply.json(), "errors", 0, "message"), unusableLayoutId(id), "the layout id's sentence");
+          }
+        }
+        // An id that may be used, in a definition refused for its version alone: nothing is stored.
+        for (const id of ["Tck9_.:-", "l".repeat(128)]) {
+          for (const reply of await savedAndCreated(id, (it) => delete it["version"])) {
+            expectRefused(reply, "definition.version.invalid", "definition.version");
+            expectEqual((path(reply.json(), "errors") as unknown[]).length, 1, `the errors beside the layout id ${id}`);
+          }
+        }
         expectEqual((await load(context)).header("ETag"), loaded.header("ETag"), "the stored form's ETag");
       }
     }),

@@ -94,9 +94,9 @@ export function checkSigningSettings(settings: {
   }
 }
 
-/** Whether a form's signer must be verified: yes unless its settings say `"preferred"`. */
+/** Whether a form's signer must be verified: only where its settings say `"required"`. */
 export function requiresUserVerification(signing: FormSigningSettings | undefined): boolean {
-  return signing?.userVerification !== "preferred";
+  return signing?.userVerification === "required";
 }
 
 /**

@@ -633,7 +633,7 @@ dependencies -> existence (404) -> media type (415) -> size (413) -> If-Match (4
 | Stage | Hook | Refusal on the wire |
 |---|---|---|
 | existence (save), the media type, the size, the precondition | `FormDefinitionRepository` | 404 `form.notFound`, 415 `unsupported_media_type`, 413 `bad_document`, 409 `form.outdated` (current `ETag`) |
-| strict JSON, the repository is writable, the shape, the id, the language changes, finite numbers | | 400 `bad_document`, 501 `forms.readOnly`, 422 `definition.refused` (`definition.id.mismatch`, `definition.id.invalid`, `definition.version.invalid`, `definition.schemaVersion.invalid`, `definition.number.nonFinite`), 409 `form.exists` (create) |
+| strict JSON, the repository is writable, the shape, the id, the language changes, finite numbers | | 400 `bad_document`, 501 `forms.readOnly`, 422 `definition.refused` (`definition.id.mismatch`, `definition.id.invalid`, `definition.version.invalid`, `definition.schemaVersion.invalid`, `pdf.layout.invalid`, `definition.number.nonFinite` and the others of [the wire](../site/docs/wire.md)'s builder codes), 409 `form.exists` (create) |
 | customize | `BuilderSaveCustomizer` | `invalid`: 422 `definition.refused`, each problem a finding; `forbidden` 403, `conflict` 409 with the errors body; a throw, or a changed `id`, 500 `internal` |
 | the kernel's check | `Sandbox` | 422 `definition.refused` (the kernel's codes), `definition.tooDeep`, `definition.tooCostly`; 503 `server.unavailable` |
 | validate (every validator, the verdict in `BuilderSaveCandidate`) | `BuilderSaveValidator` | errors: 422 `definition.refused`, every error a finding; a `HookRefusedError`: its kind; a throw: 500 `internal`. Warnings ride in the 200's `warnings`, after the kernel's |
@@ -1516,10 +1516,23 @@ is expected to exit on that error.
   unprotected is `dependencies=[]` in your source. The timestamp router takes none: the server has its own client-key
   rule. On a privileged router your dependencies run before Datum's own guard, so a caller you refuse gets your 401 or 403
   before any existence check, body read or kernel run, and never learns the server's state.
-- **`access_errors(datum)`** gives your own 401 the body `unauthorized` and your own 403 the body `access.denied`, each
-  with the host's sentence, so one client code path reads every refusal:
+- **`access_errors(datum)`** gives your own 401 on a Datum route the body `unauthorized` and your own 403 there the body
+  `access.denied`, each with the host's sentence, so one client code path reads every refusal of Datum's routes:
   `FastAPI(exception_handlers=access_errors(datum))`. You opt in by registering it. The headers your exception set are
   kept, a 401's `WWW-Authenticate` challenge among them.
+  - A Datum route is one that a Datum router registered, under any prefix. The handler asks which route the request
+    matched, never its path, so a route of your own beside Datum's under `/api/forms` stays yours. It does not matter
+    where your dependency is: on the router, on `include_router` or on the whole application. A route you add yourself to
+    a router that Datum returned counts as Datum's: put your own routes on your own router.
+  - Any other 401 or 403 is answered as it would be without the handler: by your own `HTTPException` handler, else by
+    FastAPI's, with your detail and headers. So is one raised where no route matched. One that a middleware answers never
+    reaches an exception handler.
+  - It takes your application's 401 and 403 status keys, and one key holds one handler. Register your own reply for the
+    class, `app.add_exception_handler(HTTPException, yours)` with Starlette's `HTTPException`, not for the number: your
+    handler for 401 registered before Datum's is replaced by it, and one registered after replaces Datum's, on Datum's
+    routes too.
+  - A mounted application handles its own exceptions, so register the handler on the application that includes the Datum
+    routers. For `datum.asgi_app()` add it to the application that call returns.
 - **The author's copy and the builder.** The definition with its server-secret rules is reachable only through
   `routers.builder`, behind its dependencies; the public route never serves it, whatever the `public` parameter's spelling.
   Without the builder router `?public=false` is the application's 404. The builder's files are withheld from the asset route

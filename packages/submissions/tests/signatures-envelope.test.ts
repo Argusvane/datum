@@ -99,6 +99,15 @@ describe("inspectEnvelopeSignatures", () => {
     expect(wrapped.summary.status).toBe("valid");
   });
 
+  it("holds a signature made with a touch alone to the signer's verification only where it is asked for", async () => {
+    const authenticator = await createSoftwareAuthenticator({ rpId: RP, origin: ORIGIN, userVerified: false });
+    const signed = await signedBy(authenticator);
+    const report = await inspectEnvelopeSignatures(signed, depsFor(authenticator));
+    expect(report.signatures[0]).toMatchObject({ status: "valid", flags: { userVerified: false } });
+    const strict = await inspectEnvelopeSignatures(signed, depsFor(authenticator), { requireUserVerification: true });
+    expect(strict.signatures[0]).toMatchObject({ status: "invalid", checks: { userVerified: false } });
+  });
+
   it("calls a tampered envelope invalid at the challenge check, and says so", async () => {
     const authenticator = await createSoftwareAuthenticator({ rpId: RP, origin: ORIGIN, userVerified: true });
     const signed = (await signedBy(authenticator)) as CanonicalSubmission;

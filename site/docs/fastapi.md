@@ -382,7 +382,7 @@ app.include_router(routers.builder(datum, dependencies=[Depends(require_author)]
 app.include_router(routers.management(datum, dependencies=[Depends(require_operator)]))
 ```
 
-- **401 and 403 bodies.** `FastAPI(exception_handlers=access_errors(datum))` gives your 401 the body `unauthorized` and your 403 the body `access.denied`. The headers of your exception stay, such as `WWW-Authenticate`.
+- **401 and 403 bodies.** `FastAPI(exception_handlers=access_errors(datum))` gives your 401 on one of Datum's routes the body `unauthorized` and your 403 there the body `access.denied`. The headers of your exception stay, such as `WWW-Authenticate`. On your own routes, and where no route matches, a 401 or 403 is answered by your own `HTTPException` handler, else by FastAPI's. Register yours for the class (Starlette's `HTTPException`), not for the number 401 or 403: these handlers use those two keys, and the one registered last replaces the other. Put your own routes on your own router, because a route you add to a router Datum returned counts as Datum's. A mounted application needs the handler itself.
 - **Caller and language.** `Datum(principal=..., locale=...)` take dependencies that name the caller and the language for the hooks. A data source reads the caller from `request.principal`, so a list can differ by person. The list route runs your `principal` dependency: one that refuses anonymous callers refuses them there too.
 - **Proxy.** Behind a proxy let the ASGI server decide `request.client` (uvicorn's `--proxy-headers`), because the throttle never reads `X-Forwarded-For` itself.
 - **CSRF.** FastAPI has no CSRF protection of its own and Datum adds none, but the JSON endpoints accept `application/json` only.

@@ -110,9 +110,9 @@ export interface FormSigningSettings {
   /** The words a signature must cover, exactly; absent or empty, it must cover none. */
   statement?: string;
   /**
-   * Whether the authenticator must have checked that it is the person (a fingerprint, a face, a PIN):
-   * `"required"` when absent, so a page that signs with another setting says so here too; `"preferred"` takes
-   * a signature made with a touch alone.
+   * Whether the authenticator must have checked that it is the person (a fingerprint, a face, a PIN).
+   * `"preferred"`, also when absent, takes a signature made with a touch alone; a form that needs the person
+   * checked says `"required"`.
    */
   userVerification?: (typeof FORM_USER_VERIFICATIONS)[number];
   /**
