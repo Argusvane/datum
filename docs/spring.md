@@ -1848,7 +1848,7 @@ What each capability needs from the application under test:
 | `hardening` | a test deployment that registers the kit's hostile rule module for the fixture form (a `SandboxRulesProvider` answering `TckFixtures.hardeningRules()`); never in a deployment people use |
 | `builder-read-only` | a test deployment with `datum.builder.enabled=true`, the definition route and the default repository, which reads `datum.forms.locations` and cannot save; `datum.tck.build-form` names a form the person may build |
 | `runtime-down` | a test deployment started with `datum.runtime.programs.sandbox` set to the kit's stale program and `datum.runtime.fail-fast=false` |
-| `flood` | the default throttle with a limit the run can exceed, and an address limit it can exceed (FLD-02 posts up to 400 times; the submissions example uses `datum.web.throttle.limit=30` and `datum.web.throttle.address-limit=300`; FastAPI: `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300`), and a `datum.web.throttle.window` of two minutes or less, since FLD-04 waits for it to end; it runs last because it spends the request budget |
+| `flood` | the default throttle with a limit the run can exceed, and an address limit it can exceed (FLD-02 posts up to 400 times; the submissions example uses `datum.web.throttle.limit=30` and `datum.web.throttle.address-limit=300`; FastAPI: `DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300`), and a `datum.web.throttle.window` of two minutes or less, since FLD-04 waits for it to end, and `--person-header` (`datum.tck.person.header.<Name>` in the Java kit) for someone who may ask the inspect route and the dry run, where the host keeps those for some people; it runs last because it spends the request budget |
 
 Against a deployed application, the runner is `HostTck`:
 

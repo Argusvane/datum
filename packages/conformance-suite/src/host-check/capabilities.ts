@@ -121,7 +121,7 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
     holds:
       "429 flood with Retry-After in whole seconds, from the per-form limit and from the address limit (one count over every route it covers, which counts a body before it is read, on the PDF routes too, and never one of the wrong Content-Type or a GET); always last because it spends the request budget",
     needs:
-      "a low per-form limit (the kit posts at most 120 times) and an address limit above a whole kit run's other traffic and below 400 (Spring Boot: datum.web.throttle.limit=30, datum.web.throttle.address-limit=300; FastAPI: DATUM_WEB__THROTTLE__LIMIT=30, DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300)"
+      "a low per-form limit (the kit posts at most 120 times) and an address limit above a whole kit run's other traffic, above 120 and below 400 (Spring Boot: datum.web.throttle.limit=30, datum.web.throttle.address-limit=300; FastAPI: DATUM_WEB__THROTTLE__LIMIT=30, DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300); --person-header for someone who may ask the inspect route and the dry run, where the host keeps those for some people"
   }
 };
 
