@@ -212,7 +212,7 @@ The caps behind the `tooMany` and `tooLong` codes are tabled in [Limits](/limits
 | `journey.tooMany` | refused | More than 32 journeys |
 | `journey.page.tooMany` | refused | More than 1,000 pages in all |
 | `journey.route.tooMany` | refused | A page with more than 64 routes |
-| `pdf.invalid`, `pdf.layout.invalid` | refused | The PDF block is not a list of layouts, or a layout lacks an id, a kind (`generated` or `template`) and its root or template source |
+| `pdf.invalid`, `pdf.layout.invalid` | refused | The PDF block is not a list of layouts, or a layout lacks an id, a kind (`generated` or `template`) and its root or template source. A host's builder also refuses a layout id that is not 1 to 128 letters, digits, `.`, `:`, `-` or `_` |
 | `pdf.layout.duplicateId` | refused | Two layouts share an id |
 | `pdf.layout.id.reserved` | refused | A layout id of `__proto__`, `constructor` or `prototype` |
 | `pdf.layout.idTooLong` | refused | A layout id over 128 characters |

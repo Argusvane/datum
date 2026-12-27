@@ -190,7 +190,8 @@ const verdict = await service.validate({
   has no `envelopeVerifier`: nothing here could check it.
 - `receive` holds a signature to the form's `signing` settings, which the page signs with too: `mode` (`"off"`, the
   default, `"optional"` or `"required"`), `scope` (`"envelope"` when absent), `statement` (none when absent),
-  `userVerification` (`"required"` when absent, or `"preferred"`, which takes a signature made with a touch alone) and
+  `userVerification` (`"preferred"` when absent, which takes a signature made with a touch alone; a form that needs the
+  person checked, by a fingerprint, a face or a PIN, must say `"required"`) and
   `unavailable` (`"refuse"` when absent, or `"accept"`). Any other word is refused when the form is registered. Like every
   setting they belong to one `id@version`: a new version registered without them is `"off"` again.
   The answers are judged first; one the sandbox refuses is kept as rejected, whatever its signature. Then the first of

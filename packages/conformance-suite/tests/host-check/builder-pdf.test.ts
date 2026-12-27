@@ -16,7 +16,7 @@ import {
   SIGNED_PDFS,
   SIGNED_TIMESTAMPED_PDF
 } from "../../src/host-check/fixtures.js";
-import { CATALOG_PROBLEMS, UNUSABLE_ID } from "../../src/host-check/cases/builder.js";
+import { CATALOG_PROBLEMS, UNUSABLE_ID, unusableLayoutId } from "../../src/host-check/cases/builder.js";
 import { HOST_MESSAGES } from "../../src/host-check/host-messages.js";
 import { errorEntry } from "./helpers/mock-host.js";
 
@@ -89,6 +89,15 @@ interface BuilderFaults {
     | "no-location"
     | "weak-tag-taken"
     | "no-kernel-place"
+    | "any-layout-id"
+    | "any-layout-id-created"
+    | "layout-id-in-other-words"
+    | "layout-id-of-any-character-but-a-slash"
+    | "layout-id-in-any-script"
+    | "layout-id-of-any-length"
+    | "no-layout-id"
+    | "layout-id-of-64-characters"
+    | "layout-id-without-a-colon"
     | "warning-without-words"
     | "formula-warning-dropped"
     | "dropped-language-kept"
@@ -126,6 +135,7 @@ interface Form {
   schemaVersion?: string;
   localization?: { supportedLocales?: { code: string }[] };
   root: { children: { content: Component[] } };
+  pdf?: { layouts: { id: string }[] };
 }
 type Catalog = Record<string, Record<string, Record<string, unknown>>>;
 interface Changes {
@@ -223,6 +233,24 @@ function finding(form: Form): [code: string, where: string, message: string] | u
   return undefined;
 }
 
+/** The layout ids a host takes that reads the rule too widely or too narrowly. */
+const LAYOUT_IDS: Partial<Record<NonNullable<BuilderFaults["broken"]>, RegExp>> = {
+  "layout-id-of-any-character-but-a-slash": /^[^/]{1,128}$/,
+  "layout-id-in-any-script": /^[\p{L}\p{N}_.:-]{1,128}$/u,
+  "layout-id-of-any-length": /^[\w.:-]+$/,
+  "no-layout-id": /^(?!)/,
+  "layout-id-of-64-characters": /^[\w.:-]{1,64}$/,
+  "layout-id-without-a-colon": /^[\w.-]{1,128}$/
+};
+
+/** The finding of a PDF layout id that cannot be part of an address. */
+function layoutFinding(form: Form, broken: BuilderFaults["broken"]): [string, string, string] | undefined {
+  const usable = (broken && LAYOUT_IDS[broken]) ?? /^[\w.:-]{1,128}$/;
+  const words = broken === "layout-id-in-other-words" ? () => "Not a layout id." : unusableLayoutId;
+  const odd = form.pdf?.layouts.find(({ id }) => !usable.test(id));
+  return odd === undefined ? undefined : ["pdf.layout.invalid", "pdf", words(odd.id)];
+}
+
 /** Which limit of a catalogue is passed at this field, in the hosts' words. */
 function limitSentence(field: string | undefined, catalog: Catalog): string {
   const { languages, texts, key, nesting, size } = CATALOG_PROBLEMS;
@@ -263,13 +291,14 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
     ["intake", { id: "intake", version: "1", schemaVersion: "1", root: { children: { content: [] } } } as Form]
   ]);
   const catalogs = new Map<string, Catalog>();
-  const refused = (code: string, where: string, message: string) => ({
-    ...err(422, code),
+  const refusedFor = (problems: (readonly [code: string, where: string, message: string])[]) => ({
+    ...err(422, problems[0]![0]),
     body: JSON.stringify({
-      errors: [{ code, message }],
-      ...(broken === "no-kernel-place" ? {} : { kernel: [{ code, where }] })
+      errors: problems.map(([code, , message]) => ({ code, message })),
+      ...(broken === "no-kernel-place" ? {} : { kernel: problems.map(([code, where]) => ({ code, where })) })
     })
   });
+  const refused = (code: string, where: string, message: string) => refusedFor([[code, where, message]]);
   const saved = (key: string, form: Form, removed: string[]) => {
     const odd = form.root.children.content.filter((component) => component.type === "tck-unknown");
     return {
@@ -368,9 +397,14 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
     const changes =
       changesOf(headers["x-datum-locale-changes"], broken !== "changes-without-limits") ??
       (broken === "loose-changes" ? changesOf(undefined) : undefined);
+    const anyLayout = broken === (method === "POST" ? "any-layout-id-created" : "any-layout-id");
+    const wrong = [finding(sent), anyLayout ? undefined : layoutFinding(sent, broken)].filter(
+      (problem) => problem !== undefined
+    );
     if (method === "POST") {
       const id = sent.id ?? "";
       if (id.includes("/")) return refused("definition.id.invalid", "definition.id", UNUSABLE_ID);
+      if (wrong.length > 0) return refusedFor(wrong);
       if (changes === undefined) return err(400, "bad_document");
       if (forms.has(id)) return err(409, "form.exists");
       forms.set(id, sent);
@@ -387,8 +421,7 @@ async function builderHost(faults: BuilderFaults = {}): Promise<string> {
     if (sent.id === undefined) return refused("definition.id.invalid", "definition.id", "No id.");
     if (sent.id !== key)
       return refused("definition.id.mismatch", "definition.id", HOST_MESSAGES["422 definition.id.mismatch"]!);
-    const wrong = finding(sent);
-    if (wrong !== undefined) return refused(...wrong);
+    if (wrong.length > 0) return refusedFor(wrong);
     if (changes === undefined) return err(400, "bad_document");
     const codes = (of: Form | undefined): string[] =>
       (of?.localization?.supportedLocales ?? []).map(({ code }) => code);
@@ -451,6 +484,15 @@ describe("BLD", () => {
     ["no-location", "BLD-07"],
     ["weak-tag-taken", "BLD-08"],
     ["no-kernel-place", "BLD-09"],
+    ["any-layout-id", "BLD-09"],
+    ["any-layout-id-created", "BLD-09"],
+    ["layout-id-in-other-words", "BLD-09"],
+    ["layout-id-of-any-character-but-a-slash", "BLD-09"],
+    ["layout-id-in-any-script", "BLD-09"],
+    ["layout-id-of-any-length", "BLD-09"],
+    ["no-layout-id", "BLD-09"],
+    ["layout-id-of-64-characters", "BLD-09"],
+    ["layout-id-without-a-colon", "BLD-09"],
     ["warning-without-words", "BLD-10"],
     ["formula-warning-dropped", "BLD-10"],
     ["dropped-language-kept", "BLD-11"],

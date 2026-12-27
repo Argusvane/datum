@@ -101,7 +101,7 @@ await service.register(definition, {
 
 - The settings belong to the version you register, so give `signing` again with each new version. One registered without it is `off`: it takes an unsigned submission, also where the version before required a signature.
 - `mode` is `off` (the default: a signed submission is refused), `optional` or `required` (an unsigned one is refused).
-- `userVerification` is `required` when left out: the device must have checked that it is the person (a fingerprint, a face, a PIN). A form that takes a touch alone says `preferred`, and the page's signing provider asks for the same.
+- `userVerification` is `preferred` when left out: a signature made with a touch alone is taken. A form that needs the person checked (a fingerprint, a face, a PIN) must say `required`, and the page's signing provider must ask for the same.
 - `unavailable` is what a form that requires a signature does with a browser that has no passkeys: `refuse` when left out, or `accept`, which takes the submission unsigned.
 - `scope` is what the signature must cover, `envelope` when left out, and `statement` the exact words it must cover, none when left out. A signature over anything else is refused with 409 `signature.stale`.
 - A submission carries one signature, made at most ten minutes before it arrives (`envelopeVerifier.windowSeconds`).

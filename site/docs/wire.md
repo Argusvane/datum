@@ -30,7 +30,7 @@ The host pages say which setting switches each route on: [Spring Boot](/spring-b
 | 400 | `bad_document` | The body is not usable JSON, or is not the shape the route reads (for a submission: not an object, or members besides the ones listed below). A builder body that is JSON but no form definition is a 422, since the body is the definition itself. |
 | 400 | `bad_request` | A path or query parameter is not valid. `field` names it. |
 | 401 | `unauthorized` | The application's security wants a sign-in first. The code is there when the application uses the host's handler, as for a 403. |
-| 403 | `access.denied` | The application's security refused the caller. The code is there when the application uses the host's handler for its refusals (`DatumSecurityResponses` on Spring Boot, `access_errors` on FastAPI) or a Datum hook refused; other security answers in its own format. |
+| 403 | `access.denied` | The application's security refused the caller. The code is there when the application uses the host's handler for its refusals (`DatumSecurityResponses` on Spring Boot, `access_errors` on FastAPI, for Datum's routes only) or a Datum hook refused; other security answers in its own format. |
 | 413 | `bad_document` | The body is over the limit. |
 | 415 | `unsupported_media_type` | The `Content-Type` is not accepted. |
 | 422 | various | The request was understood and refused. The `errors` say why. |
@@ -144,7 +144,9 @@ Where each host takes these rules from:
 | Whether visitors may sign | `datum.webauthn.anonymous`, off by default | `anonymousSigning`, off by default |
 | Whose the passkey is, its form, whether it was revoked | The host's passkey repository | What `envelopeVerifier.credentials` answers for the passkey: `owner`, `formId`, `revoked` and `userHandle`. An answer without one of them is 503 `server.unavailable` |
 | The signing window | `datum.webauthn.window`, 600 seconds | `envelopeVerifier.windowSeconds`, 600 |
-| Whether the signer must be verified | The form's `user-verification`, `preferred` by default | The form's `signing.userVerification`, `required` by default |
+| Whether the signer must be verified | The form's `user-verification`, `preferred` by default | The form's `signing.userVerification`, `preferred` by default |
+
+With `preferred`, a signature made with a touch alone is accepted. A form that needs the person checked (a fingerprint, a face, a PIN) must say `required`.
 
 A signature's time is the page's claim, outside the signed text, so the window catches a slow delivery or a wrong clock and proves nothing. The TypeScript package asks for every member a page writes: a signature without a `participantId`, or with a `signedAt` that is not in milliseconds, is `signature.invalid` there, where Spring Boot does not read the first and takes ISO 8601 text for the second. In Spring Boot the 60 seconds are `datum.webauthn.signed-at-skew`. See [Signing](/signing).
 
@@ -485,6 +487,7 @@ This is the one place where a message may carry the kernel's own words, which ma
 | `definition.notRecord`, `definition.root.missing`, `definition.root.type` | The body is not an object; it has no root; the root is not a `form`. |
 | `definition.tooDeep` | Components nest more than 32 levels deep. |
 | `definition.tooManyComponents`, `option.tooMany`, `option.total.tooMany` | More than 10,000 components, 2,000 options in one component or 50,000 in all. |
+| `pdf.layout.invalid` | A PDF layout's id is not 1 to 128 letters, digits, dots, colons, hyphens or underscores: it is part of the PDF's address. `where` is `pdf`. The kernel uses the code too, for a layout without an id, a kind or its content. |
 | `definition.tooCostly` | The kernel could not check the definition within its budget. |
 | Any other | The kernel's own finding, such as `pattern.risky` or `component.id.duplicate`, or a hook's. |
 

@@ -112,7 +112,9 @@ A changed or dropped statement fails the challenge check. The statement is not p
 **7. User verification is configurable, recorded, and enforced only when required.**
 Registration and signing each take `required | preferred | discouraged`. The verifier records the
 UP and UV flags and the counter, and refuses only a missing UV when the policy in force is
-`required`.
+`required`. `preferred` is the default in the page, on the Spring Boot host and in
+`@argusvane/datum-submissions`, so a form that needs the person checked (a fingerprint, a face, a
+PIN) says `required`.
 
 **8. A registration a server can verify.** `registerCredential` takes the server's challenge (else 32 random bytes) and a user handle of 1 to 64 bytes (a string is base64url, not UTF-8 text), and returns the credential record plus the `userHandle` and the `response` (`clientDataJSON`, `authenticatorData`, `attestationObject`, `transports`; base64url, with `authenticatorData` from `getAuthenticatorData()` and empty where the browser has none, which `verifyRegistration` refuses) a server needs; a page that is its own relying party stores the record without them. `verifyRegistration(result, { expectedChallenge, expectedOrigins, rpId, requireUserVerification })` checks the type, the challenge, the origin, that the ceremony did not run in a cross-origin frame (no `crossOrigin: true`, no `topOrigin`), the rpId hash, user presence (and verification when required), that the backup flags agree (no BS without BE), the attested-credential flag, that the attested credential id equals the record's `id`, and that the record's `publicKey` is ES256 on P-256 or RS256 of at least 2048 bits (matching its `algorithm`), the JVM host's policy, and returns a `RegistrationVerdict` (`valid`, `checks`, `flags`, `signCount`, `reason`).
 

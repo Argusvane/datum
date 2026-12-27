@@ -309,17 +309,21 @@ describe("a sign-in to sign", () => {
 });
 
 describe("user verification", () => {
-  it("is asked of the signer unless the form says it is preferred", async () => {
+  it("is asked of the signer only where the form says it is required", async () => {
     const { service, store, sign, answer } = await setup({ userVerified: false });
-    expect(await answer(await sign("Ada"))).toEqual([422, "signature.invalid"]);
-    await service.updateSettings("f@1", { signing: { userVerification: "required" } });
-    expect(await answer(await sign("Ada"))).toEqual([422, "signature.invalid"]);
-    expect(await store.countRecords()).toBe(0);
-
-    await service.updateSettings("f@1", { signing: { userVerification: "preferred" } });
+    const signing = (userVerification: "required" | "preferred") =>
+      service.updateSettings("f@1", { signing: { userVerification } });
     const { record } = await service.receive({ document: (await sign("Ada")) as never }, ADA);
     expect(record.signatures?.envelope.status).toBe("valid");
     expect((await service.inspectRecord(record.id)).envelope.summary.status).toBe("valid");
+
+    await signing("required");
+    expect(await answer(await sign("Eve"))).toEqual([422, "signature.invalid"]);
+    expect(await store.countRecords()).toBe(1);
+
+    await signing("preferred");
+    await service.receive({ document: (await sign("Eve")) as never }, ADA);
+    expect(await store.countRecords()).toBe(2);
   });
 
   it.each<[string, (service: SubmissionService) => Promise<unknown>]>([

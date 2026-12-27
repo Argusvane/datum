@@ -223,7 +223,7 @@ function narrowestScope(scopes: readonly SubmissionSigningFormat["scope"][]): "e
 
 /**
  * The verdict on each signature, by itself: not whether the form takes it, nor whether its passkey was revoked since or
- * who sent it. `requireUserVerification` is `true` when absent, as a form's setting is; with `false` a signature made
+ * who sent it. `requireUserVerification` is `false` when absent, as a form's setting is `"preferred"`: a signature made
  * with a touch alone holds, and its `flags.userVerified` says so (`checks.userVerified` is `true` where it is not asked).
  */
 export async function inspectEnvelopeSignatures(
@@ -262,7 +262,7 @@ export async function inspectEnvelopeSignatures(
     const common = {
       expectedOrigins: deps.expectedOrigins,
       rpId: deps.rpId,
-      requireUserVerification: options.requireUserVerification ?? true,
+      requireUserVerification: options.requireUserVerification ?? false,
       // An inspection reports every scope (and the narrowest one signed, `scope`) for the caller to judge.
       expectedScope: SUBMISSION_SIGNING_SCOPES,
       ...(deps.subtle ? { subtle: deps.subtle } : {})

@@ -21,7 +21,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   passkey, PKY-24 to a passkey that signs only for the form it was made at, PKY-25 to a challenge that has expired, and
   PKY-26 and PKY-27 to the 429s of the passkey routes. Each is skipped until you set the host up for it: see
   `--revoke-path`, `--other-signing-form` and `--passkey-flood` (`datum.tck.revoke-path` and so on in Java). The case
-  set is `2026.12.27-10`.
+  set is `2026.12.27-11`.
+- `datum-host-check` and the Java host kit: BLD-09 also holds a host to refusing a PDF layout id that cannot be part of an
+  address, on a save and on a create. A host that passed before may fail.
 - `datum-host-check` and the Java host kit: PDF-17 holds a host with a key to sealing a layout that asks for a signature,
   named or chosen by the answers, PDF-18 to what `intact` says of a signature that something follows, and PDF-19 to a
   warning for a timestamp that is not counted, one whose signature algorithm nobody knows included. PDF-07 and PDF-16
@@ -231,8 +233,13 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   on pages where nothing is submitted. A busy server says "The site is busy right now. Try again in a moment."
 - `@argusvane/datum-submissions`: `errorResponse` gives each error the same sentence as the hosts, in `message`. It sent
   the code alone.
-- FastAPI (breaking): `access_errors` answers your application's 401 as well as its 403, as `unauthorized`, and keeps its
-  `WWW-Authenticate` header. Register only the 403 if your own 401 body should stay.
+- FastAPI (breaking): `access_errors` answers your application's 401 on Datum's routes as well as its 403, as
+  `unauthorized`, and keeps its `WWW-Authenticate` header. Register only the 403 if your own 401 body should stay.
+- FastAPI (breaking): `access_errors` changes only the refusals of Datum's own routes. A 401 or 403 on any other route of
+  your application, or where no route matches, now keeps your own detail: it is answered by your `HTTPException` handler,
+  or by FastAPI's. Before, every 403 of the application got Datum's body. Register your own reply for the class
+  `HTTPException`, not for the number 401 or 403: `access_errors` takes those two keys, and the handler registered last
+  replaces the other.
 - Java (breaking for code that calls them): `ErrorMapper.badDocument()` takes no argument, and
   `SubmissionOutdatedException` is no longer an `ErrorDetails`.
 - Builder on a host's page: a save refused because the form changed elsewhere shows the page's own advice (download this
@@ -240,6 +247,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - FastAPI: the translations of a form are always `Cache-Control: no-cache`, as on Spring Boot. They followed
   `datum.forms.cache.definition`, so a browser asked for the whole catalogue each time by default, or missed a new
   translation when you had set a longer time.
+- FastAPI (breaking): the builder refuses a form whose PDF layout id is not 1 to 128 letters, digits, `.`, `:`, `-` or
+  `_`, with 422 `pdf.layout.invalid`, on a save and on a create, as Spring Boot does. It is part of the PDF's address, and
+  FastAPI stored such a form before. Rename the layout to save the form.
 - `@argusvane/datum-submissions` (breaking): **the service holds a passkey signature to every rule Spring Boot has.** Until
   you tell it who sends each submission, it refuses every signature. What to change:
   - Pass `person`, the id of the person you signed in, to `receive` and `importPdf`. A signed submission without one is
@@ -249,8 +259,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
     `userHandle` (`null` for an owner, a form or a handle there is not). A passkey that was revoked, was made for another
     form or belongs to another person is 422 `signature.unusable`. An answer without one of them is 503
     `server.unavailable`.
-  - `envelopeVerifier.requireUserVerification` is gone. A form's `signing.userVerification` says it, `"required"` unless
-    you set `"preferred"`. `inspectEnvelopeSignatures` takes `{ requireUserVerification }` as its third argument.
+  - `envelopeVerifier.requireUserVerification` is gone. A form's `signing.userVerification` says it, `"preferred"` unless
+    you set `"required"`, as on Spring Boot: a signature made with a touch alone is accepted. A form that needs the
+    person checked (a fingerprint, a face, a PIN) must say `"required"`. `inspectEnvelopeSignatures` takes
+    `{ requireUserVerification }` as its third argument, `false` when left out.
     `inspectRecord` and `inspectDocument` no longer hold a signature to it: `flags.userVerified` says whether the person
     was checked.
   - A signature whose time is more than ten minutes from the server's clock is 422 `signature.invalid`.

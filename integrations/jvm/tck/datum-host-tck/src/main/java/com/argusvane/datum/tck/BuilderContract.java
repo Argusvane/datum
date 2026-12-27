@@ -115,6 +115,12 @@ public interface BuilderContract extends HostContract {
         return new TreeSet<>(value.propertyNames());
     }
 
+    /** What every host says of a PDF layout id that cannot be part of an address; it shows 64 characters of the id. */
+    private static String unusableLayoutId(String id) {
+        return "The PDF layout id \"" + id.substring(0, Math.min(64, id.length()))
+                + "\" may hold only letters, digits, \"_\", \".\", \":\" and \"-\", at most 128: it is part of the PDF's address.";
+    }
+
     private static String message(Reply reply) {
         return reply.json().path("errors").path(0).path("message").asString();
     }
@@ -416,7 +422,37 @@ public interface BuilderContract extends HostContract {
                     .put("formula", "matches(name, \"(a|a?)+\")");
         });
         assertThat(message(risky)).as("the message about the pattern").contains("(a|a?)+");
+        for (String id : List.of("tck/layout", "tck layout", "tckl\u00e4yout", "l".repeat(129))) {
+            for (Reply reply : savedAndCreated(loaded, id, it -> {})) {
+                assertRefused(reply, "pdf.layout.invalid", "pdf");
+                assertThat(message(reply)).as("the layout id's sentence").isEqualTo(unusableLayoutId(id));
+            }
+        }
+        // An id that may be used, in a definition refused for its version alone: nothing is stored.
+        for (String id : List.of("Tck9_.:-", "l".repeat(128))) {
+            for (Reply reply : savedAndCreated(loaded, id, it -> it.remove("version"))) {
+                assertRefused(reply, "definition.version.invalid", "definition.version");
+                assertThat(reply.json().path("errors").size())
+                        .as("the errors beside the layout id " + id + ": " + reply)
+                        .isEqualTo(1);
+            }
+        }
         assertThat(load().header("ETag")).as("the stored form").isEqualTo(loaded.header("ETag"));
+    }
+
+    /** The replies to a save and to a create of the loaded form with one PDF layout of this id. */
+    private List<Reply> savedAndCreated(Reply loaded, String layoutId, Consumer<ObjectNode> change) {
+        ObjectNode wrong = (ObjectNode) loaded.json();
+        ObjectNode layout = wrong.putObject("pdf")
+                .putArray("layouts")
+                .addObject()
+                .put("id", layoutId)
+                .put("kind", "generated");
+        layout.putObject("root").put("id", "tckpage").put("type", "section").putObject("configuration");
+        change.accept(wrong);
+        Reply saved = put(form(), wrong, HostTarget.Who.PERSON, null);
+        wrong.put("id", "datum-tck-layout");
+        return List.of(saved, write("POST", target().api("/forms"), wrong.toString(), Map.of()));
     }
 
     private Reply refuse(Reply loaded, String code, String where, Consumer<ObjectNode> change) {

@@ -261,6 +261,55 @@ def test_step_5_more_options_than_the_floor_allows_is_refused_without_the_kernel
     assert rig.trail == []
 
 
+def with_layouts(*ids: object, **overrides: Any) -> dict[str, Any]:
+    """Return the fixture definition with one PDF layout for each id."""
+    layouts = [{"id": layout_id, "kind": "generated", "root": {"id": "l", "type": "section"}} for layout_id in ids]
+    return {**definition(**overrides), "pdf": {"layouts": layouts}}
+
+
+@pytest.mark.parametrize(
+    "bad", ["two/words", "two words", "a" * 129, "caf\u00e9", "\u0661", "line\n"], ids=lambda bad: ascii(bad)[:12]
+)
+@pytest.mark.parametrize("creating", [False, True])
+def test_step_5_a_pdf_layout_id_that_cannot_be_part_of_an_address_is_refused_without_the_kernel(
+    bad: str, creating: bool
+) -> None:
+    with started_builder() as rig:
+        if creating:
+            value = with_layouts("fine", bad)
+            value["id"] = "new-form"
+            outcome = rig.create(value)
+        else:
+            outcome = rig.save(with_layouts("fine", bad))
+    assert isinstance(outcome, Refused)
+    sentence = (
+        f'The PDF layout id "{bad[:64]}" may hold only letters, digits, "_", ".", ":" and "-", at most 128: it is part'
+        " of the PDF's address."
+    )
+    assert [(error.code, error.field, error.message) for error in outcome.errors] == [
+        ("pdf.layout.invalid", "pdf", sentence)
+    ]
+    assert rig.trail == []
+
+
+def test_step_5_the_pdf_layout_ids_are_read_after_the_components_and_at_most_200_are_listed() -> None:
+    value = with_layouts("a/b")
+    del value["root"]["type"]
+    assert codes(read_shape(value)) == ["definition.root.type", "pdf.layout.invalid"]
+    del value["root"]
+    assert codes(read_shape(value)) == ["definition.root.missing", "pdf.layout.invalid"]
+    assert codes(read_shape(with_layouts(*["a/b"] * 300))) == ["pdf.layout.invalid"] * 200
+
+
+def test_step_5_a_pdf_layout_id_of_every_character_allowed_is_the_kernels_to_judge() -> None:
+    assert read_shape(with_layouts("Ab9_.:-", "a" * 128)) is None
+    # No id, an empty one or one that is no text: the kernel's own finding names it.
+    assert read_shape(with_layouts("", 7, None)) is None
+    odd: list[object] = [None, [], {"layouts": "x"}, {"layouts": ["x"]}]
+    for pdf in odd:
+        assert read_shape({**definition(), "pdf": pdf}) is None
+
+
 def test_step_6_an_id_that_is_not_the_forms_is_refused_definition_id_mismatch() -> None:
     with started_builder() as rig:
         other = rig.save(definition("other"))

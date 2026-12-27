@@ -172,13 +172,14 @@ the same code.
     with another user handle signs nothing (`signature.unusable`); the signer is verified where the form asks for it, and
     the signature's time falls inside the signing window (`signature.invalid`); a form that requires a signature takes an
     unsigned submission from a browser without passkeys only where it says `unavailable: "accept"`.
-    - Each rule is stated in one place, and leaving it out is the strict choice. What a form asks for is in its `signing`
-      settings (`userVerification`, `required` by default; `unavailable`, `refuse` by default). What the site allows is on
+    - Each rule is stated in one place. What a form asks for is in its `signing` settings (`userVerification`,
+      `preferred` by default; `unavailable`, `refuse` by default). What the site allows is on
       the service (`anonymousSigning`, `false` by default; `envelopeVerifier.windowSeconds`, 600 by default). The names follow
       Spring Boot's. `anonymousSigning` stands apart from the verifier, as `datum.webauthn.anonymous` does from whether
-      passkeys are set up: a visitor's unsigned submission can then be accepted where nobody can sign. The one default that differs is `userVerification`, `preferred` there: a page that signs with a touch alone
-      is refused here until the form says `preferred`, which a host sees at its first test, where the other default would
-      take weaker signatures in silence. There is no service-wide setting for it, so there is no second place to look.
+      passkeys are set up: a visitor's unsigned submission can then be accepted where nobody can sign.
+      The defaults are Spring Boot's too, and all but one are the strict choice. `userVerification` is `preferred`: a
+      signature made with a touch alone is taken, and its `flags.userVerified` says so. A form that needs the person
+      checked says `required`. There is no service-wide setting for it, so there is no second place to look.
     - What the service cannot know, the host says. Who sends is `receive`'s `person`: left out, the sender is a visitor, so
       a host that forgets it takes no signature at all. Whose a passkey is, its form, whether it was revoked and its user
       handle come with the key from `credentials`, each required and `null` where there is none. An answer without one

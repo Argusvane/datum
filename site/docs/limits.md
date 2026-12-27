@@ -37,7 +37,7 @@ The builder's Journeys designer holds the three journey caps as it edits: New jo
 |---|---|
 | Component id | A letter, then letters, digits, `_` or `-`. At most 128 characters. Unique across the whole form. Not `component`, `host`, `row`, `ancestor`, `constructor` or `prototype` |
 | Data key (`configuration.dataKey`) | Letters, digits, `_` or `-`, at most 128 characters, not digits alone, not `__proto__`. It may begin with a digit. Empty means the id is the segment |
-| Journey id, page id, PDF layout id | Not `__proto__`, `constructor` or `prototype`. Journey and page ids are unique within their list, and a page id that is also a component id is warned about |
+| Journey id, page id, PDF layout id | Not `__proto__`, `constructor` or `prototype`. A form saved through a host's builder also needs PDF layout ids of only letters, digits, `.`, `:`, `-` and `_`, or the save is refused with `pdf.layout.invalid`. Journey and page ids are unique within their list, and a page id that is also a component id is warned about |
 | Chrome part id | Non-empty, not `__proto__`, `constructor` or `prototype`, and unique across the header and footer |
 
 The reserved component ids are words a rule reads as scopes (`component`, `host`, `row`, `ancestor`) or names the translations map cannot key (`constructor`, `prototype`).
