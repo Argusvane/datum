@@ -15,7 +15,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - `datum-host-check` and the Java host kit: a new capability, `builder-read-only` (BRO-01 to BRO-04), checks a host
   whose form repository cannot save: every create and save is 501 `forms.readOnly` and stores nothing, the reads answer
   as ever and a translations write is stored. Both kits now accept that 501 among a reply's server errors. A
-  `switch` over the Java kit's `Capability` has a new constant to handle. The case set is `2026.12.27-2`.
+  `switch` over the Java kit's `Capability` has a new constant to handle.
 - `datum-host-check` and the Java host kit: 15 new cases hold every host to more of the wire contract. Four capabilities
   are new: `conventions` (content types, strict JSON, the size limit, on every write route you name), `inspect`,
   `data-sources` and `problem-details`. `forms` has FRM-06 to FRM-08 and `assets` AST-06, and older cases check more.
@@ -121,6 +121,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Changed
 
+- `datum-host-check` and the Java host kit: the flood cases sign in only for the inspect route and the dry run, so a slow
+  password check no longer holds up the rest. If your host keeps those two routes for some people, pass one of them with
+  `--person-header` (`datum.tck.person.header.<Name>` in Java) in place of `--header`, which still signs in on every
+  request. The case set is `2026.12.27-4`.
 - Java host kit (breaking for code that calls the record's constructor): `HostTarget` has three more members,
   `webAuthnOrigin`, `passkeyOwners` and `signingWindow`. Make a target with `HostTarget.builder`. The kit now depends on
   `io.github.erdtman:java-json-canonicalization`: add it to the class path when you run `HostTck` from a jar.

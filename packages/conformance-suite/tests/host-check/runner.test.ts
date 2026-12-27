@@ -264,6 +264,25 @@ describe("datum-host-check against a good host", () => {
     expect((await check(["--endpoint", counted.url, "--capabilities", "flood"])).code).toBe(0);
   });
 
+  it("fails FLD-01 on a host without a per-form limit, at the limits for a host whose sign-in is slow", async () => {
+    const limits = { pdf: "up", addressLimit: 130 } as const;
+    const unlimited = await host({ ...limits, floodLimit: Number.POSITIVE_INFINITY });
+    const result = await check(["--endpoint", unlimited.url, "--capabilities", "flood", "--only", "FLD-01"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(/FAIL FLD-01[\s\S]*after 120 submissions: expected HTTP 429/);
+    const good = await host({ ...limits, floodLimit: 10 });
+    const passed = await check(["--endpoint", good.url, "--capabilities", "flood"]);
+    expect(passed.code, passed.out).toBe(0);
+    expect(passed.out).toContain("4 passed, 0 failed, 0 skipped");
+    // The last route FLD-01 asks has its 62 tries left inside the address limit, so a missing count shows there too.
+    const posts = good.seen.filter(
+      (entry) => entry.method === "POST" && entry.headers["content-type"] !== "text/plain"
+    );
+    const beforeVerify = posts.findIndex((entry) => entry.target === "/api/pdf/verify");
+    expect(beforeVerify).toBeGreaterThan(0);
+    expect(beforeVerify + 62).toBeLessThanOrEqual(limits.addressLimit);
+  });
+
   it("fails FLD-03 on a host whose PDF routes look at the body before the address, and skips it when they are off", async () => {
     const early = await host({
       pdf: "up",
@@ -293,6 +312,28 @@ describe("datum-host-check against a good host", () => {
     const result = await check(["--endpoint", flawed.url, "--capabilities", "flood"]);
     expect(result.code).toBe(1);
     expect(result.out).toMatch(message);
+  });
+
+  it("signs in only on the questions and the dry run, on a host that keeps them for a person", async () => {
+    // The routes an application may keep for its form authors, refused before the limits count the request.
+    const authors = ["/api/inspect", "/api/submissions/test"];
+    const guarded = await host({
+      pdf: "up",
+      fault: (request, response) => {
+        if (!authors.includes(request.target) || request.headers.authorization === "Bearer ada") return false;
+        response.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        response.end(JSON.stringify(coded("unauthorized", 401)));
+        return true;
+      }
+    });
+    const person = ["--person-header", "Authorization=Bearer ada"];
+    const result = await check(["--endpoint", guarded.url, "--capabilities", "flood", ...person]);
+    expect(result.code, result.out).toBe(0);
+    expect(result.out).toContain("4 passed, 0 failed, 0 skipped");
+    const posts = guarded.seen.filter((entry) => entry.method === "POST");
+    const signedIn = posts.filter((entry) => entry.headers.authorization !== undefined);
+    expect([...new Set(signedIn.map((entry) => entry.target))].sort()).toEqual(authors);
+    expect(posts.filter((entry) => authors.includes(entry.target))).toEqual(signedIn);
   });
 
   it("skips FLD-04 when the inspect route is off", async () => {

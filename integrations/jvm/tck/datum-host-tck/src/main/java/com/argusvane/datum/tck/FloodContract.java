@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +17,8 @@ import org.junit.jupiter.api.Test;
  *   <li>FLD-01 ({@code Order.DEFAULT + 9000}): the per-form limit. It posts the refused CTL-02 document (no record is
  *       made) until the host refuses, at most 120 times, so a host sets a low limit ({@code datum.web.throttle.limit=30}
  *       on Spring Boot). Where those routes are on it does the same to an inspect question, a print and a verify, at most 62 times each;
- *       a dry run shares the inspect question's limit.</li>
+ *       a dry run shares the inspect question's limit. An address limit of 120 or less would answer the submissions in
+ *       place of a per-form limit that is missing.</li>
  *   <li>FLD-02 ({@code Order.DEFAULT + 9001}): the address limit. It posts a body that does not parse until the host
  *       refuses, at most 400 times. The per-form limit cannot count such a body (its key names the form, which only the
  *       parsed body gives), so a host without the address limit answers 400 {@code bad_document} every time. A request of
@@ -32,6 +34,10 @@ import org.junit.jupiter.api.Test;
  *       {@code Retry-After}, at most 120 seconds, so a host sets no longer {@code datum.web.throttle.window}) and spends its
  *       budget on that route alone. Skipped when it is off.</li>
  * </ul>
+ *
+ * <p>The questions to the inspect route and the dry run go out as {@link HostTarget.Who#PERSON}, since a host may keep
+ * those two routes for its form authors; every other request is a visitor's, so a host's password check slows none of
+ * them.
  */
 public interface FloodContract extends HostContract {
 
@@ -53,16 +59,19 @@ public interface FloodContract extends HostContract {
                 .matches("[1-9][0-9]*");
         assertThat(last.code()).isEqualTo("flood");
         if (assertPerFormLimit(
-                "/inspect", "application/json", "{\"op\":\"check\",\"form\":\"" + TckFixtures.FORM + "\"}")) {
+                "/inspect",
+                "application/json",
+                "{\"op\":\"check\",\"form\":\"" + TckFixtures.FORM + "\"}",
+                HostTarget.Who.PERSON)) {
             // The questions about a form and its dry runs are one count.
-            Reply dryRun = http().postJson(target().api("/submissions/test"), body);
+            Reply dryRun = postAsPerson(target().api("/submissions/test"), "application/json", body);
             if (dryRun.status() != 404) {
                 dryRun.assertRefused(429, "flood", "a dry run of the form whose limit the questions spent");
             }
         }
-        assertPerFormLimit("/pdf", "application/json", body);
+        assertPerFormLimit("/pdf", "application/json", body, HostTarget.Who.VISITOR);
         // A file that is not a PDF is counted too.
-        assertPerFormLimit("/pdf/verify", "application/pdf", "hello");
+        assertPerFormLimit("/pdf/verify", "application/pdf", "hello", HostTarget.Who.VISITOR);
     }
 
     /**
@@ -71,10 +80,10 @@ public interface FloodContract extends HostContract {
      *
      * @return whether the route is on
      */
-    private boolean assertPerFormLimit(String route, String contentType, String body) {
+    private boolean assertPerFormLimit(String route, String contentType, String body, HostTarget.Who who) {
         Reply reply = null;
         for (int i = 0; i < 62; i++) {
-            reply = http().post(target().api(route), contentType, body.getBytes(StandardCharsets.UTF_8));
+            reply = post(target().api(route), contentType, body, who);
             if (reply.status() == 404) {
                 return false;
             }
@@ -166,10 +175,10 @@ public interface FloodContract extends HostContract {
     @Order(Order.DEFAULT + 9003)
     default void theInspectRouteCountsAnAddressBeforeItReadsABody() throws InterruptedException {
         String inspect = target().api("/inspect");
-        Reply wrongType = http().post(inspect, "text/plain", "{}".getBytes(StandardCharsets.UTF_8));
+        Reply wrongType = postAsPerson(inspect, "text/plain", "{}");
         assumeTrue(wrongType.status() != 404, "the inspect route is off");
         assertThat(wrongType.status()).as(wrongType.toString()).isEqualTo(415);
-        Reply last = http().postJson(inspect, "{");
+        Reply last = postAsPerson(inspect, "application/json", "{");
         if (last.status() == 429) {
             assertFlood(last);
             long wait = Long.parseLong(last.header("Retry-After").orElseThrow());
@@ -178,22 +187,31 @@ public interface FloodContract extends HostContract {
                     .isLessThanOrEqualTo(120);
             // A second over, for a host that rounds the time left down.
             Thread.sleep((wait + 1) * 1000);
-            last = http().postJson(inspect, "{");
+            last = postAsPerson(inspect, "application/json", "{");
         }
         assertThat(last.status())
                 .as("a question that does not parse, from an address with budget left: " + last)
                 .isEqualTo(400);
         for (int i = 0; i < 400 && last.status() != 429; i++) {
-            last = http().postJson(inspect, "{");
+            last = postAsPerson(inspect, "application/json", "{");
         }
         assertFlood(last);
         // 429, not 413: the address is counted before the length is looked at.
-        assertFlood(http().postJson(
-                        inspect,
-                        "{\"op\":\"check\",\"definition\":{\"pad\":\"" + "x".repeat(1024 * 1024 + 16) + "\"}}"));
+        assertFlood(postAsPerson(
+                inspect,
+                "application/json",
+                "{\"op\":\"check\",\"definition\":{\"pad\":\"" + "x".repeat(1024 * 1024 + 16) + "\"}}"));
         // The questions alone spent the budget the routes share.
         http().postJson(target().api("/submissions"), "{")
                 .assertRefused(429, "flood", "a submission from an address whose questions spent its budget");
+    }
+
+    private Reply postAsPerson(String url, String contentType, String body) {
+        return post(url, contentType, body, HostTarget.Who.PERSON);
+    }
+
+    private Reply post(String url, String contentType, String body, HostTarget.Who who) {
+        return http().send("POST", url, contentType, body.getBytes(StandardCharsets.UTF_8), who, Map.of());
     }
 
     private static void assertFlood(Reply reply) {

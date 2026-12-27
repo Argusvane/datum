@@ -21,7 +21,12 @@ const LONGEST_WINDOW = 120;
  * reads the count there and never adds to it is found out. They spend the address's budget: the capability always runs last, and the
  * host sets a low per-form limit and an address limit above the rest of a kit run and below FLD-02's
  * 400 tries (Spring Boot: datum.web.throttle.limit=30 and datum.web.throttle.address-limit=300;
- * FastAPI: DATUM_WEB__THROTTLE__LIMIT=30 and DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300).
+ * FastAPI: DATUM_WEB__THROTTLE__LIMIT=30 and DATUM_WEB__THROTTLE__ADDRESS_LIMIT=300). An address limit of 120 or less
+ * would answer FLD-01's submissions in place of a per-form limit that is missing.
+ *
+ * The questions to the inspect route and the dry run go out as the person (`--person-header`), since a host may keep
+ * those two routes for its form authors; every other request is a visitor's, so a host's password check slows none of
+ * them. A host that tells nobody apart is given no person, and all of them are a visitor's.
  */
 export const FLOOD: CapabilityModule = {
   capability: "flood",
@@ -33,7 +38,7 @@ export const FLOOD: CapabilityModule = {
       order: 1073741823 + 9000, // Order.DEFAULT + 9000
       oracle: "FloodContract#askingTooOftenIs429WithRetryAfter",
       expects:
-        "POST <api>/submissions {document: CTL-02} up to 120 times until 429 -> the last answer is 429 flood with a Retry-After of whole seconds; where those routes are on, the same of <api>/inspect {op: check, form: the fixture form} (after which a dry run of CTL-02 on <api>/submissions/test is 429 flood too, where that route is on: one count), of <api>/pdf {document: CTL-02} and of <api>/pdf/verify with 'hello' as application/pdf (a file that is not a PDF is counted too), each at most 62 times, too few to reach the address limit",
+        "POST <api>/submissions {document: CTL-02} up to 120 times until 429 -> the last answer is 429 flood with a Retry-After of whole seconds; where those routes are on, the same of <api>/inspect {op: check, form: the fixture form} as the person (after which a dry run of CTL-02 on <api>/submissions/test as the person is 429 flood too, where that route is on: one count), of <api>/pdf {document: CTL-02} and of <api>/pdf/verify with 'hello' as application/pdf (a file that is not a PDF is counted too), each at most 62 times, too few to reach the address limit",
       async run(context) {
         const body = delivered(envelope("CTL-02"));
         let last: Reply | undefined;
@@ -45,13 +50,13 @@ export const FLOOD: CapabilityModule = {
         expectStatus(last, 429, "after 120 submissions");
         expectHeader(last, "Retry-After", WHOLE_SECONDS);
         expectCode(last, "flood");
-        for (const [route, contentType, sent] of [
-          ["/inspect", "application/json", JSON.stringify({ op: "check", form: FORM })],
-          ["/pdf", "application/json", body],
-          ["/pdf/verify", "application/pdf", "hello"]
+        for (const [route, contentType, sent, who] of [
+          ["/inspect", "application/json", JSON.stringify({ op: "check", form: FORM }), "person"],
+          ["/pdf", "application/json", body, "visitor"],
+          ["/pdf/verify", "application/pdf", "hello", "visitor"]
         ] as const) {
           const ask = (): Promise<Reply> =>
-            context.http.send("POST", context.api(route), { contentType, body: sent, jsonRoute: false });
+            context.http.send("POST", context.api(route), { contentType, body: sent, who, jsonRoute: false });
           let reply = await ask();
           if (reply.status === 404) continue; // The route is off.
           for (let i = 1; i < 62 && reply.status !== 429; i += 1) reply = await ask();
@@ -59,7 +64,7 @@ export const FLOOD: CapabilityModule = {
           expectHeader(reply, "Retry-After");
           expectCode(reply, "flood");
           if (route === "/inspect") {
-            const dryRun = await context.http.postJson(context.api("/submissions/test"), body);
+            const dryRun = await context.http.postJson(context.api("/submissions/test"), body, "person");
             if (dryRun.status !== 404) {
               expectRefusal(dryRun, 429, "flood", "a dry run of the form whose limit the questions spent");
             }
@@ -142,17 +147,18 @@ export const FLOOD: CapabilityModule = {
       order: 1073741823 + 9003, // Order.DEFAULT + 9003
       oracle: "FloodContract#theInspectRouteCountsAnAddressBeforeItReadsABody",
       expects:
-        "(skipped when the inspect route is off) POST <api>/inspect as text/plain -> 415, not counted; then, in a window with budget left (while the address is over its limit the case waits the Retry-After, at most 120 s), the body { -> 400, and again up to 400 times until 429 -> 429 flood with a Retry-After of whole seconds; a body of 1 MiB + 16 bytes of padding -> 429 flood, not 413; one body { on <api>/submissions -> 429 flood (the questions alone spent the budget the routes share)",
+        "(skipped when the inspect route is off) as the person, POST <api>/inspect as text/plain -> 415, not counted; then, in a window with budget left (while the address is over its limit the case waits the Retry-After, at most 120 s), the body { -> 400, and again up to 400 times until 429 -> 429 flood with a Retry-After of whole seconds; a body of 1 MiB + 16 bytes of padding -> 429 flood, not 413; one body { on <api>/submissions as a visitor -> 429 flood (the questions alone spent the budget the routes share)",
       async run(context) {
         const inspect = context.api("/inspect");
         const wrongType = await context.http.send("POST", inspect, {
           contentType: "text/plain",
           body: "{}",
+          who: "person",
           jsonRoute: false
         });
         assume(wrongType.status !== 404, "the inspect route is off");
         expectStatus(wrongType, 415, "a question of another content type");
-        const ask = (): Promise<Reply> => context.http.postJson(inspect, "{");
+        const ask = (): Promise<Reply> => context.http.postJson(inspect, "{", "person");
         let last = await ask();
         if (last.status === 429) {
           // Only a window the questions spend themselves shows that they add to the count and do not just read it.
@@ -169,7 +175,8 @@ export const FLOOD: CapabilityModule = {
         expectHeader(last, "Retry-After", WHOLE_SECONDS, what);
         const huge = await context.http.postJson(
           inspect,
-          `{"op":"check","definition":{"pad":"${"x".repeat(1024 * 1024 + 16)}"}}`
+          `{"op":"check","definition":{"pad":"${"x".repeat(1024 * 1024 + 16)}"}}`,
+          "person"
         );
         expectRefusal(huge, 429, "flood", "a huge question from an address over its limit");
         const submission = await context.http.postJson(context.api("/submissions"), "{");
