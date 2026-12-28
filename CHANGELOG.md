@@ -605,6 +605,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- Builder: dragging the first component onto a form that holds only its starting Submit button shows the blue line above
+  the button, where the component lands. It was drawn below the button.
 - Builder: the quick add card works in Safari: a press on a component type, or on All components, closed the card and
   did nothing. In every browser, a second press of the + that opened the card closes it, and a press on the card's own
   text leaves it open.

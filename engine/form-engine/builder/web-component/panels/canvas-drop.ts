@@ -206,9 +206,17 @@ export function bindDragDrop(canvas: CanvasInternals): void {
     // Read off the tree once per zone the drag is over, not on every dragover.
     const view = canvas.dragPlaces === undefined ? canvas.ctrl?.canvasTreeView() : undefined;
     const places = (canvas.dragPlaces ??= view ? slotPlaces(view) : new Map<string, number>());
-    const { index, before, after, axis } = zoneInsertion(zone, { x: dragEvent.clientX, y: dragEvent.clientY }, (id) =>
-      places.get(id)
-    );
+    const aimed = zoneInsertion(zone, { x: dragEvent.clientX, y: dragEvent.clientY }, (id) => places.get(id));
+    const parentId = zone.dataset.parentId || "root";
+    const slotId = zone.dataset.slotId || "content";
+    // A new component ("copy") may land elsewhere than the pointer says: before the Submit button a
+    // new form starts with, when that is all it holds. The marker goes where the drop will.
+    const index =
+      transfer?.effectAllowed === "copy" && canvas.ctrl
+        ? canvas.ctrl.newComponentDropIndex(parentId, slotId, aimed.index)
+        : aimed.index;
+    // Moved, it is before the slot's one component, which the marker would have followed.
+    const before = index === aimed.index ? aimed.before : (aimed.before ?? aimed.after);
 
     if (canvas.activeZone && canvas.activeZone !== zone) {
       canvas.activeZone.removeAttribute("data-db-drag-over");
@@ -216,13 +224,9 @@ export function bindDragDrop(canvas: CanvasInternals): void {
     canvas.activeZone = zone;
     zone.setAttribute("data-db-drag-over", "");
 
-    placeMarker(ensureMarker(canvas), zone, before, after, axis);
+    placeMarker(ensureMarker(canvas), zone, before, aimed.after, aimed.axis);
 
-    canvas.dropTarget = {
-      parentId: zone.dataset.parentId || "root",
-      slotId: zone.dataset.slotId || "content",
-      index
-    };
+    canvas.dropTarget = { parentId, slotId, index };
   });
 
   canvas.root.addEventListener("dragleave", (event) => {
