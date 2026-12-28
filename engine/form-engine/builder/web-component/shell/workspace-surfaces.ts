@@ -20,7 +20,7 @@ import type { DatumBuilderDataElement } from "../../data/data-surface.js";
 import type { DatumBuilderLanguagesElement } from "../../languages/languages-surface.js";
 import type { DatumBuilderPrintElement } from "../../print/print-surface.js";
 import type { DatumBuilderLogicElement } from "../../logic/logic-surface.js";
-import { DESIGNER_WORKSPACES, isDesignerWorkspace, workspaceForMode } from "./workspace-ids.js";
+import { DESIGNER_WORKSPACES, isDesignerWorkspace, isSurfaceWorkspace, workspaceForMode } from "./workspace-ids.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { drawnParts } from "./shell-dom.js";
 import { feedTestsPins, flushPendingRuleOpen } from "./tests-wiring.js";
@@ -209,7 +209,7 @@ const logicSurface: LazySurface<LogicSurfaceModule, DatumBuilderLogicElement> = 
  * card with Retry when the load fails. It gets the form's controller and the
  * whole definition (for the journeys' and layouts' rules it lists read-only).
  */
-export function syncLogic(shell: ShellInternals): void {
+function syncLogic(shell: ShellInternals): void {
   syncSurface(shell, logicSurface);
 }
 
@@ -220,14 +220,7 @@ export function onOverview(shell: ShellInternals): boolean {
 
 /** Whether the workspace on the page puts the canvas and the inspector away (the styles' `display: none` for these). */
 export function canvasPutAway(shell: ShellInternals): boolean {
-  const workspace = shell.workspaceValue;
-  return (
-    workspace === "logic" ||
-    workspace === "data" ||
-    workspace === "languages" ||
-    workspace === "print" ||
-    onOverview(shell)
-  );
+  return isSurfaceWorkspace(shell.workspaceValue) || onOverview(shell);
 }
 
 /**
@@ -377,7 +370,7 @@ export function rescueFocus(
  * open, their chunk loaded the first time; a designer gets "‹ Journeys" or "‹ Layouts" back to
  * its overview on the canvas.
  */
-export function syncOverview(shell: ShellInternals): void {
+function syncOverview(shell: ShellInternals): void {
   // Read when the overview is on, where the workspace is a designer's.
   const section = shell.workspaceValue as OverviewSection;
   const what = section === "pdf" ? "layouts" : "journeys";
@@ -458,7 +451,7 @@ const dataSurface: LazySurface<DataSurfaceModule, DatumBuilderDataElement> = {
  * Data's surface: shown while Data is on, its chunk loaded the first time, a card
  * with Retry when the load fails. It edits the form's controller through the selection's draft.
  */
-export function syncData(shell: ShellInternals): void {
+function syncData(shell: ShellInternals): void {
   syncSurface(shell, dataSurface);
 }
 
@@ -506,7 +499,7 @@ const languagesSurface: LazySurface<LanguagesSurfaceModule, DatumBuilderLanguage
  * a card with Retry when the load fails. It edits the form's controller; the other modes' texts
  * (a journey's wording) are listed with it, read only, refreshed on every visit.
  */
-export function syncLanguages(shell: ShellInternals): void {
+function syncLanguages(shell: ShellInternals): void {
   syncSurface(shell, languagesSurface);
 }
 
@@ -540,7 +533,7 @@ const printSurface: LazySurface<PrintSurfaceModule, DatumBuilderPrintElement> = 
  * Print's surface: shown while Print is on, its chunk loaded the first time, a card with Retry
  * when the load fails. It edits the form's controller; its samples are its own, never the form's.
  */
-export function syncPrint(shell: ShellInternals): void {
+function syncPrint(shell: ShellInternals): void {
   syncSurface(shell, printSurface);
 }
 
@@ -646,4 +639,29 @@ export function languagesExtraTexts(shell: ShellInternals, words: BuilderTextOpt
 /** The modes' texts Languages lists under PDF (`BuilderMode.languageTexts`). */
 export function languagesPdfTexts(shell: ShellInternals, words: BuilderTextOptions): TranslatableText[] {
   return [...shell.modeMap.values()].flatMap((mode) => mode.languageTexts?.(words) ?? []);
+}
+
+/** Every surface by its {@link LazySurface.name}: a workspace change syncs them in this order. */
+const SURFACE_SYNCS: Readonly<Record<string, (shell: ShellInternals) => void>> = {
+  logic: syncLogic,
+  data: syncData,
+  languages: syncLanguages,
+  print: syncPrint,
+  overview: syncOverview
+};
+
+/** Shows the surface of the workspace on the page and hides the others. */
+export function syncSurfaces(shell: ShellInternals): void {
+  for (const sync of Object.values(SURFACE_SYNCS)) {
+    sync(shell);
+  }
+}
+
+/** Retry on a surface's failure card: that surface is loaded again. */
+export function retrySurface(shell: ShellInternals, target: Partial<Element> | null): void {
+  for (const [name, sync] of Object.entries(SURFACE_SYNCS)) {
+    if (target?.closest?.(`[data-${name}-retry]`)) {
+      sync(shell);
+    }
+  }
 }

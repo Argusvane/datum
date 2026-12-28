@@ -5,6 +5,8 @@
  * key so two builders on one origin can remember different layouts.
  */
 
+import { isDesignerWorkspace, isWorkspace, type FormWorkspace } from "./workspace-ids.js";
+
 /** The side column's width, clamped to what still reads as a panel. */
 export const SIDE_MIN = 160;
 /*
@@ -71,7 +73,7 @@ export interface PanelMemory {
 }
 
 /** The workspaces `persist-panels` puts back. */
-export type RememberedWorkspace = "form" | "logic" | "data" | "languages" | "print";
+export type RememberedWorkspace = FormWorkspace;
 
 export interface PanelMemoryStore {
   getItem(key: string): string | null;
@@ -169,13 +171,7 @@ export function readPanelMemory(key: string, store: PanelMemoryStore = panelMemo
     memory.propsWidth = propsWidth;
   }
   const workspace = record.workspace;
-  if (
-    workspace === "form" ||
-    workspace === "logic" ||
-    workspace === "data" ||
-    workspace === "languages" ||
-    workspace === "print"
-  ) {
+  if (isWorkspace(workspace) && !isDesignerWorkspace(workspace)) {
     memory.workspace = workspace;
   }
   return memory;

@@ -37,6 +37,11 @@ export function isDesignerWorkspace(id: BuilderWorkspace): id is DesignerWorkspa
   return id === "journeys" || id === "pdf";
 }
 
+/** Whether `id` puts a surface of its own where the form's canvas stands: every form workspace but Form itself. */
+export function isSurfaceWorkspace(id: BuilderWorkspace): id is Exclude<FormWorkspace, "form"> {
+  return id !== "form" && !isDesignerWorkspace(id);
+}
+
 /** The designer workspace a mode belongs to; none for the form, or a host's mode of another kind. */
 export function workspaceForMode(modeId: string): DesignerWorkspace | undefined {
   return (Object.keys(DESIGNER_WORKSPACES) as DesignerWorkspace[]).find((id) => DESIGNER_WORKSPACES[id] === modeId);

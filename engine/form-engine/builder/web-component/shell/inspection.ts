@@ -11,7 +11,7 @@ import { DESIGNER_WORKSPACES } from "./workspace-ids.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { listenModeHistory, syncBar, bindBar } from "./bar-controls.js";
 import { syncInspector, setPanel } from "./strip-panel-state.js";
-import { watchFormFields, watchFindings, panelOff } from "./features.js";
+import { watchFormFields, watchFindings, panelOff, rulesOffered } from "./features.js";
 import { modeSettingsGroups, modeLabel } from "./modes-and-documents.js";
 import { workspaceLabel } from "./workspaces.js";
 import { applyPanelIcons } from "./words-and-glyphs.js";
@@ -212,7 +212,7 @@ export function modeOwning(shell: ShellInternals, controller: BuilderController)
 export function applyInspectorSettings(shell: ShellInternals, mode: BuilderMode): void {
   shell.propertiesEl.primary = mode.id === PRIMARY_BUILDER_MODE;
   const rules = mode.inspector?.rules;
-  shell.propertiesEl.showRulesTab = rules !== false && shell.featureEnabled("logic");
+  shell.propertiesEl.showRulesTab = rulesOffered(shell, mode);
   shell.propertiesEl.ruleSource = typeof rules === "object" ? rules : undefined;
 }
 
@@ -398,9 +398,7 @@ export function applyPanelControllersInner(shell: ShellInternals, controller: Bu
   // PDF reads; a journey's offer their own, stored in their configuration.
   const rules = shell.activeMode.inspector?.rules;
   const ruleSource = typeof rules === "object" ? rules : undefined;
-  // Rules are Logic's: without the `logic` feature there is no Rules tab on any mode.
-  shell.propertiesEl.showRulesTab = rules !== false && shell.featureEnabled("logic");
-  shell.formSettingsEl.showRulesTab = rules !== false && shell.featureEnabled("logic");
+  shell.propertiesEl.showRulesTab = shell.formSettingsEl.showRulesTab = rulesOffered(shell, shell.activeMode);
   shell.propertiesEl.ruleSource = ruleSource;
   shell.formSettingsEl.ruleSource = ruleSource;
   if (shell.variablesPanelEl) {
