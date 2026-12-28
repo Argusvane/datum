@@ -226,7 +226,19 @@ function openQuickAdd(
   if (canvas.rendererEl) {
     resize?.observe(canvas.rendererEl);
   }
+  // A press on the card, or on the button that opened it, leaves focus in the filter. Safari focuses no
+  // button on a press, so focus would go nowhere and the focusout below would take the card away before
+  // the click: no type could be added. The click itself still comes.
+  const onPress = (event: Event): void => {
+    const path = event.composedPath();
+    const button = expander(state);
+    if ((path.includes(card) && !path.includes(filterOf(card))) || (button && path.includes(button))) {
+      event.preventDefault();
+    }
+  };
+  canvas.root.addEventListener("mousedown", onPress, true);
   state.unbind = () => {
+    canvas.root.removeEventListener("mousedown", onPress, true);
     page?.removeEventListener("scroll", onScroll);
     resize?.disconnect();
   };
