@@ -6,7 +6,15 @@ import type { FormError } from "../../core/errors/form-error.js";
 import { addressOf, resolveText } from "../../core/localization/translations.js";
 import type { FieldKind } from "../../registry/kinds.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
-import { answerView, cellStateOf, isNestedCollection, kindOf, rowsView, writabilityOfState } from "../answers/index.js";
+import {
+  answerView,
+  cellStateOf,
+  isNestedCollection,
+  kindOf,
+  placeOf,
+  rowsView,
+  writabilityOfState
+} from "../answers/index.js";
 import { pageOf } from "../result-caps.js";
 import { AGENT_TOOLSET_VERSION, ToolRefusal, type AgentTool, type ToolData, within } from "../tool-types.js";
 import {
@@ -44,7 +52,7 @@ import {
   type WordedError
 } from "./describe.js";
 import { displayOf } from "./display.js";
-import { featureOff, placeOf, refProblem, resolveRef, unknownField, type ResolvedRef } from "./guards.js";
+import { featureOff, refProblem, resolveRef, unknownField, type ResolvedRef } from "./guards.js";
 import type { FormAgentHost } from "./host.js";
 import { storedValues } from "./journal.js";
 import { wordErrors } from "./messages.js";

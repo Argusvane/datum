@@ -17,35 +17,35 @@ import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
 import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
 import {
+  FIELD_PATH_MAX,
+  FIELD_PATH_PATTERN,
   cellStateOf,
   isNestedCollection,
+  isOwnValueField,
   kindOf,
-  unfillableStaticKind,
+  ownerOfTemplate,
+  placeOf,
+  rowPathOf,
+  suggestionsFor,
   writabilityOfState,
+  type RowPath,
   type UnfillableKind,
-  type WhyNotWritable,
-  type WritabilityPlace
+  type WhyNotWritable
 } from "../answers/index.js";
 import type { Refusal } from "./coerce.js";
 import type { RenderMemo } from "./describe.js";
 
-/** The runtime's own path grammar, at most 256 characters. */
-export const PATH_PATTERN = /^@?[A-Za-z0-9_-]+(\[\d+\])?(\.[A-Za-z0-9_-]+(\[\d+\])?)*$/u;
-export const PATH_MAX = 256;
 export const LOCALE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/u;
-
-const SUGGESTIONS_CAP = 5;
-const SUGGESTION_DISTANCE = 3;
 
 /** What a reference must look like; `undefined` when it fits, else the `expected` wording of a `bad-input` problem. */
 export function refProblem(ref: unknown): string | undefined {
   if (typeof ref !== "string" || ref.length === 0) {
     return "a field path or id";
   }
-  if (ref.length > PATH_MAX) {
-    return `a field path of at most ${PATH_MAX} characters`;
+  if (ref.length > FIELD_PATH_MAX) {
+    return `a field path of at most ${FIELD_PATH_MAX} characters`;
   }
-  if (!PATH_PATTERN.test(ref)) {
+  if (!FIELD_PATH_PATTERN.test(ref)) {
     return "a field path: segments of letters, digits, _ and -, joined by dots, with an optional [n] row index";
   }
   return undefined;
@@ -56,25 +56,6 @@ export function localeProblem(locale: unknown): string | undefined {
     return "a locale code such as 'en' or 'fr-CA'";
   }
   return LOCALE_PATTERN.test(locale) ? undefined : "a locale code such as 'en' or 'fr-CA'";
-}
-
-/** A row-entry path taken apart: `items[2].qty` → the collection, the row and the key within it. */
-export interface RowPath {
-  collection: string;
-  index: number;
-  key: string;
-}
-
-export function rowPathOf(path: string): RowPath | undefined {
-  const match = /^(.*?)\[(\d+)\]\.(.+)$/u.exec(path);
-  if (match === null) {
-    return undefined;
-  }
-  const [, collection, index, key] = match;
-  if (collection === undefined || index === undefined || key === undefined || collection.includes("[")) {
-    return undefined;
-  }
-  return { collection, index: Number(index), key };
 }
 
 export interface ResolvedRef {
@@ -104,21 +85,6 @@ export function templateField(
     if (memo.rowKeys.get(node.id) === key) {
       return memo.modelById.get(node.id);
     }
-  }
-  return undefined;
-}
-
-/** The collection a row template field belongs to, when it is one. */
-export function ownerOfTemplate(memo: RenderMemo, model: RenderComponentModel): RenderComponentModel | undefined {
-  if (!memo.rowKeys.has(model.id) || model.row !== undefined) {
-    return undefined;
-  }
-  let current = model.parentId !== undefined ? memo.modelById.get(model.parentId) : undefined;
-  while (current !== undefined) {
-    if (current.rows !== undefined) {
-      return current;
-    }
-    current = current.parentId !== undefined ? memo.modelById.get(current.parentId) : undefined;
   }
   return undefined;
 }
@@ -190,48 +156,6 @@ export function resolveRef(ref: string, memo: RenderMemo, runtime: FormRuntime):
   // Last, so a field whose own path is another table's collection path keeps its name.
   const table = collectionModel(memo, ref);
   return table !== undefined ? { model: table, path: table.valuePath, id: table.id } : undefined;
-}
-
-/** Levenshtein distance, for the `did you mean` suggestions. */
-export function levenshtein(a: string, b: string): number {
-  if (a === b) {
-    return 0;
-  }
-  const rows = a.length + 1;
-  const cols = b.length + 1;
-  let previous = Array.from({ length: cols }, (_, index) => index);
-  for (let i = 1; i < rows; i += 1) {
-    const current = [i];
-    for (let j = 1; j < cols; j += 1) {
-      const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
-      current[j] = Math.min(
-        (previous[j] as number) + 1,
-        (current[j - 1] as number) + 1,
-        (previous[j - 1] as number) + cost
-      );
-    }
-    previous = current;
-  }
-  return previous[cols - 1] as number;
-}
-
-/** Up to five paths or ids within an edit distance of three of `ref`, nearest first. */
-export function suggestionsFor(ref: string, memo: RenderMemo): string[] {
-  const candidates = new Set<string>();
-  for (const model of memo.models) {
-    if (model.parentId === undefined || model.row !== undefined || unfillableStaticKind(model) !== undefined) {
-      continue;
-    }
-    candidates.add(model.valuePath);
-    candidates.add(model.id);
-  }
-  const lower = ref.toLowerCase();
-  return [...candidates]
-    .map((candidate) => ({ candidate, distance: levenshtein(lower, candidate.toLowerCase()) }))
-    .filter(({ distance }) => distance <= SUGGESTION_DISTANCE)
-    .sort((a, b) => a.distance - b.distance || a.candidate.localeCompare(b.candidate))
-    .slice(0, SUGGESTIONS_CAP)
-    .map(({ candidate }) => candidate);
 }
 
 export function unknownField(ref: string, memo: RenderMemo): Refusal {
@@ -390,35 +314,6 @@ export function writeGuard(
     return featureOff("data-sources");
   }
   return undefined;
-}
-
-/**
- * Whether a model is a journey presentation's own value field: a node of kind
- * `"field"` whose answer the running presentation keeps under its own `@` key (`ownKeys`). The
- * presentation's other `@` nodes are not: its container, its own layouts and static drawings,
- * and the placeholders that stand for a form field drawn on the page (that field is written by
- * its own path).
- */
-export function isOwnValueField(model: RenderComponentModel, runtime: FormRuntime): boolean {
-  return model.valuePath.startsWith("@") && runtime.presentationIndex()?.ownKeys[model.id] === model.valuePath;
-}
-
-/**
- * Whether a model is a journey presentation's own value field drawn on the page shown now: the running presentation places its node on the
- * journey's current page. The render memo holds every page's own nodes, so the page is read
- * from the presentation index, never from the memo.
- */
-export function ownFieldOnPage(model: RenderComponentModel, runtime: FormRuntime): boolean {
-  if (!isOwnValueField(model, runtime)) {
-    return false;
-  }
-  const page = runtime.presentationIndex()?.pageOf[model.id];
-  return page !== undefined && page === runtime.journeyView()?.pageId;
-}
-
-/** The place the shared writability module reads for an `@` model (`answers/writability.ts`). */
-export function placeOf(model: RenderComponentModel, runtime: FormRuntime): WritabilityPlace | undefined {
-  return model.valuePath.startsWith("@") ? { ownFieldOnPage: ownFieldOnPage(model, runtime) } : undefined;
 }
 
 /**

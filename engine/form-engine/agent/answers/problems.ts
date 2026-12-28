@@ -41,6 +41,20 @@ export function echoValue(got: unknown): unknown {
   return Array.isArray(got) ? `an array of ${got.length}` : "an object";
 }
 
+/** The value a refusal's message says did not read: a scalar as it is (a long string cut), anything else by shape. */
+export function describeGot(got: unknown): string {
+  if (typeof got === "string") {
+    return `'${got.length > 60 ? `${got.slice(0, 57)}…` : got}'`;
+  }
+  if (got === null) {
+    return "null";
+  }
+  if (typeof got === "object") {
+    return Array.isArray(got) ? "An array" : "An object";
+  }
+  return String(got);
+}
+
 /** A value that does not read as `expected` for a field of `kind`. */
 export function invalidValueProblem(
   path: string,

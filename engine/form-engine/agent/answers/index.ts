@@ -17,6 +17,19 @@ export {
   type RowsCoerceOptions
 } from "./coerce.js";
 export {
+  FIELD_PATH_MAX,
+  FIELD_PATH_PATTERN,
+  budgetTimer,
+  indexModels,
+  isOwnValueField,
+  ownerOfTemplate,
+  placeOf,
+  rowPathOf,
+  suggestionsFor,
+  type DrawnFields,
+  type RowPath
+} from "./fields.js";
+export {
   DESCRIPTION_CAP,
   LABEL_CAP,
   isCalculated,
@@ -30,6 +43,7 @@ export {
 } from "./kinds.js";
 export { OPTIONS_IN_PROBLEM, matchOption, normalizeLabel, type MatchOptions } from "./match.js";
 export {
+  describeGot,
   echoValue,
   invalidValueProblem,
   type AnswerProblem,

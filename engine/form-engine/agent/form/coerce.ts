@@ -18,6 +18,7 @@ import type { FieldKind } from "../../registry/kinds.js";
 import {
   coerceAnswer,
   coerceRowsAnswer,
+  describeGot,
   echoValue,
   matchOption as matchAnswerOption,
   STRING_VALUE_CAP,
@@ -49,19 +50,6 @@ export function invalidValue(path: string, kind: FieldKind, expected: string, go
     hint: `Pass ${expected} for \`${path}\`.`,
     details: { path, kind, expected, got: echoValue(got) }
   };
-}
-
-function describeGot(got: unknown): string {
-  if (typeof got === "string") {
-    return `'${got.length > 60 ? `${got.slice(0, 57)}…` : got}'`;
-  }
-  if (got === null) {
-    return "null";
-  }
-  if (typeof got === "object") {
-    return Array.isArray(got) ? "An array" : "An object";
-  }
-  return String(got);
 }
 
 /**
