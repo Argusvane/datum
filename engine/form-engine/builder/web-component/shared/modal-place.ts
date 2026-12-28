@@ -260,3 +260,17 @@ export function showBuilderModal(dialog: HTMLDialogElement): boolean {
   dialog.setAttribute("open", "");
   return true;
 }
+
+/**
+ * Raises the prompt a fresh paint drew under `root` (`dialog[data-prompt]`, the unsaved-edits
+ * question and its like), focus on the answer it offers first. The dialog this call opened;
+ * `undefined` when nothing is asked, or the prompt was up already.
+ */
+export function raisePrompt(root: ParentNode): HTMLDialogElement | undefined {
+  const dialog = root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
+  if (!dialog || !showBuilderModal(dialog)) {
+    return undefined;
+  }
+  dialog.querySelector<HTMLElement>("[autofocus]:not([disabled])")?.focus();
+  return dialog;
+}

@@ -56,9 +56,9 @@ import { builderTokens } from "../web-component/shared/styles.js";
 import { composingKey } from "../composing-key.js";
 import { translationCoverageReader, translationPointerHtml } from "../web-component/shared/inspector-fields.js";
 import type { BuilderLanguagesGotoDetail } from "../languages/languages-surface.js";
-import { showBuilderModal } from "../web-component/shared/modal-place.js";
+import { raisePrompt } from "../web-component/shared/modal-place.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
-import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
+import { menuItemsOf, menuEndFor, walkMenu } from "../web-component/shared/menu-keys.js";
 import { DIRTY_FLAG_STYLES } from "../web-component/shared/dirty-flag-styles.js";
 import { findByFocusKey, focusWithCaret, keyedFocusOf, type KeyedFocus } from "../web-component/shared/focus-key.js";
 import {
@@ -781,9 +781,10 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
     const target = event.target as EventTargetLike | null;
     const onButton = Boolean(target?.closest?.("[data-chrome-more]"));
     if (!this.menuOpen) {
-      if (onButton && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      const end = menuEndFor(event.key);
+      if (onButton && end !== undefined) {
         event.preventDefault();
-        this.setMenuOpen(true, event.key === "ArrowDown" ? "first" : "last");
+        this.setMenuOpen(true, end);
         return true;
       }
       return false;
@@ -799,15 +800,7 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
       this.setMenuOpen(false);
       return true;
     }
-    const items = this.menuItems();
-    const at = items.indexOf(target as HTMLElement);
-    const next = rovingIndex(event.key, at, items.length);
-    if (next === undefined) {
-      return false;
-    }
-    event.preventDefault();
-    items[next]?.focus();
-    return true;
+    return walkMenu(event, this.menuItems());
   }
 
   public override disconnectedCallback(): void {
@@ -1019,16 +1012,10 @@ export class DatumBuilderChromePanelElement extends BuilderPanelElement {
 
   /** Shows the prompt that is up modally, as the inspector does; Escape is "not now", never an answer. */
   private openPrompt(): void {
-    const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (!dialog) {
-      return;
-    }
-    showBuilderModal(dialog);
-    dialog.addEventListener("cancel", (event) => {
+    raisePrompt(this.root)?.addEventListener("cancel", (event) => {
       event.preventDefault();
       this.dismissPrompt();
     });
-    dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
   }
 
   private dismissPrompt(): void {

@@ -21,7 +21,7 @@ import {
   renderDocuments,
   documentMenuEl
 } from "./modes-and-documents.js";
-import { menuItemsOf, rovingIndex } from "../shared/menu-keys.js";
+import { menuItemsOf, menuEndFor, walkMenu } from "../shared/menu-keys.js";
 
 export function onChange(shell: ShellInternals, event: Event): void {
   // A change dispatched on the shadow root itself has no element for a target.
@@ -174,13 +174,10 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
     return;
   }
   // The document's label: Down and Up open its menu at the first or the last item.
-  if (
-    target?.dataset?.documentMenu !== undefined &&
-    documentMenuEl(shell).hidden &&
-    (event.key === "ArrowDown" || event.key === "ArrowUp")
-  ) {
+  const end = menuEndFor(event.key);
+  if (target?.dataset?.documentMenu !== undefined && documentMenuEl(shell).hidden && end !== undefined) {
     event.preventDefault();
-    toggleDocumentMenu(shell, event.key === "ArrowDown" ? "first" : "last");
+    toggleDocumentMenu(shell, end);
     return;
   }
   // Tab puts the menu away and moves on from the label, as focus would else be left in a menu
@@ -197,18 +194,8 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
   }
   // The document's menu: the arrows walk its items,
   // wrapping, and Home and End jump to the ends, as a menu's do.
-  if (
-    !documentMenuEl(shell).hidden &&
-    target?.getAttribute?.("role") === "menuitem" &&
-    (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End")
-  ) {
-    const items = menuItemsOf(documentMenuEl(shell));
-    const index = items.indexOf(target as HTMLElement);
-    const next = index >= 0 ? rovingIndex(event.key, index, items.length) : undefined;
-    if (next !== undefined) {
-      event.preventDefault();
-      items[next]?.focus();
-    }
+  const items = documentMenuEl(shell).hidden ? [] : menuItemsOf(documentMenuEl(shell));
+  if (items.includes(target as HTMLElement) && walkMenu(event, items)) {
     return;
   }
   // Arrow keys walk the strip and the tab strip; Enter/Space activate through the button.

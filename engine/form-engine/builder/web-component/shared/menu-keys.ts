@@ -1,8 +1,8 @@
 /**
  * The keys of the builder's vertical menus (the chrome panel's ⋯, the inspector's, the file and document menus,
  * the tests panel's Add step, Print's Insert, the formula box's helper menus): where the arrows, Home and End move focus, and
- * which of a menu's items they can land on. Pure functions: each menu keeps its own listeners,
- * its own Escape and Tab, and its own open and closed state.
+ * which of a menu's items they can land on. Each menu keeps its own listeners, its own Escape and
+ * Tab, and its own open and closed state.
  */
 
 /**
@@ -26,6 +26,25 @@ export function rovingIndex(key: string, at: number, length: number): number | u
     default:
       return undefined;
   }
+}
+
+/** Which end of its menu a key on the menu's button opens it at: Down the first item, Up the last; `undefined` for any other key. */
+export function menuEndFor(key: string): "first" | "last" | undefined {
+  if (key === "ArrowDown") {
+    return "first";
+  }
+  return key === "ArrowUp" ? "last" : undefined;
+}
+
+/** Moves focus among `items` for a walking key ({@link rovingIndex}, from the event's target); whether the key was one. */
+export function walkMenu(event: KeyboardEvent, items: readonly HTMLElement[]): boolean {
+  const next = rovingIndex(event.key, items.indexOf(event.target as HTMLElement), items.length);
+  if (next === undefined) {
+    return false;
+  }
+  event.preventDefault();
+  items[next]?.focus();
+  return true;
 }
 
 /** Every kind of item a menu holds: one that does something, one that is ticked, one of an either-or. For {@link menuItemsOf}. */

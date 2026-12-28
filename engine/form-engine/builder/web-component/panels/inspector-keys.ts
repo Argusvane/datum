@@ -7,7 +7,7 @@
  * handing itself over as an {@link InspectorInternals}.
  */
 import { composingKey } from "../../composing-key.js";
-import { rovingIndex, selectListOpen } from "../shared/menu-keys.js";
+import { rovingIndex, selectListOpen, menuEndFor, walkMenu } from "../shared/menu-keys.js";
 import { escapeMayAsk } from "../shared/discard-question.js";
 import { asksForLineBreak, isWrappingText, refusesLineBreaks } from "../shared/growing-text.js";
 import { loadedDialogs } from "./inspector-dialogs-loader.js";
@@ -40,11 +40,12 @@ function moreMenu(panel: InspectorInternals, event: KeyboardEvent): boolean {
   const target = targetOf(event);
   const onButton = Boolean(target?.closest?.("[data-inspector-more]"));
   if (!panel.inspectorMenuOpen) {
-    if (!onButton || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) {
+    const end = menuEndFor(event.key);
+    if (!onButton || end === undefined) {
       return false;
     }
     event.preventDefault();
-    panel.toggleInspectorMenu(event.key === "ArrowDown" ? "first" : "last");
+    panel.toggleInspectorMenu(end);
     return true;
   }
   if (event.key === "Escape") {
@@ -64,14 +65,7 @@ function moreMenu(panel: InspectorInternals, event: KeyboardEvent): boolean {
     panel.syncInspectorMenu();
     return true;
   }
-  const items = panel.inspectorMenuItems();
-  const next = rovingIndex(event.key, items.indexOf(target as HTMLElement), items.length);
-  if (next === undefined) {
-    return false;
-  }
-  event.preventDefault();
-  items[next]?.focus();
-  return true;
+  return walkMenu(event, panel.inspectorMenuItems());
 }
 
 /**

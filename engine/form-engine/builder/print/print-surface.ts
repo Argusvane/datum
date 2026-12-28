@@ -123,7 +123,7 @@ import {
 import { isRecord } from "../../core/util/values.js";
 import { formLoad, hold, holds } from "../held.js";
 import { attrSelector, cssAttrValue } from "../web-component/shared/selectors.js";
-import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
+import { menuItemsOf, menuEndFor, walkMenu } from "../web-component/shared/menu-keys.js";
 import {
   captureFocusSnapshot,
   inputOfType,
@@ -763,9 +763,10 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     const target = event.target as HTMLElement | null;
     const button = target?.closest<HTMLElement>("[data-print-insert]");
     if (button) {
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const end = menuEndFor(event.key);
+      if (end !== undefined) {
         event.preventDefault();
-        this.openInsertMenu(button.dataset.printInsert!, event.key === "ArrowDown" ? "first" : "last");
+        this.openInsertMenu(button.dataset.printInsert!, end);
         return true;
       }
       return false;
@@ -776,8 +777,6 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     if (id === undefined || !menu || !target || !menu.contains(target)) {
       return false;
     }
-    const items = this.insertItems(id);
-    const index = items.indexOf(target);
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
@@ -788,13 +787,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
       this.closeInsertMenu();
       return true;
     }
-    const next = rovingIndex(event.key, index, items.length);
-    if (next !== undefined) {
-      event.preventDefault();
-      items[next]?.focus();
-      return true;
-    }
-    return false;
+    return walkMenu(event, this.insertItems(id));
   }
 
   /** The boxes nobody is typing in take the values of a fresh paint (every box, after a typed value was dropped). */
