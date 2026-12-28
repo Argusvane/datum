@@ -315,7 +315,30 @@ function layoutReply(model: PdfRenderModel): {
   return { layoutId: model.layoutId, layoutKind: model.layoutKind, layoutChoice: model.layoutChoice };
 }
 
+const HALF_PAIRS = /[\ud800-\udfff]/gu;
+
+/**
+ * A reply with U+FFFD for each half of a surrogate pair in its texts and keys. A name, a reason or a
+ * message may come from the posted file, and a host reads the reply as strict JSON: one such
+ * half would make the whole reply unreadable.
+ */
+function wellFormed(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value.replace(HALF_PAIRS, "\ufffd");
+  }
+  if (Array.isArray(value)) {
+    return value.map(wellFormed);
+  }
+  return isRecord(value)
+    ? Object.fromEntries(Object.entries(value).map((entry) => entry.map(wellFormed) as [string, unknown]))
+    : value;
+}
+
 export async function handlePdfRequest(raw: unknown): Promise<PdfKernelResponse> {
+  return wellFormed(await answer(raw)) as PdfKernelResponse;
+}
+
+async function answer(raw: unknown): Promise<PdfKernelResponse> {
   try {
     // Every request is handled in its ABI-canonical form, in-process included: key order is
     // observable (a fill report lists fields in request order), and a host that skips the

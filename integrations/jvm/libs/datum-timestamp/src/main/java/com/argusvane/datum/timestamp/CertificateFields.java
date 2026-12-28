@@ -109,10 +109,12 @@ record CertificateFields(
             "1.3.36.3.3.2.8.1.1.11", 97,
             "1.3.36.3.3.2.8.1.1.13", 129);
 
+    private static final int UNIVERSAL_STRING = 0x1c;
+
     /** The one name part that is a BIT STRING (X.520): x500UniqueIdentifier. */
     private static final String UNIQUE_IDENTIFIER = "2.5.4.45";
 
-    /** The string types a name part has, with the encoding its octets must hold. */
+    /** The string types a name part has, but for a UniversalString, with the encoding its octets must hold. */
     private static final Map<Integer, Charset> TEXTS = Map.of(
             0x0c, StandardCharsets.UTF_8,
             0x12, StandardCharsets.US_ASCII,
@@ -121,7 +123,6 @@ record CertificateFields(
             0x14, StandardCharsets.ISO_8859_1,
             0x16, StandardCharsets.US_ASCII,
             0x1a, StandardCharsets.US_ASCII,
-            0x1c, Charset.forName("UTF-32BE"),
             0x1e, StandardCharsets.UTF_16BE);
 
     private static final Pattern UTC_TIME = Pattern.compile("(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})(\\d{2})Z");
@@ -387,16 +388,29 @@ record CertificateFields(
                     requireBitString(Der.contents(der, value));
                     continue;
                 }
-                Charset text = value == null ? null : TEXTS.get(value.tag());
-                if (text == null) {
-                    throw refused("a name part that is no text");
-                }
-                try {
-                    text.newDecoder().decode(ByteBuffer.wrap(Der.contents(der, value)));
-                } catch (CharacterCodingException e) {
+                if (value == null || !isText(value.tag(), Der.contents(der, value))) {
                     throw refused("a name part that is no text");
                 }
             }
+        }
+    }
+
+    /** Whether the octets are text, well formed in the encoding of the string type. */
+    private static boolean isText(int tag, byte[] octets) {
+        if (tag == UNIVERSAL_STRING) {
+            // Not the JDK's UTF-32BE decoder, which takes the halves of a surrogate pair for characters.
+            return octets.length % 4 == 0
+                    && DistinguishedNames.codePoints(octets).allMatch(DistinguishedNames::isCharacter);
+        }
+        Charset encoding = TEXTS.get(tag);
+        if (encoding == null) {
+            return false;
+        }
+        try {
+            encoding.newDecoder().decode(ByteBuffer.wrap(octets));
+            return true;
+        } catch (CharacterCodingException e) {
+            return false;
         }
     }
 

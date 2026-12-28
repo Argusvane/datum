@@ -341,6 +341,8 @@ The report holds:
 - `attachments`, one entry per file embedded in the PDF: `name`, `sha256` of its bytes (base64), `size` in bytes and, when the file names one, `relationship` (its `/AFRelationship`, such as `Data`). An entry without a relationship has no such member.
 - `trustPolicy` (`name`, `revocationChecking`, `validationTime`).
 
+Text the file holds that is not well formed, such as bytes that are not UTF-8, is told with U+FFFD for each part that does not read, here and in an inspect report. It never fails the run. A certificate with such a name [does not read](#a-certificate-that-reads), so its signature has no `signer` and is not `intact`.
+
 Each signature carries every member below, on every host; one that has nothing to say is null. Ignore a member you do not know.
 
 | Member | Meaning |
@@ -390,7 +392,7 @@ A token the PDF program cannot take apart at all leaves `timestamp` null, with a
 
 Every host reads a signer's certificate, and each one a timestamp's token carries, by one rule. It is DER in the structure of RFC 5280, and:
 
-- each part of a name is text, but for an `x500UniqueIdentifier`, which may be a BIT STRING. The issuer is not empty. The subject may be empty when a critical `subjectAltName` names it.
+- each part of a name is text, well formed in the encoding of its string type (a UniversalString is UTF-32, so it holds no half of a surrogate pair), but for an `x500UniqueIdentifier`, which may be a BIT STRING. The issuer is not empty. The subject may be empty when a critical `subjectAltName` names it.
 - an RSA key has NULL parameters. An elliptic curve key is an uncompressed point on P-224, P-256, P-384, P-521, secp256k1 or a Brainpool `r1` curve of 256, 384 or 512 bits.
 - no extension comes twice, and each one a path is judged by (key usage, basic constraints, names, policies) has the structure its type defines.
 

@@ -1,10 +1,11 @@
 package com.argusvane.datum.timestamp;
 
-import java.nio.charset.Charset;
+import java.nio.ByteBuffer;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.bouncycastle.asn1.ASN1Encodable;
 import org.bouncycastle.asn1.ASN1String;
 import org.bouncycastle.asn1.ASN1UniversalString;
@@ -65,8 +66,22 @@ public final class DistinguishedNames {
     public static String valueText(ASN1Encodable value) {
         if (value instanceof ASN1UniversalString text) {
             // Its own getString() is the hexadecimal of its encoding.
-            return new String(text.getOctets(), Charset.forName("UTF-32BE"));
+            int[] characters = codePoints(text.getOctets())
+                    .map(code -> isCharacter(code) ? code : 0xfffd)
+                    .toArray();
+            return new String(characters, 0, characters.length);
         }
         return value instanceof ASN1String text ? text.getString() : value.toString();
+    }
+
+    /** What each four octets of a UniversalString say, a character or not. */
+    static IntStream codePoints(byte[] octets) {
+        ByteBuffer codes = ByteBuffer.wrap(octets);
+        return IntStream.range(0, octets.length / 4).map(i -> codes.getInt(i * 4));
+    }
+
+    /** Whether a code point is a character: one of Unicode's, and no half of a surrogate pair. */
+    static boolean isCharacter(int code) {
+        return Character.isValidCodePoint(code) && (code < Character.MIN_SURROGATE || code > Character.MAX_SURROGATE);
     }
 }

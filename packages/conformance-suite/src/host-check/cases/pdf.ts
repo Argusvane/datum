@@ -346,6 +346,19 @@ const EC_PUBLIC_KEY = "300d06072a8648ce3d020104020000";
 const lastDigitChanged = (text: string): string =>
   text.replace(/([1-9a-f])(0+> >>)/, (_all, digit: string, rest: string) => `${digit === "1" ? "2" : "1"}${rest}`);
 
+/**
+ * The timestamped file with bit 7 of one letter set in every "Datum kit" its certificates and signatures name: the
+ * signer's name and its authority's are no UTF-8, and an unchecked decoder reads half a surrogate pair there.
+ */
+const namesThatAreNoText = (text: string): string => text.replace(/6d(?=206b6974)/g, "ed");
+
+/**
+ * The timestamped file with every "Datum kit office", its signer's name, a UniversalString of as many octets that opens
+ * with the two halves of a surrogate pair: UTF-32 has neither, though a decoder that takes them makes one character.
+ */
+const nameThatIsNoUtf32 = (text: string): string =>
+  text.replaceAll("0c10446174756d206b6974206f6666696365", "1c100000d83d0000de000000006100000062");
+
 /** The timestamped file with its token's own signature algorithm, ecdsa-with-SHA256, one nobody has assigned. */
 const tokenOfAnUnknownAlgorithm = (text: string): string =>
   text.replace(/^([^]*)2a8648ce3d040302/, "$12a8648ce3d04037f");
@@ -1017,7 +1030,7 @@ export const PDF: CapabilityModule = {
       order: 1415,
       oracle: "PdfContract#verifyTellsEveryMemberOfASignature",
       expects:
-        "POST <api>/pdf/verify with the kit's PDF signed over SHA-256 -> 200, attachments [] and one signature whose every member has the value the file gives it: its field, subFilter and byteRange, the signer {subject, issuer, commonName, serial, notBefore, notAfter, fingerprint} and signerSource signature, details signed, changedAfter {}, laterSignaturesHold true, certificationState null, and null for what the file does not say; with the kit's PDF whose signature says all it can -> the same, with its reason, location, name, signingTime, certification formFilling (certificationState kept), commitment {type, statement} and signedDocumentId, documentId the same and documentIdSource signed, and in attachments its one embedded file, name, sha256, size and relationship Data. With an update appended to the first, coversDocument is false and laterRevisions told; with one that rewrites the second's signature dictionary, changedAfter gives the new reason and null for the location it removed, and certificationState is broken; both keep the members the signed revision gives",
+        "POST <api>/pdf/verify with the kit's PDF signed over SHA-256 -> 200, attachments [] and one signature whose every member has the value the file gives it: its field, subFilter and byteRange, the signer {subject, issuer, commonName, serial, notBefore, notAfter, fingerprint} and signerSource signature, details signed, changedAfter {}, laterSignaturesHold true, certificationState null, and null for what the file does not say; with the kit's PDF whose signature says all it can -> the same, with its reason, location, name, signingTime, certification formFilling (certificationState kept), commitment {type, statement} and signedDocumentId, documentId the same and documentIdSource signed, and in attachments its one embedded file, name, sha256, size and relationship Data. With an update appended to the first, coversDocument is false and laterRevisions told; with one that rewrites the second's signature dictionary, changedAfter gives the new reason and null for the location it removed, and certificationState is broken; both keep the members the signed revision gives. With the kit's timestamped PDF whose signer and timestamp authority have names that are not UTF-8 -> 200, digestMatches true, certificateMatches false, value unchecked with a valueDetail, signer and signerSource null, intact false, trust unknown, and the timestamp's verified false and trust invalid; the same of the signature when the signer's name alone is a UniversalString with halves of a surrogate pair",
       async run(context) {
         const pdf = Buffer.from(SIGNED_PDFS[0]?.text ?? "", "latin1");
         const report = await reportOn(context, pdf);
@@ -1049,6 +1062,31 @@ export const PDF: CapabilityModule = {
             laterSignaturesHold: true,
             certificationState: verdict.certification === null ? null : "broken"
           });
+        }
+        const nameless = async (file: string): Promise<Record<string, unknown>> => {
+          const verdict = await onlySignature(context, Buffer.from(file, "latin1"));
+          expectVerdict(verdict, {
+            digestMatches: true,
+            certificateMatches: false,
+            value: "unchecked",
+            signer: null,
+            signerSource: null,
+            intact: false,
+            trust: "unknown"
+          });
+          check(
+            asString(verdict.valueDetail) !== "",
+            () => `verify: valueDetail does not say why: ${JSON.stringify(verdict)}`
+          );
+          return verdict;
+        };
+        await nameless(nameThatIsNoUtf32(SIGNED_TIMESTAMPED_PDF));
+        const unnamed = await nameless(namesThatAreNoText(SIGNED_TIMESTAMPED_PDF));
+        for (const [member, value] of [
+          ["verified", false],
+          ["trust", "invalid"]
+        ] as const) {
+          expectEqual(path(unnamed.timestamp, member), value, `verify: ${member} of a timestamp by a name of no text`);
         }
       }
     }),

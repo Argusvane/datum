@@ -313,7 +313,8 @@ public class PdfVerifier {
                     type == null || type.isNull() ? "" : type.asString(""), text(commitmentNode.get("statement")));
         }
         JsonNode signerSource = report.get("signerSource");
-        String place = signerSource != null
+        String place = signer != null
+                        && signerSource != null
                         && signerSource.isString()
                         && (signerSource.stringValue().equals("signature")
                                 || signerSource.stringValue().equals("known"))

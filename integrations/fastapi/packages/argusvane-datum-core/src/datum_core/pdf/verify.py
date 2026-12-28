@@ -330,6 +330,7 @@ def assemble_report(
                 f"The timestamp of the signature {fact.field or '(unnamed)'} is not counted: {token.problem}."
             )
         trust = _trust_of(report, policy, now, stamp) if whole else _UNKNOWN
+        signer = summary_of(_signer_certificate(report))
         verdicts.append(
             SignatureVerdict(
                 field=fact.field,
@@ -344,8 +345,8 @@ def assemble_report(
                 trust=trust.word,
                 details=details.source,
                 later_signatures_hold=_later_signatures_hold(fact, facts),
-                signer=summary_of(_signer_certificate(report)),
-                signer_source=_one_of(report.get("signerSource"), _SIGNER_SOURCES),
+                signer=signer,
+                signer_source=_one_of(report.get("signerSource"), _SIGNER_SOURCES) if signer is not None else None,
                 trusted_at=trust.trusted_at,
                 signed_document_id=_text(report.get("signedDocumentId")),
                 reason=details.reason,

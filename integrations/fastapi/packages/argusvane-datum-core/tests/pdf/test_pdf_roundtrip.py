@@ -14,6 +14,7 @@ and trusted. Every row carries `runtime`; the openssl rows also `openssl`.
 import contextlib
 import hashlib
 import io
+import re
 import shutil
 import tempfile
 from collections.abc import Generator
@@ -164,6 +165,18 @@ def test_posted_answers_are_sealed_with_the_test_seal_and_read_self_signed(pki: 
     verdict = report.report.signatures[0]
     assert (verdict.value, verdict.intact, verdict.trust, verdict.trusted_at) == ("valid", True, "self_signed", None)
     assert out.signature_field == verdict.field
+
+
+def test_a_signers_name_that_is_no_text_is_reported_as_a_certificate_that_does_not_read(pki: DocumentPki) -> None:
+    # bit 7 of a letter: an unchecked UTF-8 decoder reads half a surrogate pair there, which no reply may hold
+    name, damaged = (bytes(text).hex().encode() for text in (b"ment signer", b"\xedent signer"))
+    with real_datum(pki, seal={"timestamp": False}) as (_datum, service, _events):
+        sealed = printed(service.render_submission(accepted_submission())).data
+        assert name in sealed.lower()
+        verdict = verdict_of(verify(service, re.sub(name, damaged, sealed, flags=re.IGNORECASE)))
+    assert (verdict.digest_matches, verdict.certificate_matches) == (True, False)
+    assert (verdict.value, verdict.signer, verdict.signer_source) == ("unchecked", None, None)
+    assert (verdict.intact, verdict.trust) == (False, "unknown")
 
 
 def test_the_in_process_authority_seals_and_verify_reads_the_token(pki: DocumentPki) -> None:
