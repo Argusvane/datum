@@ -15,18 +15,17 @@ import type {
   BuilderTestsOpenRuleDetail,
   BuilderTestsStatusDetail,
   CanvasScenarioShowing,
-  TestsAssertSnapshot,
   TestsCanvasRecording,
   TestsEntryModel,
   TestsPin,
-  TestsPinsOf,
-  TestsRecordListener
+  TestsPinsOf
 } from "../../form-tests/tests-model.js";
 import type { FormulaFunctionSignature } from "../../../core/expressions/formula-types.js";
 import type { FormTestConfiguration } from "../../../core/form-tests/form-test-types.js";
 import { loadTestsPanel, testsPanelLoaded } from "../../form-tests/tests-panel-loader.js";
 import { featureOn } from "./builder-features.js";
 import type { ShellInternals } from "./shell-internals.js";
+import { drawnParts } from "./shell-dom.js";
 import { enterWorkspace, switchWorkspace } from "./workspaces.js";
 import { setPanel, switchPanel, ensureLazyPanel } from "./strip-panel-state.js";
 import { panelOff } from "./features.js";
@@ -35,20 +34,17 @@ import { reportLoadFailure } from "../shared/load-failure.js";
 import { hold, newest, offered, testsTurn, whileHeld } from "./held-facts.js";
 
 /**
- * Hands a scenario's step to the canvas for Show me, or ends the showing. The canvas method is
- * the canvas role's (`showScenario`); until it exists the call is a no-op, and ending a showing
- * asks nothing of a canvas that never showed one.
+ * Hands a scenario's step to the canvas for Show me, or ends the showing. Ending a
+ * showing asks nothing of a canvas that never showed one, nor of a shell not drawn yet.
  */
 export function showScenarioOnCanvas(shell: ShellInternals, showing: CanvasScenarioShowing | undefined): void {
-  const canvas = shell.canvasEl as unknown as
-    | { showScenario?(value: CanvasScenarioShowing | undefined): void; scenarioShowing?: CanvasScenarioShowing }
-    | undefined;
+  const canvas = drawnParts(shell).canvasEl;
   if (showing === undefined) {
     const current = canvas?.scenarioShowing;
     if (current === undefined) {
       return;
     }
-    canvas?.showScenario?.(undefined);
+    canvas?.showScenario(undefined);
     // The shell's own ending (the panel closed, Back to editing) tells the panel, as the canvas's does.
     try {
       current.onStop();
@@ -70,7 +66,7 @@ export function showScenarioOnCanvas(shell: ShellInternals, showing: CanvasScena
         enterWorkspace(shell, "form", { keepPanel: true });
         if (now) {
           setPanel(shell, "tests");
-          canvas?.showScenario?.(showing);
+          canvas?.showScenario(showing);
         }
       })
     );
@@ -80,7 +76,7 @@ export function showScenarioOnCanvas(shell: ShellInternals, showing: CanvasScena
     }
     return;
   }
-  canvas?.showScenario?.(showing);
+  canvas?.showScenario(showing);
 }
 
 /**
@@ -100,38 +96,30 @@ export function syncTestsPanelFeatures(
   panel.openRuleAvailable = shell.availableWorkspaces().includes("logic");
   // Record and Assert this ride on Try it's runtime: offered while the feature is on, else the
   // panel draws neither. The callbacks reach the canvas when called, so a canvas rebuilt since is the one asked.
-  const recording = panel as unknown as {
-    recordOnCanvas?: ((listener: TestsRecordListener) => () => void) | undefined;
-    assertSnapshot?: (() => TestsAssertSnapshot | undefined) | undefined;
-    assertReady?: (() => boolean) | undefined;
-  };
   // Stable functions, set only when the answer changes: the panel ends a recording when it loses the callback.
   const record = tryIt ? shell.recordOnCanvasForTests : undefined;
-  if (recording.recordOnCanvas !== record) {
-    recording.recordOnCanvas = record;
+  if (panel.recordOnCanvas !== record) {
+    panel.recordOnCanvas = record;
   }
   const assert = tryIt ? shell.assertSnapshotForTests : undefined;
-  if (recording.assertSnapshot !== assert) {
-    recording.assertSnapshot = assert;
+  if (panel.assertSnapshot !== assert) {
+    panel.assertSnapshot = assert;
   }
   // Whether Assert this has a form to read, without building the snapshot to find out: set before a paint asks.
   const ready = tryIt ? shell.assertReadyForTests : undefined;
-  if (recording.assertReady !== ready) {
-    recording.assertReady = ready;
+  if (panel.assertReady !== ready) {
+    panel.assertReady = ready;
   }
 }
 
 /** Whether the Tests panel is recording (its `recording` getter); false before its chunk is wired. */
 export function testsPanelRecording(shell: ShellInternals): boolean {
-  return (shell.testsPanelEl as unknown as { recording?: unknown } | undefined)?.recording === true;
+  return shell.testsPanelEl?.recording === true;
 }
 
-/** The canvas as the Tests panel's Record and Assert this see it; absent until the canvas role's methods land. */
+/** The canvas as the Tests panel's Record and Assert this see it; absent until the shell is drawn. */
 export function recordingCanvas(shell: ShellInternals): TestsCanvasRecording | undefined {
-  const canvas = shell.canvasEl as unknown as Partial<TestsCanvasRecording> | undefined;
-  return typeof canvas?.recordTry === "function" && typeof canvas.assertSnapshot === "function"
-    ? (canvas as TestsCanvasRecording)
-    : undefined;
+  return drawnParts(shell).canvasEl;
 }
 
 /** Listens to the panel's events on its host, which outlives the upgrade; the markup redraw makes a new host and listens again. */
@@ -238,15 +226,14 @@ export function flushPendingRuleOpen(shell: ShellInternals): void {
  */
 export async function withTestsPanel(
   shell: ShellInternals,
-  call: (panel: { openEntry?(id: string): void; writeTestFor?(ruleId: string): void }) => void
+  call: (panel: DatumBuilderTestsPanelElement) => void
 ): Promise<void> {
   if (panelOff(shell, "tests")) {
     return;
   }
   switchPanel(shell, "tests");
   await ensureLazyPanel(shell, "tests");
-  const panel = shell.testsPanelEl as unknown as
-    { openEntry?(id: string): void; writeTestFor?(ruleId: string): void } | undefined;
+  const panel = shell.testsPanelEl;
   if (panel && shell.activePanel === "tests") {
     call(panel);
   }

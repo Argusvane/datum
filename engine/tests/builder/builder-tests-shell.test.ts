@@ -1068,18 +1068,6 @@ describe("Record and Assert this ride on Try it", () => {
     expect(element.panel).toBeUndefined();
     expect(wrap.hasAttribute("data-side-collapsed")).toBe(true);
   });
-
-  it("answers an inert stop and no snapshot while the canvas has no recording yet", async () => {
-    const element = await mount((el) => el.setAttribute("features", "minimal tests try-it"));
-    const canvas = canvasOf(element);
-    // Whether or not the canvas role's methods exist in this tree, take them off the instance for the case.
-    Object.defineProperty(canvas, "recordTry", { configurable: true, value: undefined });
-    Object.defineProperty(canvas, "assertSnapshot", { configurable: true, value: undefined });
-    const panel = (await openPanel(element)) as unknown as RecordingPanel;
-    const stop = panel.recordOnCanvas!(() => undefined);
-    expect(() => stop()).not.toThrow();
-    expect(panel.assertSnapshot!()).toBeUndefined();
-  });
 });
 
 describe("the Logic editor's Pinned-by buttons", () => {

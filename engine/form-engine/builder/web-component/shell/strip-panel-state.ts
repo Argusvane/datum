@@ -462,7 +462,7 @@ export function adoptLazyPanel(shell: ShellInternals, id: LazyPanelId): void {
       panel.formulaFunctions = shell.formulaFunctionsValue;
       panel.dataSources = () => shell.ctrl.dataSources();
       // Put back open by persist-panels: its first opening does not run the suite (set before it is shown).
-      (panel as unknown as { restored?: boolean }).restored = shell.testsRestored;
+      panel.restored = shell.testsRestored;
       shell.testsRestored = false;
       syncTestsPanelFeatures(shell, panel);
     } finally {
@@ -576,7 +576,7 @@ export function restorePanels(shell: ShellInternals, live = false): void {
     shell.testsRestored = panel === "tests";
     // A chunk already on the page wired the panel while the markup was drawn, before this ran: tell that one now, still hidden.
     if (shell.testsRestored && shell.testsPanelEl) {
-      (shell.testsPanelEl as unknown as { restored?: boolean }).restored = true;
+      shell.testsPanelEl.restored = true;
       shell.testsRestored = false;
     }
     if (memory.workspace && shell.availableWorkspaces().includes(memory.workspace)) {
