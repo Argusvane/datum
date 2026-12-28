@@ -133,6 +133,25 @@ describe("the quick add's card", () => {
     expect(again.querySelector<HTMLElement>("[data-quick-add-none]")!.hidden).toBe(false);
   });
 
+  it("keeps focus in the filter through a press on the card or its +, so the click still finds the card", async () => {
+    const element = await mount();
+    const opened = await open(element, "country");
+    // A press whose default is not prevented blurs the filter in Safari, which focuses no button: the card went before the click.
+    const press = (target: Element): boolean =>
+      target.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, composed: true, cancelable: true }));
+    const type = opened.querySelector('[data-quick-add-type="select"]')!;
+    expect(press(type)).toBe(false);
+    expect(press(opened.querySelector("[data-quick-add-all]")!)).toBe(false);
+    expect(press(opened.querySelector(".quick-add-where")!)).toBe(false);
+    expect(press(plus(element, "country")!)).toBe(false);
+    // The filter takes its own press (the caret), and another component's + is no part of this card.
+    expect(press(opened.querySelector("[data-quick-add-filter]")!)).toBe(true);
+    expect(press(plus(element, "fullName")!)).toBe(true);
+    plus(element, "country")!.click();
+    expect(card(element)).toBeNull();
+    expect(press(plus(element, "country")!)).toBe(true);
+  });
+
   it("offers only what the slot takes: after a step, a step", async () => {
     const element = await mount(withSteps());
     await until(() => plus(element, "about"));
