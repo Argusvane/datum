@@ -21,7 +21,7 @@
  *   around every container, which lays nothing out (`display: contents`);
  * - the common field state (`FieldState`, built in field-state.ts): worded blocking errors, notices, ids that exist,
  *   pending, busy, the form's words;
- * - the write guard: no `input`, `parts`, `commit`, `files` or `remove` reaches the runtime
+ * - the write guard (field-writes.ts): no `input`, `parts`, `commit`, `files` or `remove` reaches the runtime
  *   while the form is not live or the field is read-only or disabled, and the stored answer is
  *   drawn back; a read-only radio, checkbox or select takes focus but no change, and says it is
  *   read-only (guards.ts), so read-only never has to mean disabled;
@@ -46,8 +46,6 @@ import { createFormTextResolver } from "../../core/localization/form-texts.js";
 import type { LanguagePack } from "../../core/localization/translations.js";
 import type { DataSourceResult } from "../../core/schema/contracts.js";
 import { GRID_COMPONENT_TYPE, readGridColumnWidths } from "../../core/schema/grid.js";
-import { ownValue } from "../../core/state/form-state.js";
-import { stringifyComponentPath } from "../../core/tree/component-path.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { componentTextOf } from "./component-text.js";
 import {
@@ -74,8 +72,6 @@ import {
   type AdapterSource,
   type AdapterTest,
   type BindingErrorDetail,
-  type DateFieldState,
-  type DateParts,
   type FieldAdapter,
   type FieldEvents,
   type FieldState,
@@ -91,10 +87,10 @@ import {
 } from "./contract.js";
 import { errorFieldOf } from "./error-target.js";
 import { baseFieldState, stateForAdapter } from "./field-state.js";
+import { createFieldWrites } from "./field-writes.js";
 import { installReadOnlyGuard, markReadOnly } from "./guards.js";
 import { html, ifDefined, nothing, render, repeat, type TemplateResult } from "./lit.js";
 import { messageOf } from "../core/thrown.js";
-import { parseIsoDateParts } from "../../core/util/calendar-date.js";
 import { hold, holds, newest } from "../../core/util/held.js";
 import { adoptOwnSheets, ownSheetsCss } from "./mount-sheets.js";
 import type {
@@ -300,11 +296,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   const warned = new Set<string>();
   const reportedHooks = new Set<string>();
   const memories = new Map<string, unknown>();
-  const typed = new Map<string, { parts: DateParts; composed: string; path: string }>();
-  /** True while the renderer writes a date's typed parts itself: that write is not the host's. */
-  let writingParts = false;
-  /** The value paths written interim (typed in, not yet left): only these are reported as committed. */
-  const interim = new Set<string>();
   const busyFlags = new Set<FormBusy>();
   /** The form's body was locked (`inert`) by the last draw: a submission was in flight. */
   let locked = false;
@@ -941,23 +932,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
 
   // ── Field state and events ──
 
-  /** The leave-field check for `path`; the runtime's `validateOn` decides whether it checks at all. */
-  function checkLeft(path: string, key: string): void {
-    const check = runtime.validatePath?.(path);
-    if (check) {
-      check.catch((thrown: unknown) => error({ hook: "validatePath", id: key, message: messageOf(thrown) }));
-    }
-  }
-
-  /** Reports `path` as committed when it was being typed in, once; nothing for a path never written interim. */
-  function commitInterim(path: string): boolean {
-    if (!interim.delete(path)) {
-      return false;
-    }
-    runtime.commitValue?.(path);
-    return true;
-  }
-
   /**
    * The form's own submit (Enter in a form with one text box): never navigates. A journey page's
    * Enter is the journey module's; elsewhere it checks the form and takes the person to the first
@@ -985,180 +959,16 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     }
   }
 
-  /** Commits every answer still being typed (`LiveForm.settleInput`). */
-  function settleInput(): void {
-    if (!mounted || failed) {
-      return;
-    }
-    for (const path of [...interim]) {
-      commitInterim(path);
-    }
-  }
-
-  /**
-   * The parts a date's boxes report, with each box the person left alone read from the answer
-   * when something other than the person wrote it since the boxes were drawn. A draw held while an
-   * input method composes in one box leaves its siblings showing what was there before a runtime
-   * write (`setValue` on the same date); reported as they stand, they would undo the write. A box
-   * still holding what the last draw put in it is untouched, so its part comes from the stored
-   * answer; one that differs was typed, and stands. While the only writes since the draw are the
-   * person's own (the typed parts compose to what is stored), the boxes are reported as they are.
-   */
-  function freshDateParts(key: string, path: string, reported: DateParts): DateParts {
-    const drawn = fieldsByKey.get(key)?.state;
-    if (!drawn) {
-      return reported;
-    }
-    const value = ownValue(runtime.state().values, path);
-    const stored = typeof value === "string" ? value : "";
-    const own = typed.get(key);
-    if (own !== undefined ? own.composed === stored : stored === drawn.value) {
-      return reported;
-    }
-    const drawnParts = (drawn as Partial<DateFieldState>).parts ?? parseIsoDateParts(drawn.value);
-    const current = parseIsoDateParts(stored);
-    const pick = (part: keyof DateParts): string =>
-      reported[part] !== drawnParts[part] ? reported[part] : current[part];
-    return { year: pick("year"), month: pick("month"), day: pick("day") };
-  }
-
-  /**
-   * The renderer's own writes for a field, before the features wrap them. A write made while
-   * typing is interim and enters the path in `interim`; a final one (a pick) takes it out, since
-   * what it wrote is what the person meant. `commit` reports a typed answer as committed and
-   * runs the leave-field check either way.
-   */
-  function writesFor(state: FieldState): FieldEvents {
-    const path = state.valuePath;
-    const key = state.key;
-    const note = (isInterim: boolean): void => {
-      if (isInterim) {
-        interim.add(path);
-      } else {
-        interim.delete(path);
-      }
-    };
-    return {
-      input: (value, inputOptions) => {
-        const isInterim = inputOptions?.interim === true;
-        note(isInterim);
-        runtime.setValue(path, value, isInterim ? { interim: true } : undefined);
-        // After the write, which forgets what the control said.
-        if (inputOptions?.badInput === true) {
-          runtime.setInputState?.(path, { badInput: true });
-        }
-      },
-      parts: (reported, partsOptions) => {
-        const isInterim = partsOptions?.interim === true;
-        note(isInterim);
-        const parts = freshDateParts(key, path, reported);
-        writingParts = true;
-        let composed: string;
-        try {
-          composed = runtime.setDateParts
-            ? runtime.setDateParts(path, parts, isInterim ? { interim: true } : undefined)
-            : (() => {
-                // A year typed in fewer than four digits is no year yet, as the runtime's own reading has it.
-                const whole = parts.year.trim().length >= 4 && parts.month.trim() !== "" && parts.day.trim() !== "";
-                const answer = whole
-                  ? `${parts.year.trim()}-${parts.month.trim().padStart(2, "0")}-${parts.day.trim().padStart(2, "0")}`
-                  : "";
-                runtime.setValue(path, answer, isInterim ? { interim: true } : undefined);
-                return answer;
-              })();
-        } finally {
-          writingParts = false;
-        }
-        if (parts.year.trim() !== "" || parts.month.trim() !== "" || parts.day.trim() !== "") {
-          typed.set(key, {
-            parts: { year: parts.year.trim(), month: parts.month.trim(), day: parts.day.trim() },
-            composed,
-            path
-          });
-        } else {
-          typed.delete(key);
-        }
-      },
-      commit: () => {
-        commitInterim(path);
-        checkLeft(path, key);
-      }
-    };
-  }
-
-  /**
-   * The write guard around a field's events: nothing reaches the runtime after unmount, while the
-   * form is not live, or while the field (as last drawn) is read-only or disabled; a refused
-   * write draws the stored answer back.
-   */
-  function guarded(on: FieldEvents, key: string): FieldEvents {
-    const takes = (): boolean => {
-      if (!mounted || failed) {
-        return false;
-      }
-      const current = fieldsByKey.get(key)?.state;
-      // A submission in flight takes no answer: the fields are inert, and a browser without `inert` is refused here.
-      return (
-        mode === "interactive" &&
-        busy() !== "submitting" &&
-        current !== undefined &&
-        !current.readOnly &&
-        !current.disabled
-      );
-    };
-    const refuse = (drawBack: boolean): boolean => {
-      if (takes()) {
-        return false;
-      }
-      if (drawBack) {
-        redraw();
-      }
-      return true;
-    };
-    const out: FieldEvents = {
-      input: (value, inputOptions) => {
-        if (!refuse(true)) {
-          on.input(value, inputOptions);
-        }
-      },
-      parts: (parts, partsOptions) => {
-        if (!refuse(true)) {
-          on.parts(parts, partsOptions);
-        }
-      },
-      commit: () => {
-        if (!refuse(false)) {
-          on.commit();
-        }
-      }
-    };
-    if (on.files) {
-      const files = on.files.bind(on);
-      out.files = (list) => {
-        if (!refuse(true)) {
-          files(list);
-        }
-      };
-    }
-    if (on.remove) {
-      const remove = on.remove.bind(on);
-      out.remove = (id) => {
-        if (!refuse(true)) {
-          remove(id);
-        }
-      };
-    }
-    if (on.download) {
-      const download = on.download.bind(on);
-      // Asking for an attachment writes nothing: allowed on a read-only field.
-      out.download = (id) => {
-        if (mounted) {
-          download(id);
-        }
-      };
-    }
-    return out;
-  }
+  const writes = createFieldWrites({
+    runtime,
+    mode,
+    mounted: () => mounted,
+    live: () => mounted && !failed,
+    busy,
+    stateOf: (key) => fieldsByKey.get(key)?.state,
+    redraw,
+    error
+  });
 
   // ── The tree ──
 
@@ -1223,7 +1033,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     while (resolved && content === undefined) {
       const adapter = resolved.adapter;
       const adapted = stateForAdapter(state, adapter);
-      let on: FieldEvents = writesFor(adapted);
+      let on: FieldEvents = writes.eventsFor(adapted);
       for (const feature of features) {
         if (feature.fieldEvents) {
           const current = on;
@@ -1232,7 +1042,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
             current;
         }
       }
-      const events = guarded(on, node.key);
+      const events = writes.guarded(on, node.key);
       trace("template", node.key);
       content = call("template", node.key, () => adapter.template(adapted, events));
       if (content !== undefined) {
@@ -1996,17 +1806,14 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       }
     },
     focusErrors,
-    settleInput,
+    settleInput: writes.settleInput,
     memory: <T>(owner: string, make: () => T): T => {
       if (!memories.has(owner)) {
         memories.set(owner, make());
       }
       return memories.get(owner) as T;
     },
-    typedParts: (key, stored) => {
-      const entry = typed.get(key);
-      return entry !== undefined && entry.composed === stored ? entry.parts : undefined;
-    },
+    typedParts: writes.typedParts,
     trace
   };
 
@@ -2072,14 +1879,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     // it writes the answer they compose to (the host clearing a half-typed date blanks the boxes).
     stops.push(
       events.subscribe(FormEventType.COMPONENT_CHANGED, (event) => {
-        if (writingParts || typed.size === 0 || !event.path) {
-          return;
-        }
-        const written = stringifyComponentPath(event.path);
-        for (const [key, entry] of typed) {
-          if (entry.path === written) {
-            typed.delete(key);
-          }
+        if (event.path) {
+          writes.written(event.path);
         }
       })
     );
@@ -2314,7 +2115,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     focusField,
     reveal: revealComponent,
     focusErrors,
-    settleInput,
+    settleInput: writes.settleInput,
     setBusy: context.setBusy,
     tree: () => lastTree,
     fields: () => lastFields,
@@ -2344,8 +2145,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       fieldsByKey.clear();
       lastOutput = undefined;
       lastTree = undefined;
-      typed.clear();
-      interim.clear();
+      writes.clear();
     }
   };
 }
