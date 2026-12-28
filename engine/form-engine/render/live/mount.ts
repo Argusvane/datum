@@ -85,6 +85,7 @@ import {
   type View,
   type Words
 } from "./contract.js";
+import { followBrowserPrint } from "./browser-print.js";
 import { errorFieldOf } from "./error-target.js";
 import { baseFieldState, stateForAdapter } from "./field-state.js";
 import { createFieldWrites } from "./field-writes.js";
@@ -1756,57 +1757,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
 
   // ── Listening ──
 
-  /**
-   * Draws the form for printing while the page it is in is printed, and back afterwards. The
-   * draw is synchronous, inside `beforeprint`, so the printed page has the flat layout. A
-   * print the form's own `print()` presents is its frame's: the events and the media query
-   * fire on the frame's window, never on this one. A print state something else set is left
-   * as it is: `afterprint` takes back only what `beforeprint` set.
-   */
-  function followBrowserPrint(): () => void {
-    const view = root.host.ownerDocument.defaultView;
-    if (!view) {
-      return () => undefined;
-    }
-    let ours = false;
-    const enter = (): void => {
-      if (!printing) {
-        ours = true;
-        context.setPrinting(true);
-      }
-    };
-    const leave = (): void => {
-      if (ours) {
-        ours = false;
-        context.setPrinting(false);
-      }
-    };
-    view.addEventListener("beforeprint", enter);
-    view.addEventListener("afterprint", leave);
-    const media = typeof view.matchMedia === "function" ? view.matchMedia("print") : undefined;
-    // The event says whether the page now prints; a listener called without one reads the query.
-    const change = (event?: MediaQueryListEvent): void => ((event?.matches ?? media?.matches) ? enter() : leave());
-    if (media) {
-      if (typeof media.addEventListener === "function") {
-        media.addEventListener("change", change);
-      } else {
-        // Browsers old enough to fire no `beforeprint` know only the older listener.
-        media.addListener(change);
-      }
-    }
-    return () => {
-      view.removeEventListener("beforeprint", enter);
-      view.removeEventListener("afterprint", leave);
-      if (media) {
-        if (typeof media.removeEventListener === "function") {
-          media.removeEventListener("change", change);
-        } else {
-          media.removeListener(change);
-        }
-      }
-    };
-  }
-
   function listen(): void {
     const events = runtime.events();
     for (const type of REDRAW_EVENTS) {
@@ -1951,7 +1901,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   const unadopt = adoptOwnSheets(root, ownSheetsCss(binding, datum));
   stops.push(unadopt);
   if (options.browserPrint !== false) {
-    stops.push(followBrowserPrint());
+    stops.push(followBrowserPrint(root.host.ownerDocument.defaultView, context));
   }
 
   const ready = (async (): Promise<void> => {
