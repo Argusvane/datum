@@ -21,7 +21,7 @@ import { beforeSeededSubmit, growthProblem } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { findUnownedReads, unownedReadMessage, unownedReads } from "./controller-problems.js";
 import { executeMovingData, sameEntries } from "./controller-renames.js";
-import { fixedMoveReason, isOwnPlace, moveIndexAfterRemoval } from "./controller-placement.js";
+import { fixedMoveReason, isOwnPlace, moveIndexAfterRemoval, subtreeSlotProblem } from "./controller-placement.js";
 import { isRecord } from "../../core/util/values.js";
 import type { HeldRun } from "./controller-types.js";
 import { refusesForm, type UnownedRead } from "../logic/unowned-reads.js";
@@ -157,9 +157,13 @@ export function offersType(controller: ControllerInternals, type: string): boole
 
 /** Places the drop; whether it landed (a refusal sets {@link dropError}, and so does a move that leaves a rule reading what no field stores). */
 export function performDrop(controller: ControllerInternals, intent: BuilderDropIntent): boolean {
-  const grown = intent.kind === "insert-template" ? growthProblem(controller, [intent.component], []) : undefined;
+  // What a new component arrives with is checked as an add's is; a move brings nothing new.
+  const arriving =
+    intent.kind === "insert-template"
+      ? (subtreeSlotProblem(controller, intent.component) ?? growthProblem(controller, [intent.component], []))
+      : undefined;
   const clash =
-    grown ??
+    arriving ??
     dataPathProblemAfter(controller, (tree) => {
       if (intent.kind === "move-existing") {
         tree.move(intent.componentId, intent.target.parentId, intent.target.slotId, intent.target.index);
