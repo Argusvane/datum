@@ -269,20 +269,19 @@ function drawGrid(node: PresentationGrid, draw: DrawContext): TemplateResult {
     });
   }
 
-  const { from, inner } = drawContainer(
-    live,
-    node,
+  const { from, inner } = drawContainer(live, node, {
     resolved,
-    defaultGridAdapter,
+    datums: () => ({ adapter: defaultGridAdapter, from: "renderer", via: node.type }),
     state,
-    "collection",
-    () => html`${rows.map((row) => row.cells.map((cell) => cell.content))}`,
-    {
+    template: (adapter) => adapter.template(state),
+    capabilities: "collection",
+    undrawn: () => html`${rows.map((row) => row.cells.map((cell) => cell.content))}`,
+    canvas: {
       kind: "grid",
       label: node.legend,
       slots: () => new Map()
     }
-  );
+  });
   // Datum's look (its adapter, or the renderer's own default, which is Datum's) inside another binding is tinted by its tokens.
   return draw.container(node, node.base, inner, undefined, from !== "binding" && from !== "binding-base");
 }

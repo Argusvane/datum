@@ -386,20 +386,19 @@ function drawSteps(node: PresentationSteps, draw: DrawContext) {
   };
 
   const resolved = live.resolve<StepsAdapter>("steps", node.type, "steps", state);
-  const { from, inner } = drawContainer(
-    live,
-    node,
+  const { from, inner } = drawContainer(live, node, {
     resolved,
-    defaultStepsAdapter,
+    datums: () => ({ adapter: defaultStepsAdapter, from: "renderer", via: node.type }),
     state,
-    "group",
-    () => html`${steps.map((step) => (step.shown ? step.content : nothing))}${state.others}`,
-    {
+    template: (adapter) => adapter.template(state),
+    capabilities: "group",
+    undrawn: () => html`${steps.map((step) => (step.shown ? step.content : nothing))}${state.others}`,
+    canvas: {
       kind: "steps",
       label: undefined,
       slots: () => new Map(steps.map((step) => [step.id, step.content]))
     }
-  );
+  });
   // Datum's look (its adapter, or the renderer's own default, which is Datum's) inside another binding is tinted by its tokens.
   return draw.container(node, "steps", inner, undefined, from !== "binding" && from !== "binding-base");
 }

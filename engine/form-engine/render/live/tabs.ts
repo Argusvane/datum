@@ -171,20 +171,19 @@ function drawTabs(node: PresentationTabs, draw: DrawContext): ReturnType<DrawCon
   };
 
   const resolved = live.resolve<TabsAdapter>("tabs", node.type, node.base, state);
-  const { adapter, from, inner } = drawContainer(
-    live,
-    node,
+  const { adapter, from, inner } = drawContainer(live, node, {
     resolved,
-    defaultTabsAdapter,
+    datums: () => ({ adapter: defaultTabsAdapter, from: "renderer", via: node.type }),
     state,
-    "group",
-    () => html`${tabs.map((tab) => tab.content)}`,
-    {
+    template: (adapter) => adapter.template(state),
+    capabilities: "group",
+    undrawn: () => html`${tabs.map((tab) => tab.content)}`,
+    canvas: {
       kind: "tabs",
       label: node.legend,
       slots: () => new Map(tabs.map((tab) => [tab.slotId, tab.content]))
     }
-  );
+  });
 
   // Whoever draws the strip, the tab is the element carrying the tab's id. A component that runs
   // its own keys (`goa-tabs`) is left alone, as are the narrow and flat views, which have no strip.
