@@ -123,7 +123,7 @@ const PLUGIN_THEME_TARGETS: Readonly<Record<string, string>> = { builderThemes: 
  * entry that is not an object would stop each form and builder on the page, naming the form
  * rather than the plugin.
  */
-export function pluginShapeProblem(plugin: FormPlugin): string | undefined {
+function pluginShapeProblem(plugin: FormPlugin): string | undefined {
   const record = plugin as unknown as Record<string, unknown>;
   // The platform reads these at every install, on every form of the page.
   if (

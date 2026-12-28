@@ -13,7 +13,7 @@
 import type { LiveContext, LiveFeature } from "./mount.js";
 
 /** The attribute naming the media query. */
-export const LABEL_MEDIA_ATTRIBUTE = "data-label-media";
+const LABEL_MEDIA_ATTRIBUTE = "data-label-media";
 
 export function createMediaLabelsFeature(): LiveFeature {
   // An old browser's `MediaQueryList` (or a test's stand-in) may lack the listener methods.

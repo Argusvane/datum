@@ -47,8 +47,8 @@ export interface PdfComponentTypeEntry {
   group?: string;
 }
 
-export const PDF_PALETTE_GROUP_CONTENT = "PDF content";
-export const PDF_PALETTE_GROUP_LAYOUT = "PDF layout";
+const PDF_PALETTE_GROUP_CONTENT = "PDF content";
+const PDF_PALETTE_GROUP_LAYOUT = "PDF layout";
 
 /**
  * The English of the words this module shows an author: the palette, every property label, hint and
@@ -440,7 +440,7 @@ function pdfAChoices(t: PdfComponentText): PropertyEditorChoice[] {
 export const PDF_ICC_ACCEPT = "application/vnd.iccprofile,.icc,.icm";
 
 /** The output conditions the profile picker lists ready-made: the kernel's built-ins, then the host's own. */
-export function outputIntentProfileChoices(
+function outputIntentProfileChoices(
   hostProfiles: readonly PdfProfileOption[] = [],
   t: PdfComponentText = englishPdfComponentText
 ): PropertyEditorAssetChoice[] {

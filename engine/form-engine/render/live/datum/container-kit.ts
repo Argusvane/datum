@@ -41,7 +41,7 @@ export interface DatumContainerControls {
   inlineErrors: "alert" | "plain";
 }
 
-export const DEFAULT_CONTAINER_CONTROLS: Readonly<DatumContainerControls> = Object.freeze({
+const DEFAULT_CONTAINER_CONTROLS: Readonly<DatumContainerControls> = Object.freeze({
   panelRegion: "named",
   stepPages: "announced",
   stepSegments: "buttons",

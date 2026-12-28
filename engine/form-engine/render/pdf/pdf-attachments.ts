@@ -41,7 +41,7 @@ export { PDF_ATTACHMENT_MIME_FALLBACK, attachmentMimeType, sanitizeAttachmentNam
 export { claimedMediaType, refusedAttachmentType } from "./pdf-attachment-sniff.js";
 
 /** The relationship an uploaded file declares to the document: supporting material, not its data. */
-export const PDF_UPLOAD_RELATIONSHIP: PdfAttachmentRelationship = "Supplement";
+const PDF_UPLOAD_RELATIONSHIP: PdfAttachmentRelationship = "Supplement";
 
 /**
  * The document entry for one uploaded file: its bytes when the value holds them, else the
@@ -71,7 +71,7 @@ export function uploadedAttachment(
 const NOT_PLAIN_BASE64 = /[^A-Za-z0-9+/=]/;
 
 /** The byte length a base64 string decodes to, without decoding it: whitespace and padding are not counted. */
-export function base64DecodedLength(data: string): number {
+function base64DecodedLength(data: string): number {
   // Unwrapped base64 is measured by its length less its padding, found with native searches, so
   // a sandboxed program does not walk megabytes of upload in interpreted code to learn its size.
   if (NOT_PLAIN_BASE64.test(data)) {

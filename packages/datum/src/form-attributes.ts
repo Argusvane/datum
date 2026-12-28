@@ -68,7 +68,7 @@ export function toTimeoutMs(name: string, value: string): number {
 }
 
 /** Whether a list of chrome parts holds a language switcher, at the top or inside a group. */
-export function hasLanguageSwitcherPart(parts: FormChromeConfiguration["header"]): boolean {
+function hasLanguageSwitcherPart(parts: FormChromeConfiguration["header"]): boolean {
   return (parts ?? []).some(
     (part) => part.type === "language-switcher" || (part.type === "group" && hasLanguageSwitcherPart(part.parts))
   );

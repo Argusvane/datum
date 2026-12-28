@@ -27,7 +27,7 @@ import type { FieldState, TextFieldState } from "./contract-state.js";
 // ── Capabilities ───────────────────────────────────────────────────────────────────────────
 
 /** The behaviour an adapter has when it says nothing. */
-export const DEFAULT_BEHAVIOUR: Readonly<Required<AdapterBehaviour>> = Object.freeze({
+const DEFAULT_BEHAVIOUR: Readonly<Required<AdapterBehaviour>> = Object.freeze({
   keyboard: "renderer",
   countsCharacters: "renderer"
 });

@@ -56,7 +56,7 @@ function memoryOf(live: LiveContext): ReviewMemory {
 const headingIdOf = (pageId: string): string => `${pageId}__page-heading`;
 
 /** The id a row or a card of the list carries: what the summary links to, and focus comes back to. */
-export const reviewItemId = (reviewPageId: string, key: string): string => `${reviewPageId}__review-${key}`;
+const reviewItemId = (reviewPageId: string, key: string): string => `${reviewPageId}__review-${key}`;
 
 // ── The list, once per output ──────────────────────────────────────────────────────────────
 
@@ -223,7 +223,7 @@ function heading(level: number, id: string | undefined, className: string, conte
 }
 
 /** A link's words: the visible text, then the rest of its name visually hidden. */
-export function reviewLinkWords(link: ReviewLinkState, hiddenClass: string): TemplateResult {
+function reviewLinkWords(link: ReviewLinkState, hiddenClass: string): TemplateResult {
   if (link.reordered) {
     return html`<span aria-hidden="true">${link.text}</span><span class=${hiddenClass}>${link.hidden}</span>`;
   }
@@ -231,7 +231,7 @@ export function reviewLinkWords(link: ReviewLinkState, hiddenClass: string): Tem
 }
 
 /** An answer's lines, a line break between each. */
-export function reviewValueLines(value: string): TemplateResult {
+function reviewValueLines(value: string): TemplateResult {
   return html`${value.split("\n").map((line, at) => (at === 0 ? html`${line}` : html`<br />${line}`))}`;
 }
 
@@ -273,7 +273,7 @@ function datumRow(row: ReviewRowState, prefix: string): TemplateResult {
 }
 
 /** Consecutive rows in one list, a card between: the items as drawn. */
-export function reviewRuns(
+function reviewRuns(
   items: readonly ReviewItemState[]
 ): Array<{ rows: Array<ReviewItemState & { kind: "row" }> } | { card: ReviewItemState & { kind: "card" } }> {
   const out: Array<{ rows: Array<ReviewItemState & { kind: "row" }> } | { card: ReviewItemState & { kind: "card" } }> =

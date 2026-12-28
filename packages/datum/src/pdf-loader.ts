@@ -157,7 +157,7 @@ export async function renderPdf(
 }
 
 /** Where the page imagery module lives beside a PDF module at `pdfModuleUrl`. */
-export function pdfPagesModuleUrlBeside(pdfModuleUrl: string): string {
+function pdfPagesModuleUrlBeside(pdfModuleUrl: string): string {
   return new URL(/* @vite-ignore */ "./datum-pdf-pages.js", pdfModuleUrl).href;
 }
 

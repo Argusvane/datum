@@ -174,7 +174,7 @@ export function createComponentRegistry(
 }
 
 /** The plugins a runtime is built with: the page's, then the runtime's own. */
-export function runtimePlugins(config: Pick<FormRuntimeConfig, "plugins" | "pluginRegistry">): FormPlugin[] {
+function runtimePlugins(config: Pick<FormRuntimeConfig, "plugins" | "pluginRegistry">): FormPlugin[] {
   return [...(config.pluginRegistry ?? sharedPlugins).plugins(), ...(config.plugins ?? [])];
 }
 

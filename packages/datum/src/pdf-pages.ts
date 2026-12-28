@@ -105,8 +105,8 @@ function startWorker(blob: Blob): Promise<Worker> {
  * kernel's inspection lists the same), and a page whose box is huge is drawn at a scale that keeps
  * its canvas within 8,192 pixels on a side, the viewer sizing it by the page's points as ever.
  */
-export const MAX_RASTER_PAGES = 500;
-export const MAX_RASTER_SIDE = 8192;
+const MAX_RASTER_PAGES = 500;
+const MAX_RASTER_SIDE = 8192;
 
 /** The pdf.js-backed rasteriser: one `open` per template, one canvas per page drawn. */
 export function createPdfPageRasterizer(options: CreatePdfPageRasterizerOptions = {}): PdfPageRasterizer {

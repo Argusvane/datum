@@ -30,7 +30,7 @@ interface WasmModule {
 const loads = new Map<string, Promise<WasmModule>>();
 
 /** Where `"auto"` points: the sandbox module beside this bundle (`import.meta.url` is the bundle's own URL). */
-export function defaultWasmModuleUrl(): string {
+function defaultWasmModuleUrl(): string {
   return new URL(/* @vite-ignore */ "./datum-wasm.js", import.meta.url).href;
 }
 

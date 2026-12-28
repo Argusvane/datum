@@ -54,7 +54,7 @@ function summaryHeading(level: number, id: string, text: string): TemplateResult
 }
 
 /** Datum's own summary: an alert box holding the heading (a level under the form's) and one link per line. */
-export function datumSummary(entries: readonly SummaryEntry[], state: SummaryState): TemplateResult {
+function datumSummary(entries: readonly SummaryEntry[], state: SummaryState): TemplateResult {
   const list = html`<ul class="datum-live-summary__list">
     ${state.formEntries.map((entry) => html`<li class="datum-live-summary__form-error">${entry.text}</li>`)}
     ${entries.map(

@@ -18,7 +18,7 @@ import { BUTTON_ACTION_ATTRIBUTE, BUTTON_SIGNATURE_ATTRIBUTE, FIELD_ID_ATTRIBUTE
 import type { LiveContext, LiveFeature } from "./mount.js";
 
 /** The event a pressed button is reported by, on the host. */
-export const FORM_ACTION_EVENT = "datum-form-action";
+const FORM_ACTION_EVENT = "datum-form-action";
 
 /** `datum-form-action`'s detail for a form's own button. */
 export interface FormActionDetail {

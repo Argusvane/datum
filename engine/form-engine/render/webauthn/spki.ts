@@ -28,7 +28,7 @@ export type SpkiKey =
 export const MIN_RSA_MODULUS_BITS = 2048;
 
 /** The largest RSA public exponent a credential may have: 2^32 - 1 (65537 is the one in use). */
-export const MAX_RSA_EXPONENT = 0xffffffffn;
+const MAX_RSA_EXPONENT = 0xffffffffn;
 
 /** P-256's field prime p and coefficient b (FIPS 186-4 D.1.2.3); a is -3. */
 const P256_P = 0xffffffff00000001000000000000000000000000ffffffffffffffffffffffffn;

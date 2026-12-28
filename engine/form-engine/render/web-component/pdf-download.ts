@@ -13,7 +13,7 @@ import { saveFile } from "../core/save-file.js";
  * Node, so the DOM is only reached inside these functions.
  */
 
-export const PDF_MIME_TYPE = "application/pdf";
+const PDF_MIME_TYPE = "application/pdf";
 
 /**
  * Detail of the cancelable `datum-pdf` event, dispatched from the renderer before the browser

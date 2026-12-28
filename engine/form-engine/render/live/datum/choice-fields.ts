@@ -127,7 +127,7 @@ function groupDescribedBy(state: FieldState, options: DatumFieldOptions): string
 
 // ── Radio ──────────────────────────────────────────────────────────────────────────────────
 
-export function createRadioAdapter(
+function createRadioAdapter(
   options: DatumFieldOptions = resolveFieldOptions(undefined)
 ): FieldAdapter<RadioFieldState> {
   return {
@@ -182,7 +182,7 @@ export function createRadioAdapter(
 
 // ── Checkboxes ─────────────────────────────────────────────────────────────────────────────
 
-export function createCheckboxesAdapter(
+function createCheckboxesAdapter(
   options: DatumFieldOptions = resolveFieldOptions(undefined)
 ): FieldAdapter<CheckboxesFieldState> {
   return {
@@ -235,7 +235,7 @@ export function createCheckboxesAdapter(
 
 // ── Single checkbox ────────────────────────────────────────────────────────────────────────
 
-export function createCheckboxAdapter(
+function createCheckboxAdapter(
   options: DatumFieldOptions = resolveFieldOptions(undefined)
 ): FieldAdapter<CheckboxFieldState> {
   return {
@@ -281,7 +281,7 @@ export function createCheckboxAdapter(
 
 // ── Select ─────────────────────────────────────────────────────────────────────────────────
 
-export function createSelectAdapter(
+function createSelectAdapter(
   options: DatumFieldOptions = resolveFieldOptions(undefined)
 ): FieldAdapter<SelectFieldState> {
   return {

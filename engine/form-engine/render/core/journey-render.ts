@@ -114,7 +114,7 @@ function nodesById(root: ComponentNode): Map<string, ComponentNode> {
  * the component in `configuration.componentId`. A page draws that component, with its subtree,
  * where the placeholder stands. `undefined` for every other node.
  */
-export function referencedComponentId(node: ComponentNode): string | undefined {
+function referencedComponentId(node: ComponentNode): string | undefined {
   if (node.type !== PRESENTATION_REFERENCE_TYPE || !node.id.startsWith(PRESENTATION_KEY_PREFIX)) {
     return undefined;
   }

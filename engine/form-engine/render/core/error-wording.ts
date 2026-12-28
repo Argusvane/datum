@@ -201,7 +201,7 @@ export function createDefaultMessageWording(
  * "iPhone"), and the first of capitalised words — a proper noun ("National Insurance number").
  * Nothing after the first letter is ever lower-cased.
  */
-export function labelInSentence(label: string): string {
+function labelInSentence(label: string): string {
   const trimmed = label.trim();
   const [first = "", second] = trimmed.split(/\s+/);
   const capitalised = (word: string | undefined): boolean => word !== undefined && /^\p{Lu}/u.test(word);

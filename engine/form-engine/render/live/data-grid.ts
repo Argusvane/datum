@@ -43,7 +43,7 @@ import { messageOf } from "../core/thrown.js";
 const OWNER = "data-grid";
 
 /** The look Datum draws a data grid with when neither the binding nor the Datum binding has a grid adapter (`datum/grid.ts`). */
-export const defaultGridAdapter: GridAdapter = datumGridAdapter;
+const defaultGridAdapter: GridAdapter = datumGridAdapter;
 
 /** The id of a grid's Add button: what a summary entry for a cell error no row owns focuses. */
 export const gridAddId = (gridId: string): string => `${gridId}__add`;

@@ -34,11 +34,11 @@ export function receiptReference(replies: readonly unknown[]): string | undefine
  * not), and no string longer than {@link NOTICE_DATA_MAX_STRING} characters (a key or a value:
  * dropped, never cut).
  */
-export const NOTICE_DATA_MAX_DEPTH = 8;
+const NOTICE_DATA_MAX_DEPTH = 8;
 
-export const NOTICE_DATA_MAX_VALUES = 500;
+const NOTICE_DATA_MAX_VALUES = 500;
 
-export const NOTICE_DATA_MAX_STRING = 2000;
+const NOTICE_DATA_MAX_STRING = 2000;
 
 /**
  * `value` reduced to plain JSON for a notice's `data`: strings, finite numbers, booleans, null,
@@ -47,7 +47,7 @@ export const NOTICE_DATA_MAX_STRING = 2000;
  * being read) is dropped, its key or array slot with it. `undefined` when `value` is no plain
  * object. Never throws, whatever getters or proxies it meets.
  */
-export function plainNoticeData(value: unknown): Record<string, unknown> | undefined {
+function plainNoticeData(value: unknown): Record<string, unknown> | undefined {
   let budget = NOTICE_DATA_MAX_VALUES + 1;
   const reading = new Set<object>();
   const define = (out: Record<string, unknown>, key: string, item: unknown): void => {
@@ -155,7 +155,7 @@ export function receiptData(replies: readonly unknown[]): Record<string, unknown
 }
 
 /** Whether a text of a notice says something: a non-empty string, or a `LocalizedText` with one. */
-export function noticeWords(value: unknown): boolean {
+function noticeWords(value: unknown): boolean {
   if (typeof value === "string") {
     return value !== "";
   }

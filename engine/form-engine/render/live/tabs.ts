@@ -31,7 +31,7 @@ import type { DrawContext, LiveContext, LiveFeature } from "./mount.js";
 const OWNER = "tabs";
 
 /** The look Datum draws a tabs container with when neither the binding nor the Datum binding has a tabs adapter. */
-export const defaultTabsAdapter: TabsAdapter = datumTabsAdapter;
+const defaultTabsAdapter: TabsAdapter = datumTabsAdapter;
 
 /** What the feature keeps for the life of the mount. */
 interface TabsMemory {
@@ -62,8 +62,8 @@ function memoryOf(live: LiveContext): TabsMemory {
 }
 
 /** A tab's id and its panel's, from the container's instance key (`node.key`), so the tabs drawn in each row of a grid have their own. */
-export const tabIdOf = (tabsKey: string, slotId: string): string => `${tabsKey}__tab-${slotId}`;
-export const panelIdOf = (tabsKey: string, slotId: string): string => `${tabsKey}__panel-${slotId}`;
+const tabIdOf = (tabsKey: string, slotId: string): string => `${tabsKey}__tab-${slotId}`;
+const panelIdOf = (tabsKey: string, slotId: string): string => `${tabsKey}__panel-${slotId}`;
 
 /** The elements a panel's own heading can be, found by tag: the panel's first one that can take focus. */
 const PANEL_HEADINGS =

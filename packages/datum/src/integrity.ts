@@ -65,7 +65,7 @@ export async function integrityProblem(
 }
 
 /** The bytes at `url`, held to `integrity` (`what` names them in a message); a mismatch rejects as an {@link IntegrityError}. */
-export async function fetchWithIntegrity(url: string, integrity: string, what: string): Promise<Uint8Array> {
+async function fetchWithIntegrity(url: string, integrity: string, what: string): Promise<Uint8Array> {
   const response = await fetch(url, { credentials: "same-origin" });
   if (!response.ok) {
     throw new Error(`${what} could not be fetched: ${response.status} ${response.statusText}`.trim());
@@ -109,7 +109,7 @@ export interface IntegrityManifest {
  * The manifest at `url`, held to `integrity` as a whole and then read. The page pins one hash, and
  * the entries are trusted because the bytes that list them were checked.
  */
-export async function loadIntegrityManifest(url: string, integrity: string): Promise<IntegrityManifest> {
+async function loadIntegrityManifest(url: string, integrity: string): Promise<IntegrityManifest> {
   const what = `The integrity manifest at ${url}`;
   const bytes = await fetchWithIntegrity(url, integrity, what);
   let files: unknown;
@@ -162,10 +162,7 @@ const manifests = new Map<string, Promise<IntegrityManifest>>();
  * per page (a failed load is forgotten); `undefined` when the page pins none, since an unpinned
  * manifest proves nothing.
  */
-export async function loadPinnedManifest(
-  pin: PdfModuleIntegrity,
-  moduleUrl: string
-): Promise<IntegrityManifest | undefined> {
+async function loadPinnedManifest(pin: PdfModuleIntegrity, moduleUrl: string): Promise<IntegrityManifest | undefined> {
   const integrity = pin.manifestIntegrity?.trim();
   if (!integrity) {
     return undefined;

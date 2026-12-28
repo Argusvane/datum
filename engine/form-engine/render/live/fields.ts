@@ -57,7 +57,7 @@ function numberOf(value: unknown): number | undefined {
  * (told to assistive technology with the hint), and the count as it stands. An empty field shows
  * the whole limit left, or the `countEmpty` wording where the form has one.
  */
-export function characterCountOf(state: FieldState): CharacterCount | undefined {
+function characterCountOf(state: FieldState): CharacterCount | undefined {
   const { model, words } = state;
   if (model.characterCount !== true || model.maxLength === undefined) {
     return undefined;

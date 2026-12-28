@@ -239,7 +239,7 @@ function escapeRegExp(value: string): string {
 }
 
 /** The most characters of an answer, a file name or an error a PDF warning or report quotes. */
-export const PDF_MESSAGE_ECHO_CHARS = 200;
+const PDF_MESSAGE_ECHO_CHARS = 200;
 
 /**
  * A text a warning or a report quotes — an answer, a file name, an error's own message — cut to
