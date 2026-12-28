@@ -26,6 +26,19 @@ import { isRecord } from "../../core/util/values.js";
 import type { HeldRun } from "./controller-types.js";
 import { refusesForm, type UnownedRead } from "../logic/unowned-reads.js";
 
+/**
+ * Where a new component dropped at `target` goes. A form that holds only the Submit button it
+ * started with shows its drop prompt under that button, so the first component dropped there would
+ * land after it: it goes before, as an add with no position does (see addNode). Any other drop
+ * places where it was dropped. The canvas asks too, so its marker shows where the drop will land.
+ */
+export function newComponentDropIndex(
+  controller: ControllerInternals,
+  target: { parentId: string; slotId: string; index: number }
+): number {
+  return target.index > 0 && beforeSeededSubmit(controller, target) === 0 ? 0 : target.index;
+}
+
 export function applyDrop(
   controller: ControllerInternals,
   dataTransfer: DataTransferLike,
@@ -50,11 +63,8 @@ export function applyDrop(
   }
   const target = { parentId, slotId, index };
 
-  // A form that holds only the Submit button it started with shows its drop prompt under that
-  // button, so the first component dropped there would land after it: it goes before, as an
-  // add with no position does (see addNode). Any other drop places where it was dropped.
-  if (payload.kind === "template-component" && index > 0 && beforeSeededSubmit(controller, target) === 0) {
-    target.index = 0;
+  if (payload.kind === "template-component") {
+    target.index = newComponentDropIndex(controller, target);
   }
 
   if (payload.kind === "existing-component") {

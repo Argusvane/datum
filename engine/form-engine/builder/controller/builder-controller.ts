@@ -79,7 +79,7 @@ import {
   commitDraft,
   stepThroughHistory
 } from "./controller-drafts.js";
-import { applyDrop, performDrop, settleMoveWarning } from "./controller-drop.js";
+import { applyDrop, newComponentDropIndex, performDrop, settleMoveWarning } from "./controller-drop.js";
 import {
   normalizeFormIdentity,
   normalizeTestsConfiguration,
@@ -3541,6 +3541,11 @@ export class BuilderController {
    */
   public dragPayloadForComponent(componentId: string): BuilderDragPayload {
     return { kind: "existing-component", componentId, source: this.dragSource };
+  }
+
+  /** The index a new component dropped at `index` lands at: the one {@link applyDrop} uses, for the canvas's marker. */
+  public newComponentDropIndex(parentId: string, slotId: string, index: number): number {
+    return newComponentDropIndex(this.internals, { parentId, slotId, index });
   }
 
   public applyDrop(dataTransfer: DataTransferLike, parentId: string, slotId: string, index: number): void {
