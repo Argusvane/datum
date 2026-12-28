@@ -170,12 +170,13 @@ export function returnToForm(shell: ShellInternals, mode: BuilderMode): void {
   detachModeChrome(shell, mode);
   shell.activeMode = shell.modeMap.get(PRIMARY_BUILDER_MODE)!;
   takeDownSuperseded(shell, superseded);
+  const leftPanel = shell.activePanel;
   if (drawnParts(shell).wrapEl) {
     applyPanelControllers(shell);
     applySurface(shell, undefined);
     delete shell.wrapEl.dataset.mode;
   }
-  reflectMode(shell);
+  reflectMode(shell, leftPanel);
   shell.dispatchEvent(
     new CustomEvent<BuilderModeChangeDetail>("builder-mode-change", {
       detail: { mode: PRIMARY_BUILDER_MODE, previous: mode.id },
@@ -808,8 +809,12 @@ export function commitRename(shell: ShellInternals, value: string): void {
   renderDocuments(shell);
 }
 
-/** Mirrors the mode on the page onto the `mode` attribute. */
-export function reflectMode(shell: ShellInternals): void {
+/**
+ * Mirrors the mode on the page onto the `mode` attribute, and moves the workspace after it. `leftPanel`
+ * is the panel that was open before the panels were pointed at the new mode, which puts away one it has
+ * no use for (Header & footer, Form fields): the workspace left is remembered with it.
+ */
+export function reflectMode(shell: ShellInternals, leftPanel = shell.activePanel): void {
   if (shell.getAttribute("mode") !== shell.activeMode.id) {
     shell.reflectingMode = true;
     try {
@@ -823,13 +828,13 @@ export function reflectMode(shell: ShellInternals): void {
   // form is the others', except on an overview, where the form is on the page by design.
   const designer = workspaceForMode(shell.activeMode.id);
   if (designer && shell.workspaceValue !== designer) {
-    enterWorkspace(shell, designer, { fromMode: true });
+    enterWorkspace(shell, designer, { fromMode: true, leftPanel });
   } else if (
     shell.activeMode.id === PRIMARY_BUILDER_MODE &&
     isDesignerWorkspace(shell.workspaceValue) &&
     !shell.returningToOverview
   ) {
-    enterWorkspace(shell, formWorkspaceToReturn(shell), { fromMode: true });
+    enterWorkspace(shell, formWorkspaceToReturn(shell), { fromMode: true, leftPanel });
   }
   shell.returningToOverview = false;
   // The designer's way back to its overview, and the overview itself, follow the mode.
@@ -915,6 +920,7 @@ export async function activateMode(shell: ShellInternals, mode: BuilderMode, doc
   previous.deactivate?.();
   detachModeChrome(shell, previous);
   shell.activeMode = mode;
+  const leftPanel = shell.activePanel;
   applyPanelControllers(shell);
   attachModeChrome(shell, mode);
   applySurface(shell, shell.surfaces.get(mode));
@@ -923,7 +929,7 @@ export async function activateMode(shell: ShellInternals, mode: BuilderMode, doc
   } else {
     shell.wrapEl.dataset.mode = mode.id;
   }
-  reflectMode(shell);
+  reflectMode(shell, leftPanel);
   renderDocuments(shell);
   if (hadFocus) {
     rescueFocus(shell, left);

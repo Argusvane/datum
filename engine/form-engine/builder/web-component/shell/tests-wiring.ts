@@ -27,7 +27,7 @@ import type { FormTestConfiguration } from "../../../core/form-tests/form-test-t
 import { loadTestsPanel, testsPanelLoaded } from "../../form-tests/tests-panel-loader.js";
 import { featureOn } from "./builder-features.js";
 import type { ShellInternals } from "./shell-internals.js";
-import { enterWorkspace } from "./workspaces.js";
+import { enterWorkspace, switchWorkspace } from "./workspaces.js";
 import { setPanel, switchPanel, ensureLazyPanel } from "./strip-panel-state.js";
 import { panelOff } from "./features.js";
 import { canvasPutAway } from "./workspace-surfaces.js";
@@ -67,7 +67,7 @@ export function showScenarioOnCanvas(shell: ShellInternals, showing: CanvasScena
     let now = true;
     const ran = shell.activeController.requestLeave(
       whileHeld(hold(offered(shell, "form")), () => {
-        enterWorkspace(shell, "form");
+        enterWorkspace(shell, "form", { keepPanel: true });
         if (now) {
           setPanel(shell, "tests");
           canvas?.showScenario?.(showing);
@@ -205,7 +205,8 @@ export function openRuleInLogic(shell: ShellInternals, componentId: string, kind
   }
   shell.pendingRuleOpen = componentId;
   shell.pendingRuleKind = kind;
-  if (!shell.setWorkspace("logic")) {
+  // Asked from the panel, which stays beside the rule it opens.
+  if (!switchWorkspace(shell, "logic", { keepPanel: true })) {
     shell.pendingRuleOpen = undefined;
     shell.pendingRuleKind = undefined;
     return;

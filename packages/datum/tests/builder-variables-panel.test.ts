@@ -127,6 +127,7 @@ describe("the Variables panel", () => {
     element.mode = "pdf";
     await until(() => element.mode === "pdf" && element.pdfMode?.ready);
     expect(stripItem(element, "variables").hidden).toBe(false);
+    stripItem(element, "variables").click();
     expect(element.builder!.panel).toBe("variables");
     await until(() => syntaxShown(element) === "placeholders");
     const onLayout = refs(element);

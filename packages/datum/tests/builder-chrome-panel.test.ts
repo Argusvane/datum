@@ -529,13 +529,14 @@ describe("the Header & footer panel", () => {
     element.mode = "pdf";
     await until(() => element.mode === "pdf" && element.pdfMode?.ready);
     expect(stripItem(element, "chrome").hidden).toBe(true);
-    expect(element.builder!.panel).toBe("form");
+    // PDF opens on its own panel, and the form comes back on the one left open there.
+    expect(element.builder!.panel).toBe("components");
     expect(panel(element).hidden).toBe(true);
 
     element.mode = "form";
     await until(() => element.mode === "form");
     expect(stripItem(element, "chrome").hidden).toBe(false);
-    stripItem(element, "chrome").click();
+    expect(element.builder!.panel).toBe("chrome");
     expect(region(element, "header").querySelectorAll("[data-chrome-part-row]")).toHaveLength(2);
   });
 });

@@ -14,6 +14,7 @@ import {
   isWorkspace
 } from "./workspace-ids.js";
 import { SHELL_PANELS, WORKSPACE_DEFAULT_PANEL } from "./strip-panels.js";
+import type { DatumBuilderPanel } from "./element-types.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { syncTopRow, putPhoneSheetsAway, syncPhone } from "./phone-tier.js";
 import { endTrying } from "./try-it-wiring.js";
@@ -106,10 +107,14 @@ export function leaveRemovedWorkspace(shell: ShellInternals, target: BuilderWork
   } else if (shell.workspaceValue === "logic") {
     shell.logicEl?.discardPending();
   }
-  enterWorkspace(shell, target);
+  enterWorkspace(shell, target, { keepPanel: true });
 }
 
-export function switchWorkspace(shell: ShellInternals, id: BuilderWorkspace): boolean {
+export function switchWorkspace(
+  shell: ShellInternals,
+  id: BuilderWorkspace,
+  options: { keepPanel?: boolean } = {}
+): boolean {
   if (!isWorkspace(id) || !shell.availableWorkspaces().includes(id)) {
     return false;
   }
@@ -121,7 +126,7 @@ export function switchWorkspace(shell: ShellInternals, id: BuilderWorkspace): bo
     whileHeld(
       hold(offered(shell, id)),
       () => {
-        enterWorkspace(shell, id);
+        enterWorkspace(shell, id, options);
         // The leave guard may have held the switch behind its prompt: the run that follows the
         // answer is what puts Languages on the page, so it is also what tells the surface (the
         // surface's chunk, when it is not loaded yet, hears it when it arrives: see syncLanguages).
@@ -182,12 +187,14 @@ export function leaveLanguagesFor(shell: ShellInternals, then: () => void): void
 /**
  * The switch itself, past the guard. From a mode change (`fromMode`) the mode is already right;
  * otherwise the form comes back on the page: a form workspace edits it, and Journeys and PDF
- * open on their overview, the form the page's mode until a card opens a designer.
+ * open on their overview, the form the page's mode until a card opens a designer. The open panel
+ * stays behind, each workspace having its own, unless the move is made from the panel or by the
+ * host (`keepPanel`) and the new workspace offers it.
  */
 export function enterWorkspace(
   shell: ShellInternals,
   id: BuilderWorkspace,
-  options: { fromMode?: boolean } = {}
+  options: { fromMode?: boolean; keepPanel?: boolean; leftPanel?: DatumBuilderPanel | undefined } = {}
 ): void {
   const previous = shell.workspaceValue;
   if (id === previous) {
@@ -197,7 +204,7 @@ export function enterWorkspace(
   endTrying(shell);
   // Read before the switch: applyWorkspace below takes the overview down.
   const fromOverview = isDesignerWorkspace(previous) && shell.overviewShown;
-  shell.workspacePanels.set(previous, shell.activePanel);
+  shell.workspacePanels.set(previous, "leftPanel" in options ? options.leftPanel : shell.activePanel);
   shell.workspaceValue = id;
   if (!isDesignerWorkspace(id)) {
     shell.lastFormWorkspace = id;
@@ -218,9 +225,13 @@ export function enterWorkspace(
   const inspector = drawnParts(shell).propertiesEl;
   inspector?.suspendPaints();
   try {
-    showWorkspace(shell, id, fromOverview);
+    showWorkspace(shell, id, fromOverview, options.keepPanel === true);
   } finally {
     inspector?.resumePaints();
+  }
+  if (shell.narrow && shell.wideState) {
+    // What a widening builder puts back is this workspace's panel, not the one left behind.
+    shell.wideState.panel = shell.activePanel;
   }
   reflectWorkspace(shell);
   savePanels(shell);
@@ -233,24 +244,37 @@ export function enterWorkspace(
   );
 }
 
+/** Whether a panel can be open in a workspace: the strip offers it there, or the host has it slotted. */
+function panelOffered(shell: ShellInternals, id: BuilderWorkspace, panel: DatumBuilderPanel): boolean {
+  const shellPanel = SHELL_PANELS.find((entry) => entry.id === panel);
+  return shellPanel
+    ? shellPanel.workspaces.includes(id)
+    : hostPanels(shell).some((hosted) => hosted.dataset.panel === panel);
+}
+
+/** The panel a workspace opens on: the one last open there (none included), else its default. */
+function workspacePanel(shell: ShellInternals, id: BuilderWorkspace): DatumBuilderPanel | undefined {
+  if (!shell.workspacePanels.has(id)) {
+    return WORKSPACE_DEFAULT_PANEL[id];
+  }
+  const last = shell.workspacePanels.get(id);
+  // A host may have taken its panel off the page since.
+  return last === undefined || panelOffered(shell, id, last) ? last : WORKSPACE_DEFAULT_PANEL[id];
+}
+
 /** The workspace just entered put on the page: its surface or its canvas, its panel and the inspector's tab. */
-function showWorkspace(shell: ShellInternals, id: BuilderWorkspace, fromOverview: boolean): void {
+function showWorkspace(shell: ShellInternals, id: BuilderWorkspace, fromOverview: boolean, keepPanel: boolean): void {
   shell.applyWorkspace();
-  // The open panel stays when the new workspace offers it too (the palette from Form into a PDF
-  // layout); otherwise the workspace's own: the one last open there, else its default.
   const open = shell.activePanel;
-  const shellPanel = SHELL_PANELS.find((entry) => entry.id === open);
-  const offered =
-    open !== undefined &&
-    (shellPanel
-      ? shellPanel.workspaces.includes(id)
-      : hostPanels(shell).some((hosted) => hosted.dataset.panel === open));
   // From an overview, whatever is opened opens bare: no panel is chosen for the author.
   if ((isDesignerWorkspace(id) && shell.activeMode.id === PRIMARY_BUILDER_MODE) || fromOverview || shell.phone) {
     // An overview has no drawer of its own; a phone opens every workspace on a clear canvas.
     setPanel(shell, undefined);
-  } else if (!offered) {
-    setPanel(shell, shell.workspacePanels.has(id) ? shell.workspacePanels.get(id) : WORKSPACE_DEFAULT_PANEL[id]);
+  } else if (!keepPanel || open === undefined || !panelOffered(shell, id, open)) {
+    const own = workspacePanel(shell, id);
+    if (own !== open) {
+      setPanel(shell, own);
+    }
   }
   if (drawnParts(shell).propertiesEl) {
     shell.propertiesEl.inspectorTab = id === "logic" ? "rules" : "properties";
