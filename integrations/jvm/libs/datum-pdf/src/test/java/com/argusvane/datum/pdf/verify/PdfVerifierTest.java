@@ -194,8 +194,30 @@ class PdfVerifierTest {
         signer.put("certificate", b64(damaged));
         SignatureVerdict verdict = plain().signature(report);
         assertThat(verdict.signer()).isNull();
+        assertThat(verdict.signerSource()).isNull();
         assertThat(verdict.value()).isEqualTo("unchecked");
         assertThat(verdict.valueDetail()).isEqualTo("The signature carries no signer certificate.");
+        assertThat(verdict.intact()).isFalse();
+    }
+
+    /** A UniversalString is UTF-32, which has no surrogates: not a half alone, nor two that would make a pair. */
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({
+        "half a pair, 0000d80000000061",
+        "both halves of a pair, 0000d83d0000de00",
+        "no code point, 0011000000000061",
+        "half a character, 000000610000"
+    })
+    void aSignersNameThatIsNoUtf32IsNoCertificate(String what, String octets) throws Exception {
+        int size = octets.length() / 2;
+        String name = "30%02x31%02x30%02x06035504031c%02x%s".formatted(size + 11, size + 9, size + 7, size, octets);
+        X509Certificate leaf = issued(X500Name.getInstance(HexFormat.of().parseHex(name)), BigInteger.valueOf(5));
+        ObjectNode report = rsaReport();
+        ((ObjectNode) report.get("signer")).put("certificate", der(leaf));
+        SignatureVerdict verdict = plain().signature(report);
+        assertThat(verdict.signer()).isNull();
+        assertThat(verdict.signerSource()).isNull();
+        assertThat(verdict.value()).isEqualTo("unchecked");
         assertThat(verdict.intact()).isFalse();
     }
 
@@ -204,7 +226,9 @@ class PdfVerifierTest {
     @CsvSource({
         "no subject, 3000, '', ''",
         "a unique identifier of bits,"
-                + " 301b310c300a06035504030c03416461310b3009060355042d03020012, '2.5.4.45=#03020012, CN=Ada', Ada"
+                + " 301b310c300a06035504030c03416461310b3009060355042d03020012, '2.5.4.45=#03020012, CN=Ada', Ada",
+        "a UTF-32 name that opens with U+FEFF, 30173115301306035504031c0c0000feff000000410001f600,"
+                + " 'CN=\ufeffA\ud83d\ude00', '\ufeffA\ud83d\ude00'"
     })
     void aSignersCertificateWithAnUnusualSubjectIsRead(String what, String subject, String text, String commonName)
             throws Exception {

@@ -84,20 +84,41 @@ export function installPdfProgramPolyfills(
           }
           return out;
         }
+        // UTF-8 as the platform's decoder reads it: U+FFFD for each longest run that starts no whole
+        // character, and a byte order mark at the start left out. So text from a file is the same in
+        // every runtime and holds no half of a pair.
         let out = "";
-        for (let i = 0; i < bytes.length;) {
-          const b = bytes[i++]!;
-          if (b < 0x80) {
-            out += String.fromCharCode(b);
-          } else if (b < 0xe0) {
-            out += String.fromCharCode(((b & 31) << 6) | (bytes[i++]! & 63));
-          } else if (b < 0xf0) {
-            out += String.fromCharCode(((b & 15) << 12) | ((bytes[i++]! & 63) << 6) | (bytes[i++]! & 63));
-          } else {
-            const codePoint =
-              ((b & 7) << 18) | ((bytes[i++]! & 63) << 12) | ((bytes[i++]! & 63) << 6) | (bytes[i++]! & 63);
-            out += String.fromCodePoint(codePoint);
+        let i = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0;
+        while (i < bytes.length) {
+          const lead = bytes[i++]!;
+          let more = Number(lead > 0xc1) + Number(lead > 0xdf) + Number(lead > 0xef);
+          let code = lead & (0x7f >> (more && more + 1));
+          let low = 0x80;
+          let high = 0xbf;
+          if (lead === 0xe0) {
+            low = 0xa0;
+          } else if (lead === 0xed) {
+            high = 0x9f;
+          } else if (lead === 0xf0) {
+            low = 0x90;
+          } else if (lead === 0xf4) {
+            high = 0x8f;
+          } else if (lead > 0xf4 || (lead > 0x7f && lead < 0xc2)) {
+            more = 0;
+            code = 0xfffd;
           }
+          for (; more > 0; more -= 1) {
+            const next = bytes[i];
+            if (next === undefined || next < low || next > high) {
+              code = 0xfffd;
+              break;
+            }
+            code = (code << 6) | (next & 63);
+            low = 0x80;
+            high = 0xbf;
+            i += 1;
+          }
+          out += String.fromCodePoint(code);
         }
         return out;
       }

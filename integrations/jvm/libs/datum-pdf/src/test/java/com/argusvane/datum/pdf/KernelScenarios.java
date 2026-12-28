@@ -279,6 +279,31 @@ abstract class KernelScenarios {
         assertThat(later.trust()).isEqualTo("unknown");
     }
 
+    /** Bit 7 of a letter makes a name an unchecked UTF-8 decoder reads as half a surrogate pair, which no reply may hold. */
+    @Test
+    void aSignersNameThatIsNoTextIsReportedAsACertificateThatDoesNotRead() {
+        PdfService pdf = PdfService.builder()
+                .runtime(runtime)
+                .signer(TestAssets.signer("rsa2048"))
+                .seal(SealPreset.on().withTimestamp(false))
+                .build();
+        PdfResult sealed = pdf.renderSubmission(definition(), values(), "en", null, PdfOptions.defaults());
+        String text = new String(sealed.bytes(), StandardCharsets.ISO_8859_1);
+        // "m demo" in the hex of /Contents: every "Datum demo signer" the certificate and the SignerInfo hold.
+        String damaged = text.replaceAll("(?i)6d(?=2064656d6f)", "ed");
+        assertThat(damaged).isNotEqualTo(text);
+        SignatureVerdict verdict = pdf.verify(damaged.getBytes(StandardCharsets.ISO_8859_1))
+                .signatures()
+                .get(0);
+        assertThat(verdict.digestMatches()).isTrue();
+        assertThat(verdict.certificateMatches()).isFalse();
+        assertThat(verdict.value()).isEqualTo("unchecked");
+        assertThat(verdict.signer()).isNull();
+        assertThat(verdict.signerSource()).isNull();
+        assertThat(verdict.intact()).isFalse();
+        assertThat(verdict.trust()).isEqualTo("unknown");
+    }
+
     @Test
     void aTokenTheProgramRefusesCostsTheTimestampNotTheSeal() {
         TimestampAuthority authority = authority();

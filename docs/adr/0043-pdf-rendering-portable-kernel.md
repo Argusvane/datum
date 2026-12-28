@@ -87,7 +87,8 @@ These dependencies live only in the package; `@argusvane/datum-engine` takes non
 pdf-lib calls sit in `writer/` and `template/`, so a swap touches one directory.
 
 The sandbox needs polyfills injected before any module body runs: `TextEncoder`, a `TextDecoder`
-that honours `utf-16be` and Latin-1 labels (fontkit reads a font's name table as UTF-16BE),
+that honours `utf-16be` and Latin-1 labels (fontkit reads a font's name table as UTF-16BE) and
+reads ill-formed UTF-8 as the platform's does, with U+FFFD,
 `atob`, a microtask `setTimeout` and a silent `console` (pdf-lib reports through it, and a
 static-XFA template raised a ReferenceError without one). `setMaxStackSize` stays at 1 MiB,
 because the single-file WASM build's stack is about that and a larger limit makes every

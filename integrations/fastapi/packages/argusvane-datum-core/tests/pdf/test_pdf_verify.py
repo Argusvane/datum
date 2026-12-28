@@ -319,9 +319,35 @@ def test_a_signers_certificate_that_does_not_read_is_no_certificate(
     report["signer"] = {**report["signer"], "certificate": b64(damaged)}
     with started_pdf() as rig:
         verdict = first(rig, report)
-    assert verdict.signer is None
+    assert (verdict.signer, verdict.signer_source) == (None, None)
     assert (verdict.value, verdict.value_detail) == ("unchecked", "The signature carries no signer certificate.")
     assert verdict.intact is False
+
+
+@pytest.mark.parametrize(
+    ("octets", "common_name"),
+    [
+        pytest.param("0000d8000000006100000062", None, id="half a pair"),
+        pytest.param("0000d83d0000de0000000061", None, id="both halves of a pair"),
+        pytest.param("001100000000006100000062", None, id="no code point"),
+        pytest.param("0000feff000000410001f600", "\ufeffA\U0001f600", id="text that opens with U+FEFF"),
+    ],
+)
+def test_a_signers_name_reads_as_a_universal_string_of_utf32_alone(
+    pki: DocumentPki, octets: str, common_name: str | None
+) -> None:
+    signer = pki.signer
+    der = make_leaf("Twelve chars", signer.key, signer.root, signer.root_key, eku=()).public_bytes(
+        serialization.Encoding.DER
+    )
+    named = der.replace(b"\x0c\x0cTwelve chars", b"\x1c\x0c" + bytes.fromhex(octets))
+    assert named != der
+    report = signature_report(signer, carried=[named])
+    report["signer"] = {**report["signer"], "certificate": b64(named)}
+    with started_pdf() as rig:
+        verdict = first(rig, report)
+    assert (verdict.signer and verdict.signer.common_name) == common_name
+    assert (verdict.value == "unchecked") is (common_name is None)
 
 
 @pytest.mark.parametrize(

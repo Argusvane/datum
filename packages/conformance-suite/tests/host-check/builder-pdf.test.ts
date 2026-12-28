@@ -724,6 +724,24 @@ const OTHER_ALGORITHMS: Record<string, Record<string, unknown>> = {
 /** What the kit adds after a signed file to change no object of it. */
 const COMMENT = "\n% added after the signature\n";
 
+/** The kit's timestamped file with names that are no text, its signer's alone no UTF-32, and what a host reports. */
+const UNNAMED_PDF = SIGNED_TIMESTAMPED_PDF.replace(/6d(?=206b6974)/g, "ed");
+const NO_UTF32_PDF = SIGNED_TIMESTAMPED_PDF.replaceAll(
+  "0c10446174756d206b6974206f6666696365",
+  "1c100000d83d0000de000000006100000062"
+);
+const UNNAMED_FILE = {
+  value: "unchecked",
+  valueDetail: "The signature carries no signer certificate.",
+  digestMatches: true,
+  certificateMatches: false,
+  signer: null,
+  signerSource: null,
+  intact: false,
+  trust: "unknown",
+  timestamp: { verified: false, trust: "invalid" }
+};
+
 /** What a host reports of a signed file of the kit, whole or with an update after it, or undefined for another file. */
 function verdictOfKitFile(text: string): Record<string, unknown> | undefined {
   const updateOf = (whole: boolean) => ({
@@ -746,6 +764,7 @@ function verdictOfKitFile(text: string): Record<string, unknown> | undefined {
     const certificationState = whole ? "kept" : "broken";
     return { ...verdictOf(PDF), ...KIT_FILE, ...DETAILED_FILE, ...updateOf(whole), ...changes, certificationState };
   }
+  if (text === UNNAMED_PDF || text === NO_UTF32_PDF) return { ...verdictOf(PDF), ...KIT_FILE, ...UNNAMED_FILE };
   const file = SIGNED_PDFS.find((signed) => text.startsWith(signed.text));
   if (file !== undefined) return { ...verdictOf(PDF), ...KIT_FILE, ...updateOf(file.text === text) };
   const [, other] = Object.entries(OTHER_ALGORITHMS).find(([hex]) => text.includes(hex)) ?? [];
@@ -1053,7 +1072,7 @@ async function pdfHost(faults: PdfFaults = {}): Promise<string> {
       const signatures =
         (faults.unsealed === true || faults.noKey === true) && kitFile === undefined
           ? []
-          : [{ ...site, timestamp: faults.timestamp ?? null, ...faults.verdict?.(body) }];
+          : [{ ...site, timestamp: faults.timestamp ?? site.timestamp, ...faults.verdict?.(body) }];
       return ok(reportOf(body, signatures, text.startsWith(SIGNED_DETAILS_PDF)), { "Cache-Control": "no-store" });
     }
     return err(404, "form.notFound");
@@ -1488,6 +1507,38 @@ describe("PDF", () => {
     const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-15"]);
     expect(result.code, result.out).toBe(1);
     expect(result.out).toMatch(message);
+  });
+
+  it.each([
+    ["cannot report on a signer's name that is no text", undefined, /expected HTTP 200/],
+    ["says where a certificate that does not read is from", { signerSource: "signature" }, /signerSource of/],
+    ["calls the authority's timestamp verified", { timestamp: TIMESTAMP }, /verified of a timestamp by a name/]
+  ])("PDF-15 fails a host that %s", async (_what, wrong, message) => {
+    const url = await pdfHost({
+      answer: (_route, _type, text) => {
+        if (text !== UNNAMED_PDF) return undefined;
+        if (wrong === undefined) return err(503, "wasm.execution_error");
+        const verdict = { ...verdictOfKitFile(text), ...wrong };
+        return ok(reportOf(Buffer.from(text, "latin1"), [verdict]), { "Cache-Control": "no-store" });
+      }
+    });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-15"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(message);
+  });
+
+  it("PDF-15 fails a host that reads the halves of a surrogate pair in a UniversalString", async () => {
+    const url = await pdfHost({
+      answer: (_route, _type, text) => {
+        if (text !== NO_UTF32_PDF) return undefined;
+        const { signer } = verdictOf(PDF);
+        const verdict = { ...verdictOfKitFile(text), value: "invalid", signer, signerSource: "signature" };
+        return ok(reportOf(Buffer.from(text, "latin1"), [verdict]), { "Cache-Control": "no-store" });
+      }
+    });
+    const result = await run(["--endpoint", url, "--capabilities", "pdf", "--only", "PDF-15"]);
+    expect(result.code, result.out).toBe(1);
+    expect(result.out).toMatch(/value of/);
   });
 
   it.each([

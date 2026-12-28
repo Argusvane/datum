@@ -979,6 +979,56 @@ public interface PdfContract extends HostContract {
         assertThat(rewritten.path("certificationState").asString(""))
                 .as(rewritten.toString())
                 .isEqualTo("broken");
+
+        String stamped = new String(
+                TckFixtures.resource(TckFixtures.SIGNED_TIMESTAMPED_PDF_RESOURCE), StandardCharsets.US_ASCII);
+        assertUnnamed(onlySignature(nameThatIsNoUtf32(stamped).getBytes(StandardCharsets.US_ASCII)));
+        JsonNode unnamed = onlySignature(namesThatAreNoText(stamped).getBytes(StandardCharsets.US_ASCII));
+        assertUnnamed(unnamed);
+        JsonNode timestamp = unnamed.path("timestamp");
+        assertThat(timestamp.path("verified").asBoolean(true))
+                .as(timestamp.toString())
+                .isFalse();
+        assertThat(timestamp.path("trust").asString(""))
+                .as(timestamp.toString())
+                .isEqualTo("invalid");
+    }
+
+    /**
+     * The timestamped file with bit 7 of one letter set in every "Datum kit" its certificates and signatures name: the
+     * signer's name and its authority's are no UTF-8, and an unchecked decoder reads half a surrogate pair there.
+     */
+    private static String namesThatAreNoText(String text) {
+        return text.replace("6d206b6974", "ed206b6974");
+    }
+
+    /**
+     * The timestamped file with every "Datum kit office", its signer's name, a UniversalString of as many octets that
+     * opens with the two halves of a surrogate pair: UTF-32 has neither, though a decoder that takes them makes one
+     * character.
+     */
+    private static String nameThatIsNoUtf32(String text) {
+        return text.replace("0c10446174756d206b6974206f6666696365", "1c100000d83d0000de000000006100000062");
+    }
+
+    /** The signature is reported with no certificate that reads, and does not count. */
+    private static void assertUnnamed(JsonNode verdict) {
+        assertThat(verdict.path("digestMatches").asBoolean(false))
+                .as(verdict.toString())
+                .isTrue();
+        assertThat(verdict.path("certificateMatches").asBoolean(true))
+                .as(verdict.toString())
+                .isFalse();
+        assertThat(verdict.path("value").asString("")).as(verdict.toString()).isEqualTo("unchecked");
+        assertThat(verdict.path("valueDetail").asString(""))
+                .as(verdict.toString())
+                .isNotEmpty();
+        for (String member : List.of("signer", "signerSource")) {
+            assertThat(verdict.path(member).isNull())
+                    .as(member + " in " + verdict)
+                    .isTrue();
+        }
+        assertIntact(verdict, false, "unknown");
     }
 
     /** The signature's every member has the value expected. */

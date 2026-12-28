@@ -12,6 +12,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Added
 
+- `datum-host-check` and the Java host kit: PDF-15 also holds a host to a report on a signed PDF whose signer and
+  timestamp authority have names that are not text. A host that passed before may fail.
 - `datum-host-check` and the Java host kit: PDF-17 also holds a host to a seal that no PDF layout can loosen, and PDF-07
   and PDF-18 to `intact: false` for a signature whose certification is broken. PDF-17 also has a layout whose `signature`
   block is on its root, and PDF-05 and PDF-07 now pass a host whose seal certifies nothing
@@ -194,7 +196,7 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   sign-in on those routes can be checked. Without one they are a visitor's, as before. The person you name has to be
   allowed on every write route the run covers. In Java, a test class whose `RequestDecorator` signs in
   `HostTarget.Who.PERSON` now does so for these tests, and `ConventionsContract.WriteRoute` has no `who`. The case set
-  is `2026.12.27-12`.
+  is `2026.12.27-13`.
 - `datum-host-check` with `--csrf`: the preflight asks for the token cookie as whoever the named cases write as. A
   person who gets none ends the run as inconclusive (exit 3, `person-csrf-token`), and a visitor's cookie is no longer
   needed for `inspect`, `submissions-test`, `conventions` and `builder-read-only`.
@@ -608,6 +610,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   was never issued it was 400 `passkey.challenge`, which told the page to try again.
 - Spring Boot and FastAPI: `POST /api/pdf/verify` answered 500 to some signed PDFs whose signer's certificate is damaged.
   The report now gives such a signature no `signer`.
+- Spring Boot and FastAPI: `POST /api/pdf/verify` answered 503 `wasm.execution_error` to a signed PDF with a crafted name
+  in a certificate, because the PDF program's reply held half a character. It is a report now: the certificate does not
+  read, and the signature is not `intact`. Text from a posted PDF that is not well formed has U+FFFD in its place, in
+  every reply of the PDF program, on the servers and in the page alike.
+- Spring Boot and FastAPI: `signerSource` in the verify report is null whenever `signer` is, as the
+  [wire reference](site/docs/wire.md) says. It was `signature` for a certificate that does not read.
+- Spring Boot: a certificate with a name in a UniversalString (UTF-32) that holds half of a surrogate pair no longer
+  reads, in the verify report and in a timestamp's token, as on FastAPI. The verify report's JSON could hold the half
+  itself, which a strict reader refuses. A name in a UniversalString that opens with U+FEFF keeps it, as on FastAPI.
 - Spring Boot: `POST /api/pdf` answered 500 `signature` when the answers chose a layout that requires a signature, the
   form's default layout asks for none and the server has a key. It is sealed now.
 - Spring Boot: a PDF layout whose `signature` block has a commitment with a blank or `null` `statement` answered 500
