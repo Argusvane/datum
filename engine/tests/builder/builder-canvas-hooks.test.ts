@@ -468,6 +468,38 @@ describe("a drop on the canvas", () => {
     expect(flow.slots[0]!.children.map((child) => child.type)).toEqual(["text", "text", "text"]);
     expect(canvas.isConnected).toBe(true);
   });
+
+  it("shows the marker before the Submit button a new form starts with, where the first component lands", async () => {
+    const submit = { id: "submit", type: "button", configuration: { label: "Submit", action: "submit" } };
+    const { controller, form } = await mount({
+      id: "root",
+      type: "form",
+      configuration: {},
+      children: { content: [submit] }
+    } as ComponentNode);
+    const drag = (type: string, effectAllowed: string): void => {
+      const payload = { kind: "template-component", component: { id: "added", type: "text", configuration: {} } };
+      node(form, "submit").dispatchEvent(
+        Object.assign(new Event(type, { bubbles: true, composed: true, cancelable: true }), {
+          dataTransfer: {
+            types: [BUILDER_DRAG_MIME_TYPE],
+            effectAllowed,
+            dropEffect: "none",
+            getData: () => JSON.stringify(payload)
+          },
+          clientX: 0,
+          clientY: 0
+        })
+      );
+    };
+    // The button's own grip: a move is marked where the pointer is, past the button.
+    drag("dragover", "move");
+    expect(form.querySelector(".db-marker")!.previousElementSibling!.getAttribute("data-component-id")).toBe("submit");
+    drag("dragover", "copy");
+    expect(form.querySelector(".db-marker")!.nextElementSibling!.getAttribute("data-component-id")).toBe("submit");
+    drag("drop", "copy");
+    expect(controller.treeView().slots[0]!.children.map((child) => child.type)).toEqual(["text", "button"]);
+  });
 });
 
 describe("an edit that moves the selection", () => {
