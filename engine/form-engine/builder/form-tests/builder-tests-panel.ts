@@ -315,6 +315,16 @@ function writeRunAsIEdit(on: boolean): void {
   }
 }
 
+/** A test's last result, with what it is about. */
+interface HeldResult {
+  result: FormTestScenarioResult;
+  ranAt: number;
+  /** The source that ran: the result is about that text, and Accept rewrites only it. */
+  source: string;
+  /** From before the last change of the test or the form: shown dimmed until a run replaces it. */
+  stale: boolean;
+}
+
 /** The editor view's working copy: the entry it edits (none for a New test not yet applied) and the text in the box. */
 interface Working {
   /** The entry's id; `undefined` for a New test until Apply gives it one. */
@@ -350,12 +360,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   private testsKey = "";
   /** The signatures the block was last read with ({@link formulaSignaturesKey}). */
   private functionsKey = "";
-  private results = new Map<string, FormTestScenarioResult>();
-  private resultAt = new Map<string, number>();
-  /** The source each result ran: a result is about that text, and Accept rewrites only it. */
-  private resultSource = new Map<string, string>();
-  /** Results from before the last change of the form, shown dimmed until a run replaces them. */
-  private stale = new Set<string>();
+  /** The last result of each test that ran, by its id. */
+  private results = new Map<string, HeldResult>();
   private runningId: string | undefined;
   private lastSummary: TestsRunSummary | undefined;
   /** What the form was when the results were made, so a change that moved nothing reruns nothing. */
@@ -787,9 +793,6 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     this.entries = [];
     this.testsKey = "";
     this.results.clear();
-    this.resultAt.clear();
-    this.resultSource.clear();
-    this.stale.clear();
     this.lastSummary = undefined;
     this.resultsKey = undefined;
     this.working = undefined;
@@ -859,9 +862,6 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       // them still going lands nothing on it.
       this.cancelRun();
       this.results.clear();
-      this.resultAt.clear();
-      this.resultSource.clear();
-      this.stale.clear();
       this.lastSummary = undefined;
       this.resultsKey = undefined;
       this.closeEditor();
@@ -968,8 +968,9 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     // A result is about the source it ran: an entry whose text changed keeps it, dimmed, until the next run.
     for (const entry of this.entries) {
       const was = before.get(entry.id);
-      if (was !== undefined && was !== entry.source && this.results.has(entry.id)) {
-        this.stale.add(entry.id);
+      const held = this.results.get(entry.id);
+      if (held !== undefined && was !== undefined && was !== entry.source) {
+        held.stale = true;
       }
     }
     const ids = new Set(this.entries.map((entry) => entry.id));
@@ -978,9 +979,6 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       // A result says nothing about a scenario whose source is gone or no longer parses.
       if (!ids.has(id) || entry?.scenario === undefined) {
         this.results.delete(id);
-        this.resultAt.delete(id);
-        this.resultSource.delete(id);
-        this.stale.delete(id);
       }
     }
     this.dispatchStatus();
@@ -988,18 +986,18 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
 
   /** An entry with its status as the list shows it (invalid first, then running, stale, the result). */
   private shown(entry: TestsEntryModel): TestsEntryModel {
-    const result = this.results.get(entry.id);
+    const held = this.results.get(entry.id);
     let status: TestsEntryStatus;
     if (entry.status === "invalid") {
       status = "invalid";
     } else if (this.runningId === entry.id) {
       status = "running";
-    } else if (result !== undefined) {
-      status = this.stale.has(entry.id) ? "stale" : result.status;
+    } else if (held !== undefined) {
+      status = held.stale ? "stale" : held.result.status;
     } else {
       status = "unrun";
     }
-    return { ...entry, status, ...(result !== undefined ? { result } : {}) };
+    return { ...entry, status, ...(held !== undefined ? { result: held.result } : {}) };
   }
 
   /** The counts the summary line and the strip's badge read; a stale result still counts as what it was. */
@@ -1010,9 +1008,9 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
         out.invalid += 1;
         continue;
       }
-      const result = this.results.get(entry.id);
-      if (result !== undefined) {
-        out[result.status] += 1;
+      const held = this.results.get(entry.id);
+      if (held !== undefined) {
+        out[held.result.status] += 1;
       }
     }
     if (this.lastSummary?.ranAt !== undefined) {
@@ -1093,8 +1091,8 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     if (this.runningKey !== undefined && key === this.runningKey) {
       return;
     }
-    for (const id of this.results.keys()) {
-      this.stale.add(id);
+    for (const held of this.results.values()) {
+      held.stale = true;
     }
     if (!this.runAsIEdit) {
       this.paint();
@@ -1145,15 +1143,13 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
           if (!ticket()) {
             return;
           }
-          this.results.set(entry.id, result);
-          this.resultAt.set(entry.id, Date.now());
-          this.resultSource.set(entry.id, entry.source);
-          // A result about a source or a form edited since the run started lands stale, never as fresh.
-          if (this.resultCurrent(entry, formOnly)) {
-            this.stale.delete(entry.id);
-          } else {
-            this.stale.add(entry.id);
-          }
+          this.results.set(entry.id, {
+            result,
+            ranAt: Date.now(),
+            source: entry.source,
+            // A result about a source or a form edited since the run started lands stale, never as fresh.
+            stale: !this.resultCurrent(entry, formOnly)
+          });
           const at = runnable.findIndex((candidate) => candidate.id === entry.id);
           this.runningId = runnable[at + 1]?.id;
           this.paint();
@@ -1637,7 +1633,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const stepCount = working.scenario?.steps.length ?? 0;
     const statusWord = entry ? words.status(entry.status) : words.status("unrun");
     // A scenario that never ran says so once: the status word already is "Not run yet", so the "ran" part is left out.
-    const ranAt = entry?.result !== undefined ? this.resultAt.get(entry.id) : undefined;
+    const ranAt = entry?.result !== undefined ? this.results.get(entry.id)?.ranAt : undefined;
     const steps = builderPlural("tests.panel.editor.steps", stepCount, undefined, this.words.options());
     const status =
       ranAt === undefined
@@ -1794,7 +1790,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     // older text's line numbers may not be this one's. Not asked, the card offers nothing and says
     // nothing; asked and refused, it says why under its buttons, where the author looks for Accept.
     const accept =
-      working.id !== undefined && this.resultSource.get(entry.id) === entry.source
+      working.id !== undefined && this.results.get(entry.id)?.source === entry.source
         ? acceptNewBehaviour(entry.source, scenario, step)
         : undefined;
     const offerAccept = accept !== undefined && "source" in accept;
@@ -2268,7 +2264,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     const entry = this.workingEntry(working);
     const step = entry?.status === "stale" ? undefined : this.failingStep(entry?.result);
     // A result about another text of the scenario: its step's line is not this text's.
-    if (!entry || !entry.scenario || !step || this.resultSource.get(entry.id) !== entry.source) {
+    if (!entry || !entry.scenario || !step || this.results.get(entry.id)?.source !== entry.source) {
       return undefined;
     }
     return { entry, scenario: entry.scenario, step };
