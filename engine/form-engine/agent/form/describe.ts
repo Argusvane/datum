@@ -48,14 +48,19 @@ import {
   DESCRIPTION_CAP,
   LABEL_CAP,
   answerView,
+  budgetTimer,
   cellStateOf,
+  indexModels,
   isNestedCollection,
   kindOf,
   optionsOf,
+  placeOf,
+  rowPathOf,
   rowView,
   rowsView,
   unfillableStaticKind,
   writabilityOf,
+  type DrawnFields,
   type FieldColumn,
   type Option,
   type TableShape,
@@ -64,7 +69,7 @@ import {
 } from "../answers/index.js";
 import { cutString } from "../result-caps.js";
 import { displayOf } from "./display.js";
-import { collectionModel, placeOf, rowPathOf } from "./guards.js";
+import { collectionModel } from "./guards.js";
 import type { FormAgentHost } from "./host.js";
 import { wordErrors, type MessageContext, type WordedError } from "./messages.js";
 
@@ -176,17 +181,12 @@ const RULE_NAMES: readonly RuleName[] = [
 
 // ---- the render-output memo  ---------------------------------------------------------
 
-export interface RenderMemo {
+export interface RenderMemo extends DrawnFields {
   revision: number;
   locale: string;
   output: RenderOutput;
-  models: readonly RenderComponentModel[];
-  modelById: Map<string, RenderComponentModel>;
-  /** Every `valuePath` the output draws, row entries included; the first model wins a shared path. */
-  modelByPath: Map<string, RenderComponentModel>;
   idsByPath: Map<string, string[]>;
   tree: ComponentTree;
-  rowKeys: Map<string, string>;
   /** Built from the answer memo alone after the budget ran out: a source still loading shows as such. */
   provisional: boolean;
   /** The host's journey render kit when the memo was built: page titles and page members are read through it. */
@@ -208,23 +208,6 @@ export function createMemoStore(): MemoStore {
   return { memo: undefined, answerMemo: new Map(), dataSourcesSeen: undefined, pending: undefined };
 }
 
-/** A budget timer that can be disarmed once the race it guards is won (nothing is left armed per read). */
-function budgetTimer(ms: number): { expired: Promise<"timer">; clear(): void } {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<"timer">((resolve) => {
-    timer = setTimeout(() => resolve("timer"), ms);
-  });
-  return {
-    expired,
-    clear() {
-      if (timer !== undefined) {
-        clearTimeout(timer);
-        timer = undefined;
-      }
-    }
-  };
-}
-
 function indexOutput(
   output: RenderOutput,
   root: ComponentNode,
@@ -235,33 +218,12 @@ function indexOutput(
   kinds: Readonly<Record<string, string>> | undefined
 ): RenderMemo {
   const models = output.components as readonly RenderComponentModel[];
-  const modelById = new Map<string, RenderComponentModel>();
-  const modelByPath = new Map<string, RenderComponentModel>();
-  const index = (model: RenderComponentModel): void => {
-    if (!modelById.has(model.id) || model.row === undefined) {
-      modelById.set(model.id, model);
-    }
-    if (!modelByPath.has(model.valuePath)) {
-      modelByPath.set(model.valuePath, model);
-    }
-    for (const entry of model.rows?.entries ?? []) {
-      for (const cell of entry) {
-        if (!modelByPath.has(cell.valuePath)) {
-          modelByPath.set(cell.valuePath, cell);
-        }
-      }
-    }
-  };
-  for (const model of models) {
-    index(model);
-  }
   return {
     revision,
     locale,
     output,
     models,
-    modelById,
-    modelByPath,
+    ...indexModels(models),
     idsByPath: buildComponentIdsByPath(root),
     tree: new ComponentTree(root),
     rowKeys: buildRowKeys(root),

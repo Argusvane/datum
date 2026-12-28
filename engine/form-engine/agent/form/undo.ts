@@ -6,12 +6,12 @@ import type { FormTextResolver } from "../../core/localization/form-texts.js";
 import { rowOperationsOf } from "../../core/schema/data-grid.js";
 import { collectionPathOf } from "../../core/tree/data-scope.js";
 import type { FormRuntime } from "../../runtime/browser/form-runtime.js";
-import { answerView, kindOf, rowsView } from "../answers/index.js";
+import { answerView, kindOf, rowPathOf, rowsView } from "../answers/index.js";
 import { ToolRefusal, type AgentTool, type ToolData } from "../tool-types.js";
 import { READ_BUDGET_MS, PATHS_CAP, HANDLE_PROPERTY, type Input, type FormToolsShared } from "./context.js";
 import { ensureMemo, pageContext, shownAt, tableOf, type RenderMemo } from "./describe.js";
 import { displayOf } from "./display.js";
-import { collectionModel, refProblem, resolveRef, rowPathOf } from "./guards.js";
+import { collectionModel, refProblem, resolveRef } from "./guards.js";
 import type { FormAgentHost } from "./host.js";
 import {
   entriesInScope,

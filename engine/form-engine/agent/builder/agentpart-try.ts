@@ -31,6 +31,8 @@ import type { JourneyNavigationResult, JourneyView } from "../../core/journey/jo
 import type { FieldKind } from "../../registry/kinds.js";
 import type { RenderComponentModel } from "../../render/core/component-model.js";
 import {
+  FIELD_PATH_MAX,
+  FIELD_PATH_PATTERN,
   coerceAnswer,
   coerceRowsAnswer,
   holdsFile,
@@ -56,8 +58,6 @@ import {
 } from "./context.js";
 import type { BuilderToolHost, BuilderToolUi, TriedRuntime, TryItAdapter } from "./host.js";
 import {
-  TRY_PATH_MAX,
-  TRY_PATH_PATTERN,
   acceptsFreeText,
   answerRefusal,
   canonicalJson,
@@ -1361,12 +1361,12 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         problems.push({ key: "answers", expected: "at least one value path" });
       }
       for (const [path, value] of entries) {
-        if (path.length > TRY_PATH_MAX) {
+        if (path.length > FIELD_PATH_MAX) {
           problems.push({
             key: `answers.${path.slice(0, 40)}…`,
-            expected: `a value path of at most ${TRY_PATH_MAX} characters`
+            expected: `a value path of at most ${FIELD_PATH_MAX} characters`
           });
-        } else if (!TRY_PATH_PATTERN.test(path)) {
+        } else if (!FIELD_PATH_PATTERN.test(path)) {
           problems.push({
             key: `answers.${path}`,
             expected:

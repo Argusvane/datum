@@ -15,7 +15,6 @@
  * `render/core/**` and `agent/answers/**`. Nothing runs at import time.
  */
 import type { FormError } from "../../core/errors/form-error.js";
-import type { PresentationIndex } from "../../core/journey/presentation.js";
 import { addressOf, resolveText } from "../../core/localization/translations.js";
 import {
   ENGINE_VALIDATION_CODES,
@@ -38,20 +37,27 @@ import type { FieldKind } from "../../registry/kinds.js";
 import {
   STRING_VALUE_CAP,
   answerView,
+  budgetTimer,
   cellStateOf,
+  describeGot,
+  indexModels,
   isNestedCollection,
   kindOfNode,
+  ownerOfTemplate,
+  placeOf,
+  rowPathOf,
   rowsView,
+  suggestionsFor,
   unfillableStaticKind,
   writabilityOfState,
   type AnswerProblem,
   type CellStates,
+  type DrawnFields,
   type FieldColumn,
   type TableShape,
   type UnfillableKind,
   type WhyNotWritable,
-  type Writability,
-  type WritabilityPlace
+  type Writability
 } from "../answers/index.js";
 import { cutString } from "../result-caps.js";
 import type { TriedRuntime } from "./host.js";
@@ -59,34 +65,21 @@ import { typedByOf } from "./tried-split.js";
 import type { ItemRefusal, TriedField, TryProblem } from "./types.js";
 export { stableJsonOrEmpty as canonicalJson } from "../../core/util/values.js";
 
-/** The runtime's own path grammar (the form's value paths), at most 256 characters. */
-export const TRY_PATH_PATTERN = /^@?[A-Za-z0-9_-]+(\[\d+\])?(\.[A-Za-z0-9_-]+(\[\d+\])?)*$/u;
-export const TRY_PATH_MAX = 256;
-
 /** How long the index waits for data sources before drawing the slow ones as loading (the readers' 5 s). */
 export const TRY_INDEX_BUDGET_MS = 5_000;
 
 const LABEL_CAP = 200;
 const VALUE_CAP = 2_000;
-const SUGGESTIONS_CAP = 5;
-const SUGGESTION_DISTANCE = 3;
 /** How many options a `no-such-option` refusal lists (the answers module's own cut). */
 const PROBLEMS_CAP = 100;
 
 /** What Try it draws now, indexed by component id and by value path (row cells included). */
-export interface TriedIndex {
+export interface TriedIndex extends DrawnFields {
   runtime: TriedRuntime;
   /** The form's `kinds` map as the builder saves it: a plugin's or a binding's type is read as its base. */
   kinds: Readonly<Record<string, string>> | undefined;
   locale: string;
   output: RenderOutput;
-  models: readonly RenderComponentModel[];
-  /** The first model of each id that is not a row's copy (a row cell shares its template's id). */
-  modelById: Map<string, RenderComponentModel>;
-  /** Every value path drawn, row cells included; the first model wins a shared path. */
-  modelByPath: Map<string, RenderComponentModel>;
-  /** Row template field id → its key within an entry (`qty`). */
-  rowKeys: Map<string, string>;
   /** Built after the data sources' budget ran out: a slow source is drawn as loading. */
   provisional: boolean;
   /**
@@ -95,23 +88,6 @@ export interface TriedIndex {
    * as the renderer's do, and a journey draws the current page's alone.
    */
   onPage: ReadonlySet<string> | undefined;
-}
-
-/** A budget that can be disarmed once the race it guards is won. */
-function budget(ms: number): { expired: Promise<"timer">; clear(): void } {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const expired = new Promise<"timer">((resolve) => {
-    timer = setTimeout(() => resolve("timer"), ms);
-  });
-  return {
-    expired,
-    clear() {
-      if (timer !== undefined) {
-        clearTimeout(timer);
-        timer = undefined;
-      }
-    }
-  };
 }
 
 /**
@@ -145,7 +121,7 @@ export async function indexTried(
   const answerMemo = new Map<string, never>();
   const drawn = withoutCatalog(runtime);
   const full = buildRuntimeRenderOutput(drawn, "interactive", { answerMemo });
-  const timer = budget(budgetMs);
+  const timer = budgetTimer(budgetMs);
   let settled: { output: RenderOutput } | "timer";
   try {
     settled = await Promise.race([full.then((output) => ({ output })), timer.expired]);
@@ -162,34 +138,17 @@ export async function indexTried(
     output = settled.output;
   }
   const models = output.components as readonly RenderComponentModel[];
-  const modelById = new Map<string, RenderComponentModel>();
-  const modelByPath = new Map<string, RenderComponentModel>();
-  for (const model of models) {
-    if (!modelById.has(model.id) || model.row === undefined) {
-      modelById.set(model.id, model);
-    }
-    if (!modelByPath.has(model.valuePath)) {
-      modelByPath.set(model.valuePath, model);
-    }
-    for (const entry of model.rows?.entries ?? []) {
-      for (const cell of entry) {
-        if (!modelByPath.has(cell.valuePath)) {
-          modelByPath.set(cell.valuePath, cell);
-        }
-      }
-    }
-  }
+  const byModel = indexModels(models);
   return {
     runtime,
     kinds,
     locale: runtime.state().locale,
     output,
     models,
-    modelById,
-    modelByPath,
+    ...byModel,
     rowKeys: buildRowKeys(runtime.formRoot()),
     provisional,
-    onPage: pageOf(runtime, models, modelById)
+    onPage: pageOf(runtime, models, byModel.modelById)
   };
 }
 
@@ -348,33 +307,6 @@ export interface ResolvedPath {
   row?: RowRef;
 }
 
-function rowPathOf(path: string): { collection: string; index: number; key: string } | undefined {
-  const match = /^(.*?)\[(\d+)\]\.(.+)$/u.exec(path);
-  if (match === null) {
-    return undefined;
-  }
-  const [, collection, index, key] = match;
-  if (collection === undefined || index === undefined || key === undefined || collection.includes("[")) {
-    return undefined;
-  }
-  return { collection, index: Number(index), key };
-}
-
-/** The table that owns a row template field, when it is one. */
-function ownerOfTemplate(model: RenderComponentModel, index: TriedIndex): RenderComponentModel | undefined {
-  if (!index.rowKeys.has(model.id) || model.row !== undefined) {
-    return undefined;
-  }
-  let current = model.parentId !== undefined ? index.modelById.get(model.parentId) : undefined;
-  while (current !== undefined) {
-    if (current.rows !== undefined) {
-      return current;
-    }
-    current = current.parentId !== undefined ? index.modelById.get(current.parentId) : undefined;
-  }
-  return undefined;
-}
-
 function rowRef(
   index: TriedIndex,
   template: RenderComponentModel,
@@ -418,7 +350,7 @@ export function resolveTried(ref: string, index: TriedIndex): ResolvedPath | und
         }
       };
     }
-    const owner = ownerOfTemplate(byPath, index);
+    const owner = ownerOfTemplate(index, byPath);
     if (owner !== undefined && !isNestedCollection(byPath)) {
       return rowRef(index, byPath, collectionOf(owner), 0, index.rowKeys.get(byPath.id) as string, owner.id);
     }
@@ -432,7 +364,7 @@ export function resolveTried(ref: string, index: TriedIndex): ResolvedPath | und
     if (owner !== undefined) {
       for (const [id, key] of index.rowKeys) {
         const template = index.modelById.get(id);
-        if (key === parsed.key && template !== undefined && ownerOfTemplate(template, index) === owner) {
+        if (key === parsed.key && template !== undefined && ownerOfTemplate(index, template) === owner) {
           return rowRef(index, template, parsed.collection, parsed.index, parsed.key, owner.id);
         }
       }
@@ -441,27 +373,6 @@ export function resolveTried(ref: string, index: TriedIndex): ResolvedPath | und
   // Last, so a field whose own path is another table's collection path keeps its name.
   const table = tableAt(ref);
   return table !== undefined ? { model: table, path: table.valuePath, id: table.id } : undefined;
-}
-
-/**
- * Where an `@` model stands, for the shared writability module (as the renderer's
- * `guards.ts` reads it): a journey presentation's own value field
- * is written like a form field on the page the person sees now, so the place says whether the
- * model is one (its id keyed in the presentation index's `ownKeys` to this very path) and drawn
- * on the journey's current page (the index's `pageOf`). The tried runtime's type shows only a
- * part of that index; a journey's preview runs a whole `FormRuntime`, whose index carries both
- * records, read here when they are there. Any other `@` node (the presentation's container, an
- * own layout, a placeholder), an own field of another page, and one the index cannot place stay
- * `presentation`, with the hint that names navigate.
- */
-function placeOf(model: RenderComponentModel, runtime: TriedRuntime): WritabilityPlace | undefined {
-  if (!model.valuePath.startsWith("@")) {
-    return undefined;
-  }
-  const index = runtime.presentationIndex?.() as Partial<Pick<PresentationIndex, "ownKeys" | "pageOf">> | undefined;
-  const own = index?.ownKeys?.[model.id] === model.valuePath;
-  const page = index?.pageOf?.[model.id];
-  return { ownFieldOnPage: own && page !== undefined && page === runtime.journeyView?.()?.pageId };
 }
 
 /** Where the tried form's cells are judged: its states as they stand. */
@@ -485,45 +396,6 @@ export function writabilityOfPath(resolved: ResolvedPath, index: TriedIndex): Wr
 }
 
 // ---- Try it's words for a refused path ---------------------------------------------------------
-
-function levenshtein(a: string, b: string): number {
-  if (a === b) {
-    return 0;
-  }
-  let previous = Array.from({ length: b.length + 1 }, (_, at) => at);
-  for (let i = 1; i <= a.length; i += 1) {
-    const current = [i];
-    for (let j = 1; j <= b.length; j += 1) {
-      const cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
-      current[j] = Math.min(
-        (previous[j] as number) + 1,
-        (current[j - 1] as number) + 1,
-        (previous[j - 1] as number) + cost
-      );
-    }
-    previous = current;
-  }
-  return previous[b.length] as number;
-}
-
-/** Up to five paths or ids within an edit distance of three of `ref`, nearest first. */
-export function suggestionsFor(ref: string, index: TriedIndex): string[] {
-  const candidates = new Set<string>();
-  for (const model of index.models) {
-    if (model.parentId === undefined || model.row !== undefined || unfillableStaticKind(model) !== undefined) {
-      continue;
-    }
-    candidates.add(model.valuePath);
-    candidates.add(model.id);
-  }
-  const lower = ref.toLowerCase();
-  return [...candidates]
-    .map((candidate) => ({ candidate, distance: levenshtein(lower, candidate.toLowerCase()) }))
-    .filter(({ distance }) => distance <= SUGGESTION_DISTANCE)
-    .sort((a, b) => a.distance - b.distance || a.candidate.localeCompare(b.candidate))
-    .slice(0, SUGGESTIONS_CAP)
-    .map(({ candidate }) => candidate);
-}
 
 export function unknownFieldRefusal(ref: string, index: TriedIndex): ItemRefusal {
   const suggestions = suggestionsFor(ref, index);
@@ -579,19 +451,6 @@ export function notWritableRefusal(path: string, why: WhyNotWritable, unfillable
     hint: NOT_WRITABLE_HINTS[why],
     details
   };
-}
-
-function describeGot(got: unknown): string {
-  if (typeof got === "string") {
-    return `'${got.length > 60 ? `${got.slice(0, 57)}…` : got}'`;
-  }
-  if (got === null) {
-    return "null";
-  }
-  if (typeof got === "object") {
-    return Array.isArray(got) ? "An array" : "An object";
-  }
-  return String(got);
 }
 
 /** The answers module's problem in Try it's words: the renderer's codes and details. */
