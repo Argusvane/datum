@@ -25,7 +25,7 @@
  *   while the form is not live or the field is read-only or disabled, and the stored answer is
  *   drawn back; a read-only radio, checkbox or select takes focus but no change, and says it is
  *   read-only (guards.ts), so read-only never has to mean disabled;
- * - the hooks' order and guards: select, render, after (every draw), ready (budgeted), connect;
+ * - the hooks' order and guards: select, render, after (every draw), ready (budgeted), connect (field-lifecycle.ts);
  *   a hook that throws is reported (`datum-binding-error`) and the drawing falls back to Datum's;
  * - the mounted guard: nothing is built, drawn, focused, written or emitted after `unmount`;
  * - the page's own print: from the window's `beforeprint` to its `afterprint` (or while `print`
@@ -87,9 +87,9 @@ import {
 } from "./contract.js";
 import { followBrowserPrint } from "./browser-print.js";
 import { errorFieldOf } from "./error-target.js";
+import { adapterIdOf, createFieldLifecycle } from "./field-lifecycle.js";
 import { baseFieldState, stateForAdapter } from "./field-state.js";
 import { createFieldWrites } from "./field-writes.js";
-import { installReadOnlyGuard, markReadOnly } from "./guards.js";
 import { html, ifDefined, nothing, render, repeat, type TemplateResult } from "./lit.js";
 import { messageOf } from "../core/thrown.js";
 import { hold, holds, newest } from "../../core/util/held.js";
@@ -148,48 +148,10 @@ const VALIDATION_SETTLED_EVENTS: readonly string[] = [
   FormEventType.SUBMISSION_FAILED
 ];
 
-const READY_BUDGET_MS = 3000;
-
-/** The longest delay a timer holds (2^31 - 1 ms): a longer one fires at once. */
-const LONGEST_TIMER_MS = 2 ** 31 - 1;
-
-/**
- * The ready budget a host asked for: `Infinity` is none (`undefined`), a finite one at most the
- * longest timer, and one that is no duration (negative, `NaN`, not a number) the default, warned about.
- */
-function readyBudgetOf(asked: unknown, bindingId: string): number | undefined {
-  if (asked === undefined) {
-    return READY_BUDGET_MS;
-  }
-  if (asked === Number.POSITIVE_INFINITY) {
-    return undefined;
-  }
-  if (typeof asked !== "number" || Number.isNaN(asked) || asked < 0) {
-    console.warn(
-      `[binding ${bindingId}] readyBudgetMs must be a duration in ms of 0 or more, or Infinity for none; ${String(asked)} is not, so ${READY_BUDGET_MS} ms is used.`
-    );
-    return READY_BUDGET_MS;
-  }
-  return Math.min(asked, LONGEST_TIMER_MS);
-}
-
 /** The Datum container a container with no adapter of its own is drawn by. */
 const FALLBACK_GROUP_TYPE = "fieldset";
 
 // ── Small helpers ──────────────────────────────────────────────────────────────────────────
-
-/** A stable number per adapter object, so a field drawn by another adapter is keyed apart. */
-const adapterIds = new WeakMap<object, number>();
-let nextAdapterId = 1;
-function adapterIdOf(adapter: object): number {
-  let id = adapterIds.get(adapter);
-  if (id === undefined) {
-    id = nextAdapterId;
-    nextAdapterId += 1;
-    adapterIds.set(adapter, id);
-  }
-  return id;
-}
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
   return (
@@ -230,8 +192,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   const mode: LiveMode = options.mode ?? "interactive";
   const features = options.features ?? [];
   const host: EventTarget = options.host ?? root.host;
-  /** How long a field's `ready` may take; `undefined` when it may take as long as it takes. */
-  const budgetMs = readyBudgetOf(options.readyBudgetMs, binding.id);
   const pack: LanguagePack | undefined =
     binding.texts !== undefined || binding.messages !== undefined
       ? { texts: binding.texts, messages: binding.messages }
@@ -279,21 +239,11 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   });
   /** The first draw's fields getting ready. */
   let firstSettle: Promise<void> = Promise.resolve();
-  const settles = new Set<Promise<void>>();
   let lastOutput: RenderOutput | undefined;
   let lastTree: PresentationTree | undefined;
   let lastFields: DrawnField[] = [];
   const fieldsByKey = new Map<string, DrawnField>();
   const drawnBy = new Map<string, DrawnBy>();
-  interface Instance {
-    adapterId: number;
-    wrapper: HTMLElement;
-    cleanups: Array<() => void>;
-    connected: boolean;
-    /** Its choice controls carry the renderer's `aria-readonly` (guards.ts). */
-    readOnlyMarked: boolean;
-  }
-  const instances = new Map<string, Instance>();
   const unsupported = new Set<string>();
   const warned = new Set<string>();
   const reportedHooks = new Set<string>();
@@ -304,10 +254,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   let printing = false;
   /** The attributes the features' `formDecor` put on the form element last draw, to remove those that go. */
   let decorAttributes: string[] = [];
-  /** The first draw stays hidden until its fields are ready (or the budget runs out). */
-  let settlingFirst = true;
-  /** The first draw's fields that did not get ready in time and are not ready yet: while there are any, a line above the form says so. */
-  const late = new Set<Instance>();
   const stops: Array<() => void> = [];
 
   const trace = (hook: TraceEntry["hook"], id?: string): void => {
@@ -429,8 +375,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     return null;
   };
 
-  const wrapperOf = (key: string): HTMLElement | undefined => instances.get(key)?.wrapper;
-
   function busy(): FormBusy | undefined {
     if (busyFlags.has("submitting") || runtime.state().submission.status === "submitting") {
       return "submitting";
@@ -511,7 +455,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       }
     }
     const current = fieldsByKey.get(key) ?? field;
-    const wrapper = wrapperOf(key);
+    const wrapper = lifecycle.wrapperOf(key);
     if (!wrapper) {
       return false;
     }
@@ -764,168 +708,12 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       await seenBuild.catch(() => undefined);
       // A change asked for in the same task builds on the next microtask.
       await Promise.resolve();
-      const waiting = [...settles];
+      const waiting = lifecycle.settling();
       await Promise.all(waiting);
-      if (seenBuild === building && !requested && settles.size === 0) {
+      if (seenBuild === building && !requested && lifecycle.settling().length === 0) {
         return;
       }
     }
-  }
-
-  /** Releases the instances this draw does not keep (gone, or drawn by another adapter), while their nodes exist. */
-  function releaseLeaving(staying: ReadonlyMap<string, number>): string[] {
-    const removed: string[] = [];
-    for (const [key, instance] of instances) {
-      if (staying.get(key) !== instance.adapterId) {
-        removed.push(key);
-        release(key, instance);
-      }
-    }
-    return removed;
-  }
-
-  function release(key: string, instance: Instance): void {
-    instances.delete(key);
-    late.delete(instance);
-    disconnect(key, instance);
-  }
-
-  /** Runs what a field's guard, `connect` and features asked to have run when it leaves. */
-  function disconnect(key: string, instance: Instance): void {
-    if (instance.connected) {
-      trace("disconnect", key);
-      instance.connected = false;
-    }
-    for (const cleanup of instance.cleanups.splice(0).reverse()) {
-      call("disconnect", key, cleanup);
-    }
-  }
-
-  /**
-   * The `ready` of each new field (its adapter's, else the binding's), budgeted; then `after` once more and
-   * `connect`. A field that gets ready past its budget has both again, on what it has drawn by then.
-   */
-  function settle(added: readonly DrawnField[], first: boolean): Promise<void> {
-    if (!mounted) {
-      return Promise.resolve();
-    }
-    let shared: Promise<unknown> | undefined;
-    // The hooks run a microtask later: none once the form is unmounted (or the field's wrapper replaced) meanwhile.
-    const bindingReady = (): Promise<unknown> =>
-      (shared ??= Promise.resolve().then(() => (mounted ? binding.ready?.(root) : undefined)));
-    const waits = added.map((field) => {
-      const instance = instances.get(field.key);
-      if (!instance) {
-        return Promise.resolve();
-      }
-      trace("ready", field.key);
-      let ready: Promise<unknown>;
-      if (field.adapter?.ready) {
-        ready = Promise.resolve().then(() =>
-          mounted && instances.get(field.key) === instance ? field.adapter?.ready?.(instance.wrapper) : undefined
-        );
-      } else {
-        ready = field.adapter ? bindingReady() : Promise.resolve();
-      }
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const budget = new Promise<"late">((done) => {
-        if (budgetMs !== undefined) {
-          timer = setTimeout(() => done("late"), budgetMs);
-        }
-      });
-      const answered = ready.then(
-        () => "ready" as const,
-        (thrown: unknown) => {
-          error({ hook: "ready", id: field.key, message: messageOf(thrown) });
-          return "failed" as const;
-        }
-      );
-      return Promise.race([answered, budget]).then((outcome) => {
-        clearTimeout(timer);
-        if (!mounted || instances.get(field.key) !== instance) {
-          return;
-        }
-        if (outcome === "late") {
-          error({ hook: "ready", id: field.key, message: `not ready within ${budgetMs} ms; shown as it is` });
-          if (first) {
-            late.add(instance);
-          }
-          void answered.then((answer) => {
-            if (answer === "ready" && mounted && instances.get(field.key) === instance) {
-              finish(field.key, instance);
-            }
-          });
-        }
-        connect(field.key, instance);
-      });
-    });
-    return Promise.all(waits).then(() => {
-      if (!mounted) {
-        return;
-      }
-      if (first && settlingFirst) {
-        settlingFirst = false;
-        formElement()?.removeAttribute("data-settling");
-        if (late.size > 0) {
-          // The alert that part of the form did not get ready, drawn with the form shown.
-          redraw();
-        }
-      }
-    });
-  }
-
-  /** Connects a late field again now that its component has drawn itself, and takes away the line that says part of the form is missing once none is. */
-  function finish(key: string, instance: Instance): void {
-    disconnect(key, instance);
-    instance.cleanups.push(readOnlyGuardOf(key, instance.wrapper));
-    connect(key, instance);
-    if (late.delete(instance) && late.size === 0 && !settlingFirst) {
-      redraw();
-    }
-  }
-
-  /** Read-only choice controls take focus but no change (guards.ts), whatever the binding draws. */
-  function readOnlyGuardOf(key: string, wrapper: HTMLElement): () => void {
-    return installReadOnlyGuard(wrapper, () => {
-      const current = fieldsByKey.get(key)?.state;
-      return mounted && current !== undefined && current.readOnly && !current.disabled;
-    });
-  }
-
-  function connect(key: string, instance: Instance): void {
-    const field = fieldsByKey.get(key);
-    if (!field) {
-      return;
-    }
-    const adapter = field.adapter;
-    if (adapter?.after) {
-      call("after", key, () => adapter.after?.(instance.wrapper, field.state));
-    }
-    // A component that drew its controls only now (it upgraded while the field got ready) has them marked too.
-    markReadOnlyOf(field, instance);
-    trace("connect", key);
-    const keep = (cleanup: unknown): void => {
-      if (typeof cleanup === "function") {
-        instance.cleanups.push(cleanup as () => void);
-      }
-    };
-    if (adapter?.guard) {
-      keep(call("guard", key, () => adapter.guard?.(instance.wrapper)));
-    }
-    if (adapter?.connect) {
-      keep(call("connect", key, () => adapter.connect?.(instance.wrapper, field.state)));
-    }
-    for (const feature of features) {
-      if (feature.connectField) {
-        keep(call(`${feature.id}.connectField`, key, () => feature.connectField?.(instance.wrapper, field, context)));
-      }
-    }
-    instance.connected = true;
-  }
-
-  function track(promise: Promise<void>): void {
-    settles.add(promise);
-    void promise.finally(() => settles.delete(promise));
   }
 
   // ── Field state and events ──
@@ -1373,7 +1161,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
    */
   function regionOf(region: FormRegion, d: DrawContext): View {
     const views: Array<{ key: string; view: View }> = [];
-    if (region === "alerts" && late.size > 0) {
+    if (region === "alerts" && lifecycle.anyLate()) {
       views.push({
         key: "\u0000renderer:partly-shown",
         view: html`<p class="datum-live-alert" role="alert">${d.words("formPartlyShown")}</p>`
@@ -1401,18 +1189,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     )}`;
     const decorate = options.canvasHooks?.decorateRegion;
     return decorate ? (call("decorateRegion", region, () => decorate(region, view)) ?? view) : view;
-  }
-
-  /**
-   * `aria-readonly` on the field's choice controls while it is read-only (guards.ts), off again
-   * once it is not: after every draw, and once more when the field is ready, since a design
-   * system's component draws the controls in its shadow root only once it has upgraded.
-   */
-  function markReadOnlyOf(field: DrawnField, instance: Instance): void {
-    const readOnly = field.state.readOnly && !field.state.disabled;
-    if (readOnly || instance.readOnlyMarked) {
-      instance.readOnlyMarked = markReadOnly(instance.wrapper, readOnly);
-    }
   }
 
   /**
@@ -1575,12 +1351,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     for (const field of drawn) {
       fieldsByKey.set(field.key, field);
     }
-    const staying = new Map(
-      drawn.flatMap((field) =>
-        field.adapter ? [[field.key, adapterIdOf(field.adapter)] as const] : [[field.key, 0] as const]
-      )
-    );
-    const removed = releaseLeaving(staying);
+    const removed = lifecycle.keep(drawn);
     trace("render");
     const decor = decorOf(d);
     // The instances let go and the form's decor ran hooks too.
@@ -1617,7 +1388,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     draws += 1;
     const form = formElement();
     if (form) {
-      form.toggleAttribute("data-settling", settlingFirst);
+      form.toggleAttribute("data-settling", lifecycle.firstSettling());
     }
     applyDecorAttributes(form, decor.attributes ?? {});
     submissionLock.apply(form, formState.busy === "submitting");
@@ -1631,29 +1402,13 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       if (!wrapper) {
         continue;
       }
-      let instance = instances.get(field.key);
-      if (instance && instance.wrapper !== wrapper) {
-        // Its nodes were made again (a container around it changed adapter): a new instance.
-        release(field.key, instance);
-        instance = undefined;
-      }
-      if (!instance) {
-        instance = {
-          adapterId: field.adapter ? adapterIdOf(field.adapter) : 0,
-          wrapper,
-          cleanups: [readOnlyGuardOf(field.key, wrapper)],
-          connected: false,
-          readOnlyMarked: false
-        };
-        instances.set(field.key, instance);
+      if (lifecycle.place(field, wrapper)) {
         added.push(field);
       }
-      markReadOnlyOf(field, instance);
       const adapter = field.adapter;
       if (adapter?.after) {
-        const at = instance;
         trace("after", field.key);
-        call("after", field.key, () => adapter.after?.(at.wrapper, field.state));
+        call("after", field.key, () => adapter.after?.(wrapper, field.state));
       }
       if (adapter !== undefined && adapter.idsWrittenBy !== "component") {
         checkIds(field);
@@ -1665,8 +1420,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     lastFields = drawn;
     const first = draws === 1;
     if (added.length > 0 || first) {
-      const settling = settle(added, first);
-      track(settling);
+      const settling = lifecycle.settle(added, first);
       if (first) {
         firstSettle = settling;
       }
@@ -1708,7 +1462,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     tree: () => lastTree,
     fields: () => lastFields,
     field: (key) => fieldsByKey.get(key),
-    wrapperOf,
+    wrapperOf: (key) => lifecycle.wrapperOf(key),
     redraw,
     request,
     updated,
@@ -1754,6 +1508,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     typedParts: writes.typedParts,
     trace
   };
+
+  const lifecycle = createFieldLifecycle(context);
 
   // ── Listening ──
 
@@ -2016,9 +1772,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
         return;
       }
       trace("unmount");
-      for (const [key, instance] of [...instances]) {
-        release(key, instance);
-      }
+      lifecycle.releaseAll();
       mounted = false;
       for (const stop of stops.splice(0).reverse()) {
         try {
