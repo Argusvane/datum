@@ -27,7 +27,7 @@ import { RESULT_BYTE_LIMIT, cutString, jsonByteLength, pageOf } from "../result-
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import type { BuilderToolHost, DataModelKit } from "./host.js";
 import { INLINE_OPTIONS_CAP, LABEL_CAP, committedView, fullRow, findView, labelsOf, outlineRow } from "./outline.js";
-import { featureOff } from "./refusals.js";
+import { cancelledBefore, chunkUnavailable, featureOff } from "./refusals.js";
 import { saveBusy } from "./save-tool.js";
 import { triedSplit } from "./tried-split.js";
 import type {
@@ -912,15 +912,7 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
       }
       return await host.loadDataModelKit();
     } catch {
-      throw new ToolRefusal(
-        "chunk-unavailable",
-        "That part of the builder could not be loaded.",
-        "Try once more; if it fails again the host removed that file: tell the person.",
-        {
-          what: "data-model",
-          state: "failed"
-        }
-      );
+      throw chunkUnavailable("data-model", "failed");
     }
   };
 
@@ -934,11 +926,9 @@ export function readTools(shared: BuilderToolsShared): Tool[] {
     const controller = scope.controller;
     const kit = await loadKit();
     if (ctxCancelled(scope)) {
-      throw new ToolRefusal(
-        "cancelled",
-        "The call was cancelled before anything was read.",
-        "The call was cancelled; call get_definition again if you still need the data model.",
-        {}
+      throw cancelledBefore(
+        "was read",
+        "The call was cancelled; call get_definition again if you still need the data model."
       );
     }
     // The journeys say which answers a path may pass over; a side the host left out is not read.

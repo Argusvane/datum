@@ -49,3 +49,55 @@ export function featureOff(feature: string, hidden?: true): ToolRefusal {
     hidden === true ? { feature, hidden: true } : { feature }
   );
 }
+
+/** `no-ui`: the builder runs without a page. `lacks` completes "This builder has no …". */
+export function noUi(lacks: string, hint = "This builder runs without its page; nothing can be shown."): ToolRefusal {
+  return new ToolRefusal("no-ui", `This builder has no ${lacks}.`, hint, {});
+}
+
+/** `chunk-unavailable`: a lazy file of the builder that is still on its way, or did not arrive. */
+export function chunkUnavailable(
+  what: string,
+  state: "loading" | "failed",
+  part = "That part of the builder"
+): ToolRefusal {
+  return state === "loading"
+    ? new ToolRefusal(
+        "chunk-unavailable",
+        `${part} is still loading.`,
+        "That part of the builder is still loading; call again in a moment.",
+        { what, state }
+      )
+    : new ToolRefusal(
+        "chunk-unavailable",
+        `${part} could not be loaded.`,
+        "Try once more; if it fails again the host removed that file: tell the person.",
+        { what, state }
+      );
+}
+
+/** `timeout`: the call gave up waiting and the work goes on. `hint` says where to look for its end. */
+export function timedOut(afterMs: number, hint: string): ToolRefusal {
+  return new ToolRefusal("timeout", `The call did not finish within ${afterMs} ms.`, hint, {
+    afterMs,
+    stillRunning: true
+  });
+}
+
+/** `cancelled` when the caller's signal fired before the tool did its work. */
+export function cancelledBefore(what: "changed" | "was read" | "was saved", hint: string): ToolRefusal {
+  return new ToolRefusal("cancelled", `The call was cancelled before anything ${what}.`, hint, {});
+}
+
+/** `refused`: the builder itself said no, in `message`. */
+export function refused(
+  message: string,
+  hint = "Read message; it names the component and the reason. Call get_form if unsure."
+): ToolRefusal {
+  return new ToolRefusal("refused", message, hint, { message });
+}
+
+/** `refused` with the builder's message cut to 300 characters: a designer's or a language's may be long. */
+export function refusedInBrief(message: string, hint?: string): ToolRefusal {
+  return refused(message.length > 300 ? `${message.slice(0, 299)}…` : message, hint);
+}

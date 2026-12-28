@@ -31,6 +31,7 @@ import {
   type BuilderToolsShared
 } from "./context.js";
 import type { BuilderToolHost } from "./host.js";
+import { cancelledBefore, noUi, timedOut } from "./refusals.js";
 import type { SaveResult, ToolFields } from "./types.js";
 
 type Input = Record<string, unknown>;
@@ -50,15 +51,6 @@ export function agentSaveRunning(memory: BuilderMemory): boolean {
 /** What a host's `saveAvailable` may add to its label: whether a save (the person's too) is running. Read when given. */
 export function saveBusy(memory: BuilderMemory, available: { label: string; busy?: boolean }): boolean {
   return available.busy === true || agentSaveRunning(memory);
-}
-
-function noUi(): ToolRefusal {
-  return new ToolRefusal(
-    "no-ui",
-    "This builder has no page to save from.",
-    "This builder runs without its page; saving is the person's action. Tell the person.",
-    {}
-  );
 }
 
 function noSave(): ToolRefusal {
@@ -114,7 +106,10 @@ export function saveBody(shared: BuilderToolsShared): ToolBody<Input, BuilderToo
       const scope = shared.scope(ctx);
       const ui = host.ui;
       if (ui === undefined) {
-        throw noUi();
+        throw noUi(
+          "page to save from",
+          "This builder runs without its page; saving is the person's action. Tell the person."
+        );
       }
       const available = ui.saveAvailable?.() as { label: string; busy?: boolean } | undefined;
       if (available === undefined || ui.save === undefined) {
@@ -139,11 +134,9 @@ export function saveBody(shared: BuilderToolsShared): ToolBody<Input, BuilderToo
       }
       // A call that was cancelled while it waited saves nothing.
       if (ctx.signal.aborted) {
-        throw new ToolRefusal(
-          "cancelled",
-          "The call was cancelled before anything was saved.",
-          "The call was cancelled; nothing was saved. Ask the person before calling save again.",
-          {}
+        throw cancelledBefore(
+          "was saved",
+          "The call was cancelled; nothing was saved. Ask the person before calling save again."
         );
       }
       // check_form's count at save time; a save does not stop for problems.
@@ -177,14 +170,9 @@ export function saveBody(shared: BuilderToolsShared): ToolBody<Input, BuilderToo
         });
         const first = await Promise.race([pending, expiry]);
         if (first === "timeout") {
-          throw new ToolRefusal(
-            "timeout",
-            `The call did not finish within ${SAVE_BUDGET_MS} ms.`,
-            `The site is still saving. Call ${SENTINEL_TOOLS.describeBuilder}; ui.save.busy says when it is done.`,
-            {
-              afterMs: SAVE_BUDGET_MS,
-              stillRunning: true
-            }
+          throw timedOut(
+            SAVE_BUDGET_MS,
+            `The site is still saving. Call ${SENTINEL_TOOLS.describeBuilder}; ui.save.busy says when it is done.`
           );
         }
         // Answered in time: the mark goes now, not a tick later with the settle chain.

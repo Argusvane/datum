@@ -33,7 +33,7 @@ import {
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import type { DataModelKit } from "./host.js";
 import { isRecord } from "./properties.js";
-import { badInput, tooLarge } from "./refusals.js";
+import { badInput, chunkUnavailable, tooLarge } from "./refusals.js";
 import type { DataModelReport } from "./types.js";
 import { slotChildren } from "../../core/tree/slots.js";
 import { collectNodes, findNode } from "../../core/tree/walk.js";
@@ -75,12 +75,7 @@ export function usesFromData(input: Input): boolean {
 }
 
 function chunkRefusal(): ToolRefusal {
-  return new ToolRefusal(
-    "chunk-unavailable",
-    "The data-model reader could not be loaded.",
-    "Try once more; if it fails again the host removed that file: tell the person.",
-    { what: "data-model", state: "failed" }
-  );
+  return chunkUnavailable("data-model", "failed", "The data-model reader");
 }
 
 /** The kit, once per page; any failure to have it is the same retryable answer. */

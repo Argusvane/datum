@@ -77,7 +77,7 @@ import {
   sameValue,
   writePath
 } from "./properties.js";
-import { badInput, tooLarge } from "./refusals.js";
+import { badInput, cancelledBefore, refused, tooLarge } from "./refusals.js";
 import { builderHandleProperty } from "./reads.js";
 import type {
   AddComponentsResult,
@@ -241,12 +241,7 @@ function stringOf(value: unknown): string | undefined {
 /** `cancelled` when the caller's signal fired before the controller call: nothing was changed. */
 function checkSignal(ctx: Ctx): void {
   if (ctx.signal.aborted) {
-    throw new ToolRefusal(
-      "cancelled",
-      "The call was cancelled before anything changed.",
-      "The call was cancelled; call describe_builder before retrying.",
-      {}
-    );
+    throw cancelledBefore("changed", "The call was cancelled; call describe_builder before retrying.");
   }
 }
 
@@ -364,12 +359,7 @@ function controllerRefusal(scope: BuilderCallScope, message: string, placed: rea
       }
     );
   }
-  return new ToolRefusal(
-    "refused",
-    message,
-    "Read message; it names the component and the reason. Call get_form if unsure.",
-    { message }
-  );
+  return refused(message);
 }
 
 /** `problemsOf` for each id plus the data-place problems that name one (`problems`). */

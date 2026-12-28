@@ -48,7 +48,7 @@ import type { ToolBody } from "../lazy-tool.js";
 import type { BuilderController } from "../../builder/controller/builder-controller.js";
 import { jsonByteLength } from "../result-caps.js";
 import { closestId } from "./outline.js";
-import { badInput, featureOff, type InputProblem } from "./refusals.js";
+import { badInput, featureOff, noUi, refusedInBrief, type InputProblem } from "./refusals.js";
 import type { BuilderCallScope, BuilderToolsShared } from "./context.js";
 import type { BuilderToolHost } from "./host.js";
 import type {
@@ -100,16 +100,6 @@ const READS: Record<string, readonly string[]> = {
 
 // ---- refusals (hints exact) ----
 
-function refused(message: string): ToolRefusal {
-  const text = message.length > 300 ? `${message.slice(0, 299)}…` : message;
-  return new ToolRefusal(
-    "refused",
-    text,
-    "Read message; it names the component and the reason. Call get_form if unsure.",
-    { message: text }
-  );
-}
-
 /** `locale-unsupported` as the renderer spells it (same details), for a code the form does not declare. */
 function localeUnsupported(code: string, config: LocalizationConfiguration | undefined): ToolRefusal {
   return new ToolRefusal(
@@ -140,15 +130,6 @@ function sourceLocaleNeeded(code: string): ToolRefusal {
       code +
       ".",
     { code }
-  );
-}
-
-function noUi(): ToolRefusal {
-  return new ToolRefusal(
-    "no-ui",
-    "This builder has no page to show a language on.",
-    "This builder runs without its page; nothing can be shown.",
-    {}
   );
 }
 
@@ -517,10 +498,10 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
         ran = run(scope.controller.localizationActions);
       }).steps;
     } catch (error) {
-      throw refused(error instanceof Error ? error.message : failure);
+      throw refusedInBrief(error instanceof Error ? error.message : failure);
     }
     if (!ran) {
-      throw refused(`${failure}; nothing was changed.`);
+      throw refusedInBrief(`${failure}; nothing was changed.`);
     }
     return steps;
   };
@@ -720,7 +701,7 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
     }
     const ui = host.ui;
     if (ui?.setPreviewLocale === undefined) {
-      throw noUi();
+      throw noUi("page to show a language on");
     }
     // No step and no revision: the canvas shows another language; the form is as it was.
     ui.setPreviewLocale(code);
@@ -936,7 +917,7 @@ export function languagesBody(shared: BuilderToolsShared): ToolBody<Input, Build
         )
       ).steps;
     } catch (error) {
-      throw refused(error instanceof Error ? error.message : "The builder did not write the translations.");
+      throw refusedInBrief(error instanceof Error ? error.message : "The builder did not write the translations.");
     }
     if (steps === 0) {
       return unchanged(scope, "translate", {

@@ -93,7 +93,7 @@ import {
   type TypedAnswers
 } from "./try-fields.js";
 import { planSettings, previewSubmission, reverseOf, sourcesState, submissionChanges } from "./try-settings.js";
-import { badInput, featureOff, tooLarge } from "./refusals.js";
+import { badInput, chunkUnavailable, featureOff, noUi, timedOut, tooLarge } from "./refusals.js";
 import { nonEmptyAnswer, rememberTried, triedBefore, typedCounts } from "./tried-split.js";
 import type { ItemRefusal, TryItAction, TryItResult, TryProblem } from "./types.js";
 
@@ -176,16 +176,9 @@ const NEXT = {
 /** What a refusal hint names to re-read the builder (through the sentinel, guard 15). */
 const DESCRIBE = SENTINEL_TOOLS.describeBuilder;
 
-// ---- the refusals of the whole call ----------------------------------
+const STILL_WORKING = `The builder is still working. Call ${DESCRIBE} to see where things stand.`;
 
-function noUi(): ToolRefusal {
-  return new ToolRefusal(
-    "no-ui",
-    "This builder has no page to try the form on.",
-    "This builder runs without its page; nothing can be shown.",
-    {}
-  );
-}
+// ---- the refusals of the whole call ----------------------------------
 
 function notTryable(
   ui: BuilderToolUi,
@@ -211,35 +204,9 @@ function tryItBusy(because: "recording" | "showing"): ToolRefusal {
       );
 }
 
-function chunkUnavailable(what: "try-it" | "journey-preview", state: "loading" | "failed"): ToolRefusal {
-  return state === "loading"
-    ? new ToolRefusal(
-        "chunk-unavailable",
-        `The ${what === "try-it" ? "Try it panel" : "journey preview"} is still loading.`,
-        "That part of the builder is still loading; call again in a moment.",
-        {
-          what,
-          state
-        }
-      )
-    : new ToolRefusal(
-        "chunk-unavailable",
-        `The ${what === "try-it" ? "Try it panel" : "journey preview"} could not be loaded.`,
-        "Try once more; if it fails again the host removed that file: tell the person.",
-        { what, state }
-      );
-}
-
-function timedOut(afterMs: number): ToolRefusal {
-  return new ToolRefusal(
-    "timeout",
-    `The call did not finish within ${afterMs} ms.`,
-    `The builder is still working. Call ${DESCRIBE} to see where things stand.`,
-    {
-      afterMs,
-      stillRunning: true
-    }
-  );
+/** The parts of the builder Try it waits on, as a refusal names them. */
+function partUnavailable(what: "try-it" | "journey-preview", state: "loading" | "failed"): ToolRefusal {
+  return chunkUnavailable(what, state, what === "try-it" ? "The Try it panel" : "The journey preview");
 }
 
 function cancelled(stillRunning: boolean): ToolRefusal {
@@ -414,11 +381,11 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     const journey = adapter.where().workspace === "journeys";
     const ready = await within(settledOf(adapter.ready()), START_BUDGET_MS);
     if (ready === undefined) {
-      throw journey ? chunkUnavailable("journey-preview", "loading") : timedOut(START_BUDGET_MS);
+      throw journey ? partUnavailable("journey-preview", "loading") : timedOut(START_BUDGET_MS, STILL_WORKING);
     }
     if (!ready.value.ok) {
       if (journey) {
-        throw chunkUnavailable("journey-preview", "failed");
+        throw partUnavailable("journey-preview", "failed");
       }
       throw ready.value.error;
     }
@@ -442,9 +409,9 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
   const refusedAct = (ui: BuilderToolUi, adapter: TryItAdapter, what: "check" | "Submit"): ToolRefusal => {
     switch (adapter.chunk()) {
       case "failed":
-        return chunkUnavailable("try-it", "failed");
+        return partUnavailable("try-it", "failed");
       case "loading":
-        return chunkUnavailable("try-it", "loading");
+        return partUnavailable("try-it", "loading");
       case "off":
         return featureOff("try-it");
       default:
@@ -471,7 +438,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     }
     const settled = await within(settledOf(promise), budgetMs);
     if (settled === undefined) {
-      throw adapter.chunk() === "loading" ? chunkUnavailable("try-it", "loading") : timedOut(budgetMs);
+      throw adapter.chunk() === "loading" ? partUnavailable("try-it", "loading") : timedOut(budgetMs, STILL_WORKING);
     }
     if (!settled.value.ok) {
       throw refusedAct(ui, adapter, what);
@@ -1075,7 +1042,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     const workspace = adapter.where().workspace;
     if (view === undefined) {
       // A journey designer's Try it whose session did not come up: its chunk failed.
-      throw workspace === "journeys" ? chunkUnavailable("journey-preview", "failed") : notAJourney(workspace);
+      throw workspace === "journeys" ? partUnavailable("journey-preview", "failed") : notAJourney(workspace);
     }
     const locale = runtime.state().locale;
     const to = input.to as string;
@@ -1145,7 +1112,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
     void moving.then(release, release);
     const settled = await within(settledOf(moving), NAVIGATE_BUDGET_MS);
     if (settled === undefined) {
-      throw timedOut(NAVIGATE_BUDGET_MS);
+      throw timedOut(NAVIGATE_BUDGET_MS, STILL_WORKING);
     }
     if (!settled.value.ok) {
       throw settled.value.error;
@@ -1442,7 +1409,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
       const scope = shared.scope(ctx);
       const ui = shared.host.ui;
       if (ui === undefined) {
-        throw noUi();
+        throw noUi("page to try the form on");
       }
       const adapter = ui.tryIt?.();
       if (adapter !== undefined) {
@@ -1459,7 +1426,7 @@ export function tryItBody(shared: BuilderToolsShared): ToolBody<Record<string, u
         throw featureOff("try-it");
       }
       if (adapter === undefined && action !== "settings") {
-        throw noUi();
+        throw noUi("page to try the form on");
       }
       let result: ToolData;
       if (action === "read") {
