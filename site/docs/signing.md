@@ -105,10 +105,10 @@ The agent has three routes:
 - `GET /certificates`: the certificates it can sign with, their key types, whether each is usable, and the PIN policy.
 - `POST /sign`: one signature at a time.
 
-In the page, `createAgentPdfSigner` turns the agent into a signer, and `pdfSigner` makes every PDF the form downloads a signed one. Import it from the bundle you serve; with a bundler, import from `@argusvane/datum`.
+In the page, `createAgentPdfSigner` turns the agent into a signer, and `pdfSigner` makes every PDF the form downloads a signed one. It is in `datum-pdf.js`, the file the form draws PDFs with (with a bundler, `@argusvane/datum/pdf`). That file is large, so import it when the person asks to sign.
 
 ```js
-import { createAgentPdfSigner } from "./datum-form.js";
+const { createAgentPdfSigner } = await import("./datum-pdf.js");
 
 form.pdfSigner = await createAgentPdfSigner({
   url: "http://127.0.0.1:7391",

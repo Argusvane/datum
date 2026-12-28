@@ -75,7 +75,7 @@ import type { DatumBuilderOverviewElement } from "../overview/overview-surface.j
 import type { DatumBuilderDataElement } from "../data/data-surface.js";
 import type { BuilderLanguagesGotoDetail, DatumBuilderLanguagesElement } from "../languages/languages-surface.js";
 import type { DatumBuilderPrintElement, PrintWorkspaceSources } from "../print/print-surface.js";
-import type { PrintTheme } from "../../render/print/theme.js";
+import type { PrintThemeChoice } from "../../render/print/theme.js";
 import type { DatumBuilderLogicElement } from "../logic/logic-surface.js";
 import type {
   DatumBuilderOptions,
@@ -435,7 +435,7 @@ export class DatumBuilderElement extends HTMLElementBase {
   /** Print's surface, once its chunk has loaded. */
   printEl: DatumBuilderPrintElement | undefined;
   printLoading = false;
-  printThemeValue: PrintTheme | undefined;
+  printThemeValue: PrintThemeChoice | undefined;
   printSourcesValue: PrintWorkspaceSources | undefined;
   widthObserver: ResizeObserver | undefined;
   shellWidth = 0;
@@ -976,7 +976,7 @@ export class DatumBuilderElement extends HTMLElementBase {
    * The print theme the canvas's renderer and the Print workspace draw a print with (the page's
    * own, as `<datum-form>` takes it); unset, the basic one.
    */
-  public set printTheme(value: PrintTheme | undefined) {
+  public set printTheme(value: PrintThemeChoice | undefined) {
     this.printThemeValue = value;
     if (drawnParts(this.internals).canvasEl) {
       this.canvasEl.printTheme = value;
@@ -986,7 +986,7 @@ export class DatumBuilderElement extends HTMLElementBase {
     }
   }
 
-  public get printTheme(): PrintTheme | undefined {
+  public get printTheme(): PrintThemeChoice | undefined {
     return this.printThemeValue;
   }
   hostCatalogTick: { catalog: TranslationCatalog | undefined } | undefined;

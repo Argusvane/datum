@@ -151,7 +151,7 @@ are applied as constructed sheets, so a strict `style-src` holds. A print theme'
 return `printHtml` markup, which escapes every value it is given. A drawer that returns a raw
 string, or throws, sets the theme aside, and the form prints with the basic theme.
 
-For a print theme other than Datum's two (`basicPrintTheme`, `datumPrintTheme`), the host's
+For a print theme other than Datum's two (`"basic"`, `"datum"`), the host's
 `assets` stylesheets and font sheets are linked into the print document as
 `<link rel="stylesheet">` (with `integrity` and `crossorigin="anonymous"` when an entry has
 integrity). Scripts never are. Those links fall under the page's `style-src` and `font-src`.

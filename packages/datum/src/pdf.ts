@@ -193,3 +193,16 @@ export {
   createInProcessPdfProvider,
   loadFontPack
 } from "@argusvane/datum-pdf-kernel";
+
+// The client of the local signing agent (a hardware token, a certificate file): what `pdfSigner`
+// takes. Here and not in the page bundles, since a page that signs a PDF loads this module anyway.
+export {
+  DEFAULT_PDF_SIGNING_AGENT_URL,
+  PdfSigningAgentError,
+  agentPdfSignerFor,
+  createAgentPdfSigner,
+  listAgentCertificates,
+  type PdfSigningAgentCertificate,
+  type PdfSigningAgentErrorCode,
+  type PdfSigningAgentInventory
+} from "@argusvane/datum-engine";

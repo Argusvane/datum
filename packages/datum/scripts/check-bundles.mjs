@@ -377,9 +377,10 @@ for (const [name, gate] of Object.entries(GZIP_GATE)) {
 // logic, the PDF render caps, the attachment-type sniff, the decoded-length size check and the
 // structural sniffer, the component style checks, the value-path model index, the stored-answer
 // fallback of the choice renditions and the attachment refusal by name, and the cut of an unlisted
-// choice label, an expression result and a template source to limits.answerChars. Measured 91.4 KB at
+// choice label, an expression result and a template source to limits.answerChars, and the
+// schema's rendition catalogue, which left the first load with the inspector fields. Measured 95.8 KB at
 // the last raise; lazy chunks get measured + 2, rounded up.
-const FORM_PDF_CHUNK_BUDGET_KB = 94;
+const FORM_PDF_CHUNK_BUDGET_KB = 98;
 // The builder's Journeys designer chunk, the one the Journeys side loads when it is first opened:
 // the designer, its Step view, the Check answers step, the findings wording and the preview
 // surface's session, surface and styles; the runtime it builds comes from datum-builder.js. The

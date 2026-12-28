@@ -64,7 +64,7 @@ import {
   type PdfBuilderModeSupportSource,
   type PdfConfiguration,
   type PdfTemplateResolver,
-  type PrintTheme,
+  type PrintThemeChoice,
   type TranslationCatalog,
   rootStyleMarkup,
   HTMLElementBase,
@@ -402,7 +402,7 @@ export class DatumFormBuilderElement extends HTMLElementBase {
   private textLocaleValue: string | undefined;
   private textCatalogValue: DatumBuilderElement["textCatalog"];
   private formulaReferenceHrefValue: string | undefined;
-  private printThemeValue: PrintTheme | undefined;
+  private printThemeValue: PrintThemeChoice | undefined;
   private valuesValue: Record<string, unknown> = {};
   private translationsValue: TranslationCatalog | undefined;
   private pdfModeValue: PdfBuilderMode | undefined;
@@ -1608,11 +1608,11 @@ export class DatumFormBuilderElement extends HTMLElementBase {
   }
 
   /** The print theme Try it's Print and the Print workspace draw with, as `<datum-form>` takes it; unset, the basic one. */
-  public get printTheme(): PrintTheme | undefined {
+  public get printTheme(): PrintThemeChoice | undefined {
     return this.printThemeValue;
   }
 
-  public set printTheme(value: PrintTheme | undefined) {
+  public set printTheme(value: PrintThemeChoice | undefined) {
     this.printThemeValue = value;
     if (this.builderEl) {
       this.builderEl.printTheme = value;

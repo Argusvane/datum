@@ -33,7 +33,7 @@ import {
   type RenderHostRuntime
 } from "../../../render/web-component/form-renderer-element.js";
 import { extendBinding, type LiveBinding } from "../../../render/live/contract.js";
-import type { PrintTheme } from "../../../render/print/theme.js";
+import type { PrintThemeChoice } from "../../../render/print/theme.js";
 import { withComponentDrawing, type ComponentDrawing } from "../../../plugins/component-adapters.js";
 import { lit } from "../../../render/live/lit.js";
 import { bindingById } from "../../../render/live/binding-registry.js";
@@ -1135,18 +1135,18 @@ export class DatumBuilderCanvasElement extends BuilderPanelElement implements Te
   }
 
   /** The print theme Try it's Print draws with (the shell's `printTheme`). */
-  public set printTheme(value: PrintTheme | undefined) {
+  public set printTheme(value: PrintThemeChoice | undefined) {
     this.printThemeValue = value;
     if (this.rendererEl) {
       this.rendererEl.printTheme = value;
     }
   }
 
-  public get printTheme(): PrintTheme | undefined {
+  public get printTheme(): PrintThemeChoice | undefined {
     return this.printThemeValue;
   }
 
-  private printThemeValue: PrintTheme | undefined;
+  private printThemeValue: PrintThemeChoice | undefined;
 
   /** Sets up a renderer of the Print workspace's as this canvas's is drawn: the binding and its files, never written into the form. */
   public configurePrintRenderer(renderer: DatumFormRendererElement): void {

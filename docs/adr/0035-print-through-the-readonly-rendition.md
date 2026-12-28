@@ -255,3 +255,8 @@ buttons. No published bundle ever defined that element, so it is removed, with t
 `downloadPdf()` on `<datum-form>` or `<datum-form-renderer>`; `printRenditions` and `pdfLayouts()` give it the choices
 to offer. The other ADRs that name `<datum-form-host>` (0034, 0037, 0038, 0043, 0044, 0048, 0062, 0066, 0068, 0112,
 0158, 0174) describe it as it was; what each decides for `<datum-form>` and the renderer stands.
+
+## Amendment: Datum's themes are chosen by name
+
+A page sets `printTheme` to `"basic"` or `"datum"` instead of importing `basicPrintTheme` or `datumPrintTheme` from a page
+bundle. The two themes load with the print chunk. See the amendment to ADR 0143.

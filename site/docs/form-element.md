@@ -23,7 +23,7 @@ Functions, registries and custom objects are set from script.
 
 <!--@include: ./_generated/form-properties.md-->
 
-`printTheme` takes the theme a printed form is drawn with; Datum's basic print theme (`basicPrintTheme`, whose id is `basic`) applies when it is left out. See [Print](/print).
+`printTheme` takes the theme a printed form is drawn with; `"basic"`, `"datum"` or a theme object. Datum's basic print theme applies when it is left out. See [Print](/print).
 
 ## Events
 

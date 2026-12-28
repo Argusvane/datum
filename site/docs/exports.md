@@ -2,7 +2,7 @@
 
 `datum-form.js` and `datum-builder.js` are ES modules. Importing one defines its elements and gives you the names below.
 
-- `datum-builder.js` exports everything `datum-form.js` does, so a page that loads the builder needs no second import.
+- `datum-builder.js` exports everything `datum-form.js` does, and what only authoring needs, so a page that loads the builder needs no second import.
 - The classic scripts, `datum-form.iife.js` and `datum-builder.iife.js`, expose the same names as `window.DatumForm` and `window.DatumBuilder`.
 - Two more modules define nothing when they load: `datum-engine.js`, the runtime with no element, and `datum-pdf.js`, the PDF kernel. Their names are under [The engine file](#the-engine-file) and [The PDF file](#the-pdf-file).
 
@@ -66,7 +66,7 @@ const errors = await runtime.validate();
 | `versionContextFor(definition)` | The `versionContext` an envelope carries for a definition. See [Submissions and replies](/submissions#the-envelope). |
 | `FormEventType` | The names of the runtime's events, such as `FormEventType.COMPONENT_CHANGED`, for `runtime.events().subscribe(name, listener)`. Each is the same string as its key, and a plain string subscribes too. Types `FormEvent` and `FormEventListener` describe what a listener is given. |
 | `ValidationPipeline`, `createFieldConstraintsStage` | The validation stages a runtime runs, and the stage that checks a field's own constraints. For a runtime built by hand. |
-| `createComponentRegistry` | A component registry over the standard catalogue, plugin components and your own. |
+| `createComponentRegistry` | A component registry over the standard types, plugin components and your own. A standard type in it is a name and a version only. |
 | `createFileStorageResolver` | A resolver for where uploaded files are kept, over your own storages plus the built-in base64 one. |
 | `FormDefinition`, `FormError`, `HostError`, `ComponentNode`, `ComponentDefinition`, `ComponentPaletteEntry`, `BuilderComponentType` | The definition, error and component types. `FormError` and `HostError` are described under [Event details](/form-element#event-details) and [Setting errors and notices](/form-element#setting-errors-and-notices). |
 | `TranslationCatalog`, `ValidationMessageCatalog`, `LocaleOption` | The types of the host's translation and message objects, and of a language the switcher offers. See [Languages](/languages). |
@@ -89,8 +89,9 @@ const errors = await runtime.validate();
 | `createPluginRegistry`, `createPluginPlatform` | A registry of your own, and the platform that installs plugins into a runtime. | |
 | `pluginComponents`, `uniquePlugins` | The component definitions of a list of plugins, and a list without duplicates. | |
 | `FormPlugin`, `DatumPluginRegistry`, `PluginRegistration`, `RegisterPluginsOptions`, `PluginPlatformResult` | The plugin and registry types. | |
-| `standardComponentDefinitions`, `standardComponentTypes`, `mergeComponentDefinitions` | The standard catalogue, its type names, and a merge of catalogues where a later type replaces an earlier one. | [Custom components](/custom-components) |
-| `standardFieldCapabilities`, `cssClassCapability`, `paletteEntriesOf` | What a component type of your own builds its inspector and palette entry from. | [Custom components](/custom-components) |
+| `standardComponentDefinitions`, `standardComponentTypes`, `mergeComponentDefinitions` | Not in `datum-form.js`: `datum-builder.js` and `datum-engine.js` export them. The standard catalogue, its type names, and a merge of catalogues where a later type replaces an earlier one. | [Custom components](/custom-components) |
+| `standardFieldCapabilities`, `cssClassCapability` | Not in `datum-form.js`: `datum-builder.js` and `datum-engine.js` export them. What a component type of your own builds its inspector from. | [Custom components](/custom-components) |
+| `paletteEntriesOf` | The palette entries of a list of component definitions. | [Custom components](/custom-components) |
 
 ## Design-system bindings and the Datum look
 
@@ -118,9 +119,8 @@ const errors = await runtime.validate();
 
 | Name | What it is | Page |
 |---|---|---|
-| `datumPrintTheme`, `basicPrintTheme` | The print themes Datum ships. | [Print](/print) |
 | `PRINT_TRUSTED_TYPES_POLICY` | The Trusted Types policy a print theme's HTML is set through. | [Print](/print) |
-| Types `PrintTheme`, `PrintContext`, `PrintDrawers`, `PrintModel`, `PrintNode`, `PrintField`, `PrintGroup`, `PrintGrid`, `PrintSection`, `PrintPage`, `PrintPageSize`, `PrintAnswer`, `PrintOption`, `PrintNotice`, `PrintContent`, `PrintWords`, `PrintAssets`, `PrintHtmlValue`, `PrintCallOptions`, `PrintRendition`, `SafeHtml` | What a print theme of your own is written against. | [Print](/print) |
+| Types `PrintTheme`, `PrintThemeChoice` (a theme, `"basic"` or `"datum"`), `PrintContext`, `PrintDrawers`, `PrintModel`, `PrintNode`, `PrintField`, `PrintGroup`, `PrintGrid`, `PrintSection`, `PrintPage`, `PrintPageSize`, `PrintAnswer`, `PrintOption`, `PrintNotice`, `PrintContent`, `PrintWords`, `PrintAssets`, `PrintHtmlValue`, `PrintCallOptions`, `PrintRendition`, `SafeHtml` | What a print theme of your own is written against. | [Print](/print) |
 
 ## Icons
 
@@ -171,7 +171,7 @@ const errors = await runtime.validate();
 | `WebAuthnError`, `describeWebAuthnError` | The error class of a failed ceremony, and a function that words one. | [Signing with a passkey](/passkey-signing) |
 | `signalApiAvailable`, `signalUnknownCredential`, `signalAllAcceptedCredentials`, `signalCurrentUserDetails` | The browser's Signal API helpers, which tell the browser what the server accepts. | [Signing](/signing) |
 | `canonicalizeJcs`, `signedCanonicalOf`, `signedCanonicalForSignature` | The canonical text of a value (RFC 8785), the text a signature covers, and the text one delivered signature covers. | [Submissions and replies](/submissions#the-canonical-form-and-the-digest) |
-| `createAgentPdfSigner`, `agentPdfSignerFor`, `listAgentCertificates`, `DEFAULT_PDF_SIGNING_AGENT_URL`, `PdfSigningAgentError` | The hardware-token PDF signer: build one, build one for a listed certificate, list what the token holds, the agent's default address, and its error class. | [Signing](/signing) |
+| `createAgentPdfSigner`, `agentPdfSignerFor`, `listAgentCertificates`, `DEFAULT_PDF_SIGNING_AGENT_URL`, `PdfSigningAgentError` | Not in `datum-form.js` or `datum-builder.js`: exported by `datum-pdf.js` (`@argusvane/datum/pdf`). The hardware-token PDF signer: build one, build one for a listed certificate, list what the token holds, the agent's default address, and its error class. | [Signing](/signing) |
 | Types `CanonicalSubmission`, `SignatureResult`, `SignedSubmissionDocument`, `SigningProvider`, `SubmissionCanonicalization`, `SubmissionSigningFormat`, `SubmissionSigningOptions`, `WebAuthnAssertion`, `WebAuthnCredentialRecord`, `WebAuthnRegistrationResult`, `WebAuthnSubmissionVerdict`, `AssertionVerdict`, `RegistrationVerdict`, `PdfSigner`, `PdfSignatureOptions`, `PdfTimestamper`, `PdfSigningAgentCertificate`, `PdfSigningAgentErrorCode`, `PdfSigningAgentInventory` | The signing and envelope types. | [Signing](/signing), [Submissions and replies](/submissions) |
 
 ## The engine file
@@ -216,6 +216,7 @@ A form with journeys opens as its journey. `nextPage()`, `previousPage()`, `goTo
 | `renderPdf(runtime, options)` | A runtime's form as a PDF: the bytes and the result `<datum-form>`'s `renderPdf()` gives for the same answers, language, layout and theme. The options are the element's, with four more for its properties: `support`, `theme` (an id or a theme), `templates` and `binding`. | [The engine on its own](/engine#a-pdf-from-a-runtime) |
 | `createPdfSupport(options)` | The kernel with its fonts loaded, the value `pdfSupport` and `renderPdf`'s `support` take. `fontsUrl` is where the fonts are, `fonts/` beside the file by default. | [PDFs](/pdf) |
 | `createInProcessPdfProvider`, `loadFontPack`, `createFontProvider`, `createFaceFontProvider`, `composeFontProviders`, `DEFAULT_FONT_PACK` | The parts `createPdfSupport` is made of, for a support of your own. | [PDFs](/pdf#fonts) |
+| `createAgentPdfSigner`, `agentPdfSignerFor`, `listAgentCertificates`, `DEFAULT_PDF_SIGNING_AGENT_URL`, `PdfSigningAgentError` | The client of the local signing agent. | [Signing](/signing) |
 | Types `DatumPdfSupport`, `CreatePdfSupportOptions`, `RenderPdfOptions` | Their types. | |
 
 ## The builder (`datum-builder.js` only)

@@ -62,7 +62,7 @@ the undo history, unapplied drafts and the selection.
 
 | `FormPlugin` field | Reaches |
 |---|---|
-| `components` | Both catalogues, through `mergeComponentDefinitions` (the standard catalogue, then the registered plugins' definitions, then the element's own, a definition replacing one beneath it by type). A definition's `adapter` and `css` reach the renderer under every binding; its `palette` reaches the builder's palette. |
+| `components` | Both catalogues, through `mergeComponentDefinitions` in the builder and `runtimeComponentDefinitions` in a form (the standard catalogue, then the registered plugins' definitions, then the element's own, a definition replacing one beneath it by type). A definition's `adapter` and `css` reach the renderer under every binding; its `palette` reaches the builder's palette. |
 | `builderThemes`, `pdfThemes` | The page's theme registries (`builderThemes.register`, `pdfThemes.register`), under the options given to `register`, so an id resolves. |
 | `validators` | The runtime's pipeline, after the field constraints (`PluginPlatformResult.mergedValidators`, `ValidationPipeline.withStages`). |
 | `formulaFunctions` | The runtime's formula functions, known before the definition is compiled (`PluginPlatformResult.mergedFormulaFunctions`). |

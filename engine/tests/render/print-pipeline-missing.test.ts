@@ -25,7 +25,7 @@ vi.mock("../../form-engine/render/web-component/print-pipeline.js", () => {
   return {
     readPrintSource: async () => ({}),
     preparePrint: () => ({ html: "<p>printed</p>", theme: { id: "basic" } }),
-    basicPrintTheme: { id: "basic" },
+    resolvePrintTheme: () => ({ id: "basic" }),
     presentPrintDocument: async () => {
       pipeline.presented += 1;
       return { frame: undefined };

@@ -21,7 +21,7 @@ live form:
   an empty field. Every tab, step and journey page on the person's path becomes a headed section,
   in order. A data grid becomes a table.
 - **A print theme.** A print theme draws that model as static markup with its own sheet.
-  Datum ships two: `basicPrintTheme` (the default) and `datumPrintTheme` (Datum's look on paper).
+  Datum ships two, chosen by name: `"basic"` (the default) and `"datum"` (Datum's look on paper).
   A design-system package can ship one more; GCDS has the worked example.
 - **No script.** The document carries `<meta http-equiv="Content-Security-Policy"
   content="script-src 'none'">` and never runs a design system's JavaScript, whatever binding
@@ -369,12 +369,11 @@ shown, the page estimate, the zoom and the test page.
 
 A print theme decides what the paper looks like. It is separate from the binding that draws the
 form on screen: the binding's own look never reaches print, and print never loads the binding's
-script. The one look the form itself chooses, a panel's, does reach paper (below). `<datum-form>` and `<datum-form-renderer>` print with `basicPrintTheme` unless their
+script. The one look the form itself chooses, a panel's, does reach paper (below). `<datum-form>` and `<datum-form-renderer>` print with the basic theme unless their
 `printTheme` property names another:
 
 ```js
-import { datumPrintTheme } from "@argusvane/datum";
-form.printTheme = datumPrintTheme;   // Datum's face, ink and shapes, from its light token set
+form.printTheme = "datum";   // Datum's face, ink and shapes, from its light token set
 ```
 
 A theme is a plain object (`PrintTheme`):
@@ -441,7 +440,7 @@ carry a `value` (with the whole date worded in `text` for a table cell), and an 
 `empty: true` and no words to draw. A theme that does not handle them would draw its `answers`
 drawing over those shapes and misdraw all three, so the renderer does not let it: asked for a
 rendition the theme does not declare, the whole document is printed with the basic theme and
-`fellBack` says why. `basicPrintTheme`, `datumPrintTheme` and GCDS's theme declare and draw all
+`fellBack` says why. The basic theme, Datum's and GCDS's declare and draw all
 three.
 
 A design-system print theme leans on the design system's stylesheet and fonts. The host gives

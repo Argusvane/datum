@@ -539,6 +539,19 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Removed
 
+- `datum-form.js` (breaking) loads about 14 KB gzip less at start, 6% of it. These exports left it, `window.DatumForm` and the
+  package's `./form` entry:
+  - `standardComponentDefinitions`, `standardComponentTypes`, `mergeComponentDefinitions`, `standardFieldCapabilities` and
+    `cssClassCapability`. Import them from `datum-builder.js` or `datum-engine.js`. A page with only a form can give its own
+    component type `capabilities: []`. The registry `createComponentRegistry` builds, from any file, now holds a
+    standard type's name and version only.
+  - `basicPrintTheme` and `datumPrintTheme`, which left `datum-builder.js`, `window.DatumBuilder` and the package's root entry
+    too. Set `form.printTheme = "datum"` (or `"basic"`, the default) instead; the themes load the first time a form prints. A
+    theme object still works.
+  - `createAgentPdfSigner`, `agentPdfSignerFor`, `listAgentCertificates`, `PdfSigningAgentError` and
+    `DEFAULT_PDF_SIGNING_AGENT_URL`, which left `datum-builder.js`, `window.DatumBuilder` and the root entry too. Import them
+    from `datum-pdf.js` (`@argusvane/datum/pdf`) when the person asks to sign:
+    `const { createAgentPdfSigner } = await import("./datum-pdf.js");`.
 - `verifyRegistration` is no longer exported from `datum-form.js` or `datum-builder.js` (or `window.DatumForm` and
   `window.DatumBuilder`, and the package's `./form` and root entries). This is a breaking change for a host that
   imported it from there. It is a server's check: `datum-form.js` now loads about 3.9 KB gzip less at start, and

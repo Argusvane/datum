@@ -182,11 +182,10 @@ A read-only form (`mode="readonly"`) prints what it shows. It reads only page br
 
 ## The print theme
 
-A print theme draws the printable document with its own stylesheet. The `printTheme` property takes one; left out, Datum's basic print theme (`basicPrintTheme`, whose id is `basic`) is used. `datumPrintTheme` draws Datum's own look on paper.
+A print theme draws the printable document with its own stylesheet. The `printTheme` property takes one; left out, Datum's basic print theme is used. Two names stand for the themes Datum ships: `"basic"`, and `"datum"`, which draws Datum's own look on paper. They load with the print code, the first time a form prints.
 
 ```js
-import { datumPrintTheme } from "./datum-form.js";   // or "@argusvane/datum" with a bundler
-form.printTheme = datumPrintTheme;
+form.printTheme = "datum";
 ```
 
 Print never loads a design system's scripts, whatever binding draws the form on screen. The printed document carries a content security policy that allows no script. A print theme that restates a design system's look may link its stylesheets and fonts, and falls back to the plain theme when they are missing.

@@ -42,7 +42,7 @@ ykman piv keys generate --algorithm RSA2048 --pin-policy ALWAYS --touch-policy C
 ykman piv certificates generate --subject "CN=Ada Lovelace" 9c pub.pem
 ```
 
-Then, in the page, `createAgentPdfSigner()` from `@argusvane/datum-engine` (or `datum-form.js`) turns the
+Then, in the page, `createAgentPdfSigner()` from `@argusvane/datum-engine` (or `datum-pdf.js`) turns the
 agent into a `PdfSigner` for `<datum-form>`'s `pdfSigner` property. The docs site's
 [Signing](../../site/docs/signing.md) page does that.
 

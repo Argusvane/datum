@@ -13,7 +13,7 @@ Try the form first. Press a star and the log shows the answer as a number. Then 
 The way to add a type is `plugins.register`. A plugin carries the definition with its palette entry, and registering it once serves every `<datum-form>` and `<datum-form-builder>` on the page, including ones added later.
 
 ```js
-import { plugins, standardFieldCapabilities } from "./datum-form.js";
+import { plugins, standardFieldCapabilities } from "./datum-builder.js";
 
 plugins.register({
   id: "survey",
@@ -29,6 +29,8 @@ plugins.register({
   }]
 });
 ```
+
+`capabilities` is what the builder's inspector shows, so `standardFieldCapabilities` comes from `datum-builder.js`. A page with only a form imports `plugins` from `datum-form.js` and passes `capabilities: []`.
 
 A plugin can bring more than types: hooks, validators, a submission handler, formula functions and data sources. See [Plugins](/plugins).
 
@@ -79,7 +81,7 @@ A capability is a set of inspector fields with the code that writes them into `c
 | `affix` | off | Prefix and suffix. |
 | `attachFiles` | off | Attach uploaded files to a PDF, for a file type. |
 
-`cssClassCapability` is exported too, for a container that lists its fields itself.
+`datum-builder.js` and `datum-engine.js` export it; `datum-form.js` does not. `cssClassCapability` is exported beside it, for a container that lists its fields itself.
 
 ### The inspector
 
