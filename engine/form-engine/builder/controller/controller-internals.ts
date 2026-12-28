@@ -84,6 +84,7 @@ export interface ControllerInternals {
   rootId: BuilderController["rootId"];
   selectedId: BuilderController["selectedId"];
   setLocalization: BuilderController["setLocalization"];
+  setSelection: BuilderController["setSelection"];
   slotChildCount: BuilderController["slotChildCount"];
   readonly stackedLeaveGuards: BuilderController["stackedLeaveGuards"];
   stepping: BuilderController["stepping"];

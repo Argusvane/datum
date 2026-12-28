@@ -130,11 +130,7 @@ export function remove(
     controller.selectedId !== undefined &&
     (controller.selectedId === componentId || !controller.editor.componentTree().find(controller.selectedId))
   ) {
-    controller.selectedId = undefined;
-    controller.idError = undefined;
-    controller.cssClassError = undefined;
-    controller.cssClassWarning = undefined;
-    controller.dataKeyError = undefined;
+    controller.setSelection(undefined);
   }
   controller.emitChange("remove");
 }
@@ -209,11 +205,7 @@ export function removeComponents(controller: ControllerInternals, componentIds: 
     controller.drafts.delete(id);
   }
   if (controller.selectedId !== undefined && gone.has(controller.selectedId)) {
-    controller.selectedId = undefined;
-    controller.idError = undefined;
-    controller.cssClassError = undefined;
-    controller.cssClassWarning = undefined;
-    controller.dataKeyError = undefined;
+    controller.setSelection(undefined);
   }
   controller.emitChange("remove");
   return ids;
