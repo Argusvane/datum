@@ -555,7 +555,7 @@ describe("live steps: Datum's look stands in", () => {
     const heard = vi.mocked(console.warn).mock.calls.filter(([message]) => String(message).includes('draws "steps"'));
     expect(heard).toHaveLength(1);
     expect(String(heard[0]![0])).toContain(
-      'No adapter of this binding draws "steps" (component "journey"): Datum\'s draws it.'
+      'No adapter of this binding draws "steps" (component "journey"): Datum\'s adapter draws it.'
     );
     // The default Continue works like any adapter's.
     type(input(root, "name"), "Ada");

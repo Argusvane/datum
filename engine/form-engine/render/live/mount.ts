@@ -66,10 +66,8 @@ import {
   fieldCapabilitiesOf,
   needsKindsEntry,
   usedCapabilities,
-  usedContainerCapabilities,
   resolveAdapter,
   type Adapter,
-  type AdapterSource,
   type AdapterTest,
   type BindingErrorDetail,
   type FieldAdapter,
@@ -85,6 +83,7 @@ import {
   type View,
   type Words
 } from "./contract.js";
+import { drawContainer } from "./container-draw.js";
 import { followBrowserPrint } from "./browser-print.js";
 import { errorFieldOf } from "./error-target.js";
 import { adapterIdOf, createFieldLifecycle } from "./field-lifecycle.js";
@@ -999,76 +998,29 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     }));
     const children = html`${slots.map((slot) => slot.content)}`;
     const state = groupStateOf(node, slots, d, slotItems.flat());
-    let resolved = node.unknown === true ? undefined : resolve<GroupAdapter>("group", node.type, node.base, state);
-    let fromFallback = false;
-    if (!resolved) {
-      // A container no adapter draws is drawn by Datum's container adapter, never flattened.
-      reportUnbound(node.id, node.type, "datum");
-      resolved = resolveAdapter<GroupAdapter>(
-        datum,
-        undefined,
-        "group",
-        FALLBACK_GROUP_TYPE,
-        FALLBACK_GROUP_TYPE,
-        state,
-        whenHolds
-      );
-      fromFallback = true;
-    } else if (resolved.from === "datum" || resolved.from === "datum-base") {
-      reportUnbound(node.id, node.type, "datum");
-    }
-    let drawn: TemplateResult | undefined;
-    if (resolved) {
-      const adapter = resolved.adapter;
-      drawn = call("template", node.key, () => adapter.template(state, children));
-      if (drawn === undefined && datum !== binding && !fromFallback) {
-        const fallback =
-          resolveAdapter<GroupAdapter>(datum, undefined, "group", node.type, node.base, state, whenHolds) ??
-          resolveAdapter<GroupAdapter>(
-            datum,
-            undefined,
-            "group",
-            FALLBACK_GROUP_TYPE,
-            FALLBACK_GROUP_TYPE,
-            state,
-            whenHolds
-          );
-        if (fallback && fallback.adapter !== adapter) {
-          drawn = call("template", node.key, () => fallback.adapter.template(state, children));
-          resolved = { ...fallback, from: "datum" };
-        }
+    // A container no adapter draws is drawn by Datum's container adapter, never flattened.
+    const resolved = node.unknown === true ? undefined : resolve<GroupAdapter>("group", node.type, node.base, state);
+    const datumsFor = (type: string, base: string): ResolvedAdapter<GroupAdapter> | undefined =>
+      resolveAdapter<GroupAdapter>(datum, undefined, "group", type, base, state, whenHolds);
+    const { from, inner } = drawContainer<GroupState, GroupAdapter>(context, node, {
+      resolved,
+      datums: () => {
+        const found =
+          (resolved !== undefined ? datumsFor(node.type, node.base) : undefined) ??
+          datumsFor(FALLBACK_GROUP_TYPE, FALLBACK_GROUP_TYPE);
+        return found && { ...found, from: "datum" };
+      },
+      state,
+      template: (adapter) => adapter.template(state, children),
+      capabilities: "group",
+      undrawn: () => html`<div class="datum-live-group">${children}</div>`,
+      canvas: {
+        kind: "group",
+        label: node.legend,
+        slots: () => new Map(slots.map((slot) => [slot.slotId, slot.content])),
+        paperOnly: node.paperOnly === true
       }
-    }
-    let from: AdapterSource | "renderer" = "renderer";
-    if (resolved && drawn !== undefined) {
-      from = fromFallback ? "datum" : resolved.from;
-    }
-    recordAdapter(
-      node,
-      resolved && drawn !== undefined
-        ? { from, via: resolved.via, ...(resolved.adapter.name !== undefined ? { name: resolved.adapter.name } : {}) }
-        : { from: "renderer", via: node.type }
-    );
-    if (resolved && drawn !== undefined) {
-      reportCapabilities(node.id, resolved.adapter, usedContainerCapabilities("group", state));
-    }
-    let inner: TemplateResult = drawn ?? html`<div class="datum-live-group">${children}</div>`;
-    const canvas = options.canvasHooks?.renderContainer;
-    if (canvas) {
-      inner =
-        call("renderContainer", node.key, () =>
-          canvas(
-            {
-              model: node.model,
-              kind: "group",
-              label: node.legend,
-              slots: new Map(slots.map((slot) => [slot.slotId, slot.content])),
-              paperOnly: node.paperOnly === true
-            },
-            inner
-          )
-        ) ?? inner;
-    }
+    });
     return {
       key: `${node.key}@group`,
       template: containerWrapper(node, node.base, inner, undefined, from === "datum" || from === "datum-base")
