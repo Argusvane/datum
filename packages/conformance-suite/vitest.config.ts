@@ -12,8 +12,8 @@ export default defineConfig({
     // A suite run starts several QuickJS sandboxes; the default 5 s is tight on a loaded machine.
     testTimeout: 60_000 * timeScale,
     hookTimeout: 120_000 * timeScale,
-    // On a CI runner two workers: the tests start QuickJS sandboxes and spawn the bundled command, and a
-    // runner with every core busy starves vitest's own heartbeat.
-    ...(process.env["CI"] ? { minWorkers: 1, maxWorkers: 2 } : {})
+    // On a CI runner three workers, one fewer than its cores: the tests start QuickJS sandboxes and spawn the
+    // bundled command, and a runner with every core busy starves vitest's own heartbeat.
+    ...(process.env["CI"] ? { minWorkers: 1, maxWorkers: 3 } : {})
   }
 });
