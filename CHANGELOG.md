@@ -191,15 +191,15 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   password check no longer holds up the rest. If your host keeps those two routes for some people, pass one of them with
   `--person-header` (`datum.tck.person.header.<Name>` in Java) in place of `--header`, which still signs in on every
   request.
-- `datum-host-check` and the Java host kit: the `inspect`, `submissions-test` and `conventions` cases are sent as the
-  person of `--person-header` (`datum.tck.person.header.<Name>` in Java) when you name one, so a host that asks for a
-  sign-in on those routes can be checked. Without one they are a visitor's, as before. The person you name has to be
-  allowed on every write route the run covers. In Java, a test class whose `RequestDecorator` signs in
-  `HostTarget.Who.PERSON` now does so for these tests, and `ConventionsContract.WriteRoute` has no `who`. The case set
-  is `2026.12.27-13`.
+- `datum-host-check` and the Java host kit: the `inspect`, `submissions-test`, `conventions` and `host-context`
+  cases, and the dry run of `hardening` (HRD-07), are sent as the person of `--person-header`
+  (`datum.tck.person.header.<Name>` in Java) when you name one, so a host that asks for a sign-in on those routes can be
+  checked. Without one they are a visitor's, as before. The person you name has to be allowed on every write route the
+  run covers. In Java, a test class whose `RequestDecorator` signs in `HostTarget.Who.PERSON` now does so for these
+  tests, and `ConventionsContract.WriteRoute` has no `who`. The case set is `2026.12.27-14`.
 - `datum-host-check` with `--csrf`: the preflight asks for the token cookie as whoever the named cases write as. A
   person who gets none ends the run as inconclusive (exit 3, `person-csrf-token`), and a visitor's cookie is no longer
-  needed for `inspect`, `submissions-test`, `conventions` and `builder-read-only`.
+  needed for `inspect`, `submissions-test`, `conventions`, `host-context` and `builder-read-only`.
 - FastAPI (breaking): a PDF layout with a `signature` block of its own is sealed whenever the server has a key, whatever
   `datum.pdf.seal.enabled` and `datum.pdf.seal.layouts` say, as on Spring Boot; it was printed unsigned, or refused with
   a 500 when the block says `required`. What the block says (`reason`, `location`, `commitment`,

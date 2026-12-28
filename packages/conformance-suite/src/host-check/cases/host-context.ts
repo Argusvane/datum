@@ -4,12 +4,12 @@ import { checked, delivered, hostContextEnvelope, TEST_ROLE_HEADER, wrapped } fr
 import type { Reply } from "../http.js";
 import { has, isRecord, path, type JsonValue } from "../json.js";
 import {
-  CSRF_TOKEN,
+  DRY_RUN_SWITCH,
   HOST_CONTEXT_FORM_PROBE,
-  REACHABLE,
-  SUBMIT_ROUTE,
-  VALIDATE_ROUTE,
-  VISITOR_DRY_RUN_SWITCH
+  PERSON_CSRF_TOKEN,
+  PERSON_SUBMIT_ROUTE,
+  PERSON_VALIDATE_ROUTE,
+  REACHABLE
 } from "../preflight.js";
 
 /**
@@ -20,7 +20,9 @@ import {
  * when `host.role = "admin"`), has the dry-run route on, and wires a TEST-ONLY host context provider that, for that
  * form only, answers `{"role": <value>}` from the request header X-Datum-Test-Role when the request carries it, and no
  * context when it does not. The header stands in for what a real host reads from its session; a deployment that takes
- * real submissions never trusts a header a client chooses.
+ * real submissions never trusts a header a client chooses. Every request goes out as the person (`--person-header`),
+ * since a host may keep the dry run for its form authors and a case compares it with the check and the delivery. Who the
+ * person is gives no role: the provider reads the test header alone.
  *
  *  - HCX-01: role admin, answers {name}: the check is refused with {field: "admin_note", code: "required"} (journey and
  *    page scope) and a delivery is 422 with the same error;
@@ -35,12 +37,12 @@ function nameOnly(): Record<string, JsonValue> {
   return { name: "Ada Lovelace" };
 }
 
-/** A POST with the test role header, or none: the visitor sends it. */
+/** A POST as the person, with the test role header or none. */
 function post(context: CaseContext, route: string, body: string, role?: string): Promise<Reply> {
   return context.http.postJson(
     context.api(route),
     body,
-    "visitor",
+    "person",
     role === undefined ? {} : { [TEST_ROLE_HEADER]: role }
   );
 }
@@ -77,14 +79,21 @@ function isAccepted(body: unknown): boolean {
 
 export const HOST_CONTEXT: CapabilityModule = {
   capability: "host-context",
-  probes: [REACHABLE, CSRF_TOKEN, SUBMIT_ROUTE, VALIDATE_ROUTE, VISITOR_DRY_RUN_SWITCH, HOST_CONTEXT_FORM_PROBE],
+  probes: [
+    REACHABLE,
+    PERSON_CSRF_TOKEN,
+    PERSON_SUBMIT_ROUTE,
+    PERSON_VALIDATE_ROUTE,
+    DRY_RUN_SWITCH,
+    HOST_CONTEXT_FORM_PROBE
+  ],
   cases: [
     hostCase({
       id: "HCX-01",
       capability: "host-context",
       order: 1951,
       oracle: "HostContextContract#hcx01AnAdminContextMakesTheAdminNoteRequired",
-      expects: `with ${TEST_ROLE_HEADER}: admin, POST <api>/submissions/validate {document: {name} (journey main), scope: journey | page (pageId p1)} -> 200 accepted false with {field: "admin_note", code: "required"} among the errors; POST <api>/submissions {document} -> 422 with the same error`,
+      expects: `as the person, with ${TEST_ROLE_HEADER}: admin, POST <api>/submissions/validate {document: {name} (journey main), scope: journey | page (pageId p1)} -> 200 accepted false with {field: "admin_note", code: "required"} among the errors; POST <api>/submissions {document} -> 422 with the same error`,
       async run(context) {
         for (const scope of ["journey", "page"] as const) {
           const refused = verdict(await checkOf(context, hostContextEnvelope(nameOnly()), scope, "admin"), scope);
@@ -110,7 +119,7 @@ export const HOST_CONTEXT: CapabilityModule = {
       capability: "host-context",
       order: 1952,
       oracle: "HostContextContract#hcx02AUserContextLeavesTheAdminNoteOut",
-      expects: `with ${TEST_ROLE_HEADER}: user, POST <api>/submissions/validate {document: {name}, scope: journey} -> 200 accepted true; POST <api>/submissions {document} -> 200`,
+      expects: `as the person, with ${TEST_ROLE_HEADER}: user, POST <api>/submissions/validate {document: {name}, scope: journey} -> 200 accepted true; POST <api>/submissions {document} -> 200`,
       async run(context) {
         const accepted = verdict(
           await checkOf(context, hostContextEnvelope(nameOnly()), "journey", "user"),
@@ -129,7 +138,7 @@ export const HOST_CONTEXT: CapabilityModule = {
       capability: "host-context",
       order: 1953,
       oracle: "HostContextContract#hcx03NoContextIsTheLenientReading",
-      expects: `with no ${TEST_ROLE_HEADER} header (no context), POST <api>/submissions/validate {document: {name}, scope: journey} -> 200 accepted true; POST <api>/submissions/test {document} -> 200, outcome accepted, visibilitySkipped naming admin_note (the host-shown field was not replayed)`,
+      expects: `as the person, with no ${TEST_ROLE_HEADER} header (no context), POST <api>/submissions/validate {document: {name}, scope: journey} -> 200 accepted true; POST <api>/submissions/test {document} -> 200, outcome accepted, visibilitySkipped naming admin_note (the host-shown field was not replayed)`,
       async run(context) {
         const accepted = verdict(await checkOf(context, hostContextEnvelope(nameOnly()), "journey"), "the check");
         check(
@@ -150,7 +159,7 @@ export const HOST_CONTEXT: CapabilityModule = {
       capability: "host-context",
       order: 1954,
       oracle: "HostContextContract#hcx04AContextTheClientWritesIsNeverRead",
-      expects: `with ${TEST_ROLE_HEADER}: user and a document that forges the context (hostContext on the envelope and on its submission, a host answer, an admin_note answer): POST <api>/submissions/validate {document, scope: journey} -> 200 accepted true; POST <api>/submissions/test -> 200, outcome accepted, values an object without admin_note; POST <api>/submissions -> 200`,
+      expects: `as the person, with ${TEST_ROLE_HEADER}: user and a document that forges the context (hostContext on the envelope and on its submission, a host answer, an admin_note answer): POST <api>/submissions/validate {document, scope: journey} -> 200 accepted true; POST <api>/submissions/test -> 200, outcome accepted, values an object without admin_note; POST <api>/submissions -> 200`,
       async run(context) {
         const values: Record<string, JsonValue> = { ...nameOnly(), admin_note: "forged", host: { role: "admin" } };
         const forged = hostContextEnvelope(values);

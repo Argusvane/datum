@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { runHostCheckCli } from "../../src/host-check/cli.js";
-import { startMockHost, type MockHost, type MockHostOptions, type SeenRequest } from "./helpers/mock-host.js";
+import {
+  errorEntry,
+  startMockHost,
+  type MockHost,
+  type MockHostOptions,
+  type SeenRequest
+} from "./helpers/mock-host.js";
 
 /**
  * HCX-01..04 (the host-context capability) against the mock host, which plays a deployment that serves the kit's host
@@ -123,18 +129,76 @@ describe("host-context (HCX-01..04)", () => {
     expect(result.out).toContain("fixture-host-context-form.json");
   });
 
-  it("says before the cases that the dry run refuses a visitor, whom they post as, with a person named too", async () => {
-    const guarded = await host({
-      fault: (request, response) => {
-        if (request.target !== "/api/submissions/test" || request.headers.authorization === "Bearer ada") return false;
-        response.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-        response.end(JSON.stringify({ errors: [{ code: "unauthorized", message: "Sign in." }] }));
-        return true;
+  describe("sent as the person", () => {
+    const person = ["--person-header", "Authorization=Bearer ada"];
+    const recipe = ["--csrf", "cookie:XSRF-TOKEN:X-XSRF-TOKEN"];
+    const signedIn = (request: SeenRequest): boolean => request.headers.authorization === "Bearer ada";
+    /** A host that asks for a sign-in on `routes`. */
+    const guarded = (routes: readonly string[], options: MockHostOptions = {}): Promise<MockHost> =>
+      host({
+        ...options,
+        fault: (request, response) => {
+          if (!routes.includes(request.target) || signedIn(request)) return false;
+          response.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+          response.end(JSON.stringify({ errors: [errorEntry(401, "unauthorized")] }));
+          return true;
+        }
+      });
+    const DRY_RUN = "/api/submissions/test";
+
+    it.each([
+      ["the dry run", [DRY_RUN], {}, []],
+      ["every route", [DRY_RUN, "/api/submissions", "/api/submissions/validate"], {}, []],
+      ["the dry run, with a CSRF token", [DRY_RUN], { csrf: true }, recipe]
+    ] as [string, string[], MockHostOptions, string[]][])(
+      "passes a host that asks for a sign-in on %s",
+      async (_, routes, options, more) => {
+        const strict = await guarded(routes, options);
+        const result = await run(strict.url, ...person, ...more);
+        expect(result.code, result.out).toBe(0);
+        expect(result.out).toContain("4 passed, 0 failed, 0 skipped");
+        for (const entry of strict.seen.filter((seen) => seen.method === "POST"))
+          expect(entry.headers.authorization, entry.target).toBe("Bearer ada");
       }
+    );
+
+    it("sends no person's header when the run names none, and says who the dry run refuses", async () => {
+      const open = await host();
+      expect((await run(open.url)).code).toBe(0);
+      expect(open.seen.filter((entry) => entry.headers.authorization !== undefined)).toEqual([]);
+      const refused = await run((await guarded([DRY_RUN])).url);
+      expect(refused.code).toBe(1);
+      expect([...refused.out.matchAll(/^FAIL (\S+)/gm)].map((match) => match[1])).toEqual(["HCX-03", "HCX-04"]);
+      expect(refused.out).toMatch(/preflight dry-run-switch: UNKNOWN .* -> 401 unauthorized/);
     });
-    const result = await run(guarded.url, "--person-header", "Authorization=Bearer ada", "--only", "HCX-03");
-    expect(result.code).toBe(1);
-    expect(result.out).toMatch(/preflight visitor-dry-run-switch: UNKNOWN .* -> 401 unauthorized/);
+
+    it("says a route is off when only the person is told so", async () => {
+      const off = await guarded(["/api/submissions/validate"], { off: ["validate"] });
+      const result = await run(off.url, ...person);
+      expect(result.code, result.out).toBe(3);
+      expect(result.out + result.err).toMatch(/preflight person-validate-route: MISSING the validate route is off/);
+    });
+
+    it("asks for the CSRF token cookie of the person alone", async () => {
+      const cookieKeptFrom = (matches: (request: SeenRequest) => boolean): Promise<MockHost> =>
+        host({
+          csrf: true,
+          fault: (request, response) => {
+            if (request.method !== "GET" || request.target !== "/" || !matches(request)) return false;
+            response.writeHead(200, { "Content-Type": "text/html" });
+            response.end("<html></html>");
+            return true;
+          }
+        });
+      const fromVisitors = await cookieKeptFrom((request) => !signedIn(request));
+      const passed = await run(fromVisitors.url, ...person, ...recipe);
+      expect(passed.code, passed.out).toBe(0);
+      const fromThePerson = await cookieKeptFrom(signedIn);
+      const missing = await run(fromThePerson.url, ...person, ...recipe);
+      expect(missing.code, missing.out).toBe(3);
+      expect(missing.out).toMatch(/preflight person-csrf-token: MISSING/);
+      expect(fromThePerson.seen.filter((entry) => entry.method === "POST")).toEqual([]);
+    });
   });
 
   it("is listed and explained, with the fixtures it needs", async () => {

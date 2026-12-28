@@ -16,7 +16,9 @@ import tools.jackson.databind.node.ObjectNode;
  * and shown only when {@code host.role = "admin"}), has the dry-run route on, and wires a TEST-ONLY host context provider
  * that, for that form only, answers {@code {"role": <value>}} from the request header {@link TckFixtures#TEST_ROLE_HEADER}
  * when the request carries it, and no context when it does not. The header stands in for what a real host reads from
- * its session; a deployment that takes real submissions never trusts a header a client chooses.
+ * its session; a deployment that takes real submissions never trusts a header a client chooses. Every request goes out as
+ * {@link HostTarget.Who#PERSON}, since a host may keep the dry run for its form authors and a test compares it with the
+ * check and the delivery. Who the person is gives no role: the provider reads the test header alone.
  *
  * <ul>
  *   <li>HCX-01: role {@code admin}, answers {@code {name}}: the check is refused with {@code {field: "admin_note", code:
@@ -44,6 +46,7 @@ public interface HostContextContract extends HostContract {
         return values;
     }
 
+    /** A POST as the person, with the test role header or none (null). */
     private Reply post(String path, String body, String role) {
         Map<String, String> headers = role == null ? Map.of() : Map.of(TckFixtures.TEST_ROLE_HEADER, role);
         return http().send(
@@ -51,7 +54,7 @@ public interface HostContextContract extends HostContract {
                         target().api(path),
                         "application/json",
                         body.getBytes(StandardCharsets.UTF_8),
-                        HostTarget.Who.VISITOR,
+                        HostTarget.Who.PERSON,
                         headers);
     }
 

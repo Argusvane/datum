@@ -35,10 +35,11 @@ import { CSRF_TOKEN, FIXTURE_FORM, REACHABLE, SUBMIT_ROUTE, VALIDATE_ROUTE } fro
  * refused gave no verdict, so it answers 503 with the run's code (wasm.execution_error,
  * outcome_too_large) and no Retry-After, on a delivery and on a journey's check alike: a 422 would read
  * as a judgement of the answers. Only a verdict the kernel did reach (validator.failed, a rule module
- * that threw inside the guest) is a 422. The same module warns about two answers, which is how the kit sees what a host
- * does with a finding that does not block: it is a check's note, and on neither a receipt nor a refusal. Run it against a TEST deployment only: the module is hostile
- * on purpose, and the host should raise its validation memory (the Spring example uses 512 MB) so the
- * 40 MiB caps themselves are proven.
+ * that threw inside the guest) is a 422. The dry run (HRD-07) goes out as the person, since a host may keep that route
+ * for its form authors, and every other request as a visitor. The same module warns about two answers, which is how the
+ * kit sees what a host does with a finding that does not block: it is a check's note, and on neither a receipt nor a
+ * refusal. Run it against a TEST deployment only: the module is hostile on purpose, and the host should raise its
+ * validation memory (the Spring example uses 512 MB) so the 40 MiB caps themselves are proven.
  */
 
 /** A run the sandbox stopped answers within the budget (5 s by default) plus the stop grace; this is the bound. */
@@ -85,6 +86,7 @@ function refused(reply: Reply, attack: string): void {
 
 export const HARDENING: CapabilityModule = {
   capability: "hardening",
+  // HRD-07 runs only beside submissions-test, whose own probes ask for the person's token and the dry-run route.
   probes: [REACHABLE, CSRF_TOKEN, SUBMIT_ROUTE, VALIDATE_ROUTE, FIXTURE_FORM],
   cases: [
     hostCase({
@@ -210,7 +212,7 @@ export const HARDENING: CapabilityModule = {
       capability: "hardening",
       order: 1807,
       oracle: "HardeningContract#aLoopingValidatorIsA503OnADryRunNotAReport",
-      expects: `where --capabilities names submissions-test: POST <api>/submissions/test with name "${LOOP}" -> 503 wasm.execution_error, no Retry-After, no "outcome" member`,
+      expects: `where --capabilities names submissions-test: as the person, POST <api>/submissions/test with name "${LOOP}" -> 503 wasm.execution_error, no Retry-After, no "outcome" member`,
       async run(context) {
         assume(
           context.target.capabilities.includes("submissions-test"),
@@ -218,7 +220,8 @@ export const HARDENING: CapabilityModule = {
         );
         const reply = await context.http.postJson(
           context.api("/submissions/test"),
-          delivered(envelopeOf(VERSION, { ...validValues(), name: LOOP }))
+          delivered(envelopeOf(VERSION, { ...validValues(), name: LOOP })),
+          "person"
         );
         refused(reply, "a looping validator on a dry run");
         expectCode(reply, "wasm.execution_error", "a looping validator on a dry run");

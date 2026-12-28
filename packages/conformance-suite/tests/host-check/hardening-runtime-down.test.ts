@@ -129,6 +129,35 @@ describe("hardening (HRD-01..07)", () => {
     expect(result.out).toMatch(/FAIL HRD-07[\s\S]*got POST \/api\/submissions\/test -> 200/);
   });
 
+  it("sends the dry run as the person, and nothing else, on a host that keeps that route for some people", async () => {
+    const open = hardened(GOOD);
+    const guarded = (): Promise<MockHost> =>
+      host({
+        fault: (request, response) => {
+          if (request.target !== "/api/submissions/test" || request.headers.authorization === "Bearer ada")
+            return open(request, response);
+          response.writeHead(401, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+          response.end(JSON.stringify({ errors: [errorEntry(401, "unauthorized")] }));
+          return true;
+        }
+      });
+    const run = (url: string, ...more: string[]): ReturnType<typeof check> =>
+      check(["--endpoint", url, "--capabilities", "hardening,submissions-test", ...more]);
+    const strict = await guarded();
+    const result = await run(strict.url, "--person-header", "Authorization=Bearer ada");
+    expect(result.code, result.out + result.err).toBe(0);
+    expect(result.out).toContain("== hardening: 7 passed, 0 failed, 0 skipped");
+    for (const entry of strict.seen)
+      expect(entry.headers.authorization, `${entry.method} ${entry.target}`).toBe(
+        entry.target === "/api/submissions/test" ? "Bearer ada" : undefined
+      );
+
+    const unnamed = await guarded();
+    const refused = await run(unnamed.url, "--only", "HRD-07,DRY-01");
+    expect(refused.out).toMatch(/^FAIL HRD-07/m);
+    expect(unnamed.seen.filter((entry) => entry.headers.authorization !== undefined)).toEqual([]);
+  });
+
   it("passes a host whose memory and 40 MiB refusals are a failed run (503) as well as one whose guest threw (422)", async () => {
     const stopped = await host({
       fault: hardened((name) => {
