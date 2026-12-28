@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
- * The Header & footer and Variables panels are chunks of their own: fetched the
+ * The Header & footer, Variables and Tests panels are chunks of their own: fetched the
  * first time a panel opens (or at connect, for one remembered open), once per page, with the
  * loading card meanwhile and a failure card with Retry. The loaders are wrapped to count the
  * fetches the shell asks for, to hold one until a test lets it go, and to fail one on demand.
@@ -19,6 +19,8 @@ const fetches = vi.hoisted(() => ({
   variables: 0,
   failChrome: 0,
   failVariables: 0,
+  tests: 0,
+  failTests: 0,
   chromeOnPage: false,
   variablesOnPage: false,
   holdChrome: undefined as Promise<void> | undefined,
@@ -63,6 +65,21 @@ vi.mock("../../../engine/form-engine/builder/variables/variables-panel-loader.js
   };
 });
 
+vi.mock("../../../engine/form-engine/builder/form-tests/tests-panel-loader.js", async (importOriginal) => {
+  const actual = await importOriginal<{ loadTestsPanel(): Promise<unknown> }>();
+  return {
+    ...actual,
+    loadTestsPanel: async () => {
+      fetches.tests += 1;
+      if (fetches.failTests > 0) {
+        fetches.failTests -= 1;
+        throw new Error("offline");
+      }
+      return actual.loadTestsPanel();
+    }
+  };
+});
+
 import "../src/builder.js";
 import { clearPanelMemory, writePanelMemory } from "@argusvane/datum-engine";
 import type { DatumFormBuilderElement } from "../src/builder.js";
@@ -75,6 +92,8 @@ beforeEach(() => {
     variables: 0,
     failChrome: 0,
     failVariables: 0,
+    tests: 0,
+    failTests: 0,
     chromeOnPage: false,
     variablesOnPage: false,
     holdChrome: undefined,
@@ -155,6 +174,18 @@ describe("the lazy Header & footer and Variables panels", () => {
     panel.querySelector<HTMLButtonElement>("[data-panel-retry]")!.click();
     await until(() => fetches.variables === 2);
     await until(() => shell(element).activeElement === panel.querySelector("[data-panel-retry]"));
+  });
+
+  it("fetches the Tests chunk again from its failure card's Retry", async () => {
+    fetches.failTests = 1;
+    const element = await mount();
+    const panel = host(element, "datum-builder-tests-panel");
+    stripItem(element, "tests").click();
+    await until(() => panel.querySelector("[data-panel-retry]"));
+    expect(fetches.tests).toBe(1);
+    panel.querySelector<HTMLButtonElement>("[data-panel-retry]")!.click();
+    await until(() => panel.shadowRoot);
+    expect(fetches.tests).toBe(2);
   });
 
   it("shows the failure card with Retry when the Variables chunk does not load, and Retry fetches it", async () => {

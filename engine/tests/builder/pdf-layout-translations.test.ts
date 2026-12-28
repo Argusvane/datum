@@ -188,6 +188,47 @@ describe("the PDF mode and the definition's translations", () => {
     expect(stand.held.steps).toBe(1);
   });
 
+  it("gives a new layout under a deleted one's id none of the deleted one's translations", async () => {
+    const makers: Array<(m: ReturnType<typeof mode>) => void> = [
+      (m) => m.addLayout(layout("receipt", "Receipt layout")),
+      (m) => void m.duplicateLayout("other", { id: "receipt", name: "Receipt layout" }),
+      (m) => m.replaceLayout("other", layout("receipt", "Receipt layout"))
+    ];
+    for (const make of makers) {
+      const stand = formController(translated());
+      const m = mode({ layouts: [layout("receipt", "Receipt layout"), layout("other", "Other")] }, stand);
+      await open(m);
+      await until(() => m.ready);
+      m.removeLayout("receipt");
+      make(m);
+      await m.selectLayout("receipt");
+      // A node taken away and put back is where what was held for its address is written again.
+      m.controller.remove("note");
+      m.controller.undo();
+      expect(read(stand.held.map, at("receipt", "nodes", "note", "text"))).toBeUndefined();
+    }
+  });
+
+  it("reports a document action that fails instead of throwing it into the shell", () => {
+    const reported: string[] = [];
+    const stand = formController(translated());
+    const m = mode({ layouts: [layout("receipt", "Receipt layout")] }, stand, {
+      onError: (message) => void reported.push(message)
+    });
+    const documents = m.documents!;
+    documents.rename!("gone", "Name");
+    documents.duplicate!("gone");
+    documents.setDefault!("gone");
+    documents.remove!("gone");
+    expect(reported).toEqual([
+      "The layout could not be renamed",
+      "The layout could not be copied",
+      "The layout could not be made the default",
+      "The layout could not be removed"
+    ]);
+    expect(m.layouts.map((each) => each.id)).toEqual(["receipt"]);
+  });
+
   it("carries a copy's translations under its own id, and leaves the original its own", () => {
     const stand = formController(translated());
     const m = mode({ layouts: [layout("receipt", "Receipt layout")] }, stand);

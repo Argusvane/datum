@@ -317,6 +317,23 @@ describe("builder workspaces", () => {
     expect(element.builder!.workspace).toBe("form");
   });
 
+  it("moves between the tabs the way the bar reads on a right-to-left page", async () => {
+    document.documentElement.style.direction = "rtl";
+    try {
+      const element = await mount();
+      // jsdom does not inherit direction into a shadow tree, as a browser does.
+      shell(element).querySelector<HTMLElement>(".workspace-tabs")!.style.direction = "rtl";
+      const form = tab(element, "form");
+      form.focus();
+      form.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+      expect(shell(element).activeElement).toBe(tab(element, "logic"));
+      tab(element, "logic").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      expect(shell(element).activeElement).toBe(form);
+    } finally {
+      document.documentElement.style.direction = "";
+    }
+  });
+
   it("switches from the narrow bar's menu, which follows the workspace", async () => {
     const element = await mount();
     const menu = shell(element).querySelector<HTMLSelectElement>("[data-workspace-menu]")!;

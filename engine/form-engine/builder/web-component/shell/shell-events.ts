@@ -173,6 +173,28 @@ export function onKeyDown(shell: ShellInternals, event: KeyboardEvent): void {
     shell.rootNode.querySelector<HTMLElement>("[data-document-menu]")?.focus();
     return;
   }
+  // The document's label: Down and Up open its menu at the first or the last item.
+  if (
+    target?.dataset?.documentMenu !== undefined &&
+    documentMenuEl(shell).hidden &&
+    (event.key === "ArrowDown" || event.key === "ArrowUp")
+  ) {
+    event.preventDefault();
+    toggleDocumentMenu(shell, event.key === "ArrowDown" ? "first" : "last");
+    return;
+  }
+  // Tab puts the menu away and moves on from the label, as focus would else be left in a menu
+  // that is gone. The question asked before a delete has no menu role: Tab walks its buttons.
+  if (
+    event.key === "Tab" &&
+    !documentMenuEl(shell).hidden &&
+    documentMenuEl(shell).getAttribute("role") === "menu" &&
+    (target?.dataset?.documentMenu !== undefined || target?.getAttribute?.("role") === "menuitem")
+  ) {
+    closeDocumentMenu(shell);
+    shell.rootNode.querySelector<HTMLElement>("[data-document-menu]")?.focus();
+    return;
+  }
   // The document's menu: the arrows walk its items,
   // wrapping, and Home and End jump to the ends, as a menu's do.
   if (

@@ -2853,7 +2853,7 @@ export class DatumFormBuilderElement extends HTMLElementBase {
       this.reseeding = true;
       this.heldInit = undefined;
       try {
-        builder.options = this.buildOptions();
+        builder.options = this.buildOptions(pending.has("locale"));
         // The form's scenarios ride beside the options, not in them: a silent feed that
         // the options' reseed leaves alone, so they are set after it, as the seed carried them.
         builder.tests = this.seed.tests;
@@ -2899,9 +2899,9 @@ export class DatumFormBuilderElement extends HTMLElementBase {
           validationCodes: this.validationCodesValue
         });
       }
-      if (pending.has("locale") && this.localeValue) {
+      if (pending.has("locale")) {
         reached("locale");
-        builder.controller.setOptions({ locale: this.localeValue });
+        builder.controller.setOptions({ locale: this.agentPdfLocale() ?? "en" });
       }
     }
     if (pending.has("pdf")) {
@@ -3185,8 +3185,9 @@ export class DatumFormBuilderElement extends HTMLElementBase {
     return runtime;
   }
 
-  private buildOptions(): DatumBuilderOptions {
-    const locale = this.localeValue ?? declaredDefaultLocale(this.seed.localization);
+  /** `localeSet`: the host set or cleared `locale`, so with none left the canvas goes back to English. */
+  private buildOptions(localeSet = false): DatumBuilderOptions {
+    const locale = this.agentPdfLocale() ?? (localeSet ? "en" : undefined);
     return {
       componentTypes: this.paletteTypes(),
       componentDefinitions: this.mergedDefinitions(),

@@ -23,6 +23,7 @@ import { documentNoun, documentKind, capitalized } from "./document-words.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { drawnParts } from "./shell-dom.js";
 import { deepActiveElement, syncTopRow, fitDesignerSoon, syncPhone } from "./phone-tier.js";
+import { menuItemsOf } from "../shared/menu-keys.js";
 import { focusRests } from "../shared/resting-focus.js";
 import { rescueFocus, onOverview, shownDeep, shownFocus } from "./workspace-surfaces.js";
 import { applyPanelControllers, holdInspected } from "./inspection.js";
@@ -616,7 +617,8 @@ export function documentMenuEl(shell: ShellInternals): HTMLElement {
   return shell.documentsEl.querySelector<HTMLElement>("[data-document-menu-popover]")!;
 }
 
-export function toggleDocumentMenu(shell: ShellInternals): void {
+/** Opens the document's menu, focus on its first item (or its last), or closes it. */
+export function toggleDocumentMenu(shell: ShellInternals, focus: "first" | "last" = "first"): void {
   const menu = documentMenuEl(shell);
   if (!menu.hidden) {
     closeDocumentMenu(shell);
@@ -674,7 +676,9 @@ export function toggleDocumentMenu(shell: ShellInternals): void {
   menu.hidden = false;
   shell.documentMenuOpener = "menu";
   shell.rootNode.querySelector<HTMLElement>("[data-document-menu]")?.setAttribute("aria-expanded", "true");
-  menu.querySelector<HTMLElement>("button:not([disabled])")?.focus();
+  menuItemsOf(menu)
+    .at(focus === "first" ? 0 : -1)
+    ?.focus();
   window.addEventListener("click", shell.onWindowClick);
 }
 

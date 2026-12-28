@@ -369,24 +369,19 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       select: (id) => this.selectLayout(id),
       subscribe: (listener) => this.listeners.add(listener),
       add: (anchor, _kind, options) => this.openAdd(anchor, options),
-      rename: (id, name) => this.renameLayout(id, name),
-      duplicate: (id) => {
-        this.duplicateLayout(id, { select: true });
-      },
+      rename: (id, name) => this.guard("The layout could not be renamed", () => this.renameLayout(id, name)),
+      duplicate: (id) =>
+        this.guard("The layout could not be copied", () => void this.duplicateLayout(id, { select: true })),
       // The last one too: a form need not have a layout.
-      remove: (id) => this.removeLayout(id),
-      setDefault: (id) => this.setDefaultLayout(id),
+      remove: (id) => this.guard("The layout could not be removed", () => this.removeLayout(id)),
+      setDefault: (id) => this.guard("The layout could not be made the default", () => this.setDefaultLayout(id)),
       // One place up or down: where the layout's condition is tried.
       move: (id, offset) => {
         const at = this.model.layouts.findIndex((layout) => layout.id === id);
         if (at < 0) {
           return;
         }
-        try {
-          this.moveLayout(id, at + offset);
-        } catch (error) {
-          this.options.onError?.("The layout could not be moved", error);
-        }
+        this.guard("The layout could not be moved", () => this.moveLayout(id, at + offset));
       }
     };
 
@@ -658,10 +653,20 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     return this.ensureFresh().then(() => this.applyView());
   }
 
+  /** Runs a catalog action the shell asked for; a refusal is reported, not thrown into the shell. */
+  private guard(message: string, run: () => void): void {
+    try {
+      run();
+    } catch (error) {
+      this.options.onError?.(message, error);
+    }
+  }
+
   /** One step of the form's history, as every catalog action is. */
   public addLayout(layout: PdfLayoutDocument, options: { select?: boolean | undefined } = {}): void {
     const next = addPdfLayout(this.model.configuration, layout);
     this.refuseHeavyTemplate(next, layout);
+    this.forgetHeld(layout.id);
     this.formSteps.stepped(() =>
       this.applyConfiguration(next, layout, "layouts", options.select ? layout.id : undefined)
     );
@@ -699,6 +704,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const layout = this.templateLayoutFor(source, name);
     const next = addPdfLayout(this.model.configuration, layout);
     this.refuseHeavyTemplate(next, layout);
+    this.forgetHeld(layout.id);
     // The layout carries its template (the bytes, or the host's reference), so the step's Redo
     // brings back a layout whose designer reads the same PDF again.
     this.formSteps.stepped(() => this.applyConfiguration(next, layout, "template", layout.id));
@@ -765,6 +771,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       apply();
       return;
     }
+    this.forgetHeld(layout.id);
     this.formSteps.stepped(() => {
       apply();
       this.options
@@ -861,6 +868,7 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
     const copied = duplicatePdfLayout(configuration, id, { text: this.words(), ...rest });
     // A copy of an uploaded template embeds its bytes a second time.
     this.refuseHeavyTemplate(copied.configuration, copied.layout);
+    this.forgetHeld(copied.layout.id);
     // The copy carries the original's translations under its own id; a copy that
     // an agent's undo took away and now returns has its own held ones instead (`applyCatalogForAgent`).
     // The copy and its wording are one step of the form's history.
@@ -1254,6 +1262,16 @@ class PdfBuilderModeImpl implements PdfBuilderMode {
       this.pruned.hold(prefix, held);
     }
     return pruneTranslations(map, prefix);
+  }
+
+  /**
+   * Lets go of what {@link pruned} holds under layout `id`. A layout made afresh (a new one, a copy)
+   * can take the id of one removed earlier, as ids are only unique among the layouts listed; it is
+   * not that layout back, so none of its wording may come back with it.
+   */
+  private forgetHeld(id: string): void {
+    const whole: TranslationPrefix = { kind: "pdf", owner: id };
+    this.pruned.forget((item) => underPrefix(item.address, whole));
   }
 
   /**
