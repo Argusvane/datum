@@ -19,15 +19,9 @@ export type ParentConstraintsResolver = (componentType: string) => ParentConstra
 
 export function createParentConstraintsResolverFromRegistry(registry: ComponentRegistry): ParentConstraintsResolver {
   return (componentType: string): ParentConstraints | undefined => {
-    try {
-      const component = registry.resolve(componentType);
-      return {
-        children: component.children
-      };
-    } catch {
-      // Unknown component types are treated as unconstrained until registered.
-      return undefined;
-    }
+    const component = registry.find(componentType);
+    // Unknown component types are treated as unconstrained until registered.
+    return component && { children: component.children };
   };
 }
 

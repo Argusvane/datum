@@ -2230,15 +2230,9 @@ export class BuilderController {
    * the engine's default label / description / required trio.
    */
   private capabilitiesFor(type: string): CapabilityDefinition[] {
-    if (!this.componentRegistry) {
-      return [];
-    }
-    try {
-      // A plugin's definition, written in plain JavaScript, may declare no capabilities.
-      return (this.componentRegistry.resolve(type) as Partial<ComponentDefinition>).capabilities ?? [];
-    } catch {
-      return [];
-    }
+    // A plugin's definition, written in plain JavaScript, may declare no capabilities.
+    const definition: Partial<ComponentDefinition> | undefined = this.componentRegistry?.find(type);
+    return definition?.capabilities ?? [];
   }
 
   /**
@@ -2340,15 +2334,7 @@ export class BuilderController {
 
   /** Whether the registry has a definition for the type; without a registry, every type is the tree editor's to keep. */
   private knowsType(type: string): boolean {
-    if (!this.componentRegistry) {
-      return true;
-    }
-    try {
-      this.componentRegistry.resolve(type);
-      return true;
-    } catch {
-      return false;
-    }
+    return !this.componentRegistry || this.componentRegistry.find(type) !== undefined;
   }
 
   /**
@@ -2590,12 +2576,7 @@ export class BuilderController {
    */
   private newNodeForType(type: string): ComponentNode {
     const id = this.nextId(this.modeHooks.idPrefix?.(type) ?? type);
-    let definition: ComponentDefinition | undefined;
-    try {
-      definition = this.componentRegistry?.resolve(type);
-    } catch {
-      definition = undefined;
-    }
+    const definition = this.componentRegistry?.find(type);
     if (definition?.createDefault) {
       const template = structuredClone(definition.createDefault());
       const node: ComponentNode = { ...template, id, type };
@@ -2612,14 +2593,7 @@ export class BuilderController {
   }
 
   private componentEditorFor(type: string): PropertyEditorDefinition | undefined {
-    if (!this.componentRegistry) {
-      return undefined;
-    }
-    try {
-      return this.componentRegistry.resolve(type).propertyEditor;
-    } catch {
-      return undefined;
-    }
+    return this.componentRegistry?.find(type)?.propertyEditor;
   }
 
   private allNodeIds(): string[] {
@@ -2950,8 +2924,9 @@ export class BuilderController {
 
   /** What a new `type` starts as — its registered default, or nothing without one. The caller gives it an id. */
   public componentTemplate(type: string): ComponentNode | undefined {
+    // A plugin's default that throws, or cannot be copied, counts as none.
     try {
-      const definition = this.componentRegistry?.resolve(type);
+      const definition = this.componentRegistry?.find(type);
       return definition?.createDefault ? structuredClone(definition.createDefault()) : undefined;
     } catch {
       return undefined;
@@ -2977,12 +2952,7 @@ export class BuilderController {
   }
 
   private typeInfoOf(type: string): BuilderTypeInfo {
-    let definition: ComponentDefinition | undefined;
-    try {
-      definition = this.componentRegistry?.resolve(type);
-    } catch {
-      definition = undefined;
-    }
+    const definition = this.componentRegistry?.find(type);
     // newNodeForType's generic shape when the type has no default of its own.
     const template = this.componentTemplate(type) ?? { id: type, type, configuration: { label: "Untitled field" } };
     const listed = this.types.find((entry) => entry.type === type);

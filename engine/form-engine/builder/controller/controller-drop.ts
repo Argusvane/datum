@@ -152,15 +152,7 @@ export function offersType(controller: ControllerInternals, type: string): boole
   if (!controller.types.some((entry) => entry.type === type)) {
     return false;
   }
-  if (!controller.componentRegistry) {
-    return true;
-  }
-  try {
-    controller.componentRegistry.resolve(type);
-    return true;
-  } catch {
-    return false;
-  }
+  return !controller.componentRegistry || controller.componentRegistry.find(type) !== undefined;
 }
 
 /** Places the drop; whether it landed (a refusal sets {@link dropError}, and so does a move that leaves a rule reading what no field stores). */
