@@ -1,5 +1,4 @@
 import {
-  BrowserLocalDraftStore,
   DatumFormRendererElement,
   FormRuntime,
   NoopJourneyEngine,
@@ -65,8 +64,6 @@ import {
   fetchJson,
   isDefinitionByteLimit,
   reportError,
-  reportWarning,
-  resolveStorage,
   isRowsCap,
   toFormDefinition
 } from "./support.js";
@@ -80,7 +77,7 @@ import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
 // with, in a lazy chunk; a form with no journeys builds with the Noop pair and never asks for it.
 import { loadJourneyEngine, loadedJourneyEngine, type JourneyEngineBundle } from "./journey-engine-loader.js";
 import { loadJourneyReview } from "./journey-review-loader.js";
-import { createUrlDraftStore, parseDraftStoreSpec, type DraftStoreSpec } from "./draft-store-url.js";
+import { parseDraftStoreSpec } from "./draft-store-url.js";
 import {
   AGENT_ACCESS_VALUES,
   DEFAULT_AGENT_ACCESS,
@@ -127,6 +124,7 @@ import {
 } from "./form-attributes.js";
 import { noticeDraws, withPlainData } from "./form-notice.js";
 import { setFormAttribute } from "./form/attributes.js";
+import { FormDrafts } from "./form/drafts.js";
 import { FormPdf } from "./form/pdf.js";
 import { FormSandbox } from "./form/sandbox.js";
 import { FormSubmission } from "./form/submission.js";
@@ -179,8 +177,6 @@ const SETTING_UPDATES: Readonly<Record<SharedSetting, Update>> = {
   plugins: "runtime",
   themes: "renderer"
 };
-
-const DRAFT_STORE_PREFIX = "datum-form:";
 
 /** The pair a form with no journeys is built with: nothing to load, so nothing is fetched. */
 const NOOP_JOURNEY_BUNDLE: Pick<JourneyEngineBundle, "engine" | "renderKit"> = {
@@ -374,12 +370,16 @@ export class DatumFormElement extends DatumHostElement {
     agentProvenance: (by) => this.agentProvenance(by),
     reportChunkLoadFailure: (error) => this.reportChunkLoadFailure(error)
   });
+  private readonly drafts = new FormDrafts({
+    element: this,
+    allows: (feature) => this.allows(feature),
+    ignoreLeftOut: (feature, asked) => this.ignoreLeftOut(feature, asked),
+    leftOut: (feature, what) => this.leftOut(feature, what),
+    requireRuntime: () => this.requireRuntime()
+  });
   private readonly reports = new RuntimeReports({
     element: this,
-    draft: () =>
-      this.activeDraftStore && this.draftKeyValue
-        ? { store: this.activeDraftStore, key: this.draftKeyValue }
-        : undefined,
+    draft: () => this.drafts.current(),
     emitPageChange: (runtime, data) => this.journeyControl.emitPageChange(runtime, data)
   });
   /** The journey: the page's choice and page, taken up on the running form, and the way to the service its checks take. */
@@ -454,11 +454,6 @@ export class DatumFormElement extends DatumHostElement {
   private valuesValue: Record<string, unknown> | undefined;
   /** What the rules' `host.` paths read: the page's `hostContext`, as {@link plainHostContext} copied it. */
   private hostContextValue: Record<string, unknown> | undefined;
-  private draftKeyValue: string | undefined;
-  /** The page's own store for the `draft` key, in place of the browser's storage. */
-  private draftStoreValue: DraftStore | undefined;
-  /** The `draft-store` attribute, read: where the draft goes when no `draftStore` object was assigned. */
-  private draftStoreSpec: DraftStoreSpec | undefined;
   /** The origin-bound attributes refused for their origin, and what a change to `allow-origins` applies again. */
   private readonly origins = new AttributeOriginGate(this, ORIGIN_BOUND_ATTRIBUTES, (name, value) =>
     this.originProblem(name, value)
@@ -475,10 +470,6 @@ export class DatumFormElement extends DatumHostElement {
   private agentAccessValue: AgentAccess | undefined;
   /** Features already warned about as asked-for-but-left-out: once each, until the list changes. */
   private readonly warnedFeatures = new Set<FormFeature>();
-  /** The store the running form saves to: the page's, or the browser's; none without a `draft` key. */
-  private activeDraftStore: DraftStore | undefined;
-  /** The stores the attribute has named, by URL (`local` for the browser's): a rebuilt form gets the one it had. */
-  private readonly builtInDraftStores = new Map<string, DraftStore>();
   private runtimeValue: FormRuntime | undefined;
   /**
    * The agent tools, while the `agent` token is on and the element is on the page ({@link AgentSlot}).
@@ -621,9 +612,9 @@ export class DatumFormElement extends DatumHostElement {
           break;
         case "draft-store":
           // An unreadable value clears the previous spec first: drafts must not keep going to the old server.
-          this.draftStoreSpec = undefined;
+          this.drafts.spec = undefined;
           try {
-            this.draftStoreSpec = value === null || value.trim() === "" ? undefined : parseDraftStoreSpec(value);
+            this.drafts.spec = value === null || value.trim() === "" ? undefined : parseDraftStoreSpec(value);
           } finally {
             this.request("runtime");
           }
@@ -1502,11 +1493,11 @@ export class DatumFormElement extends DatumHostElement {
    * `restoreDraft()` / `clearDraft()` act on that draft.
    */
   public get draft(): string | undefined {
-    return this.draftKeyValue;
+    return this.drafts.key;
   }
 
   public set draft(value: string | undefined) {
-    this.draftKeyValue = value;
+    this.drafts.key = value;
     this.request("runtime");
   }
 
@@ -1517,11 +1508,11 @@ export class DatumFormElement extends DatumHostElement {
    * nothing without a `draft` key.
    */
   public get draftStore(): DraftStore | undefined {
-    return this.draftStoreValue;
+    return this.drafts.assigned;
   }
 
   public set draftStore(value: DraftStore | undefined) {
-    this.draftStoreValue = value;
+    this.drafts.assigned = value;
     this.request("runtime");
   }
 
@@ -1709,7 +1700,7 @@ export class DatumFormElement extends DatumHostElement {
    * absent, so its drafts stay in the browser. Read by `agent-host.ts` alone.
    */
   public get agentDraftsOnServer(): boolean {
-    return this.draftStoreSpec?.kind === "server";
+    return this.drafts.spec?.kind === "server";
   }
 
   // --- the agent tools ----------------------------------------
@@ -2173,13 +2164,7 @@ export class DatumFormElement extends DatumHostElement {
     if (later) {
       return later;
     }
-    const { store, key } = this.requireDraft();
-    try {
-      await store.load(key);
-      return true;
-    } catch {
-      return false;
-    }
+    return this.drafts.has();
   }
 
   /**
@@ -2192,7 +2177,7 @@ export class DatumFormElement extends DatumHostElement {
     if (later) {
       return later;
     }
-    const { store, key } = this.requireDraft();
+    const { store, key } = this.drafts.require();
     return this.reports.saveDraftOf(this.requireRuntime(), store, key);
   }
 
@@ -2209,24 +2194,7 @@ export class DatumFormElement extends DatumHostElement {
     if (later) {
       return later;
     }
-    const { store, key } = this.requireDraft();
-    const draft = await store.load(key);
-    const runtime = this.requireRuntime();
-    const restored = await runtime.hydrateFromDraft(draft);
-    const dropped = restored.dropped.map((entry) => entry.path);
-    // An answer the field cannot hold (an object in a text box) is left out and the rest
-    // restored; the page hears which, since the person will not find them on the form.
-    if (dropped.length > 0) {
-      const named = dropped.slice(0, 5);
-      const more = dropped.length > named.length ? `, and ${dropped.length - named.length} more` : "";
-      reportWarning(this, {
-        code: "draft.dropped",
-        count: dropped.length,
-        addresses: named,
-        message: `The draft was restored without ${dropped.length === 1 ? "1 answer" : `${dropped.length} answers`} the form cannot hold (${named.join(", ")}${more}).`
-      });
-    }
-    return { updatedAt: draft.updatedAt, locale: runtime.state().locale, ...(dropped.length > 0 ? { dropped } : {}) };
+    return this.drafts.restore();
   }
 
   /** Deletes the draft stored under the `draft` key, once a save still on its way to the store has ended. */
@@ -2235,7 +2203,7 @@ export class DatumFormElement extends DatumHostElement {
     if (later) {
       return later;
     }
-    const { store, key } = this.requireDraft();
+    const { store, key } = this.drafts.require();
     // A cleared draft (the person's or an agent's `drafts { action: "clear" }`) stays gone.
     await this.reports.clearDraftOf(store, key);
   }
@@ -2577,7 +2545,7 @@ export class DatumFormElement extends DatumHostElement {
     }
     let runtime: FormRuntime;
     try {
-      this.activeDraftStore = this.chosenDraftStore();
+      const draftStore = this.drafts.choose();
       const signing = this.allowsSigning("signingProvider, signingProviders and signing");
       if (
         signing &&
@@ -2597,7 +2565,7 @@ export class DatumFormElement extends DatumHostElement {
         componentDefinitions: this.componentDefinitionsValue,
         plugins: this.pluginsValue,
         pluginRegistry: this.pluginRegistryValue,
-        draftStore: this.activeDraftStore,
+        draftStore,
         signingProvider: signing ? this.reportingProvider(this.signingProviderValue) : undefined,
         signingProviders: signing
           ? this.signingProvidersValue?.map((provider) => this.reportingProvider(provider)!)
@@ -2939,35 +2907,6 @@ export class DatumFormElement extends DatumHostElement {
     return wrapper;
   }
 
-  /**
-   * The store the `draft` key saves to: the page's `draftStore` object, else the one the
-   * `draft-store` attribute names, else the browser's storage; none without a key, or when the
-   * list leaves drafts out.
-   */
-  private chosenDraftStore(): DraftStore | undefined {
-    if (!this.draftKeyValue && this.draftStoreValue === undefined && this.draftStoreSpec === undefined) {
-      return undefined;
-    }
-    if (!this.allows("drafts")) {
-      this.ignoreLeftOut("drafts", "the draft, draft-store and draftStore settings");
-      return undefined;
-    }
-    if (!this.draftKeyValue) {
-      return undefined;
-    }
-    if (this.draftStoreValue) {
-      return this.draftStoreValue;
-    }
-    const url = this.draftStoreSpec?.kind === "server" ? this.draftStoreSpec.url : undefined;
-    const name = url ?? "local";
-    let store = this.builtInDraftStores.get(name);
-    if (!store) {
-      store = url ? createUrlDraftStore(url) : new BrowserLocalDraftStore(resolveStorage(), DRAFT_STORE_PREFIX);
-      this.builtInDraftStores.set(name, store);
-    }
-    return store;
-  }
-
   /** Whether the page's data sources (and the plugins') reach the form; asking for them while left out is warned about once. */
   private allowsDataSources(): boolean {
     if (this.allows("data-sources")) {
@@ -3100,16 +3039,6 @@ export class DatumFormElement extends DatumHostElement {
       );
     }
     return this.requireRuntime();
-  }
-
-  private requireDraft(): { store: DraftStore; key: string } {
-    if (!this.allows("drafts")) {
-      throw this.leftOut("drafts", "Drafts");
-    }
-    if (!this.activeDraftStore || !this.draftKeyValue) {
-      throw new Error("<datum-form> has no draft key: set the `draft` attribute first");
-    }
-    return { store: this.activeDraftStore, key: this.draftKeyValue };
   }
 }
 
