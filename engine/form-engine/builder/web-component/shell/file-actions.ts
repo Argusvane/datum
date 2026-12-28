@@ -13,7 +13,7 @@ import { isApplePlatform } from "./glyphs-and-keys.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { schemeToggleOffered, toggleScheme } from "./layout-and-scheme.js";
 import { closeDocumentMenu } from "./modes-and-documents.js";
-import { menuItemsOf, rovingIndex } from "../shared/menu-keys.js";
+import { menuItemsOf, menuEndFor, walkMenu } from "../shared/menu-keys.js";
 
 /** The longest form file Open reads unless the host sets another cap: the 2 MiB the elements hold a definition to. */
 export const MAX_OPEN_FILE_BYTES = 2 * 1024 * 1024;
@@ -147,17 +147,16 @@ export function onFileMenuKeyDown(shell: ShellInternals, event: KeyboardEvent): 
     return;
   }
   if (target?.dataset.fileMenu !== undefined) {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    const end = menuEndFor(event.key);
+    if (end !== undefined) {
       event.preventDefault();
-      openFileMenu(shell, event.key === "ArrowDown" ? "first" : "last");
+      openFileMenu(shell, end);
     }
     return;
   }
   if (menu.hidden || !menu.contains(target)) {
     return;
   }
-  const items = fileMenuItems(shell);
-  const index = items.indexOf(target as HTMLElement);
   if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
@@ -165,11 +164,7 @@ export function onFileMenuKeyDown(shell: ShellInternals, event: KeyboardEvent): 
   } else if (event.key === "Tab") {
     closeFileMenu(shell);
   } else {
-    const next = rovingIndex(event.key, index, items.length);
-    if (next !== undefined) {
-      event.preventDefault();
-      items[next]?.focus();
-    }
+    walkMenu(event, fileMenuItems(shell));
   }
 }
 

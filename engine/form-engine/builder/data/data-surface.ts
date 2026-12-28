@@ -46,7 +46,8 @@ import {
   MODAL_H,
   MODAL_INSET,
   MODAL_W,
-  showBuilderModal
+  showBuilderModal,
+  raisePrompt
 } from "../web-component/shared/modal-place.js";
 import { attrSelector } from "../web-component/shared/selectors.js";
 import {
@@ -340,10 +341,7 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
         this.words
       );
     }
-    const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && showBuilderModal(dialog)) {
-      dialog.querySelector<HTMLElement>("[autofocus]:not([disabled])")?.focus();
-    }
+    raisePrompt(this.root);
   }
 
   private headHtml(): string {

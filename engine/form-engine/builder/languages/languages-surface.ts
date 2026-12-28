@@ -75,7 +75,7 @@ import {
   type LanguagesRow,
   type LanguagesTexts
 } from "./languages-model.js";
-import { showBuilderModal } from "../web-component/shared/modal-place.js";
+import { raisePrompt } from "../web-component/shared/modal-place.js";
 import { isRecord } from "../../core/util/values.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
 import {
@@ -819,10 +819,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     this.restoreFocus(focus);
     this.paintedKey = this.drawKey(this.texts);
     this.syncGuard();
-    const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && showBuilderModal(dialog)) {
-      dialog.querySelector<HTMLElement>("[autofocus]:not([disabled])")?.focus();
-    }
+    raisePrompt(this.root);
   }
 
   // --- the Languages cards ----------------------------------------------------------------

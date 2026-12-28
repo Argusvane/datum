@@ -70,7 +70,7 @@ import type {
   BuilderLogicWriteTestDetail,
   TestsPinsOf
 } from "../form-tests/tests-model.js";
-import { showBuilderModal } from "../web-component/shared/modal-place.js";
+import { raisePrompt } from "../web-component/shared/modal-place.js";
 import { cssAttrValue } from "../web-component/shared/selectors.js";
 import {
   attributesSelector,
@@ -683,10 +683,7 @@ export class DatumBuilderLogicElement extends BuilderControllerElement {
       this.sheetRuleId = this.working.ruleId;
     }
     this.sheet.sync(this.working !== undefined);
-    const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && showBuilderModal(dialog)) {
-      dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
-    }
+    raisePrompt(this.root);
   }
 
   /**

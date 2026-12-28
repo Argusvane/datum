@@ -95,10 +95,10 @@ import { BuilderPanelElement, type FormulaFunctionsSource } from "../web-compone
 import { builderTokens } from "../web-component/shared/styles.js";
 import { composingKey } from "../composing-key.js";
 import { esc, unsavedChangesPromptHtml, unsavedAnswerOf } from "../web-component/shared/markup.js";
-import { showBuilderModal } from "../web-component/shared/modal-place.js";
+import { raisePrompt } from "../web-component/shared/modal-place.js";
 import { panelMemoryStore } from "../web-component/shell/panel-memory.js";
 import { hold } from "../held.js";
-import { menuItemsOf, rovingIndex } from "../web-component/shared/menu-keys.js";
+import { menuItemsOf, menuEndFor, walkMenu } from "../web-component/shared/menu-keys.js";
 import {
   attributesSelector,
   captureFocusSnapshot,
@@ -1902,10 +1902,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
   }
 
   private openPrompt(): void {
-    const dialog = this.root.querySelector<HTMLDialogElement>("dialog[data-prompt]");
-    if (dialog && showBuilderModal(dialog)) {
-      dialog.querySelector<HTMLElement>("[autofocus]")?.focus();
-    }
+    raisePrompt(this.root);
   }
 
   // --- the editor box -------------------------------------------------------------------------------
@@ -3302,9 +3299,10 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
       return;
     }
     if (!this.addOpen) {
-      if (target?.closest?.("[data-tests-add-step]") && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      const end = menuEndFor(event.key);
+      if (end !== undefined && target?.closest?.("[data-tests-add-step]")) {
         event.preventDefault();
-        this.setAddOpen(true, event.key === "ArrowDown" ? "first" : "last");
+        this.setAddOpen(true, end);
       }
       return;
     }
@@ -3320,14 +3318,7 @@ export class DatumBuilderTestsPanelElement extends BuilderPanelElement {
     if (target.closest("select")) {
       return;
     }
-    const items = this.menuItems();
-    const at = items.indexOf(target as HTMLElement);
-    const next = rovingIndex(event.key, at, items.length);
-    if (next === undefined) {
-      return;
-    }
-    event.preventDefault();
-    items[next]?.focus();
+    walkMenu(event, this.menuItems());
   }
 }
 
