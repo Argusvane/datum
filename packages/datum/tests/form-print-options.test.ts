@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import "../src/form.js";
-import { datumPrintTheme, type DatumFormElement, type PrintCallOptions, type PrintTheme } from "../src/form.js";
+import { type DatumFormElement, type PrintCallOptions, type PrintTheme } from "../src/form.js";
 import type { FormDefinition } from "@argusvane/datum-engine";
 
 import { until } from "./helpers.js";
@@ -158,7 +158,7 @@ describe("print options on <datum-form>", () => {
   it("forwards the rendition and the paper, and draws with the print theme set on the element, before or after it builds", async () => {
     const element = document.createElement("datum-form") as DatumFormElement;
     // Set before the element has built its renderer: kept, and handed over when it does.
-    element.printTheme = datumPrintTheme;
+    element.printTheme = "datum";
     element.definition = definition();
     document.body.append(element);
     await until(() => element.renderer?.shadowRoot?.querySelector('[data-component-id="name"]'));

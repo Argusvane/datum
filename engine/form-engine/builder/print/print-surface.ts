@@ -40,7 +40,7 @@ import type { BuilderTextKey } from "../logic/builder-texts.js";
 import type { BuilderPrintSession } from "../web-component/shell/builder-modes.js";
 import type { FormulaFunctionsSource } from "../web-component/builder-panels.js";
 import type { FormDefinition, ComponentNode } from "../../core/schema/types.js";
-import type { PrintTheme } from "../../render/print/theme.js";
+import type { PrintThemeChoice } from "../../render/print/theme.js";
 import type { PreparedPrint } from "../../render/print/document.js";
 import type { TestsEntryModel, TestsRunner } from "../form-tests/tests-model.js";
 import { areaWords } from "./print-texts-en.js";
@@ -182,7 +182,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
   private definitionSource: (() => FormDefinition | undefined) | undefined;
   private functionsSource: FormulaFunctionsSource | undefined;
   private testsEnabledValue = true;
-  private printThemeValue: PrintTheme | undefined;
+  private printThemeValue: PrintThemeChoice | undefined;
   private sourcesValue: PrintWorkspaceSources = {};
   private measurer: PrintMeasurer = measurePrintDocument;
 
@@ -407,7 +407,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
   }
 
   /** The print theme the sheet and the test page are drawn with (the page's own, as the form element takes it). */
-  public set printTheme(value: PrintTheme | undefined) {
+  public set printTheme(value: PrintThemeChoice | undefined) {
     if (value !== this.printThemeValue) {
       this.printThemeValue = value;
       this.paint();
@@ -415,7 +415,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     }
   }
 
-  public get printTheme(): PrintTheme | undefined {
+  public get printTheme(): PrintThemeChoice | undefined {
     return this.printThemeValue;
   }
 
@@ -897,8 +897,17 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     return { edits };
   }
 
+  /** What the chosen theme is called; nothing for the basic one, which the workspace words itself. */
+  private printThemeLabel(): string | undefined {
+    const theme = this.printThemeValue;
+    if (typeof theme === "string") {
+      return theme === "datum" ? "Datum" : undefined;
+    }
+    return theme?.label ?? theme?.id;
+  }
+
   private mainCardHtml(view: PrintSettingsView): string {
-    const theme = this.printThemeValue?.label ?? this.t("printing.lead.basic");
+    const theme = this.printThemeLabel() ?? this.t("printing.lead.basic");
     const versions = PRINT_RENDITIONS.map((rendition) => {
       const on = view.offered.includes(rendition);
       const last = on && view.offered.length === 1;
@@ -1309,7 +1318,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
       notice.textContent = this.problem ?? "";
     } else if (fell) {
       notice.textContent = this.t("printing.fallback", {
-        theme: this.printThemeValue?.label ?? this.printThemeValue?.id ?? prepared?.theme ?? ""
+        theme: this.printThemeLabel() ?? prepared?.theme ?? ""
       });
     } else {
       notice.textContent = "";

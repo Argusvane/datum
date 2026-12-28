@@ -33,11 +33,6 @@ export {
   versionContextFor,
   type FormRuntimeConfig
 } from "./runtime-factory.js";
-export {
-  mergeComponentDefinitions,
-  standardComponentDefinitions,
-  standardComponentTypes
-} from "./standard-components.js";
 // The page's plugin registry: a component library, a validator, a submission
 // handler — a `FormPlugin` the host installs and registers here, or hands one element.
 export {
@@ -171,35 +166,28 @@ export {
   verifyWebAuthnSubmission
 } from "./webauthn-loader.js";
 
-// The engine surface a page reaches for once attributes are not enough. `standardFieldCapabilities`
-// and `cssClassCapability` are what a component type of the page's own builds its inspector from,
-// the same way the standard catalogue does.
+// The engine surface a page reaches for once attributes are not enough. What
+// only authoring reads (the full catalogue, `standardFieldCapabilities`) is exported by `builder.ts`.
 export {
   BUILTIN_ICONS,
   DATUM_ICON_NAMES,
-  DEFAULT_PDF_SIGNING_AGENT_URL,
   DatumFormRendererElement,
   // The runtime's event names (`runtime.events().subscribe(FormEventType.COMPONENT_CHANGED, …)`);
   // the bare strings still subscribe.
   FormEventType,
   FormRuntime,
   ICON_FALLBACK_CLASS,
-  PdfSigningAgentError,
   ValidationPipeline,
   WasmValidationHost,
   WebAuthnError,
-  agentPdfSignerFor,
   canonicalizeJcs,
-  createAgentPdfSigner,
   createFieldConstraintsStage,
   createFileStorageResolver,
-  cssClassCapability,
   describeWebAuthnError,
   defaultIconSet,
   defineDataSources,
   defineDatumFormRendererElement,
   isDatumIconName,
-  listAgentCertificates,
   markupIconSet,
   paletteEntriesOf,
   renderIcon,
@@ -210,7 +198,6 @@ export {
   signalUnknownCredential,
   signedCanonicalForSignature,
   signedCanonicalOf,
-  standardFieldCapabilities,
   svgIconSet,
   type AssertionVerdict,
   type RegistrationVerdict,
@@ -276,8 +263,6 @@ export {
 // Print themes: `<datum-form>.printTheme` takes one. A theme built as a package of its
 // own draws through the `html` tag its drawers are handed (`PrintContext`), never a copy it bundles.
 export {
-  basicPrintTheme,
-  datumPrintTheme,
   PRINT_TRUSTED_TYPES_POLICY,
   type PrintAnswer,
   type PrintAssets,
@@ -299,6 +284,7 @@ export {
   type PrintRendition,
   type PrintSection,
   type PrintTheme,
+  type PrintThemeChoice,
   type PrintWords,
   type SafeHtml
 } from "@argusvane/datum-engine";

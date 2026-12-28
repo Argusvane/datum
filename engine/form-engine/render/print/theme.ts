@@ -86,6 +86,9 @@ export interface PrintTheme {
   selfCheck?(doc: Document): readonly string[];
 }
 
+/** What a `printTheme` property takes: one of Datum's two by its id, or a theme object. */
+export type PrintThemeChoice = PrintTheme | "basic" | "datum";
+
 /** What the host hands print: the same files it gives the binding. Stylesheets and fonts are linked; scripts never are. */
 export interface PrintAssets {
   stylesheets?: ReadonlyArray<{ url: string; integrity?: string | undefined }>;

@@ -33,7 +33,7 @@ import {
   type FormPlugin,
   type PrintCallOptions,
   type PrintRenditionsOffered,
-  type PrintTheme,
+  type PrintThemeChoice,
   type FormTextCatalog,
   type HostError,
   type JourneyEngine,
@@ -475,7 +475,7 @@ export class DatumFormElement extends HTMLElementBase {
   private errorSummaryPlacementValue: FormNoticePlacement[] | undefined;
   private noticeValue: FormNotice | undefined;
   /** The print theme `print()` draws with; the renderer's basic one when unset. */
-  private printThemeValue: PrintTheme | undefined;
+  private printThemeValue: PrintThemeChoice | undefined;
   private dataSourcesValue: DataSourceSet | undefined;
   private translationsValue: TranslationCatalog | undefined;
   private valuesValue: Record<string, unknown> | undefined;
@@ -2336,18 +2336,18 @@ export class DatumFormElement extends HTMLElementBase {
   }
 
   /**
-   * The print theme {@link print} draws with: `basicPrintTheme` when left out;
-   * `datumPrintTheme`, or a design system's, which draws through the `html` tag its drawers are
+   * The print theme {@link print} draws with: `"basic"` when left out,
+   * `"datum"` for Datum's own look, or a theme object such as a design system's, which draws through the `html` tag its drawers are
    * handed. Read when `print()` is called.
    */
-  public set printTheme(value: PrintTheme | undefined) {
+  public set printTheme(value: PrintThemeChoice | undefined) {
     this.printThemeValue = value;
     if (this.rendererEl) {
       this.rendererEl.printTheme = value;
     }
   }
 
-  public get printTheme(): PrintTheme | undefined {
+  public get printTheme(): PrintThemeChoice | undefined {
     return this.printThemeValue;
   }
 

@@ -30,6 +30,8 @@ import {
   type ComponentDefinition
 } from "@argusvane/datum-engine";
 
+import { layerDefinitions } from "./runtime-components.js";
+
 /**
  * The standard component catalogue: every component type the engine itself draws, which is
  * what the builder offers and the renderer draws out of the box. One definition per type,
@@ -903,15 +905,6 @@ export function standardComponentTypes(): BuilderComponentType[] {
   ];
 }
 
-/** `over` laid on `base`: a definition whose type is in `over` is replaced (the last one given wins), any other appended. */
-function layered(base: readonly ComponentDefinition[], over: readonly ComponentDefinition[]): ComponentDefinition[] {
-  const byType = new Map<string, ComponentDefinition>();
-  for (const definition of over) {
-    byType.set(definition.type, definition);
-  }
-  return [...base.filter((definition) => !byType.has(definition.type)), ...byType.values()];
-}
-
 /**
  * The standard definitions with the registered plugins' and a host's own laid over them, in
  * that order: a definition whose `type` matches one beneath it replaces it (so `date` can be
@@ -923,5 +916,5 @@ export function mergeComponentDefinitions(
   extra: readonly ComponentDefinition[] = [],
   registered: readonly ComponentDefinition[] = []
 ): ComponentDefinition[] {
-  return layered(layered(standardComponentDefinitions(), registered), extra);
+  return layerDefinitions(layerDefinitions(standardComponentDefinitions(), registered), extra);
 }

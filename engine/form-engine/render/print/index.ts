@@ -43,9 +43,10 @@ export {
   type PrintHtmlValue,
   type SafeHtml
 } from "./safe-html.js";
-export type { PrintAssets, PrintContext, PrintDrawers, PrintTheme } from "./theme.js";
+export type { PrintAssets, PrintContext, PrintDrawers, PrintTheme, PrintThemeChoice } from "./theme.js";
 export { basicPrintTheme, printHeading, printHeadingTag } from "./basic.js";
 export { datumPrintTheme } from "./datum.js";
+export { resolvePrintTheme } from "./theme-choice.js";
 export {
   buildPrintDocument,
   drawPrintBody,

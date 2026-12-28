@@ -43,10 +43,10 @@ const BUILDER_FIRST_LOAD_ABSENT = [
 
 // datum-form.js (with its core chunk) is held to the gzip gate in check-bundles.mjs.
 
-// The renderer's PDF service chunk carries the theme and layout logic: measured 91.4 KB (with the cut of
-// unlisted choice labels, expression results and template sources to limits.answerChars), plus 2 KB,
+// The renderer's PDF service chunk carries the theme and layout logic: measured 95.8 KB (with the schema's
+// rendition catalogue, core/schema/pdf-renditions.ts, which left the first load), plus 2 KB,
 // rounded up. It equals FORM_PDF_CHUNK_BUDGET_KB in check-bundles.mjs, which must be raised to match.
-const PDF_SERVICE_CHUNK_BUDGET_KB = 94;
+const PDF_SERVICE_CHUNK_BUDGET_KB = 98;
 
 export default function guard({ entryText, read, chunksOf, expect, sizeKb, sourcesOf, coreOf }) {
   const builderInitial = sourcesOf("datum-builder.js");

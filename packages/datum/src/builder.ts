@@ -13,6 +13,13 @@
  * a bundle it loads beside this one, or a package it registers.
  */
 export * from "./form.js";
+// The authoring side of the component catalogue, which only a builder reads: `datum-form.js` leaves it out.
+export {
+  mergeComponentDefinitions,
+  standardComponentDefinitions,
+  standardComponentTypes
+} from "./standard-components.js";
+export { cssClassCapability, standardFieldCapabilities } from "@argusvane/datum-engine";
 export {
   DATUM_FORM_BUILDER_TAG,
   DatumFormBuilderElement,

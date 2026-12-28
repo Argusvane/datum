@@ -1306,7 +1306,7 @@ serve a file under the pseudo-slot `file`, the key read and dropped per signatur
 engine's client turns it into a `PdfSigner`:
 
 ```ts
-import { createAgentPdfSigner, listAgentCertificates, agentPdfSignerFor } from "@argusvane/datum/form"; // datum-form.js
+const { createAgentPdfSigner, listAgentCertificates, agentPdfSignerFor } = await import("@argusvane/datum/pdf"); // datum-pdf.js
 
 form.pdfSigner = await createAgentPdfSigner({ url: "http://127.0.0.1:7391", slot: "9c", context: { title } });
 const { signature } = await form.downloadPdf();   // the kernel prepares, the agent asks for the PIN and signs, the kernel embeds
@@ -1322,8 +1322,8 @@ several would do. `pdfSigner` / `pdfSignature` (settings over the layout's `sign
 timestamper) are properties on `<datum-form>` and the renderer element, never attributes: a key does
 not belong in markup. Set, every PDF that names no `signature` of its own is signed (a button's
 `pdf` action included) and is refused rather than delivered unsigned when the provider cannot
-complete a signature; the `datum-pdf` detail carries what was signed. `datum-form.js` exports the
-agent client, so a page with the bundle alone can use it.
+complete a signature; the `datum-pdf` detail carries what was signed. `datum-pdf.js` exports the
+agent client; import it when the person asks to sign, since the file is large and the form loads it for the PDF anyway.
 
 The agent holds the PIV session and signs; the page renders the PDF as before, only
 `toBeSigned` goes to the agent and only the value comes back, so the agent never sees the PDF and

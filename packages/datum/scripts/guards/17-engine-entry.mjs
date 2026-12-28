@@ -22,6 +22,7 @@
 const PACKAGE_SOURCES = new Set([
   "src/engine.ts",
   "src/runtime-factory.ts",
+  "src/runtime-components.ts",
   "src/standard-components.ts",
   "src/plugins.ts",
   "src/support.ts",

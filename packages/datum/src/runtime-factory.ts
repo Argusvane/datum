@@ -32,7 +32,7 @@ import {
   withPluginDataSources,
   type DatumPluginRegistry
 } from "./plugins.js";
-import { mergeComponentDefinitions } from "./standard-components.js";
+import { runtimeComponentDefinitions } from "./runtime-components.js";
 
 /** The one submission mode the embedded form runs: validate, no signing, no server stage. */
 export const EMBED_SUBMISSION_MODE = "embed";
@@ -158,13 +158,16 @@ export interface FormRuntimeConfig {
   hostContext?: Record<string, unknown> | undefined;
 }
 
-/** A component registry over the standard catalogue, the registered plugins' definitions and a host's own. */
+/**
+ * A component registry over the standard types, the registered plugins' definitions and a host's
+ * own. A standard type is its name and version alone: its authoring side is the builder's.
+ */
 export function createComponentRegistry(
   extra: readonly ComponentDefinition[] = [],
   registered: readonly ComponentDefinition[] = []
 ): ComponentRegistry {
   const registry = new ComponentRegistry();
-  for (const definition of mergeComponentDefinitions(extra, registered)) {
+  for (const definition of runtimeComponentDefinitions(extra, registered)) {
     registry.register(definition);
   }
   return registry;

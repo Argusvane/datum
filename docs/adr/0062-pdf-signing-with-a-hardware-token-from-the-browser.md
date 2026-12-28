@@ -109,8 +109,8 @@ block, and a timestamper) as properties — never attributes; a key does not bel
 every `renderPdf` / `downloadPdf` that names no `signature` of its own is signed, the toolbar's
 PDF button and a button's `pdf` action included, and refused rather than delivered unsigned when
 the provider cannot complete a signature (ADR 0061 §13). The `datum-pdf` event's detail carries
-`signature` when the file was signed, and `datum-form.js` exports the agent client so a page with
-the bundle alone can use it.
+`signature` when the file was signed, and `datum-pdf.js` exports the agent client (it left
+`datum-form.js` with ADR 0143's second amendment).
 
 **9. The key is used inside the agent, never in the page.** A certificate file is a second
 backend of the same agent: `FileBackend`, given `--p12 FILE` for PKCS#12 or `--key PEM --cert

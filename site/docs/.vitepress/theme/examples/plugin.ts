@@ -4,6 +4,34 @@ import type { ExampleSpec } from "./types";
 
 const SURVEY_URL = "/forms/customer-survey.json";
 
+/** What the page imports: a form reads no inspector fields, so only the builder's page asks for them. */
+function moduleImports(onForm: boolean, asPlugin: boolean): string[] {
+  if (!onForm) {
+    return [
+      `// The bundle exports what a component type is built from, and the page's plugin registry.`,
+      `import { plugins, standardFieldCapabilities } from "/datum/datum-builder.js";`
+    ];
+  }
+  return asPlugin
+    ? [`// The page's plugin registry.`, `import { plugins } from "/datum/datum-form.js";`]
+    : [`// Defines <datum-form>.`, `import "/datum/datum-form.js";`];
+}
+
+function inspectorLines(onForm: boolean): string[] {
+  if (onForm) {
+    return [`  // The builder's inspector fields. A page with only a form has none to show.`, `  capabilities: [],`];
+  }
+  return [
+    `  // The inspector fields every field type shares (label, required, hidden, CSS classes)...`,
+    `  capabilities: standardFieldCapabilities({ placeholder: false, description: false }),`,
+    `  // ...and one of its own.`,
+    `  propertyEditor: {`,
+    `    mode: "extend",`,
+    `    fields: [{ id: "max", type: "number", propertyPath: "max", label: "Stars", min: 1, max: 10 }]`,
+    `  },`
+  ];
+}
+
 export const pluginExample: ExampleSpec = {
   title: "A component type of the page's own",
   options: [
@@ -40,8 +68,7 @@ export const pluginExample: ExampleSpec = {
         ]) + `\n    </datum-form-builder>`;
     const target = onForm ? "survey" : "builder";
     const script = [
-      `// The bundle exports what a component type is built from, and the page's plugin registry.`,
-      `import { plugins, standardFieldCapabilities } from "/datum/datum-${bundle}.js";`,
+      ...moduleImports(onForm, asPlugin),
       ``,
       `// A component type the bundle does not know: a row of stars, stored as a number.`,
       `const rating = {`,
@@ -51,13 +78,7 @@ export const pluginExample: ExampleSpec = {
       `  base: "number",`,
       `  // What lands on the canvas when the type is picked from the palette.`,
       `  createDefault: () => ({ id: "rating", type: "star-rating", configuration: { label: "Rating", max: 5 } }),`,
-      `  // The inspector fields every field type shares (label, required, hidden, CSS classes)...`,
-      `  capabilities: standardFieldCapabilities({ placeholder: false, description: false }),`,
-      `  // ...and one of its own.`,
-      `  propertyEditor: {`,
-      `    mode: "extend",`,
-      `    fields: [{ id: "max", type: "number", propertyPath: "max", label: "Stars", min: 1, max: 10 }]`,
-      `  },`,
+      ...inspectorLines(onForm),
       `  // How it draws, on the form and on the builder's canvas. It is handed the renderer's own`,
       `  // lit, so the page loads none, and answers the field with the number of the star pressed.`,
       `  adapter: ({ html }) => ({`,

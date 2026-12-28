@@ -20,7 +20,7 @@ import type { RuntimeRenderOptions } from "../core/runtime-render-bridge.js";
 import { DEFAULT_DATA_SOURCE_TIMEOUT_MS, timedDataSourceSet } from "../core/host-data-sources.js";
 import type { FileStorageResolver } from "../core/file-storage.js";
 // Print: the print model from the presentation fold, a print theme, the print frame.
-import type { PrintTheme } from "../print/theme.js";
+import type { PrintThemeChoice } from "../print/theme.js";
 import type { PreparedPrint } from "../print/document.js";
 import { findPdfLayout, readPdfConfiguration, readPdfLayoutCondition } from "../../core/schema/pdf-layout-read.js";
 import type {
@@ -333,7 +333,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
   /** The frame the last {@link print} presented, kept until its `afterprint` (see there). */
   private printFrame: HTMLIFrameElement | undefined;
   /** The print theme {@link print} draws with; the basic one when unset. */
-  private printThemeValue: PrintTheme | undefined;
+  private printThemeValue: PrintThemeChoice | undefined;
 
   constructor() {
     super();
@@ -1702,17 +1702,17 @@ export class DatumFormRendererElement extends HTMLElementBase {
   // ── Print ──────────────────────────────────────────────────────────────────────────────────
 
   /**
-   * The print theme `print()` draws with: `basicPrintTheme` when left out (Datum's
-   * `datumPrintTheme` is the other one the engine ships). A theme draws static markup from the
+   * The print theme `print()` draws with: `"basic"` when left out, `"datum"` for Datum's own look, or
+   * a theme object. A theme draws static markup from the
    * print model and never runs the design system's JavaScript; the host's `assets` stylesheets and
    * fonts are linked into the print document for a theme other than Datum's two, never its scripts.
    * Read when `print()` is called.
    */
-  public set printTheme(value: PrintTheme | undefined) {
+  public set printTheme(value: PrintThemeChoice | undefined) {
     this.printThemeValue = value;
   }
 
-  public get printTheme(): PrintTheme | undefined {
+  public get printTheme(): PrintThemeChoice | undefined {
     return this.printThemeValue;
   }
 
@@ -1800,7 +1800,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
   ): Promise<PreparedPrint | undefined> {
     // The caller's ticket, and the runtime the build reads, which a host may replace meanwhile.
     const ticket = hold(holds(current), () => this.runtimeRef);
-    const { readPrintSource, preparePrint, basicPrintTheme } = await loadPrintPipeline();
+    const { readPrintSource, preparePrint, resolvePrintTheme } = await loadPrintPipeline();
     if (!ticket()) {
       return undefined;
     }
@@ -1823,7 +1823,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
       return undefined;
     }
     return preparePrint(source, {
-      theme: this.printThemeValue ?? basicPrintTheme,
+      theme: resolvePrintTheme(this.printThemeValue),
       assets: this.drawnAssets(),
       base: this.ownerDocument.baseURI
     });

@@ -252,7 +252,7 @@ which versions a form offers (`renditions`, `defaultRendition`), the heading, th
 `preparePrintDocument(options)` builds the document without printing it. The builder's Print
 workspace (`features` token `print`) edits all of it beside a preview; `<datum-builder>.printTheme`
 is the theme that preview draws with.
-`<datum-form>.printTheme` picks what draws the printed page: `basicPrintTheme` when left out, or `datumPrintTheme`, or a
+`<datum-form>.printTheme` picks what draws the printed page: `"basic"` when left out, or `"datum"`, or a
 design-system package's own (the GC Design System binding exports one at `@argusvane/datum-binding-gcds/print`). A print theme
 returns escaped HTML from Datum's `printHtml` tag, the print document carries a `script-src 'none'` policy, and it links the
 binding's stylesheets and fonts but never its scripts. See [Print support](../print-support.md).

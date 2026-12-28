@@ -157,3 +157,21 @@ export it. It is exported, unchanged and synchronous, by `datum-webauthn.js` (th
 (`RegistrationVerdict`, `VerifyRegistrationOptions`). `RegistrationVerdict` is still exported as a type from
 `datum-form.js`. A host that called it from a page bundle changes its import; there is no lazy wrapper or alias.
 `scripts/guards/04-renderer-lazy.mjs` holds that neither entry carries it.
+
+## Amendment: authoring code, print themes and the signing agent's client are not in `datum-form.js`
+
+Three more exports of `form.ts` cost every form page code it does not run, about 14 KB gzip at start.
+
+- **The component catalogue's authoring side.** `createComponentRegistry` read `standardComponentDefinitions()`, and with
+  it every inspector field, for a type and a version. It now reads `runtime-components.ts`, which lists the standard types and
+  their version; a test holds the two lists to each other. `standardComponentDefinitions`, `standardComponentTypes`,
+  `mergeComponentDefinitions`, `standardFieldCapabilities` and `cssClassCapability` are exported by `datum-builder.js` and
+  `datum-engine.js`.
+- **Datum's print themes.** `printTheme` takes `"basic"` or `"datum"` as well as a theme object. The names resolve in the
+  print chunk, where both themes now live, and an unknown name prints with the basic theme and a console warning.
+  `basicPrintTheme` and `datumPrintTheme` are no longer exported by a page bundle.
+- **The client of the local PDF signing agent** (ADR 0062) is exported by `datum-pdf.js`, which a page that signs a PDF loads
+  anyway.
+
+There are no aliases. The WebAuthn wrappers and `WebAuthnError` stay: taking them out saves under 1 KB.
+`scripts/guards/22-form-first-load.mjs` holds the modules out of the first load by the source maps.

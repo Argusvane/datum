@@ -1248,7 +1248,7 @@ export const gcdsPrintTheme: PrintTheme = {
   rows; tabs, steps and journey pages as headed sections in order), the page set-up and the breaks
   that keep a field whole.
 - A host gives print the same `assets` it gives the binding. For a theme other than Datum's two
-  (`basicPrintTheme`, `datumPrintTheme`), the stylesheets and font sheets are linked into the
+  (`"basic"`, `"datum"`), the stylesheets and font sheets are linked into the
   print document, and the scripts never are. `selfCheck` runs once those have loaded; any problem
   prints the whole form with the basic theme, and `datum-print` reports `fellBack`.
 - A host sets the theme on the element: `form.printTheme = gcdsPrintTheme`.
