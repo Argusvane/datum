@@ -2,8 +2,6 @@ import {
   BrowserLocalDraftStore,
   DatumFormRendererElement,
   FormRuntime,
-  SUBMISSION_SIGNING_PLACEMENTS,
-  SUBMISSION_SIGNING_SCOPES,
   NoopJourneyEngine,
   NoopJourneyRenderKit,
   WasmValidationHost,
@@ -60,7 +58,6 @@ import {
 import { createFormRuntime } from "./runtime-factory.js";
 import {
   MAX_DEFINITION_BYTES,
-  DatumCodedError,
   absoluteModuleAttribute,
   attributeOriginProblem,
   AttributeOriginGate,
@@ -71,14 +68,11 @@ import {
   emit,
   fetchJson,
   isDefinitionByteLimit,
-  parseJsonAttribute,
   reportError,
   resolveElementPdfTheme,
   reportWarning,
   resolveStorage,
-  toDefinitionByteLimit,
   isRowsCap,
-  toRowsCap,
   toFormDefinition
 } from "./support.js";
 import { themes as sharedThemes, type DatumThemeRegistry, type PdfThemeInput } from "./themes.js";
@@ -135,29 +129,17 @@ import type {
   DatumFormDataSources
 } from "./form-element-types.js";
 import {
-  WASM_LOG_LEVELS,
-  PDF_UNKNOWN_COMPONENT_POLICIES,
-  FORMULA_ERROR_POLICIES,
-  RISKY_PATTERN_POLICIES,
-  WASM_ABI_CHECKS,
-  CHANGE_ON_VALUES,
-  oneOf,
   agentAccessError,
-  toAgentAccess,
-  toChangeDebounce,
-  toDataSourceWait,
-  toTimeoutMs,
   mergeChromeShorthand,
   namedValue,
   ORIGIN_BOUND_ATTRIBUTES,
-  originBoundUrl,
-  parseSubmittingPlacement,
-  parseErrorSummaryPlacement
+  originBoundUrl
 } from "./form-attributes.js";
 import { noticeDraws, withPlainData } from "./form-notice.js";
+import { setFormAttribute } from "./form/attributes.js";
 import { FormSandbox } from "./form/sandbox.js";
 import { FormSubmission } from "./form/submission.js";
-import { DEFAULT_CHANGE_DEBOUNCE_MS, RuntimeReports } from "./form/runtime-reports.js";
+import { RuntimeReports } from "./form/runtime-reports.js";
 import { FormJourney } from "./form/journey.js";
 
 export type {
@@ -703,59 +685,6 @@ export class DatumFormElement extends HTMLElementBase {
         case "allow-origins":
           this.origins.changed(value);
           break;
-        case "definition":
-          this.definition = value === null ? undefined : toFormDefinition(parseJsonAttribute("definition", value));
-          break;
-        case "src":
-          this.src = value ?? undefined;
-          break;
-        case "max-definition-bytes":
-          this.maxDefinitionBytes = value === null ? undefined : toDefinitionByteLimit(value);
-          break;
-        case "pdf-theme":
-          this.pdfTheme = value ?? undefined;
-          break;
-        case "pdf-unknown-components":
-          this.pdfUnknownComponents =
-            value === null ? undefined : oneOf("pdf-unknown-components", PDF_UNKNOWN_COMPONENT_POLICIES, value);
-          break;
-        case "formula-errors":
-          this.formulaErrors = value === null ? undefined : oneOf("formula-errors", FORMULA_ERROR_POLICIES, value);
-          break;
-        case "agent-access":
-          // A word outside the three throws here and is reported below; the property keeps its value.
-          this.agentAccess = value === null ? undefined : toAgentAccess(value);
-          break;
-        case "risky-patterns":
-          this.riskyPatterns = value === null ? undefined : oneOf("risky-patterns", RISKY_PATTERN_POLICIES, value);
-          break;
-        case "rows-cap":
-          this.rowsCap = value === null ? undefined : toRowsCap(value);
-          break;
-        case "wasm-abi-check":
-          this.wasmAbiCheck = value === null ? undefined : oneOf("wasm-abi-check", WASM_ABI_CHECKS, value);
-          break;
-        case "mode":
-          if (value !== null && value !== "interactive" && value !== "readonly") {
-            throw new DatumCodedError("mode.invalid", `mode must be "interactive" or "readonly", not "${value}"`);
-          }
-          this.mode = value ?? "interactive";
-          break;
-        case "locale":
-          this.locale = value ?? undefined;
-          break;
-        case "language-switcher":
-          this.languageSwitcher = value !== null;
-          break;
-        case "chrome":
-          this.chrome = value === null ? undefined : parseJsonAttribute("chrome", value);
-          break;
-        case "frame":
-          this.frame = value === null || value.trim() === "" ? undefined : value.trim();
-          break;
-        case "frame-fixed":
-          this.frameFixed = value !== null;
-          break;
         case "debug":
           this.debugValue = value !== null;
           if (
@@ -768,50 +697,6 @@ export class DatumFormElement extends HTMLElementBase {
             reportJourneyDiagnostics(this, this.definitionValue);
           }
           break;
-        case "heading-level": {
-          const level = value === null ? NaN : Number(value);
-          this.headingLevel = Number.isInteger(level) && level >= 1 && level <= 6 ? level : undefined;
-          break;
-        }
-        case "messages":
-          this.messages = value === null ? undefined : parseJsonAttribute("messages", value);
-          break;
-        case "texts":
-          this.texts = value === null ? undefined : parseJsonAttribute("texts", value);
-          break;
-        case "submitting-placement":
-          this.submittingPlacement = value === null ? undefined : parseSubmittingPlacement(value);
-          break;
-        case "error-summary":
-          this.errorSummaryPlacement = value === null ? undefined : parseErrorSummaryPlacement(value);
-          break;
-        case "data-sources":
-          this.dataSources = value === null ? undefined : parseJsonAttribute("data-sources", value);
-          break;
-        case "data-source-wait":
-          this.dataSourceWait = value === null ? "none" : toDataSourceWait(value);
-          break;
-        case "data-source-timeout":
-          this.dataSourceTimeout = value === null ? undefined : toTimeoutMs("data-source-timeout", value);
-          break;
-        case "wasm-integrity":
-          this.wasmIntegrity = value ?? undefined;
-          break;
-        case "wasm-timeout":
-          this.wasmTimeout = value === null ? undefined : toTimeoutMs("wasm-timeout", value);
-          break;
-        case "translations":
-          this.translations = value === null ? undefined : parseJsonAttribute("translations", value);
-          break;
-        case "values":
-          this.values = value === null ? undefined : parseJsonAttribute("values", value);
-          break;
-        case "host-context":
-          this.hostContext = value === null ? undefined : parseJsonAttribute("host-context", value);
-          break;
-        case "draft":
-          this.draft = value ?? undefined;
-          break;
         case "draft-store":
           // An unreadable value clears the previous spec first: drafts must not keep going to the old server.
           this.draftStoreSpec = undefined;
@@ -821,68 +706,8 @@ export class DatumFormElement extends HTMLElementBase {
             this.request("runtime");
           }
           break;
-        case "features":
-          this.features = value === null ? undefined : value;
-          break;
-        case "pdf":
-          this.pdf = value ?? undefined;
-          break;
-        case "pdf-integrity":
-          this.pdfIntegrity = value ?? undefined;
-          break;
-        case "pdf-manifest":
-          this.pdfManifest = value ?? undefined;
-          break;
-        case "pdf-manifest-integrity":
-          this.pdfManifestIntegrity = value ?? undefined;
-          break;
-        case "wasm":
-          this.wasm = value ?? undefined;
-          break;
-        case "wasm-log-level":
-          this.wasmLogLevel = value === null ? undefined : oneOf("wasm-log-level", WASM_LOG_LEVELS, value);
-          break;
-        case "signing-scope": {
-          const { scope: _scope, ...rest } = this.signingValue ?? {};
-          if (value === null) {
-            this.signing = Object.keys(rest).length > 0 ? rest : undefined;
-          } else {
-            this.signing = { ...rest, scope: oneOf("signing-scope", SUBMISSION_SIGNING_SCOPES, value) };
-          }
-          break;
-        }
-        case "signing-placement": {
-          const { placement: _placement, ...rest } = this.signingValue ?? {};
-          if (value === null) {
-            this.signing = Object.keys(rest).length > 0 ? rest : undefined;
-          } else {
-            this.signing = { ...rest, placement: oneOf("signing-placement", SUBMISSION_SIGNING_PLACEMENTS, value) };
-          }
-          break;
-        }
-        case "sign-with":
-          this.signWith = value;
-          break;
-        case "change-on":
-          this.changeOn = value === null ? "input" : oneOf("change-on", CHANGE_ON_VALUES, value);
-          break;
-        case "change-debounce":
-          this.changeDebounce = value === null ? DEFAULT_CHANGE_DEBOUNCE_MS : toChangeDebounce(value);
-          break;
-        case "journey":
-          this.journey = namedValue(value);
-          break;
-        case "page":
-          this.page = namedValue(value);
-          break;
-        case "validate-url":
-          this.validateUrl = namedValue(value);
-          break;
-        case "validate-timeout":
-          this.validateTimeout = value === null ? undefined : toTimeoutMs("validate-timeout", value);
-          break;
         default:
-          break;
+          setFormAttribute(this, name, value);
       }
     } catch (error) {
       // A parser that knows its cause (bad JSON, a bad byte cap, a bad mode) says so; any other
