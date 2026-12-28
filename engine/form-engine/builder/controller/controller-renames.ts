@@ -20,7 +20,6 @@ import { pdfRowCollectionOfNode } from "../references/collect-pdf.js";
 import { rewritePdfTextTranslations } from "../references/rewrite-translation-texts.js";
 import { movePrintSlotReferences } from "../references/rewrite-print.js";
 import { moveComponentTranslations } from "../references/rewrite-translations.js";
-import { renamePdfLayoutLanguage } from "../references/rewrite-pdf.js";
 import { moveRowKeysInRules, renameRules, ruleHolders } from "../references/rewrite-rules.js";
 import { assertValidComponentId } from "../../core/tree/component-id.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
@@ -36,28 +35,14 @@ import { isSafeSegment } from "../../core/localization/translations.js";
 import { CompositeCommand, SetPropertyCommand, SetRulesCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
-import { DraftRenameCommand, renameNodeCommand } from "./controller-commands.js";
+import { DraftRenameCommand, draftRulesCommand, renameNodeCommand } from "./controller-commands.js";
 import { scratchTreeOf, dataPlacesOf, renameDataProblem } from "./controller-data-paths.js";
-import { draftRulesCommand } from "./controller-drafts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { translationsCommand } from "./controller-languages.js";
 import { isRecord } from "../../core/util/values.js";
 import { leadingId } from "../logic/unowned-reads.js";
 import type { BuilderRenameNote } from "./controller-types.js";
 import type { RenamedTextId } from "./translation-rules.js";
-
-export { renameRules } from "../references/rewrite-rules.js";
-
-/**
- * The PDF layouts' block with every layout's own document language (`accessibility.lang`) that was
- * `from` now `to` (the reference index's `pdf-layout-lang`, {@link renamePdfLayoutLanguage}): it is
- * a code the form declares written as plain text, outside any translation, so a language renamed
- * in the form must reach it. The block itself when no layout names `from`, or when it is no plain
- * object.
- */
-export function renameLayoutLanguage(block: unknown, from: string, to: string): unknown {
-  return isRecord(block) ? renamePdfLayoutLanguage(block, from, to) : block;
-}
 
 /**
  * How many of the latest renames and moves of data a late follow-up may name. A follow-up lands

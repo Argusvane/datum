@@ -11,8 +11,7 @@ import {
   SetRulesCommand
 } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
-import { rowFieldsCommand } from "./controller-commands.js";
-import { draftRulesCommand } from "./controller-drafts.js";
+import { draftRulesCommand, rowFieldsCommand } from "./controller-commands.js";
 import { pruneOwnersCommand } from "./controller-inserts.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { outsideCommand } from "./controller-languages.js";
