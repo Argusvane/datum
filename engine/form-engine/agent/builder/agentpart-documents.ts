@@ -57,7 +57,7 @@ import type {
 } from "./types.js";
 import { clampIndex, copyOf, declaredDefaults, withDefaults, type DocumentSide } from "./catalog-defaults.js";
 import { canonicalJson, defaultAfterRemoving, localizationWithout } from "./documents-support.js";
-import { badInput, featureOff } from "./refusals.js";
+import { badInput, cancelledBefore, chunkUnavailable, featureOff, noUi, refusedInBrief, timedOut } from "./refusals.js";
 import { triedSplit } from "./tried-split.js";
 
 type Input = Record<string, unknown>;
@@ -132,48 +132,14 @@ type Designer =
     }
   | { kind: "pdf_layout"; side: "pdf"; feature: "pdf"; adapter: DesignerAdapter<PdfActions>; actions: PdfActions };
 
+const STILL_WORKING = "The builder is still working. Call documents { action: 'list' } to see where things stand.";
+
 // ---- refusals (hints exact) ------
 
-function cancelled(): ToolRefusal {
-  return new ToolRefusal(
-    "cancelled",
-    "The call was cancelled before anything changed.",
-    "The call was cancelled; call documents { action: 'list' } before retrying.",
-    {}
-  );
-}
-
-function noUi(): ToolRefusal {
-  return new ToolRefusal(
-    "no-ui",
-    "This builder has no designers on its page.",
-    "This builder runs without its page; journeys and PDF layouts cannot be changed here. Tell the person.",
-    {}
-  );
-}
-
-function chunkUnavailable(what: string, state: "loading" | "failed"): ToolRefusal {
-  return new ToolRefusal(
-    "chunk-unavailable",
-    state === "loading"
-      ? "That part of the builder is still loading."
-      : "That part of the builder could not be loaded.",
-    state === "loading"
-      ? "That part of the builder is still loading; call again in a moment."
-      : "Try once more; if it fails again the host removed that file: tell the person.",
-    { what, state }
-  );
-}
-
-function timedOut(afterMs: number): ToolRefusal {
-  return new ToolRefusal(
-    "timeout",
-    `The call did not finish within ${afterMs} ms.`,
-    "The builder is still working. Call documents { action: 'list' } to see where things stand.",
-    {
-      afterMs,
-      stillRunning: true
-    }
+function noDesigners(): ToolRefusal {
+  return noUi(
+    "designers on its page",
+    "This builder runs without its page; journeys and PDF layouts cannot be changed here. Tell the person."
   );
 }
 
@@ -181,8 +147,7 @@ function refused(
   message: string,
   hint = "Read message; tell the person if it names something only they can change."
 ): ToolRefusal {
-  const text = message.length > 300 ? `${message.slice(0, 299)}…` : message;
-  return new ToolRefusal("refused", text, hint, { message: text });
+  return refusedInBrief(message, hint);
 }
 
 function nounOf(kind: DocumentKind): string {
@@ -276,7 +241,7 @@ function designerFor(host: BuilderToolHost, kind: DocumentKind): Designer {
   const ui = host.ui;
   const side = kind === "journey" ? ui?.journeys?.() : ui?.pdfLayouts?.();
   if (ui === undefined || side === undefined) {
-    throw noUi();
+    throw noDesigners();
   }
   switch (side.state) {
     case "ready":
@@ -437,7 +402,7 @@ function showJournaled(
 
 function checkSignal(ctx: Ctx): void {
   if (ctx.signal.aborted) {
-    throw cancelled();
+    throw cancelledBefore("changed", "The call was cancelled; call documents { action: 'list' } before retrying.");
   }
 }
 
@@ -555,7 +520,7 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       if (made) {
         return blocked;
       }
-      throw noUi();
+      throw noDesigners();
     }
     if (made) {
       // The pre-check ran before the make; a prompt or a draft may have come up during its awaits.
@@ -602,7 +567,7 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
           note: "Made; it is still opening in its designer: documents { action: 'list' } shows when it is open."
         };
       }
-      throw timedOut(10_000);
+      throw timedOut(10_000, STILL_WORKING);
     }
     if (made) {
       return blocked;
@@ -795,7 +760,7 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
             },
             () => undefined
           );
-          throw timedOut(NEW_JOURNEY_MS);
+          throw timedOut(NEW_JOURNEY_MS, STILL_WORKING);
         }
         made = outcome.value;
       } catch (error) {
@@ -1347,7 +1312,7 @@ export function documentsBody(shared: BuilderToolsShared): ToolBody<Input, Build
       value: { error: "failed" } as { error: string; busy?: true }
     }));
     if (answered === undefined) {
-      throw timedOut(PREVIEW_MS);
+      throw timedOut(PREVIEW_MS, STILL_WORKING);
     }
     const report = answered.value;
     if ("error" in report) {

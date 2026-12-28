@@ -28,6 +28,7 @@ import {
 } from "./context.js";
 import type { BuilderToolHost } from "./host.js";
 import { builderHandleProperty } from "./reads.js";
+import { noUi } from "./refusals.js";
 import { triedSplit } from "./tried-split.js";
 import { fitHistory } from "./session.js";
 import { AUTHOR_SWITCH_HINT } from "./writes.js";
@@ -125,12 +126,7 @@ export function uiTools(shared: BuilderToolsShared): Tool[] {
       }
       const ui = host.ui;
       if (ui === undefined) {
-        throw new ToolRefusal(
-          "no-ui",
-          "This builder has no page to show anything on.",
-          "This builder runs without its page; nothing can be shown.",
-          {}
-        );
+        throw noUi("page to show anything on");
       }
       if (componentId !== undefined && !shared.ids(scope).includes(componentId)) {
         throw shared.unknownComponent(scope, componentId);
