@@ -10,7 +10,7 @@ import type { ComponentNode } from "../../form-engine/core/schema/types.js";
 import { until } from "../helpers/until.js";
 
 /*
- * Each workspace keeps the panel open in it (ADR 0125, decision 3): the one left does not come along,
+ * Each workspace keeps the panel open in it: the one left does not come along,
  * except where the move is made from the Tests panel or by the host.
  */
 
