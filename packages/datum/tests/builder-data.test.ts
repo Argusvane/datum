@@ -121,7 +121,13 @@ describe("the Data workspace", () => {
     key.value = "fullName";
     fire(key, "input");
     await until(() => data(element).querySelector("[data-data-key-problem] .problem"));
-    expect(key.getAttribute("aria-invalid")).not.toBeNull();
+    // "true", not an empty value, which reads as false and draws no red border.
+    expect(key.getAttribute("aria-invalid")).toBe("true");
+    key.value = "emailAddress";
+    fire(key, "input");
+    expect(key.hasAttribute("aria-invalid")).toBe(false);
+    key.value = "fullName";
+    fire(key, "input");
     data(element).querySelector<HTMLButtonElement>("[data-data-apply]")!.click();
     expect((node(element, "email").configuration as Record<string, unknown>).dataKey).toBeUndefined();
     expect(element.builder!.controller.hasPendingChanges("email")).toBe(true);

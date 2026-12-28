@@ -260,6 +260,19 @@ describe("paths the site manages", () => {
     expect(builder.controller.snapshot()).toEqual(before);
   });
 
+  it("refuses components made from data that set a managed path, on a dry run too", async () => {
+    const builder = withManaged("label");
+    const before = builder.controller.snapshot();
+    const fromData = { nickname: "Al" };
+    for (const dryRun of [true, false]) {
+      expect(refusalOf(await builder.execute("add_components", { fromData, dryRun }))).toMatchObject({
+        code: "protected-setting",
+        details: { propertyPath: "label", by: "host" }
+      });
+    }
+    expect(builder.controller.snapshot()).toEqual(before);
+  });
+
   it("lists the managed edits in skipped under partial and writes the rest", async () => {
     const builder = withManaged("title");
     const result = okOf(

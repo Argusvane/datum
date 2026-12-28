@@ -299,6 +299,21 @@ describe("<datum-form-builder>", () => {
       { code: "fr-CA", label: "Français (Canada)" }
     ]);
     expect(element.controller!.currentLocale()).toBe("fr-CA");
+    // Taken away, the canvas goes back to the form's own language.
+    element.removeAttribute("locale");
+    await until(() => element.controller!.currentLocale() === "en");
+  });
+
+  it("goes back to the form's declared default when the locale is cleared", async () => {
+    const element = mount((el) => {
+      el.setAttribute("locale", "en");
+      const definition = sampleDefinition();
+      el.definition = { ...definition, localization: { ...definition.localization!, defaultLocale: "fr-CA" } };
+    });
+    await ready(element);
+    expect(element.controller!.currentLocale()).toBe("en");
+    element.locale = undefined;
+    await until(() => element.controller!.currentLocale() === "fr-CA");
   });
 
   it("chains the toolbar-start, toolbar and canvas-actions slots through to the engine's builder", async () => {

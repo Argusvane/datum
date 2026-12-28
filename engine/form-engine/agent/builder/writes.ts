@@ -628,6 +628,7 @@ export function writeTools(shared: BuilderToolsShared): AgentTool<Record<string,
     const controller = scope.controller;
     const data = await planFromData(shared, scope, input, "add");
     checkSignal(ctx);
+    refuseManaged(data.plan.entries.map((entry) => entry.node));
     const dryRun = input.dryRun === true;
     if (data.empty) {
       const result: ToolFields<AddComponentsResult> = {

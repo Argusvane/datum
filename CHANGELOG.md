@@ -610,6 +610,18 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: the quick add card works in Safari: a press on a component type, or on All components, closed the card and
   did nothing. In every browser, a second press of the + that opened the card closes it, and a press on the card's own
   text leaves it open.
+- Builder: a new or copied PDF layout that takes the id of a deleted one no longer brings back the deleted layout's
+  translations.
+- Builder: a PDF layout that cannot be renamed, copied, deleted or made the default is reported as a `datum-error`, as a
+  journey is. The error was thrown into the page and the author saw nothing.
+- Builder: Retry on the Tests panel's "didn't load" card loads the panel again. It did nothing.
+- Builder: the document's menu opens with Down and Up on its label, and Tab closes it, as in the builder's other menus.
+- Builder: on a right-to-left page the arrow keys move between the workspace tabs in the direction pressed.
+- Builder: the Data workspace marks a data key that cannot be used while it is typed, on the box and to screen readers.
+- `<datum-form-builder>`: clearing `locale` puts the canvas back in the form's default language. It stayed in the
+  language cleared.
+- Agent tools: `add_components` with `fromData` refuses fields that set a path in `managedSettings`, as it does for
+  `components`.
 - Spring Boot: the test of a revoked passkey (`POST /api/webauthn/passkeys/{id}/check`) is 409 `passkey.revoked`
   whatever its token is, as the [wire reference](site/docs/wire.md) says. With a token that was spent, had expired or
   was never issued it was 400 `passkey.challenge`, which told the page to try again.

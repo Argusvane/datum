@@ -35,7 +35,7 @@ import type { LogicOpenDocumentDetail } from "../../logic/logic-surface.js";
 import { BUILDER_WORKSPACES, DESIGNER_WORKSPACES, isDesignerWorkspace, isWorkspace } from "./workspace-ids.js";
 import { wrapperStyles } from "./shell-styles.js";
 import { glyphSlot, saveGlyph, fullWindowGlyph } from "./glyphs-and-keys.js";
-import { panelLoader, stripItems } from "./strip-panels.js";
+import { isLazyPanel, panelLoader, stripItems } from "./strip-panels.js";
 import type { ShellInternals } from "./shell-internals.js";
 import { panelOff, syncStripItems, syncFeatureParts } from "./features.js";
 import {
@@ -569,10 +569,10 @@ export function buildDom(shell: ShellInternals): void {
       return;
     }
     let next: HTMLElement | undefined;
-    if (event.key === "ArrowRight") {
-      next = tabs[(at + 1) % tabs.length];
-    } else if (event.key === "ArrowLeft") {
-      next = tabs[(at - 1 + tabs.length) % tabs.length];
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      // In the direction the bar reads: Left is onward on a right-to-left page.
+      const forward = (event.key === "ArrowRight") !== (getComputedStyle(tablist).direction === "rtl");
+      next = tabs[(at + (forward ? 1 : -1) + tabs.length) % tabs.length];
     } else if (event.key === "Home") {
       next = tabs[0];
     } else if (event.key === "End") {
@@ -827,7 +827,7 @@ export function buildDom(shell: ShellInternals): void {
     // A lazy strip panel's failure card.
     const panelRetry = (event.target as Partial<HTMLElement> | null)?.closest?.<HTMLElement>("[data-panel-retry]")
       ?.dataset.panelRetry;
-    if (panelRetry === "chrome" || panelRetry === "variables") {
+    if (isLazyPanel(panelRetry)) {
       void ensureLazyPanel(shell, panelRetry);
     }
   });

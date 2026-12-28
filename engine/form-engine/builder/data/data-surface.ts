@@ -595,7 +595,12 @@ export class DatumBuilderDataElement extends BuilderControllerElement {
     }
     const box = this.root.querySelector<HTMLInputElement>("[data-data-key]");
     if (box) {
-      box.toggleAttribute("aria-invalid", problems.length > 0);
+      // "true", as the markup writes it: an empty value means false, to the styles and to a screen reader.
+      if (problems.length > 0) {
+        box.setAttribute("aria-invalid", "true");
+      } else {
+        box.removeAttribute("aria-invalid");
+      }
       box.setAttribute("aria-describedby", `data-saves-to${problems.length > 0 ? " data-key-problem" : ""}`);
     }
     const dirty = controller.hasPendingChanges(id);

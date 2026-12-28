@@ -915,6 +915,36 @@ describe("<datum-builder> mode seams", () => {
   const menuButton = (element: DatumBuilderElement): HTMLButtonElement =>
     shadow(element).querySelector<HTMLButtonElement>("[data-document-menu]")!;
 
+  it("opens the document's menu with Down and Up on the label, and Tab puts it away", async () => {
+    const element = mount();
+    await until(() => documents(element));
+    element.addMode(documentsMode());
+    element.selectDocument("pdf", "letter");
+    await until(() => element.mode === "pdf");
+    const press = (key: string): boolean =>
+      shadow(element).activeElement!.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+      );
+    const items = (): HTMLElement[] => [
+      ...menuPopover(element).querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])')
+    ];
+    menuButton(element).focus();
+    press("ArrowDown");
+    expect(menuPopover(element).hidden).toBe(false);
+    expect(shadow(element).activeElement).toBe(items()[0]);
+    // Left to the browser, which moves on from the label.
+    expect(press("Tab")).toBe(true);
+    expect(menuPopover(element).hidden).toBe(true);
+    expect(shadow(element).activeElement).toBe(menuButton(element));
+    press("ArrowUp");
+    expect(shadow(element).activeElement).toBe(items().at(-1));
+    // The question before a delete is no menu: Tab walks its two buttons.
+    menuPopover(element).querySelector<HTMLElement>('[data-document-action="remove"]')!.click();
+    press("Tab");
+    expect(menuPopover(element).hidden).toBe(false);
+    expect(menuPopover(element).querySelector("[data-document-remove-keep]")).not.toBeNull();
+  });
+
   it("words the label for the document on the page in its mode's noun, or its own, and keeps the PDF's words", async () => {
     const element = mount();
     await until(() => documents(element));
