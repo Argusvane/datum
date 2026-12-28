@@ -6,6 +6,8 @@ import { promisify } from "node:util";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+// @ts-expect-error -- a plain .mjs module of the command, with no declarations of its own
+import { defaultJobs, inOrder } from "../../binding-check/cli.mjs";
 import { PACKAGE_ROOT } from "../helpers/paths.js";
 import { runCommand } from "./helpers.js";
 
@@ -39,6 +41,9 @@ describe("datum-binding-check: arguments", () => {
     [["--binding"], "--binding needs a value"],
     [["--browser", "netscape"], "--browser: one of chromium, firefox, webkit"],
     [["--port", "x"], "--port needs a port number"],
+    [["--jobs", "0"], "--jobs needs a whole number from 1 to 16"],
+    [["--jobs", "1.5"], "--jobs needs a whole number from 1 to 16"],
+    [["--jobs", "17"], "--jobs needs a whole number from 1 to 16"],
     [["--only", "ZZ-99"], "selects no case"],
     [["--binding", "no-such-binding"], 'no binding "no-such-binding"'],
     [["--assets", "/no/such/assets.json"], "assets file not found"],
@@ -64,6 +69,46 @@ describe("datum-binding-check: arguments", () => {
     rmSync(work, { recursive: true, force: true });
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("has no binding module yet");
+  });
+});
+
+// --jobs: how many cases run at once, and the order they are reported in.
+describe("datum-binding-check: cases run at once", () => {
+  it("runs half the cores' worth by default, one at least and four at most, two at most in Firefox", () => {
+    const cores = [1, 2, 3, 4, 8, 64];
+    expect(cores.map((count) => defaultJobs("chromium", count))).toEqual([1, 1, 1, 2, 4, 4]);
+    expect(cores.map((count) => defaultJobs("webkit", count))).toEqual([1, 1, 1, 2, 4, 4]);
+    expect(cores.map((count) => defaultJobs("firefox", count))).toEqual([1, 1, 1, 2, 2, 2]);
+  });
+
+  it("keeps the outcomes and the reports in the order of the items, whichever finishes first", async () => {
+    const waits = [40, 5, 25, 1, 10];
+    const reported: number[] = [];
+    let running = 0;
+    let most = 0;
+    const outcomes = await inOrder(
+      waits,
+      2,
+      async (ms: number, index: number) => {
+        running += 1;
+        most = Math.max(most, running);
+        await new Promise((resolve) => setTimeout(resolve, ms));
+        running -= 1;
+        return index;
+      },
+      (outcome: number) => reported.push(outcome)
+    );
+    expect(outcomes).toEqual([0, 1, 2, 3, 4]);
+    expect(reported).toEqual([0, 1, 2, 3, 4]);
+    expect(most).toBe(2);
+  });
+
+  it("starts no more runs than there are items", async () => {
+    let started = 0;
+    await inOrder([1, 2], 8, async () => {
+      started += 1;
+    });
+    expect(started).toBe(2);
   });
 });
 

@@ -42,6 +42,21 @@ describe.skipIf(!hasChromium())("datum-binding-check: runs in Chromium", () => {
     expect(readFileSync(join(out, "junit.xml"), "utf8")).toContain('<testsuite name="datum-binding-check:datum"');
   }, 180_000);
 
+  it("reports the cases in the catalogue's order, three at once as one at a time", async () => {
+    const order = async (jobs: string): Promise<string[]> => {
+      const out = join(work, `jobs-${jobs}`);
+      const result = await runCommand(["--only", "MNT,HK", "--jobs", jobs, "--port", TEST_PORT, "--report", out]);
+      expect(result.code, result.stdout).toBe(0);
+      const printed = [...result.stdout.matchAll(/^(?:PASS|SKIP)\s+([A-Z0-9]+-\d+)\s/gm)].map((match) => match[1]!);
+      const rows = read(join(out, "report.json")).cases.map((row) => `${row.id} ${row.status}`);
+      expect(rows.map((row) => row.split(" ")[0])).toEqual(printed);
+      return rows;
+    };
+    const oneAtATime = await order("1");
+    expect(oneAtATime.length).toBeGreaterThan(8);
+    expect(await order("3")).toEqual(oneAtATime);
+  }, 180_000);
+
   it("compares with a stored report: nothing changed against itself", async () => {
     const result = await runCommand([
       "--only",

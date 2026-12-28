@@ -218,6 +218,7 @@ datum-binding-check --binding ./my-binding.ts --assets ./my-binding/assets.json 
 | `--browser` | `chromium` (default), `firefox` or `webkit`; the cases are verified on Chromium |
 | `--continue` | Run although preflight found a problem |
 | `--list`, `--case-timeout <ms>` | List the cases; per-case timeout, default 60000 |
+| `--jobs <n>` | How many cases run at once, each on its own page: half the machine's cores by default, 4 at most (2 in Firefox); `1` runs them one after another |
 | `--port <n>` | The first port to try for the local server (default: any free one) |
 | `--help`, `-h` | Print usage |
 
