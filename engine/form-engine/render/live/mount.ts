@@ -243,7 +243,10 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   let lastTree: PresentationTree | undefined;
   let lastFields: DrawnField[] = [];
   const fieldsByKey = new Map<string, DrawnField>();
+  /** Which adapter drew each instance, by key. */
   const drawnBy = new Map<string, DrawnBy>();
+  /** The same by component id: the first instance drawn. */
+  const drawnById = new Map<string, DrawnBy>();
   const unsupported = new Set<string>();
   const warned = new Set<string>();
   const reportedHooks = new Set<string>();
@@ -795,6 +798,13 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
   }
 
   /** Records a type the binding does not draw (Datum's adapter draws it, or the renderer's note), and warns once per type. */
+  function recordAdapter(node: { id: string; key: string }, entry: DrawnBy): void {
+    drawnBy.set(node.key, entry);
+    if (!drawnById.has(node.id)) {
+      drawnById.set(node.id, entry);
+    }
+  }
+
   function reportUnbound(componentId: string, type: string, drawnBy: "datum" | "nothing"): void {
     report(`${componentId}: component "${type}"`);
     warnOnce(
@@ -864,7 +874,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
       via: adapter && resolved ? resolved.via : node.type
     };
     drawn.push(record);
-    drawnBy.set(node.key, {
+    recordAdapter(node, {
       from: record.from,
       via: record.via,
       ...(adapter?.name !== undefined ? { name: adapter.name } : {})
@@ -1033,8 +1043,8 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     if (resolved && drawn !== undefined) {
       from = fromFallback ? "datum" : resolved.from;
     }
-    drawnBy.set(
-      node.key,
+    recordAdapter(
+      node,
       resolved && drawn !== undefined
         ? { from, via: resolved.via, ...(resolved.adapter.name !== undefined ? { name: resolved.adapter.name } : {}) }
         : { from: "renderer", via: node.type }
@@ -1310,6 +1320,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     });
     lastTree = tree;
     drawnBy.clear();
+    drawnById.clear();
     // The fold's words: the host's texts (a journey page's over them), the form's translations,
     // the binding's pack, the engine's English.
     const textWords = tree.text;
@@ -1471,9 +1482,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     warnOnce,
     report,
     reportCapabilities,
-    recordAdapter: (key, entry) => {
-      drawnBy.set(key, entry);
-    },
+    recordAdapter,
     call,
     resolve,
     focusField,
@@ -1738,7 +1747,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
     updated,
     draws: () => draws,
     unsupported: () => [...unsupported],
-    adapterOf: (key) => drawnBy.get(key),
+    adapterOf: (key) => drawnBy.get(key) ?? drawnById.get(key),
     selfCheck: () => {
       const check = binding.designSystem?.selfCheck;
       const problems =

@@ -163,8 +163,8 @@ export interface LiveContext {
     adapter: Pick<Adapter, "capabilities"> | undefined,
     used: readonly DrawingCapabilityId[]
   ): void;
-  /** Says which adapter drew a container this draw (`LiveForm.adapterOf`): a feature that draws a container kind records its own. */
-  recordAdapter(key: string, entry: { from: AdapterSource | "renderer"; via: string; name?: string }): void;
+  /** Says which adapter drew a container instance this draw (`LiveForm.adapterOf`): a feature that draws a container kind records its own. */
+  recordAdapter(node: { id: string; key: string }, entry: DrawnBy): void;
   /** Runs a synchronous hook: a throw is reported once per hook and id, and `undefined` comes back. */
   call<T>(hook: string, id: string | undefined, run: () => T): T | undefined;
   /** The lookup chain (contract.ts `resolveAdapter`) over this mount's binding and Datum's. */
@@ -430,7 +430,10 @@ export interface LiveForm {
    * binding's own types (`LiveBinding.kinds`) the definition's `kinds` map does not name.
    */
   unsupported(): string[];
-  /** Which adapter drew an instance (a field's key, or a container's component id). */
+  /**
+   * Which adapter drew an instance: a field or a container by its key, or by its component id,
+   * which for one drawn in rows is the first row's.
+   */
   adapterOf(key: string): DrawnBy | undefined;
   /**
    * The drawing as it stands, checked now: what the binding's own check reports against the

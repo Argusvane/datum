@@ -64,7 +64,7 @@ export function drawContainer<
     via = node.type;
     drawn = live.call("template", node.key, () => adapter.template(state));
   }
-  live.recordAdapter(node.id, { from, via, ...(adapter.name !== undefined ? { name: adapter.name } : {}) });
+  live.recordAdapter(node, { from, via, ...(adapter.name !== undefined ? { name: adapter.name } : {}) });
   live.reportCapabilities(node.id, adapter, usedContainerCapabilities(capabilities, state));
 
   let inner: TemplateResult = drawn ?? undrawn();
