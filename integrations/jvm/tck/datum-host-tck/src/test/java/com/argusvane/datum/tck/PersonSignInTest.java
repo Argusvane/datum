@@ -1,6 +1,7 @@
 package com.argusvane.datum.tck;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -14,6 +15,7 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,19 +26,25 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The inspect, dry-run and conventions contracts send the person's headers where the target has them, and none where it
- * has not, as the Node kit does (its runner.test.ts). The host here is a JDK server that answers the two routes as a
- * Datum host does, and with {@link #strict} 401 to whoever is not signed in.
+ * The inspect, dry-run, conventions and host-context contracts, and the hardening contract's dry run, send the person's
+ * headers where the target has them, and none where it has not, as the Node kit does (its runner.test.ts,
+ * host-context.test.ts and hardening-runtime-down.test.ts). The host here is a JDK server that answers the routes as a
+ * Datum host does, and those of {@link #strict} with 401 to whoever is not signed in.
  */
 class PersonSignInTest {
 
     private static final String PERSON = "Bearer ada";
     private static final int TESTS = 16;
+    private static final String DRY_RUN = "/api/submissions/test";
+    private static final Set<String> EVERY_ROUTE =
+            Set.of("/api/inspect", "/api/submissions", "/api/submissions/validate", DRY_RUN);
 
-    private record Seen(String method, String person, String csrf) {}
+    private record Seen(String method, String path, String person, String csrf) {}
 
     private final List<Seen> seen = new CopyOnWriteArrayList<>();
-    private boolean strict;
+    /** The routes that ask for a sign-in. */
+    private Set<String> strict = Set.of();
+
     private HttpServer server;
 
     @BeforeEach
@@ -55,13 +63,14 @@ class PersonSignInTest {
         String method = exchange.getRequestMethod();
         String person = exchange.getRequestHeaders().getFirst("Authorization");
         byte[] body = exchange.getRequestBody().readAllBytes();
-        seen.add(new Seen(method, person, exchange.getRequestHeaders().getFirst("X-XSRF-TOKEN")));
+        String path = exchange.getRequestURI().getPath();
+        seen.add(new Seen(method, path, person, exchange.getRequestHeaders().getFirst("X-XSRF-TOKEN")));
         if (method.equals("GET")) {
             // Each persona's own token.
             exchange.getResponseHeaders()
                     .add("Set-Cookie", "XSRF-TOKEN=" + (person == null ? "visitor" : "person") + "; Path=/");
             reply(exchange, 200, "{}");
-        } else if (strict && !PERSON.equals(person)) {
+        } else if (strict.contains(path) && !PERSON.equals(person)) {
             exchange.getResponseHeaders().add("WWW-Authenticate", "Bearer");
             refuse(exchange, 401, "unauthorized");
         } else if (!String.valueOf(exchange.getRequestHeaders().getFirst("Content-Type"))
@@ -74,8 +83,16 @@ class PersonSignInTest {
             JsonNode asked = read(body);
             if (asked == null) {
                 refuse(exchange, 400, "bad_document");
-            } else if (exchange.getRequestURI().getPath().equals("/api/inspect")) {
+            } else if (path.equals("/api/inspect")) {
                 inspect(exchange, asked);
+            } else if (submission(asked).path("name").asString("").equals(TckFixtures.LOOP)) {
+                refuse(exchange, 503, "wasm.execution_error");
+            } else if (asked.at("/document/versionContext/form/id")
+                    .asString("")
+                    .equals(TckFixtures.HOST_CONTEXT_FORM)) {
+                hostContext(exchange, path, asked);
+            } else if (path.equals("/api/submissions")) {
+                accepted(exchange, asked);
             } else {
                 dryRun(exchange, asked);
             }
@@ -90,6 +107,38 @@ class PersonSignInTest {
             return json.isObject() && !marked ? json : null;
         } catch (JacksonException e) {
             return null;
+        }
+    }
+
+    private static JsonNode submission(JsonNode asked) {
+        return asked.at("/document/submission/values");
+    }
+
+    private static void accepted(HttpExchange exchange, JsonNode asked) throws IOException {
+        ObjectNode receipt = TckFixtures.JSON.createObjectNode();
+        receipt.put("status", "accepted").put("id", "r1");
+        receipt.put("digest", sha256(TckFixtures.canonicalJson(asked.path("document"))));
+        reply(exchange, 200, receipt.toString());
+    }
+
+    /** The host context fixture, judged under the role the test header gives, whoever is signed in. */
+    private static void hostContext(HttpExchange exchange, String path, JsonNode asked) throws IOException {
+        String role = exchange.getRequestHeaders().getFirst(TckFixtures.TEST_ROLE_HEADER);
+        String errors = "admin".equals(role) ? "[{\"field\":\"admin_note\",\"code\":\"required\"}]" : "[]";
+        if (path.equals("/api/submissions/validate")) {
+            reply(exchange, 200, "{\"accepted\":" + errors.equals("[]") + ",\"errors\":" + errors + "}");
+        } else if (!errors.equals("[]")) {
+            reply(exchange, 422, "{\"errors\":" + errors + "}");
+        } else if (path.equals(DRY_RUN)) {
+            ObjectNode report = TckFixtures.JSON.createObjectNode().put("outcome", "accepted");
+            report.putObject("values").set("name", submission(asked).path("name"));
+            ArrayNode skipped = report.putArray("visibilitySkipped");
+            if (role == null) {
+                skipped.add("admin_note");
+            }
+            reply(exchange, 200, report.toString());
+        } else {
+            accepted(exchange, asked);
         }
     }
 
@@ -196,20 +245,24 @@ class PersonSignInTest {
         exchange.close();
     }
 
-    private HostTck.Outcome run(StringWriter out, String... more) {
+    private HostTarget target(String capabilities, String... more) {
         Properties properties = new Properties();
         properties.setProperty(
                 "datum.tck.base-url", "http://127.0.0.1:" + server.getAddress().getPort());
-        properties.setProperty("datum.tck.capabilities", "submissions-test,inspect,conventions");
+        properties.setProperty("datum.tck.capabilities", capabilities);
         for (int i = 0; i < more.length; i += 2) {
             properties.setProperty(more[i], more[i + 1]);
         }
-        return HostTck.run(HostTck.target(properties), new PrintWriter(out));
+        return HostTck.target(properties);
+    }
+
+    private HostTck.Outcome run(StringWriter out, String... more) {
+        return HostTck.run(target("submissions-test,inspect,conventions", more), new PrintWriter(out));
     }
 
     @Test
     void aHostThatAsksForASignInIsCheckedAsThePerson() {
-        strict = true;
+        strict = EVERY_ROUTE;
         StringWriter out = new StringWriter();
         HostTck.Outcome outcome = run(
                 out,
@@ -234,7 +287,63 @@ class PersonSignInTest {
         assertThat(seen)
                 .isNotEmpty()
                 .allSatisfy(request -> assertThat(request.person()).isNull());
-        strict = true;
+        strict = EVERY_ROUTE;
         assertThat(run(new StringWriter()).failed()).isEqualTo(TESTS);
+    }
+
+    @Test
+    void theHostContextTestsAreThePersons() {
+        strict = EVERY_ROUTE;
+        StringWriter out = new StringWriter();
+        HostTck.Outcome outcome = HostTck.run(
+                target(
+                        "host-context",
+                        "datum.tck.person.header.Authorization",
+                        PERSON,
+                        "datum.tck.csrf",
+                        "cookie:XSRF-TOKEN:X-XSRF-TOKEN"),
+                new PrintWriter(out));
+        assertThat(outcome.failed()).as(out.toString()).isZero();
+        assertThat(outcome.succeeded()).as(out.toString()).isEqualTo(4);
+        assertThat(seen).filteredOn(request -> request.method().equals("POST")).allSatisfy(request -> {
+            assertThat(request.person()).isEqualTo(PERSON);
+            assertThat(request.csrf()).isEqualTo("person");
+        });
+    }
+
+    @Test
+    void theHostContextTestsAreAVisitorsWhereTheTargetNamesNoPerson() {
+        StringWriter out = new StringWriter();
+        HostTck.Outcome outcome = HostTck.run(target("host-context"), new PrintWriter(out));
+        assertThat(outcome.failed()).as(out.toString()).isZero();
+        assertThat(seen)
+                .isNotEmpty()
+                .allSatisfy(request -> assertThat(request.person()).isNull());
+        strict = Set.of(DRY_RUN);
+        assertThat(HostTck.run(target("host-context"), new PrintWriter(new StringWriter()))
+                        .failed())
+                .isEqualTo(2);
+    }
+
+    @Test
+    void theHardeningContractSignsInForTheDryRunAlone() {
+        strict = Set.of(DRY_RUN);
+        HostTarget person = target("hardening,submissions-test", "datum.tck.person.header.Authorization", PERSON);
+        HardeningContract contract = () -> person;
+        contract.aLoopingValidatorIsA503OnAJourneyCheckNotAVerdict();
+        contract.aLoopingValidatorIsA503OnADryRunNotAReport();
+        assertThat(seen)
+                .hasSize(3)
+                .allSatisfy(request -> assertThat(request.person())
+                        .as(request.path())
+                        .isEqualTo(request.path().equals(DRY_RUN) ? PERSON : null));
+
+        seen.clear();
+        HostTarget nobody = target("hardening,submissions-test");
+        HardeningContract unnamed = () -> nobody;
+        assertThatThrownBy(unnamed::aLoopingValidatorIsA503OnADryRunNotAReport).isInstanceOf(AssertionError.class);
+        assertThat(seen)
+                .hasSize(1)
+                .allSatisfy(request -> assertThat(request.person()).isNull());
     }
 }

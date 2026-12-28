@@ -99,7 +99,8 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
   hardening: {
     holds:
       "with the kit's hostile rule module registered for the fixture form: a looping validator is cut, memory without bound and a 40 MiB answer are refused, a rule that imports the engine's own module to write a forged outcome refuses the run, which fails on the import nobody handles or at the answer frame (a host on the page's sandbox does neither and does not pass HRD-04, though nothing is forged there); a run that gave no verdict is a 503 with its code (wasm.execution_error, outcome_too_large) and no Retry-After, on a delivery and on a journey check, never a 422 or a 200; only validator.failed is a 422; a rule's warning is a check's note, never on a receipt or a refusal",
-    needs: "a TEST deployment that registers hardening-rules.js (datum-host-check fixtures) for the fixture form"
+    needs:
+      "a TEST deployment that registers hardening-rules.js (datum-host-check fixtures) for the fixture form; with submissions-test, --person-header for someone who may use the dry run, where the host keeps it for some people"
   },
   "runtime-down": {
     holds:
@@ -117,7 +118,7 @@ export const CAPABILITY_NOTES: Readonly<Record<Capability, { holds: string; need
     holds:
       "the host judges host. rules with a context it works out itself, never one the client writes: with X-Datum-Test-Role: admin the check (journey and page scope) and the delivery refuse a missing admin_note; user accepts; no header (no context) accepts and the dry run lists admin_note in visibilitySkipped; a document that forges the context is read as the user's and stores no forged answer",
     needs:
-      "a TEST deployment that serves fixture-host-context-form.json (datum-host-check fixtures; form datum-host-context), has the dry-run route on, and wires a TEST-ONLY host context provider answering {role: <X-Datum-Test-Role>} for that form only. Never wire it where real submissions are taken"
+      "a TEST deployment that serves fixture-host-context-form.json (datum-host-check fixtures; form datum-host-context), has the dry-run route on, and wires a TEST-ONLY host context provider answering {role: <X-Datum-Test-Role>} for that form only. Never wire it where real submissions are taken. --person-header for someone who may use the submissions, validate and dry-run routes, where the host asks for a sign-in; the provider gives that person no role of their own"
   },
   flood: {
     holds:

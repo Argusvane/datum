@@ -144,6 +144,24 @@ export const VALIDATE_ROUTE = postRouteSwitch(
   "datum.web.api.endpoints.validate"
 );
 
+/** The receiving route as the person, for the host-context cases. */
+export const PERSON_SUBMIT_ROUTE = postRouteSwitch(
+  "person-submit-route",
+  "/submissions",
+  "the submissions route",
+  "datum.web.api.endpoints.submissions",
+  "person"
+);
+
+/** The check route as the person, for the host-context cases. */
+export const PERSON_VALIDATE_ROUTE = postRouteSwitch(
+  "person-validate-route",
+  "/submissions/validate",
+  "the validate route",
+  "datum.web.api.endpoints.validate",
+  "person"
+);
+
 /** The dry-run route, `POST /submissions/test` (Spring Boot: datum.web.api.endpoints.test, off unless asked for). */
 export const DRY_RUN_SWITCH = postRouteSwitch(
   "dry-run-switch",
@@ -151,14 +169,6 @@ export const DRY_RUN_SWITCH = postRouteSwitch(
   "the dry-run route",
   "datum.web.api.endpoints.test",
   "person"
-);
-
-/** The dry-run route as a visitor, whom the host-context cases post there as. */
-export const VISITOR_DRY_RUN_SWITCH = postRouteSwitch(
-  "visitor-dry-run-switch",
-  "/submissions/test",
-  "the dry-run route",
-  "datum.web.api.endpoints.test"
 );
 
 /** The authoring question, `POST /inspect` (off unless asked for, and an author's). */

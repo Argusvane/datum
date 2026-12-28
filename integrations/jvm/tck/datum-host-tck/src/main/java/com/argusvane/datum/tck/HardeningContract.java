@@ -3,7 +3,9 @@ package com.argusvane.datum.tck;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Map;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.node.ObjectNode;
@@ -22,7 +24,9 @@ import tools.jackson.databind.node.ObjectNode;
  * program override implements {@link RuntimeDownContract}. The in-process proofs of the same attacks are the engine kit's
  * ({@code SandboxHardeningContract} in datum-sandbox-tck, which datum-sandbox-endive implements); these hold a deployed
  * binding to them. The same module warns about two answers, which is how the kit sees what a host does with a finding
- * that does not block: it is a check's note, and on neither a receipt nor a refusal. Numbered 1800.
+ * that does not block: it is a check's note, and on neither a receipt nor a refusal. The dry run goes out as
+ * {@link HostTarget.Who#PERSON}, since a host may keep that route for its form authors, and every other request as a
+ * visitor. Numbered 1800.
  */
 public interface HardeningContract extends HostContract {
 
@@ -188,9 +192,14 @@ public interface HardeningContract extends HostContract {
                 target().capabilities().contains(Capability.SUBMISSIONS_TEST),
                 "the dry-run route is on only where submissions-test is named");
         ObjectNode values = TckFixtures.validValues().put("name", TckFixtures.LOOP);
-        Reply reply = http().postJson(
+        Reply reply = http().send(
+                        "POST",
                         target().api("/submissions/test"),
-                        TckFixtures.delivered(TckFixtures.envelope(TckFixtures.VERSION, values)));
+                        "application/json",
+                        TckFixtures.delivered(TckFixtures.envelope(TckFixtures.VERSION, values))
+                                .getBytes(StandardCharsets.UTF_8),
+                        HostTarget.Who.PERSON,
+                        Map.of());
         refused(reply);
         assertThat(reply.code()).isEqualTo("wasm.execution_error");
         assertThat(reply.json().has("outcome")).as("no report: " + reply).isFalse();

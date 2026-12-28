@@ -115,8 +115,8 @@ Target options (each is a datum.tck.<key> of the Java kit's HostTck; --config <f
   --build-form <key>               a form the builder cases may read and save as the person (builder)
   --header Name=Value              on every request (repeatable)
   --person-header Name=Value       on the signed-in person's requests (repeatable): every request of submissions-test,
-                                   inspect and conventions, and those of other cases that need a person; without it
-                                   they go out as a visitor's
+                                   inspect, conventions and host-context, the dry run of hardening (HRD-07), and
+                                   those of other cases that need a person; without it they go out as a visitor's
   --other-person-header Name=Value on another signed-in person's requests (repeatable); a visitor sends neither
   --csrf cookie:<cookie>:<header>  the cookie-token CSRF recipe (Spring Boot: cookie:XSRF-TOKEN:X-XSRF-TOKEN): each
                                    person's token is fetched with GET / when none came yet, sent back as the only
