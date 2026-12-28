@@ -416,7 +416,7 @@ export const pdfOptionsCapability: CapabilityDefinition = {
           propertyPath: "pdf.exclude",
           label: "Leave out of PDFs",
           // A generated layout reads `pdf.exclude` where it draws a field or a row's cell
-          // (`readComponentPdfOptions` in `pdf-render-model.ts`). A template layout's fill
+          // (`readComponentPdfOptions` in `pdf-layout-renderer.ts`). A template layout's fill
           // (`componentValue` in `pdf-template.ts`) and a placeholder (`template-text.ts`) read the
           // answer without it, and the browser's print reads `print.*` alone.
           description:
