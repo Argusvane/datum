@@ -200,7 +200,8 @@ layout. Both load from a `datum-builder-overview-surface-*.js` chunk the first t
 ## The strip and its panels
 
 The strip opens one panel at a time beside the canvas; clicking the open panel's item puts the side column
-away. Each item carries its word under its icon. Wherever there is a palette (the Form workspace on the
+away. Each workspace keeps its own open panel: a switch opens the one last open there, else the workspace's default,
+and never brings the one from the workspace left. Each item carries its word under its icon. Wherever there is a palette (the Form workspace on the
 form, and a designer's open PDF layout or journey, never an overview), an Add button (a plus in an accent
 circle) at the top of the strip opens the Components panel, and a second press puts it away; it is not drawn
 when `hidden-panels` leaves `components` out. The Components panel has no item of its own on the strip. The shell's panel ids, and the workspaces each

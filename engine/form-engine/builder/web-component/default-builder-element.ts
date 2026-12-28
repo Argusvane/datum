@@ -1672,7 +1672,7 @@ export class DatumBuilderElement extends HTMLElementBase {
       let now = true;
       const ran = this.activeController.requestLeave(
         whileHeld(hold(offered(this.internals, "form")), () => {
-          enterWorkspace(this.internals, "form");
+          enterWorkspace(this.internals, "form", { keepPanel: true });
           if (now) {
             setPanel(this.internals, "tests");
           }

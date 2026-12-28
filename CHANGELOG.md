@@ -605,6 +605,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- Builder: a panel left open in one workspace no longer opens in the next. Each workspace keeps its own: Tests open in
+  Journeys stays there when you go to Print, and is not put up in Print when a narrow window is widened. Show me on the
+  form, Record and Open rule still bring the Tests panel along.
 - Builder: the quick add card works in Safari: a press on a component type, or on All components, closed the card and
   did nothing. In every browser, a second press of the + that opened the card closes it, and a press on the card's own
   text leaves it open.
