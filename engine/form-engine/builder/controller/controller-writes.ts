@@ -8,7 +8,6 @@ import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
 import { writePropertyPath } from "../../core/tree/property-path.js";
 import { assertSafePropertyPath, isPrototypeName } from "../../core/tree/prototype-names.js";
-import { GRID_COMPONENT_TYPE, foldGridChildrenIntoColumns, gridColumnSlotIds } from "../../core/schema/grid.js";
 import {
   CompositeCommand,
   ReplaceChildrenCommand,
@@ -16,6 +15,7 @@ import {
   SetRulesCommand
 } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
+import { gridColumnFoldFor } from "./controller-commands.js";
 import { replaceScratchConfiguration, movesData, assertFitsAt, dataPathProblemAfter } from "./controller-data-paths.js";
 import { keepDraftsInStep } from "./controller-drafts.js";
 import type { ControllerInternals } from "./controller-internals.js";
@@ -26,26 +26,6 @@ import { canonicalJson, writeRule } from "./controller-property-paths.js";
 import { executeMovingData } from "./controller-renames.js";
 import { componentDepthProblem } from "./controller-tree-shape.js";
 import { sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
-
-/**
- * The re-filing a grid needs once `nextConfiguration` is its configuration: children in a
- * column it will no longer declare move into its last column (see
- * `foldGridChildrenIntoColumns`), so reducing the count never loses a field. `undefined`
- * for any other component, or when every child already sits in a declared column.
- */
-export function gridColumnFoldFor(
-  controller: ControllerInternals,
-  componentId: string,
-  nextConfiguration: unknown
-): ReplaceChildrenCommand | undefined {
-  const tree = controller.editor.componentTree();
-  const node = tree.find(componentId);
-  if (node?.type !== GRID_COMPONENT_TYPE) {
-    return undefined;
-  }
-  const folded = foldGridChildrenIntoColumns(node.children, gridColumnSlotIds(nextConfiguration));
-  return folded ? new ReplaceChildrenCommand(tree, componentId, folded) : undefined;
-}
 
 /**
  * Writes rules straight to the tree (one undo entry; none for the rules it has). The Rules tab goes through

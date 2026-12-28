@@ -5,13 +5,15 @@
  */
 import type { ComponentNode, ComponentRules } from "../../core/schema/types.js";
 import { ComponentTree } from "../../core/tree/component-tree.js";
+import { GRID_COMPONENT_TYPE, foldGridChildrenIntoColumns, gridColumnSlotIds } from "../../core/schema/grid.js";
 import type { BuilderCommand } from "../history/command-history.js";
+import { ReplaceChildrenCommand } from "../tree-editor/tree-editor.js";
 import { followCollectionPath } from "./controller-data-paths.js";
 import type { ComponentDraft } from "./controller-drafts.js";
+import type { ControllerInternals } from "./controller-internals.js";
 import { isRecord } from "../../core/util/values.js";
 import { canonicalJson } from "./controller-property-paths.js";
-import { renameRules } from "./controller-renames.js";
-import { rowFieldHolders, rowFieldsWithout } from "../references/rewrite-rules.js";
+import { renameRules, rowFieldHolders, rowFieldsWithout } from "../references/rewrite-rules.js";
 
 /**
  * Open drafts' rules as a step rewrote them (a removal's references cleared from them, a moved
@@ -157,4 +159,45 @@ export function rowFieldsCommand(tree: ComponentTree, ids: ReadonlySet<string>):
     }
   };
   return { id: "ROW_FIELDS", execute: () => set("after"), undo: () => set("before") };
+}
+
+/**
+ * Each open draft's rules as `rewrite` leaves them, as one command for the step being made
+ * ({@link DraftRulesCommand}); `undefined` when it leaves every draft's rules as they are.
+ */
+export function draftRulesCommand(
+  controller: ControllerInternals,
+  rewrite: (componentId: string, rules: ComponentRules) => ComponentRules | undefined
+): DraftRulesCommand | undefined {
+  const changes: { id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }[] = [];
+  for (const [id, draft] of controller.drafts) {
+    if (!isRecord(draft.rules)) {
+      continue;
+    }
+    const after = rewrite(id, draft.rules);
+    if (canonicalJson(after ?? null) !== canonicalJson(draft.rules)) {
+      changes.push({ id, before: structuredClone(draft.rules), after: structuredClone(after) });
+    }
+  }
+  return changes.length > 0 ? new DraftRulesCommand(controller.drafts, changes) : undefined;
+}
+
+/**
+ * The re-filing a grid needs once `nextConfiguration` is its configuration: children in a
+ * column it will no longer declare move into its last column (see
+ * `foldGridChildrenIntoColumns`), so reducing the count never loses a field. `undefined`
+ * for any other component, or when every child already sits in a declared column.
+ */
+export function gridColumnFoldFor(
+  controller: ControllerInternals,
+  componentId: string,
+  nextConfiguration: unknown
+): ReplaceChildrenCommand | undefined {
+  const tree = controller.editor.componentTree();
+  const node = tree.find(componentId);
+  if (node?.type !== GRID_COMPONENT_TYPE) {
+    return undefined;
+  }
+  const folded = foldGridChildrenIntoColumns(node.children, gridColumnSlotIds(nextConfiguration));
+  return folded ? new ReplaceChildrenCommand(tree, componentId, folded) : undefined;
 }

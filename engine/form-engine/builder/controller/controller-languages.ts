@@ -30,10 +30,10 @@ import {
 } from "../../core/localization/locale-documents.js";
 import { CompositeCommand, EditComponentCommand } from "../tree-editor/tree-editor.js";
 import type { BuilderCommand } from "../history/command-history.js";
+import { renamePdfLayoutLanguage } from "../references/rewrite-pdf.js";
 import { normalizeLocalizationConfiguration } from "./controller-form-settings.js";
 import type { ControllerInternals } from "./controller-internals.js";
 import { isRecord } from "../../core/util/values.js";
-import { renameLayoutLanguage } from "./controller-renames.js";
 import { defaultsByAddress, allTexts } from "./controller-texts.js";
 import type { DefaultSwapPlan } from "./controller-types.js";
 import {
@@ -625,4 +625,15 @@ export function setLocalization(
   if (!meta.silent) {
     controller.emitChange("edit");
   }
+}
+
+/**
+ * The PDF layouts' block with every layout's own document language (`accessibility.lang`) that was
+ * `from` now `to` (the reference index's `pdf-layout-lang`, {@link renamePdfLayoutLanguage}): it is
+ * a code the form declares written as plain text, outside any translation, so a language renamed
+ * in the form must reach it. The block itself when no layout names `from`, or when it is no plain
+ * object.
+ */
+export function renameLayoutLanguage(block: unknown, from: string, to: string): unknown {
+  return isRecord(block) ? renamePdfLayoutLanguage(block, from, to) : block;
 }

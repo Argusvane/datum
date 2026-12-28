@@ -12,7 +12,7 @@ import type { BuilderCommand } from "../history/command-history.js";
 import { RenameStep } from "../history/rename-step.js";
 import { buildInspectorModel, fieldAt } from "../property-editor/inspector-model.js";
 import { validateComponentCssClasses } from "../property-editor/css-classes.js";
-import { DraftRulesCommand } from "./controller-commands.js";
+import { gridColumnFoldFor } from "./controller-commands.js";
 import { SCOPE_DATA_PROPERTY, movesData, dataPlaceErrorFor, assertFitsAt } from "./controller-data-paths.js";
 import { normalizeFormIdentity } from "./controller-form-settings.js";
 import { releaseHeldAction } from "./controller-held-actions.js";
@@ -38,7 +38,6 @@ import {
 import { renameWith, executeMovingData } from "./controller-renames.js";
 import { treeShape } from "./controller-tree-shape.js";
 import type { FormIdentity, BuilderRootSetting } from "./controller-types.js";
-import { gridColumnFoldFor } from "./controller-writes.js";
 import { sweepConfigurationTexts, type RenamedTextId } from "./translation-rules.js";
 
 /**
@@ -472,27 +471,6 @@ export function keepDraftsInStep(
     }
   }
   return kept;
-}
-
-/**
- * Each open draft's rules as `rewrite` leaves them, as one command for the step being made
- * ({@link DraftRulesCommand}); `undefined` when it leaves every draft's rules as they are.
- */
-export function draftRulesCommand(
-  controller: ControllerInternals,
-  rewrite: (componentId: string, rules: ComponentRules) => ComponentRules | undefined
-): DraftRulesCommand | undefined {
-  const changes: { id: string; before: ComponentRules | undefined; after: ComponentRules | undefined }[] = [];
-  for (const [id, draft] of controller.drafts) {
-    if (!isRecord(draft.rules)) {
-      continue;
-    }
-    const after = rewrite(id, draft.rules);
-    if (canonicalJson(after ?? null) !== canonicalJson(draft.rules)) {
-      changes.push({ id, before: structuredClone(draft.rules), after: structuredClone(after) });
-    }
-  }
-  return changes.length > 0 ? new DraftRulesCommand(controller.drafts, changes) : undefined;
 }
 
 /**
