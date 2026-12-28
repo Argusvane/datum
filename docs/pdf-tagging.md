@@ -76,7 +76,7 @@ component may set them; when `role` is absent the kernel picks a default from th
 
 | What the author placed | `PdfBlock.kind` | Structure role | Set by |
 |---|---|---|---|
-| a section with a label | `heading` + `group` | `H1`…`H6` for the label (level = nesting depth, capped at 6), then `Sect` around the content | `pdf-render-model.ts` `renderSection` |
+| a section with a label | `heading` + `group` | `H1`…`H6` for the label (level = nesting depth, capped at 6), then `Sect` around the content | `pdf-layout-blocks.ts` `renderSection` |
 | a section without a label, a box, a repeat row | `group` / `box` | `Div` | render model |
 | text, a label/value pair, a single checkmark, a checklist | `paragraph`, `labelValue`, `checkmark`, `checklist` | `P` | render model / kernel default |
 | a field (any widget) | `widget` | `Form`; the label text and the widget annotation live in the same element | kernel default |
@@ -234,7 +234,7 @@ leaves out:
 | the setting, its defaults and validation | `engine/form-engine/core/schema/pdf-layout.ts` (`PdfAccessibilityConfiguration`, `resolvePdfAccessibility`) |
 | the designer fields | `engine/form-engine/render/pdf/pdf-components.ts` (`pdf-document` property editor) |
 | layout → theme → default resolution | `engine/form-engine/render/pdf/pdf-render-model.ts`, `pdf-theme.ts` |
-| roles chosen per block | `pdf-render-model.ts` (`renderSection`, `renderBox`, `renderRepeat`, `renderImage`), `standard-renditions.ts` |
+| roles chosen per block | `pdf-layout-blocks.ts` (`renderSection`, `renderBox`, `renderRepeat`, `renderImage`), `standard-renditions.ts` |
 | the block fields (`role`, `alt`, `artifact`) and the role vocabulary | `engine/form-engine/render/pdf/pdf-document.ts` |
 | per-render override | `engine/form-engine/render/pdf/pdf-abi.ts` (`PdfRenderOptions.tagged`), `packages/pdf-kernel/src/kernel/render.ts` |
 | drawables remembering their block; running regions as artifacts | `packages/pdf-kernel/src/kernel/layout.ts` |
