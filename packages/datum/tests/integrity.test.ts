@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { WASM_ABI_VERSION } from "@argusvane/datum-engine";
 
 // @ts-expect-error plain .mjs script without typings
 import { integrityManifest, sri, writeIntegrityManifest } from "../scripts/integrity-manifest.mjs";
@@ -87,6 +88,27 @@ describe("Subresource Integrity for the sandbox module", () => {
     await expect(
       loadWasmValidationHost("https://cdn.example/datum-wasm-a.js", [], { integrity: sha("sha384", "not this") })
     ).rejects.toThrow(/sha384 digest is .* which the integrity it was given does not list/);
+  });
+
+  it("asks for a URL no cache holds after a load that failed, and checks that answer too", async () => {
+    const good = `export const WASM_ABI_VERSION=${JSON.stringify(WASM_ABI_VERSION)};export async function createWasmValidationHost(){ return { run(){}, dispose(){} }; }`;
+    const bodies = ["stale", "stale again", good];
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      asked.push(url);
+      const body = bodies[asked.length - 1];
+      return new Response(body, { status: 200 });
+    });
+    vi.spyOn(URL, "createObjectURL").mockImplementation(
+      () => `data:text/javascript;base64,${Buffer.from(good).toString("base64")}`
+    );
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const url = "https://cdn.example/datum-wasm-retried.js";
+    const load = () => loadWasmValidationHost(url, [], { integrity: sha("sha384", good) });
+    await expect(load()).rejects.toThrow(IntegrityError);
+    await expect(load()).rejects.toThrow(IntegrityError);
+    await expect(load()).resolves.toBeDefined();
+    expect(asked).toEqual([url, `${url}?retry=1`, `${url}?retry=2`]);
   });
 
   it("imports exactly the bytes it checked, from a blob: URL", async () => {
