@@ -329,7 +329,7 @@ In the package's `package.json`, `datumBinding` holds:
 
 `--skip` and `--only` take step names. The build fails if the bundle has any import, carries lit-html (lit arrives through `createBinding(lit, datum)`), or is over `budgetKb`.
 
-`datum-binding-check` takes `--binding`, `--assets`, `--only`, `--baseline`, `--report`, `--browser` (`chromium`, `firefox`, `webkit`), `--port`, `--case-timeout`, `--offline`, `--continue`, `--list` and `--help`.
+`datum-binding-check` takes `--binding`, `--assets`, `--only`, `--baseline`, `--report`, `--browser` (`chromium`, `firefox`, `webkit`), `--port`, `--case-timeout`, `--jobs`, `--offline`, `--continue`, `--list` and `--help`.
 
 It needs Playwright and, for any binding but Datum's own, esbuild.
 

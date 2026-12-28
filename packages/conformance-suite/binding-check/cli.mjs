@@ -5,6 +5,7 @@
 // Exit codes: 0 every case that ran passed, 1 a case failed, 2 usage error or nothing was asserted,
 // 3 preflight (Playwright, esbuild or the browser missing; assets; selfCheck), 4 internal error.
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildRun, DATUM_BINDING, PreflightError } from "./build.mjs";
@@ -38,6 +39,8 @@ Usage
   --port      First port to try (default: any free port).
   --offline   Abort a request to any host the server, a route or "network" does not answer, and fail the run naming it.
   --continue  Run the cases although preflight found a problem.
+  --jobs      How many cases run at once, each on a page of its own (default: half the machine's cores, 4 at most, 2 at most
+              in firefox; 1 runs them one after another). The cases are reported in the catalogue's order whatever the number.
   --list      List the cases. --case-timeout ms (default 60000).
 
 Needs Playwright and a browser (npx playwright install chromium), and esbuild for any binding but datum: optional
@@ -45,6 +48,44 @@ peer dependencies of @argusvane/datum-conformance-suite, used by this command al
 Exit: 0 pass, 1 a case failed, 2 usage error or nothing asserted, 3 preflight, 4 internal.`;
 
 class Usage extends Error {}
+
+/** The most cases `--jobs` lets run at once: every one holds an open page, and a browser with more than these only waits on itself. */
+export const MAX_JOBS = 16;
+
+/**
+ * The cases run at once when `--jobs` is not given: half the cores, so that the browser's own processes have the other
+ * half, and 4 at most. A case waits on the page far more than it computes, so more pages than this gain little.
+ * Firefox gets 2 at most: with four pages it runs the corpus slower than with two, and slowly enough on a busy machine
+ * that the cases which time a pause in typing fail.
+ */
+export function defaultJobs(browser = "chromium", cores = availableParallelism()) {
+  return Math.max(1, Math.min(browser === "firefox" ? 2 : 4, Math.floor(cores / 2)));
+}
+
+/**
+ * Runs `run(item, index)` over `items`, `jobs` at a time, and resolves to the outcomes in the order of `items`.
+ * `settled(outcome, index)` is called once per item in that same order, as soon as the item and every one before it are done.
+ */
+export async function inOrder(items, jobs, run, settled = () => undefined) {
+  const outcomes = new Array(items.length);
+  const done = new Array(items.length).fill(false);
+  let next = 0;
+  let reported = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      outcomes[index] = await run(items[index], index);
+      done[index] = true;
+      while (reported < items.length && done[reported]) {
+        settled(outcomes[reported], reported);
+        reported += 1;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(jobs, items.length) }, worker));
+  return outcomes;
+}
 
 function parse(argv) {
   const out = { only: [], port: 0, caseTimeout: 60000, browser: "chromium" };
@@ -66,6 +107,7 @@ function parse(argv) {
     else if (arg === "--browser") out.browser = next();
     else if (arg === "--port") out.port = Number(next());
     else if (arg === "--case-timeout") out.caseTimeout = Number(next());
+    else if (arg === "--jobs") out.jobs = Number(next());
     else if (arg === "--continue") out.continue = true;
     else if (arg === "--offline") out.offline = true;
     else if (arg === "--list") out.list = true;
@@ -76,6 +118,9 @@ function parse(argv) {
   if (!Number.isInteger(out.port) || out.port < 0 || out.port > 65500) throw new Usage("--port needs a port number");
   if (!Number.isFinite(out.caseTimeout) || out.caseTimeout <= 0)
     throw new Usage("--case-timeout needs a number of milliseconds");
+  out.jobs ??= defaultJobs(out.browser);
+  if (!Number.isInteger(out.jobs) || out.jobs < 1 || out.jobs > MAX_JOBS)
+    throw new Usage(`--jobs needs a whole number from 1 to ${MAX_JOBS}`);
   return out;
 }
 
@@ -370,7 +415,8 @@ export async function runBindingCheck(
         });
     } else {
       for (const p of preflight.problems) out(`PREFLIGHT  ${p}  (continuing: --continue)`);
-      for (const spec of selected) {
+      // One case, on a page of its own that is opened and closed here: the cases that run beside it share the browser and no page.
+      const runCase = async (spec) => {
         const t0 = Date.now();
         const result = {
           id: spec.id,
@@ -452,11 +498,15 @@ export async function runBindingCheck(
           result.status = "fail";
           result.message = `listed as known but passes: remove it from "known" in binding-check.json (${listed.reason})`;
         }
-        results.push(result);
-        out(
-          `${result.status.toUpperCase().padEnd(8)}${spec.id.padEnd(8)}${spec.title}${result.message ? `\n          ${result.message}` : ""}`
-        );
-      }
+        return result;
+      };
+      results.push(
+        ...(await inOrder(selected, args.jobs, runCase, (result) =>
+          out(
+            `${result.status.toUpperCase().padEnd(8)}${result.id.padEnd(8)}${result.title}${result.message ? `\n          ${result.message}` : ""}`
+          )
+        ))
+      );
     }
 
     // The console output of the design system's scripts, across the run.

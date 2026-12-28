@@ -12,6 +12,10 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Added
 
+- `datum-binding-check`: a new option, `--jobs <n>`, runs that many cases at once, each on a page of its own. Without it
+  the command runs half the machine's cores' worth, 4 at most and 2 at most in Firefox, so a run takes about half the
+  time it did; `--jobs 1` runs the cases one after another, as before. The cases are reported in the catalogue's order
+  whatever the number.
 - `datum-host-check` and the Java host kit: PDF-15 also holds a host to a report on a signed PDF whose signer and
   timestamp authority have names that are not text. A host that passed before may fail.
 - `datum-host-check` and the Java host kit: PDF-17 also holds a host to a seal that no PDF layout can loosen, and PDF-07

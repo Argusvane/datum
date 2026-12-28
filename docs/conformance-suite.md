@@ -285,6 +285,7 @@ The host module the cases mount through (the renderer, the runtime and Datum's b
 | `--browser chromium \| firefox \| webkit` | Chromium is the default and the only one the corpus is verified on |
 | `--port <n>` | the first port to try; the first free one of the thirty from it is used (default: any free port) |
 | `--case-timeout <ms>` | per case, default 60000 |
+| `--jobs <n>` | how many cases run at once, each on a page of its own: by default half the machine's cores, 4 at most (2 at most in Firefox, which runs four pages slower than two); `1` runs them one after another. The cases are reported in the catalogue's order whatever the number |
 | `--continue` | run the cases although preflight found a problem |
 
 ### The assets file
