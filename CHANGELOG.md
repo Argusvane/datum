@@ -618,6 +618,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 ### Fixed
 
+- The builder: adding, dropping or moving a component no longer leaves the last component's id error or style class
+  warning in the inspector of the one now selected.
 - Builder: a panel left open in one workspace no longer opens in the next. Each workspace keeps its own: Tests open in
   Journeys stays there when you go to Print, and is not put up in Print when a narrow window is widened. Show me on the
   form, Record and Open rule still bring the Tests panel along.

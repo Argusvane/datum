@@ -758,7 +758,7 @@ export class BuilderController {
         this.componentRegistry = undefined;
         this.registeredTypes = [];
       }
-      this.selectedId = undefined;
+      this.setSelection(undefined);
       this.counter = 1;
       // Another load: the author's agreement to load the last one's remote pictures does not carry over.
       this.remoteLoad = newRemoteLoadToken();
@@ -766,10 +766,6 @@ export class BuilderController {
       this.heldAction = undefined;
       // What the last form refused or flagged belongs to that form, not this one.
       this.dropError = undefined;
-      this.idError = undefined;
-      this.cssClassError = undefined;
-      this.cssClassWarning = undefined;
-      this.dataKeyError = undefined;
       this.renameNotesValue = [];
       this.openRename = undefined;
       this.recentSteps = [];
@@ -2820,6 +2816,17 @@ export class BuilderController {
     // a refused drop or move's reason: the canvas paints it as an alert on every change.
     this.heldAction = undefined;
     this.dropError = undefined;
+    this.setSelection(componentId);
+    this.emit("selection", { selectedComponentId: componentId });
+    this.emitChange("select");
+  }
+
+  /**
+   * Moves the selection to `componentId` and works out its messages: every way of selecting comes
+   * through here, so the last component's never stay on the next. Announces nothing; the caller
+   * emits the change that moved it. A rename keeps its component, so it moves the id alone.
+   */
+  private setSelection(componentId: string | undefined): void {
     this.selectedId = componentId;
     // Drafts survive a selection change, so the id error has to follow the new selection
     // rather than simply clearing — coming back to a field with a clashing id must still say so.
@@ -2830,8 +2837,6 @@ export class BuilderController {
     this.refreshCssClassChecks();
     // The data key only while a draft changes it (see dataKeyError).
     this.dataKeyError = draft && componentId ? dataPlaceErrorFor(this.internals, componentId) : undefined;
-    this.emit("selection", { selectedComponentId: componentId });
-    this.emitChange("select");
   }
 
   /**
@@ -3520,11 +3525,7 @@ export class BuilderController {
    */
   private reconcileSelection(): void {
     if (this.selectedId !== undefined && !this.editor.componentTree().find(this.selectedId)) {
-      this.selectedId = undefined;
-      this.idError = undefined;
-      this.cssClassError = undefined;
-      this.cssClassWarning = undefined;
-      this.dataKeyError = undefined;
+      this.setSelection(undefined);
       this.emit("selection", { selectedComponentId: undefined });
     }
   }

@@ -212,7 +212,7 @@ export function performDrop(controller: ControllerInternals, intent: BuilderDrop
   if (moved) {
     warnOfUnownedReads(controller, unownedBefore);
   }
-  controller.selectedId = intent.kind === "insert-template" ? intent.component.id : intent.componentId;
+  controller.setSelection(intent.kind === "insert-template" ? intent.component.id : intent.componentId);
   const reason = intent.kind === "insert-template" ? "add" : "move";
   // Heard inside the step a move of data opened, so a follow-up made as it is heard joins it.
   if (moved) {

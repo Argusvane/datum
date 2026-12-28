@@ -116,7 +116,7 @@ export function addNode(
     return undefined;
   }
   controller.dropError = undefined;
-  controller.selectedId = id;
+  controller.setSelection(id);
   controller.emitChange("add");
   return id;
 }
@@ -238,10 +238,7 @@ export function insertComponents(
   const ids = placed.map(({ node }) => node.id);
   controller.dropError = undefined;
   if ((options.select ?? "first") === "first") {
-    controller.selectedId = ids[0];
-    controller.idError = undefined;
-    controller.dataKeyError = undefined;
-    controller.refreshCssClassChecks();
+    controller.setSelection(ids[0]);
   }
   controller.emitChange("add");
   return { ok: true, ids };
