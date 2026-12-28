@@ -149,7 +149,7 @@ async function loadHost(
     // The integrity check is a chunk of its own: only a page that sets wasm-integrity loads it.
     const imported: Promise<WasmModule> = checked
       ? import("./integrity.js").then(({ importWithIntegrity }) =>
-          importWithIntegrity<WasmModule>(url, integrity.trim(), `The sandbox module at ${url}`)
+          importWithIntegrity<WasmModule>(importUrl(url), integrity.trim(), `The sandbox module at ${url}`)
         )
       : importUnredirected<WasmModule>(importUrl(url));
     load = imported.then(
@@ -170,11 +170,13 @@ async function loadHost(
         return module;
       },
       (error: unknown): never => {
+        // Forgotten below. The next load asks for a fresh URL, so bytes the browser's cache holds
+        // are not checked and refused again after the server has the right ones.
+        noteImportFailure(url);
         if (error instanceof Error && error.name === "IntegrityError") {
           throw error;
         }
-        // A module that is not there (deleted, blocked, a 404) names itself; forgotten below.
-        noteImportFailure(url);
+        // A module that is not there (deleted, blocked, a 404) names itself.
         throw new ChunkLoadError(`The sandbox module (${url})`, error);
       }
     );

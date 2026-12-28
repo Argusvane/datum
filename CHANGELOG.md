@@ -620,6 +620,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 
 - Builder: dropping a component whose starting content does not fit its own slots is refused with the reason, as adding it
   is. The drop placed it.
+- `wasm-integrity`: after the sandbox module failed to load or did not match its hash, the next try (Try it's Retry
+  included) asks for a fresh URL. It could get the same wrong copy from the browser's cache.
 - The builder: adding, dropping or moving a component no longer leaves the last component's id error or style class
   warning in the inspector of the one now selected.
 - Builder: a panel left open in one workspace no longer opens in the next. Each workspace keeps its own: Tests open in
