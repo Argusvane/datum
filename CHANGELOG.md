@@ -631,6 +631,9 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Builder: a panel left open in one workspace no longer opens in the next. Each workspace keeps its own: Tests open in
   Journeys stays there when you go to Print, and is not put up in Print when a narrow window is widened. Show me on the
   form, Record and Open rule still bring the Tests panel along.
+- Renderer: on a live form, tabs, steps and data grids drawn inside a grid's rows have an adapter record per row in
+  `LiveForm.selfCheck()` and `adapterOf(key)`; each row's replaced the one before. `adapterOf` also answers the component
+  id of a field or a group drawn in rows, with the first row's.
 - Builder: dragging the first component onto a form that holds only its starting Submit button shows the blue line above
   the button, where the component lands. It was drawn below the button.
 - Builder: the quick add card works in Safari: a press on a component type, or on All components, closed the card and
