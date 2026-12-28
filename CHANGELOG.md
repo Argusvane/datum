@@ -1697,6 +1697,8 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
   `featureIgnoredMessage` and `unknownFeaturesMessage`, the sentences for a feature the `features` list leaves out
   and for words in it that name no feature, are exported from the engine's root. `<datum-form>`,
   `<datum-form-builder>`, Try it and the agent's form check now use them, so each is written in one place.
+- `FeatureGate`, one element's `features` list with the warning or the error for what it leaves out, is exported from the
+  engine's root. `<datum-form>` and `<datum-form-renderer>` now share it.
 
 ### Removed
 

@@ -160,12 +160,12 @@ export function readComponentPrintNote(
 export type LivePrintDecision = "keep" | "drop" | undefined;
 
 /**
- * No answer given, as the printed field reads one (`render/print/field-answer.ts`) and validation
- * does (`isEmptyValue`): text of spaces alone and a number that is not finite are none, as is an
- * unticked lone checkbox.
+ * No answer given, as a printed field and validation (`isEmptyValue`) read one: text of spaces
+ * alone and a number that is not finite are none, as is a checkboxes group with nothing ticked. A
+ * lone `false` is an answer here: a printed yes / no field words it.
  */
-function isEmptyAnswer(value: unknown): boolean {
-  if (value === undefined || value === null || value === false) {
+export function isBlankAnswer(value: unknown): boolean {
+  if (value === undefined || value === null) {
     return true;
   }
   if (typeof value === "string") {
@@ -184,9 +184,9 @@ function isEmptyAnswer(value: unknown): boolean {
   return false;
 }
 
-/** Whether `value` holds an answer: not blank (spaces alone are blank), not an empty list, not a checkboxes group with nothing ticked. */
+/** Whether `value` holds an answer: not blank (spaces alone are blank), not an empty list, not a checkboxes group with nothing ticked, not an unticked lone checkbox. */
 export function holdsPrintAnswer(value: unknown): boolean {
-  return !isEmptyAnswer(value);
+  return value !== false && !isBlankAnswer(value);
 }
 
 /** The decisions of a print, from {@link livePrintPlan}. */

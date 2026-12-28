@@ -4,7 +4,7 @@
  * and what the runtime is built with so a submit runs in it.
  */
 import type {
-  FormFeature,
+  FeatureGate,
   FormRuntime,
   WasmAbiCheck,
   WasmPluginModule,
@@ -33,9 +33,8 @@ export interface FormSandboxHost {
   element: HTMLElement;
   /** The runtime bound now, if any. */
   runtime: () => FormRuntime | undefined;
-  allows: (feature: FormFeature) => boolean;
-  ignoreLeftOut: (feature: FormFeature, asked: string) => void;
-  leftOut: (feature: FormFeature, what: string) => Error;
+  /** The element's `features` list. */
+  gate: FeatureGate;
   /** Why the module `spec` names may not be imported now (see the element's `moduleOriginProblem`). */
   moduleOriginProblem: (name: "wasm", spec: string) => string | undefined;
   /** Asks for the runtime to be built again. */
@@ -181,8 +180,8 @@ export class FormSandbox {
       return false;
     }
     // Asked for, but the list leaves the sandbox out: no stage, no module request.
-    if (!this.host.allows("wasm")) {
-      this.host.ignoreLeftOut("wasm", "the wasm attribute and wasmValidationHost");
+    if (!this.host.gate.allows("wasm")) {
+      this.host.gate.ignoreLeftOut("wasm", "the wasm attribute and wasmValidationHost");
       return false;
     }
     return true;
@@ -213,8 +212,8 @@ export class FormSandbox {
 
   /** The sandbox to run in: the page's, else the module's for the current spec and plugins, loading it if need be. */
   private ensure(): Promise<WasmValidationHost> {
-    if (!this.host.allows("wasm")) {
-      return Promise.reject(this.host.leftOut("wasm", "The validation sandbox"));
+    if (!this.host.gate.allows("wasm")) {
+      return Promise.reject(this.host.gate.leftOut("wasm", "The validation sandbox"));
     }
     if (this.assigned !== undefined) {
       // The page's host is no module this element loaded, so its ABI is compared here, before

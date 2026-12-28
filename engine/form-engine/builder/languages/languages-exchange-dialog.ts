@@ -16,6 +16,7 @@
  * it (the dialog's own `cancel`, and a key handler for an engine that has no modal dialog).
  */
 import { rootStyleMarkup } from "../../render/web-component/root-styles.js";
+import { saveFile } from "../../render/core/save-file.js";
 import type { BuilderController } from "../controller/builder-controller.js";
 import { languageCodeProblem, withLanguageAdded } from "../controller/language-edits.js";
 import type { BuilderTextKey, BuilderWords } from "../logic/builder-texts.js";
@@ -490,7 +491,7 @@ class ExportDialog extends ExchangeDialog {
       return;
     }
     for (const file of files) {
-      downloadFile(this.host.root.ownerDocument, file.name, file.mime, file.content);
+      saveFile(new Blob([file.content], { type: file.mime }), file.name, this.host.root.ownerDocument);
     }
     this.announce(this.w("languages.exchange.say.downloaded", { names: files.map((file) => file.name).join(", ") }));
   }
@@ -526,17 +527,6 @@ class ExportDialog extends ExchangeDialog {
       box?.select();
     }
   }
-}
-
-/** A Blob behind an anchor click. The object URL is revoked a second later, so the download has started. */
-function downloadFile(doc: Document, name: string, mime: string, content: string): void {
-  const blob = new Blob([content], { type: mime });
-  const url = URL.createObjectURL(blob);
-  const link = doc.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // --- Import ----------------------------------------------------------------------------------------

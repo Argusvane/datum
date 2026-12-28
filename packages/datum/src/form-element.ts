@@ -82,8 +82,7 @@ import {
   AGENT_ACCESS_VALUES,
   DEFAULT_AGENT_ACCESS,
   FORM_FEATURE_PRESETS,
-  featureIgnoredMessage,
-  featureLeftOutMessage,
+  FeatureGate,
   parseFormFeatures,
   plainHostContext,
   unknownFeaturesMessage,
@@ -343,13 +342,13 @@ export class DatumFormElement extends DatumHostElement {
   private riskyPatternsValue: "refuse" | "allow" | undefined;
   private rowsCapValue: number | undefined;
 
+  /** The `features` list, and what it leaves out. */
+  private readonly gate = new FeatureGate(this);
   /** The validation sandbox: `wasm`, the page's host, and the module loaded for them. */
   private readonly sandbox = new FormSandbox({
     element: this,
     runtime: () => this.runtimeValue,
-    allows: (feature) => this.allows(feature),
-    ignoreLeftOut: (feature, asked) => this.ignoreLeftOut(feature, asked),
-    leftOut: (feature, what) => this.leftOut(feature, what),
+    gate: this.gate,
     moduleOriginProblem: (name, spec) => this.moduleOriginProblem(name, spec),
     rebuild: () => this.request("runtime")
   });
@@ -358,13 +357,10 @@ export class DatumFormElement extends DatumHostElement {
   private signingProvidersValue: readonly SigningProvider[] | undefined;
   private signingValue: SubmissionSigningOptions | undefined;
   private signWithValue: string | null = null;
-  /** What the bound runtime is reported as: settled changes, page moves, the sandbox's exchange, and the autosave. */
   private readonly pdfs = new FormPdf({
     element: this,
     unresolvedThemes: this.unresolvedThemes,
-    allows: (feature) => this.allows(feature),
-    ignoreLeftOut: (feature, asked) => this.ignoreLeftOut(feature, asked),
-    leftOut: (feature, what) => this.leftOut(feature, what),
+    gate: this.gate,
     allowsSigning: (asked) => this.allowsSigning(asked),
     moduleOriginProblem: (name, spec) => this.moduleOriginProblem(name, spec),
     agentProvenance: (by) => this.agentProvenance(by),
@@ -372,11 +368,10 @@ export class DatumFormElement extends DatumHostElement {
   });
   private readonly drafts = new FormDrafts({
     element: this,
-    allows: (feature) => this.allows(feature),
-    ignoreLeftOut: (feature, asked) => this.ignoreLeftOut(feature, asked),
-    leftOut: (feature, what) => this.leftOut(feature, what),
+    gate: this.gate,
     requireRuntime: () => this.requireRuntime()
   });
+  /** What the bound runtime is reported as: settled changes, page moves, the sandbox's exchange, and the autosave. */
   private readonly reports = new RuntimeReports({
     element: this,
     draft: () => this.drafts.current(),
@@ -386,8 +381,7 @@ export class DatumFormElement extends DatumHostElement {
   private readonly journeyControl = new FormJourney({
     element: this,
     runtime: () => this.runtimeValue,
-    allows: (feature) => this.allows(feature),
-    ignoreLeftOut: (feature, asked) => this.ignoreLeftOut(feature, asked),
+    gate: this.gate,
     reportChunkLoadFailure: (error) => this.reportChunkLoadFailure(error)
   });
   private validateTimeoutValue: number | undefined;
@@ -464,12 +458,8 @@ export class DatumFormElement extends DatumHostElement {
    * from markup, and its origin is checked again as the module is about to be imported.
    */
   private readonly attributeModuleSpecs = new Map<string, string>();
-  /** The features that exist; `undefined`, the attribute absent, is every one. */
-  private featuresValue: ReadonlySet<FormFeature> | undefined;
   /** The `agent-access` policy as set; `undefined`, the attribute absent, is `DEFAULT_AGENT_ACCESS`. */
   private agentAccessValue: AgentAccess | undefined;
-  /** Features already warned about as asked-for-but-left-out: once each, until the list changes. */
-  private readonly warnedFeatures = new Set<FormFeature>();
   private runtimeValue: FormRuntime | undefined;
   /**
    * The agent tools, while the `agent` token is on and the element is on the page ({@link AgentSlot}).
@@ -539,9 +529,9 @@ export class DatumFormElement extends DatumHostElement {
     if (
       this.srcValue !== undefined &&
       this.definitionValue === undefined &&
-      this.allows("journeys") &&
+      this.gate.allows("journeys") &&
       ((this.journeyControl.choice !== undefined && this.journeyControl.choice !== "form") ||
-        this.featuresValue?.has("journeys") === true)
+        this.gate.names("journeys"))
     ) {
       this.prefetchJourneys();
     }
@@ -604,7 +594,7 @@ export class DatumFormElement extends DatumHostElement {
             this.debugValue &&
             this.runtimeValue &&
             this.definitionValue &&
-            this.allows("journeys") &&
+            this.gate.allows("journeys") &&
             readJourneys(this.definitionValue).length > 0
           ) {
             reportJourneyDiagnostics(this, this.definitionValue);
@@ -696,25 +686,24 @@ export class DatumFormElement extends DatumHostElement {
    * `features="all agent"` turns it on.
    */
   public get features(): readonly FormFeature[] | undefined {
-    return this.featuresValue ? [...this.featuresValue] : undefined;
+    return this.gate.list && [...this.gate.list];
   }
 
   public set features(value: FormFeaturesInput | null | undefined) {
-    const previous = this.featuresValue;
+    const previous = this.gate.list;
     if (value === undefined || value === null) {
-      this.featuresValue = undefined;
+      this.gate.list = undefined;
     } else {
       const parsed = parseFormFeatures(value);
-      this.featuresValue = new Set(parsed.features);
+      this.gate.list = new Set(parsed.features);
       if (parsed.unknown.length > 0) {
         // Left out rather than read as "everything": a typo can only narrow what exists.
         reportError(this, "features.unknown", unknownFeaturesMessage(parsed.unknown));
       }
     }
-    this.warnedFeatures.clear();
     // A list that differs only in `agent`: the runtime is built the same either
     // way, so it is kept with its answers and only the agent tools are registered or withdrawn.
-    if (!differsOnlyInAgent(previous, this.featuresValue, FORM_FEATURE_PRESETS.all)) {
+    if (!differsOnlyInAgent(previous, this.gate.list, FORM_FEATURE_PRESETS.all)) {
       this.request("runtime");
     }
     this.syncAgent(true);
@@ -762,28 +751,6 @@ export class DatumFormElement extends DatumHostElement {
   /** @internal The policy that applies: what was set, else `DEFAULT_AGENT_ACCESS`. Read by `agent-host.ts`. */
   public get agentAccessPolicy(): AgentAccess {
     return this.agentAccessValue ?? DEFAULT_AGENT_ACCESS;
-  }
-
-  /** Whether the `features` list (when there is one) has `feature`. */
-  private allows(feature: FormFeature): boolean {
-    return this.featuresValue === undefined || this.featuresValue.has(feature);
-  }
-
-  /**
-   * Something the page or the definition asked of a feature the list leaves out: ignored, with one
-   * console warning per feature (never a throw, never a `datum-error`: the page wrote the list).
-   */
-  private ignoreLeftOut(feature: FormFeature, asked: string): void {
-    if (this.warnedFeatures.has(feature)) {
-      return;
-    }
-    this.warnedFeatures.add(feature);
-    console.warn(featureIgnoredMessage(this.tagName.toLowerCase(), feature, asked));
-  }
-
-  /** The error a method of a left-out feature fails with. */
-  private leftOut(feature: FormFeature, what: string): Error {
-    return new Error(featureLeftOutMessage(this.tagName.toLowerCase(), feature, what));
   }
 
   /**
@@ -1730,8 +1697,8 @@ export class DatumFormElement extends DatumHostElement {
 
   /** The chunk's attachment for a call: the token must be on and the element on the page. */
   private requireAgent(what: string): Promise<FormAgentAttachment> {
-    if (this.featuresValue?.has("agent") !== true) {
-      return Promise.reject(this.leftOut("agent", what));
+    if (!this.gate.names("agent")) {
+      return Promise.reject(this.gate.leftOut("agent", what));
     }
     if (this.agentAccessPolicy === "never") {
       return Promise.reject(new Error(`${what} is not available: agent-access is "never" on this <datum-form>`));
@@ -1762,7 +1729,7 @@ export class DatumFormElement extends DatumHostElement {
    */
   private syncAgent(reannounce = false): void {
     // `agent-access="never"` is the token's absence for this element alone.
-    const wanted = this.isConnected && this.featuresValue?.has("agent") === true && this.agentAccessPolicy !== "never";
+    const wanted = this.isConnected && this.gate.names("agent") && this.agentAccessPolicy !== "never";
     if (!wanted) {
       this.agentRuntime = undefined;
     }
@@ -1991,8 +1958,8 @@ export class DatumFormElement extends DatumHostElement {
    * in another language than the form shows, leaving the form's own as it is.
    */
   public async print(options: PrintCallOptions = {}): Promise<void> {
-    if (!this.allows("print")) {
-      throw this.leftOut("print", "print()");
+    if (!this.gate.allows("print")) {
+      throw this.gate.leftOut("print", "print()");
     }
     const later = this.afterBuild(() => this.print(options));
     if (later) {
@@ -2013,13 +1980,13 @@ export class DatumFormElement extends DatumHostElement {
 
   /** The PDF layouts the definition declares, for a page offering a choice; none when `pdf` is left out of `features`. */
   public pdfLayouts(): PdfLayoutOption[] {
-    return this.allows("pdf") ? (this.rendererEl?.pdfLayouts() ?? []) : [];
+    return this.gate.allows("pdf") ? (this.rendererEl?.pdfLayouts() ?? []) : [];
   }
 
   /** The journeys the definition declares, for a page offering a choice (`journey`). */
   public journeys(): DatumFormJourneyOption[] {
     const runtime = this.runtimeValue;
-    if (!runtime || !this.allows("journeys")) {
+    if (!runtime || !this.gate.allows("journeys")) {
       return [];
     }
     const locale = runtime.state().locale;
@@ -2066,8 +2033,8 @@ export class DatumFormElement extends DatumHostElement {
 
   /** Back: the page before this one on the path as the answers stand now. Nothing is checked. */
   public previousPage(): Promise<JourneyNavigationResult> {
-    if (!this.allows("journeys")) {
-      return Promise.reject(this.leftOut("journeys", "previousPage()"));
+    if (!this.gate.allows("journeys")) {
+      return Promise.reject(this.gate.leftOut("journeys", "previousPage()"));
     }
     // Not `async`, which would add turns before a built form moves; with no form the call still
     // rejects rather than throws, as it does for every other cause.
@@ -2083,8 +2050,8 @@ export class DatumFormElement extends DatumHostElement {
    * completed) — a task list's link, the address bar's back button. Refused otherwise.
    */
   public goToPage(pageId: string): Promise<JourneyNavigationResult> {
-    if (!this.allows("journeys")) {
-      return Promise.reject(this.leftOut("journeys", "goToPage()"));
+    if (!this.gate.allows("journeys")) {
+      return Promise.reject(this.gate.leftOut("journeys", "goToPage()"));
     }
     // As `previousPage()`: no form is a rejection, never a throw.
     try {
@@ -2124,8 +2091,8 @@ export class DatumFormElement extends DatumHostElement {
 
   /** Switches locale; throws for one the form does not support. */
   public setLocale(locale: string): void {
-    if (!this.allows("translations")) {
-      throw this.leftOut("translations", "setLocale()");
+    if (!this.gate.allows("translations")) {
+      throw this.gate.leftOut("translations", "setLocale()");
     }
     this.localeValue = locale;
     // Synchronous, so it cannot wait for a journey form's runtime: it throws while one loads
@@ -2279,7 +2246,7 @@ export class DatumFormElement extends DatumHostElement {
           break;
         case "pdf":
           // Served here only when PDFs are possible; otherwise it passes through as unhandled.
-          if (this.allows("pdf") && this.pdfs.possible) {
+          if (this.gate.allows("pdf") && this.pdfs.possible) {
             event.stopPropagation();
             this.root.querySelector("[data-pdf-error]")?.remove();
             // The button checks the answers first, as Submit does: an invalid form
@@ -2560,8 +2527,8 @@ export class DatumFormElement extends DatumHostElement {
       }
       runtime = createFormRuntime(this.definitionValue, {
         dataSources: this.allowsDataSources() ? this.dataSourcesValue : this.ignoredDataSources(),
-        pluginDataSources: this.allows("data-sources"),
-        translations: this.allows("translations") ? this.translationsValue : undefined,
+        pluginDataSources: this.gate.allows("data-sources"),
+        translations: this.gate.allows("translations") ? this.translationsValue : undefined,
         componentDefinitions: this.componentDefinitionsValue,
         plugins: this.pluginsValue,
         pluginRegistry: this.pluginRegistryValue,
@@ -2580,7 +2547,7 @@ export class DatumFormElement extends DatumHostElement {
         journeyEngine,
         // The way to the service for the checks a journey asks of it.
         journeyServerValidator: this.journeyControl.validator(),
-        journeyServerValidationTimeoutMs: this.allows("server-validation") ? this.validateTimeoutValue : undefined,
+        journeyServerValidationTimeoutMs: this.gate.allows("server-validation") ? this.validateTimeoutValue : undefined,
         ...(this.dataSourceTimeoutValue !== undefined ? { dataSourceTimeoutMs: this.dataSourceTimeoutValue } : {}),
         // The policy for rules the parser rejects (formulas), for the runtime's compile and its sandbox.
         ...(this.formulaErrorsValue !== undefined ? { formulaErrors: this.formulaErrorsValue } : {}),
@@ -2611,7 +2578,7 @@ export class DatumFormElement extends DatumHostElement {
       this.showFormError(new Error(message));
       reportError(this, "definition.duplicate-ids", message);
     }
-    if (this.debugValue && this.allows("journeys") && readJourneys(this.definitionValue).length > 0) {
+    if (this.debugValue && this.gate.allows("journeys") && readJourneys(this.definitionValue).length > 0) {
       reportJourneyDiagnostics(this, this.definitionValue);
     }
     // A new form has no receipt yet; the last one was for the form that went.
@@ -2667,7 +2634,7 @@ export class DatumFormElement extends DatumHostElement {
 
   /** Whether the definition runs on the journeys runtime: it has journeys, and `features` (when set) lists them. */
   private needsJourneysRuntime(definition: FormDefinition | undefined): boolean {
-    return definition !== undefined && this.allows("journeys") && readJourneys(definition).length > 0;
+    return definition !== undefined && this.gate.allows("journeys") && readJourneys(definition).length > 0;
   }
 
   /** Starts the journeys runtime loading ahead of the build that needs it; a failure is the build's to report. */
@@ -2728,7 +2695,7 @@ export class DatumFormElement extends DatumHostElement {
   /** A text the element words itself when the form has no runtime: the page's `texts` in the page's locale, else the engine's English (`DEFAULT_FORM_TEXTS`). */
   private ownText(key: "definitionUnavailable" | "journeysUnavailable" | "retry"): string {
     return resolveFormText(this.textsValue, key, this.localeValue ?? "en", undefined, undefined, {
-      catalog: this.allows("translations") ? this.translationsValue : undefined
+      catalog: this.gate.allows("translations") ? this.translationsValue : undefined
     });
   }
 
@@ -2772,9 +2739,9 @@ export class DatumFormElement extends DatumHostElement {
     // placed one fills the author's slot, and `frame` / `frame-fixed` the short form
     // of `chrome.frame`. They merge into the page's `chrome`; a setting both give is
     // the `chrome` property's.
-    const translations = this.allows("translations");
+    const translations = this.gate.allows("translations");
     if (!translations && (this.languageSwitcherValue || this.translationsValue !== undefined)) {
-      this.ignoreLeftOut("translations", "the language-switcher and translations settings");
+      this.gate.ignoreLeftOut("translations", "the language-switcher and translations settings");
     }
     const shorthand: FormChromeConfiguration = {
       ...(this.languageSwitcherValue && translations ? { header: [{ type: "language-switcher" as const }] } : {}),
@@ -2809,8 +2776,8 @@ export class DatumFormElement extends DatumHostElement {
     if (!runtime || !requested) {
       return;
     }
-    if (!this.allows("translations")) {
-      this.ignoreLeftOut("translations", "the locale setting");
+    if (!this.gate.allows("translations")) {
+      this.gate.ignoreLeftOut("translations", "the locale setting");
       return;
     }
     const target = this.negotiatedLocale(requested);
@@ -2909,11 +2876,11 @@ export class DatumFormElement extends DatumHostElement {
 
   /** Whether the page's data sources (and the plugins') reach the form; asking for them while left out is warned about once. */
   private allowsDataSources(): boolean {
-    if (this.allows("data-sources")) {
+    if (this.gate.allows("data-sources")) {
       return true;
     }
     if (this.dataSourcesValue !== undefined || withPluginDataSources(undefined, this.allPlugins()) !== undefined) {
-      this.ignoreLeftOut("data-sources", "the dataSources setting and the plugins' data sources");
+      this.gate.ignoreLeftOut("data-sources", "the dataSources setting and the plugins' data sources");
     }
     return false;
   }
@@ -2924,7 +2891,7 @@ export class DatumFormElement extends DatumHostElement {
    * inline note for something the page chose to leave out. Undefined when the feature is allowed.
    */
   private ignoredDataSources(): DataSourceSet | undefined {
-    if (this.allows("data-sources")) {
+    if (this.gate.allows("data-sources")) {
       return undefined;
     }
     // A DataSourceSet (not a bare runtime): `has` claims every id so the stub, not the runtime's
@@ -2933,7 +2900,7 @@ export class DatumFormElement extends DatumHostElement {
       has: () => true,
       ids: () => [],
       load: async () => {
-        this.ignoreLeftOut("data-sources", "the data sources the definition names");
+        this.gate.ignoreLeftOut("data-sources", "the data sources the definition names");
         return { items: [] };
       }
     };
@@ -2941,7 +2908,7 @@ export class DatumFormElement extends DatumHostElement {
 
   /** Whether signing is there; a signing setting made while it is left out (`used` says this very call made one) is warned about once. */
   private allowsSigning(asked: string, used = false): boolean {
-    if (this.allows("signing")) {
+    if (this.gate.allows("signing")) {
       return true;
     }
     if (
@@ -2952,15 +2919,15 @@ export class DatumFormElement extends DatumHostElement {
       this.signWithValue !== null ||
       this.pdfs.signer !== undefined
     ) {
-      this.ignoreLeftOut("signing", `the signing settings (${asked})`);
+      this.gate.ignoreLeftOut("signing", `the signing settings (${asked})`);
     }
     return false;
   }
 
   /** Throws for a journey method when the list leaves journeys out. */
   private requireJourneys(what: string): void {
-    if (!this.allows("journeys")) {
-      throw this.leftOut("journeys", what);
+    if (!this.gate.allows("journeys")) {
+      throw this.gate.leftOut("journeys", what);
     }
   }
 

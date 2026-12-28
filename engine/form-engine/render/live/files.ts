@@ -75,6 +75,7 @@ import {
 } from "./contract.js";
 import type { LiveContext, LiveFeature } from "./mount.js";
 import { messageOf } from "../core/thrown.js";
+import { canSaveFiles, saveFile } from "../core/save-file.js";
 import { hold, newest } from "../../core/util/held.js";
 
 /** What the files feature takes from the host. */
@@ -627,22 +628,14 @@ export function createFilesFeature(options: FilesOptions = {}): LiveFeature {
         const attachments = at === undefined ? [] : current(at);
         const attachment = attachments[indexOfItem(state.id, id, attachments)];
         const doc = live.root.ownerDocument;
-        if (!attachment || !isBase64FileAttachment(attachment) || typeof URL.createObjectURL !== "function") {
+        if (!attachment || !isBase64FileAttachment(attachment) || !canSaveFiles()) {
           return;
         }
         const bytes = decodeBase64(attachment.data);
         if (!bytes) {
           return;
         }
-        const url = URL.createObjectURL(new Blob([bytes], { type: attachment.type || "application/octet-stream" }));
-        const link = doc.createElement("a");
-        link.href = url;
-        link.download = attachment.name;
-        doc.body.append(link);
-        link.click();
-        link.remove();
-        // Revoked after the browser has had a moment to start the download, not before.
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        saveFile(new Blob([bytes], { type: attachment.type || "application/octet-stream" }), attachment.name, doc);
       };
 
       stores.set(key, (dropped) => {
