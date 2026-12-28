@@ -22,12 +22,7 @@
  * here. A type no adapter draws previews as its label and its answer, as text.
  */
 import { createFormTextResolver } from "../../core/localization/form-texts.js";
-import { countCharacters } from "../../core/schema/length-limits.js";
-import { kindOf } from "../../registry/kinds.js";
-import { workedOutNoteId } from "../core/component-model.js";
 import type { PresentationField } from "../core/presentation-tree.js";
-import { scalarText } from "../core/scalar-text.js";
-import { componentTextOf } from "./component-text.js";
 import {
   capabilityOf,
   resolveAdapter,
@@ -40,6 +35,7 @@ import {
   type Words
 } from "./contract.js";
 import { createDatumBinding, createDatumFeatures } from "./datum/options.js";
+import { baseFieldState } from "./field-state.js";
 import { html, render, type TemplateResult } from "./lit.js";
 import type { DrawContext, LiveFeature } from "./mount.js";
 
@@ -85,72 +81,10 @@ const NO_EVENTS: FieldEvents = Object.freeze({
   download: () => undefined
 });
 
-/** The common state of a read-only field with no error shown, as the mount builds it. */
-function baseState(node: PresentationField, words: Words, locale: string, dir: "ltr" | "rtl"): FieldState {
-  const model = node.model;
-  const a11y = model.accessibility;
-  const notices = (model.notices ?? []).map((notice) => ({
-    code: notice.code,
-    severity: notice.severity,
-    message: notice.message
-  }));
-  const description =
-    typeof model.description === "string" && model.description.trim() !== "" ? model.description : undefined;
-  const hintId = description !== undefined ? (a11y.descriptionId ?? `${a11y.fieldId}__description`) : undefined;
-  const workedOutText = model.workedOut === true ? words("workedOut") : "";
-  const workedOutId = workedOutText !== "" ? workedOutNoteId(a11y.fieldId) : undefined;
-  // No error is shown on a preview, so no error id is named; nor a hint's, where none is drawn.
-  const describedBy = a11y.ariaDescribedBy.filter(
-    (id) =>
-      (id !== a11y.descriptionId || hintId !== undefined) &&
-      id !== a11y.errorId &&
-      (id !== workedOutNoteId(a11y.fieldId) || workedOutId !== undefined)
-  );
-  if (hintId !== undefined && !describedBy.includes(hintId)) {
-    describedBy.unshift(hintId);
-  }
-  if (workedOutId !== undefined && !describedBy.includes(workedOutId)) {
-    describedBy.splice(hintId !== undefined ? describedBy.indexOf(hintId) + 1 : 0, 0, workedOutId);
-  }
-  const value = scalarText(model.value);
-  const kind = kindOf(node.base)?.kind;
-  return {
-    key: node.key,
-    componentId: model.id,
-    type: node.type,
-    base: node.base,
-    ...(kind !== undefined ? { kind } : {}),
-    id: a11y.fieldId,
-    name: a11y.fieldId,
-    valuePath: model.valuePath,
-    label: model.label,
-    labelId: a11y.labelId,
-    hideLabel: model.hideLabel,
-    ...(hintId !== undefined && description !== undefined ? { hint: description, hintId } : {}),
-    ...(workedOutId !== undefined ? { workedOut: workedOutText, workedOutId } : {}),
-    value,
-    answer: model.value,
-    required: a11y.required,
-    readOnly: true,
-    disabled: model.disabled,
-    invalid: false,
-    errors: [],
-    notices,
-    ...(notices.length > 0 ? { noticeId: a11y.noticeId ?? `${a11y.fieldId}__notice` } : {}),
-    describedBy,
-    pending: false,
-    busy: undefined,
-    overLimit:
-      model.characterCount === true && model.maxLength !== undefined && countCharacters(value) > model.maxLength,
-    locale,
-    dir,
-    classNames: model.classNames,
-    reveal: [],
-    mode: "readonly",
-    words,
-    text: componentTextOf(model.node, locale, words.words),
-    model
-  };
+/** The mount's common state for a field that is only a picture: no error, no waiting, no row, nothing that hides it. */
+function pictureState(node: PresentationField, form: FormDrawState): FieldState {
+  const { source: _source, row: _row, ...state } = baseFieldState(node, { ...form, errors: [] });
+  return { ...state, pending: false, reveal: [] };
 }
 
 /**
@@ -220,7 +154,7 @@ export function renderFieldPreview(
     words
   };
   const draw = drawOfOne(binding, datum, form, options.kinds);
-  let state = baseState(node, words, locale, dir);
+  let state = pictureState(node, form);
   for (const feature of stateFeatures()) {
     try {
       state = feature.fieldState?.(state, node, draw) ?? state;

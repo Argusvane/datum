@@ -19,7 +19,7 @@
  * - the field wrapper and the DOM contract on it (`data-component-id`, `data-value-path`, the
  *   instance key) and the state hooks (contract.ts `STATE_HOOKS`); a `data-container-id` wrapper
  *   around every container, which lays nothing out (`display: contents`);
- * - the common field state (`FieldState`): worded blocking errors, notices, ids that exist,
+ * - the common field state (`FieldState`, built in field-state.ts): worded blocking errors, notices, ids that exist,
  *   pending, busy, the form's words;
  * - the write guard: no `input`, `parts`, `commit`, `files` or `remove` reaches the runtime
  *   while the form is not live or the field is read-only or disabled, and the stored answer is
@@ -46,11 +46,9 @@ import { createFormTextResolver } from "../../core/localization/form-texts.js";
 import type { LanguagePack } from "../../core/localization/translations.js";
 import type { DataSourceResult } from "../../core/schema/contracts.js";
 import { GRID_COMPONENT_TYPE, readGridColumnWidths } from "../../core/schema/grid.js";
-import { countCharacters } from "../../core/schema/length-limits.js";
 import { ownValue } from "../../core/state/form-state.js";
 import { stringifyComponentPath } from "../../core/tree/component-path.js";
-import { kindOf } from "../../registry/kinds.js";
-import { workedOutNoteId, type RenderComponentModel } from "../core/component-model.js";
+import type { RenderComponentModel } from "../core/component-model.js";
 import { componentTextOf } from "./component-text.js";
 import {
   foldPresentation,
@@ -62,7 +60,6 @@ import {
 } from "../core/presentation-tree.js";
 import type { RenderOutput } from "../core/render-orchestrator.js";
 import { buildRuntimeRenderOutput, type RuntimeRenderOptions } from "../core/runtime-render-bridge.js";
-import { scalarText } from "../core/scalar-text.js";
 import type { DrawingCapabilityId } from "../../registry/capabilities/drawing-capabilities.js";
 import {
   BINDING_ERROR_EVENT,
@@ -73,7 +70,6 @@ import {
   usedCapabilities,
   usedContainerCapabilities,
   resolveAdapter,
-  tooltipIdOf,
   type Adapter,
   type AdapterSource,
   type AdapterTest,
@@ -82,7 +78,6 @@ import {
   type DateParts,
   type FieldAdapter,
   type FieldEvents,
-  type FieldSource,
   type FieldState,
   type FormBusy,
   type FormDrawState,
@@ -91,11 +86,11 @@ import {
   type GroupState,
   type LiveMode,
   type ResolvedAdapter,
-  type TextFieldState,
   type View,
   type Words
 } from "./contract.js";
 import { errorFieldOf } from "./error-target.js";
+import { baseFieldState, stateForAdapter } from "./field-state.js";
 import { installReadOnlyGuard, markReadOnly } from "./guards.js";
 import { html, ifDefined, nothing, render, repeat, type TemplateResult } from "./lit.js";
 import { messageOf } from "../core/thrown.js";
@@ -204,15 +199,6 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
     (typeof value === "object" || typeof value === "function") &&
     typeof (value as { then?: unknown }).then === "function"
   );
-}
-
-/** A source's state as a field's hook: loading, failed, or cut to the cap; nothing when it answered plainly. */
-function sourceOf(model: RenderComponentModel): FieldSource | undefined {
-  const state = model.optionState;
-  if (state.status === "loading" || state.status === "error") {
-    return state.status;
-  }
-  return state.truncated !== undefined ? "truncated" : undefined;
 }
 
 /** The control the renderer focuses when neither the adapter nor the binding names one: the field's id, else its first control. */
@@ -955,158 +941,6 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
 
   // ── Field state and events ──
 
-  function baseFieldState(node: PresentationField, d: DrawContext): FieldState {
-    const model = node.model;
-    const a11y = model.accessibility;
-    const errors = [...(model.errorMessages ?? [])];
-    const notices = (model.notices ?? []).map((notice) => ({
-      code: notice.code,
-      severity: notice.severity,
-      message: notice.message
-    }));
-    const description =
-      typeof model.description === "string" && model.description.trim() !== "" ? model.description : undefined;
-    const hintId = description !== undefined ? (a11y.descriptionId ?? `${a11y.fieldId}__description`) : undefined;
-    const errorId = errors.length > 0 ? (a11y.errorId ?? `${a11y.fieldId}__error`) : undefined;
-    // The worked-out line is its own element under the engine's id (the adapter's, else the renderer's).
-    const workedOutText = model.workedOut === true ? d.words("workedOut") : "";
-    const workedOutId = workedOutText !== "" ? workedOutNoteId(a11y.fieldId) : undefined;
-    // A description of only white space draws no hint, so its id describes nothing.
-    const describedBy = a11y.ariaDescribedBy.filter(
-      (id) =>
-        (id !== a11y.descriptionId || hintId !== undefined) &&
-        (id !== a11y.errorId || errorId !== undefined) &&
-        (id !== workedOutNoteId(a11y.fieldId) || workedOutId !== undefined)
-    );
-    if (hintId !== undefined && !describedBy.includes(hintId)) {
-      describedBy.unshift(hintId);
-    }
-    if (workedOutId !== undefined && !describedBy.includes(workedOutId)) {
-      describedBy.splice(hintId !== undefined ? describedBy.indexOf(hintId) + 1 : 0, 0, workedOutId);
-    }
-    if (errorId !== undefined && !describedBy.includes(errorId)) {
-      describedBy.push(errorId);
-    }
-    const value = scalarText(model.value);
-    const kind = kindOf(node.base)?.kind;
-    const row = model.row;
-    const source = sourceOf(model);
-    const state: FieldState = {
-      key: node.key,
-      componentId: model.id,
-      type: node.type,
-      base: node.base,
-      ...(kind !== undefined ? { kind } : {}),
-      id: a11y.fieldId,
-      name: a11y.fieldId,
-      valuePath: model.valuePath,
-      label: model.label,
-      labelId: a11y.labelId,
-      hideLabel: model.hideLabel,
-      ...(hintId !== undefined && description !== undefined ? { hint: description, hintId } : {}),
-      ...(workedOutId !== undefined ? { workedOut: workedOutText, workedOutId } : {}),
-      value,
-      answer: model.value,
-      required: a11y.required,
-      readOnly: model.readOnly || mode === "readonly",
-      disabled: model.disabled || mode === "disabled",
-      invalid: errors.length > 0,
-      errors,
-      ...(errors.length > 0 ? { message: errors.join(" ") } : {}),
-      ...(errorId !== undefined ? { errorId } : {}),
-      notices,
-      ...(notices.length > 0 ? { noticeId: a11y.noticeId ?? `${a11y.fieldId}__notice` } : {}),
-      describedBy,
-      pending: model.pending === true,
-      ...(source !== undefined ? { source } : {}),
-      busy: d.form.busy,
-      overLimit:
-        model.characterCount === true && model.maxLength !== undefined && countCharacters(value) > model.maxLength,
-      locale: d.form.locale,
-      dir: d.form.dir,
-      classNames: model.classNames,
-      ...(row !== undefined
-        ? {
-            row: {
-              index: row.index,
-              label: node.rowLabel ?? "",
-              ...(row.rowKey !== undefined ? { rowKey: row.rowKey } : {}),
-              collectionPath: row.collectionPath,
-              ownerId: row.ownerId
-            }
-          }
-        : {}),
-      reveal: node.reveal,
-      mode,
-      words: d.words,
-      text: componentTextOf(model.node, d.form.locale, d.words.words),
-      model
-    };
-    return state;
-  }
-
-  /**
-   * The state after the adapter is chosen: what the adapter draws only in a reduced form folded
-   * into the hint (a degraded tooltip, a degraded pending word), the ids of what it does not
-   * draw left out of `describedBy`.
-   */
-  function stateForAdapter(state: FieldState, adapter: FieldAdapter): FieldState {
-    let next = state;
-    const folded: string[] = [];
-    const tooltip = (state as TextFieldState).tooltip ?? state.model.tooltip;
-    const foldsTooltip = tooltip !== undefined && tooltip !== "" && capabilityOf(adapter, "tooltip") === "degraded";
-    if (foldsTooltip) {
-      folded.push(tooltip);
-    }
-    if (state.pending && capabilityOf(adapter, "pending") === "degraded") {
-      folded.push(state.words("fieldPending"));
-    }
-    // A component that words its own description takes the worked-out line in its hint.
-    const foldsWorkedOut = state.workedOut !== undefined && capabilityOf(adapter, "workedOut") === "degraded";
-    if (foldsWorkedOut) {
-      folded.push(state.workedOut as string);
-    }
-    if (folded.length > 0) {
-      const hintId = state.hintId ?? `${state.id}__description`;
-      next = {
-        ...next,
-        hint: [state.hint, ...folded].filter((part): part is string => part !== undefined && part !== "").join(" "),
-        hintId,
-        describedBy: next.describedBy.includes(hintId) ? next.describedBy : [hintId, ...next.describedBy]
-      };
-      if (foldsTooltip) {
-        delete (next as TextFieldState).tooltip;
-      }
-      if (foldsWorkedOut) {
-        const { workedOut: _line, workedOutId: lineId, ...rest } = next;
-        next = { ...rest, describedBy: next.describedBy.filter((id) => id !== lineId) };
-      }
-    }
-    if (tooltip !== undefined && tooltip !== "" && capabilityOf(adapter, "tooltip") === "drawn") {
-      // The bubble is a description of the control, read after the field's own description.
-      const id = tooltipIdOf(state.id);
-      if (!next.describedBy.includes(id)) {
-        // The hint may be one only the folding above made.
-        const at = next.hintId !== undefined ? next.describedBy.indexOf(next.hintId) + 1 : 0;
-        const ids = [...next.describedBy];
-        ids.splice(at, 0, id);
-        next = { ...next, describedBy: ids };
-      }
-    }
-    const drops: string[] = [];
-    const countId = state.model.accessibility.countId;
-    if (countId !== undefined && capabilityOf(adapter, "characterCount") === "none") {
-      drops.push(countId);
-    }
-    if (state.noticeId !== undefined && capabilityOf(adapter, "notice") === "none") {
-      drops.push(state.noticeId);
-    }
-    if (drops.length > 0) {
-      next = { ...next, describedBy: next.describedBy.filter((id) => !drops.includes(id)) };
-    }
-    return next;
-  }
-
   /** The leave-field check for `path`; the runtime's `validateOn` decides whether it checks at all. */
   function checkLeft(path: string, key: string): void {
     const check = runtime.validatePath?.(path);
@@ -1377,7 +1211,7 @@ export function mountLive(root: ShadowRoot, options: LiveMountOptions): LiveForm
 
   function drawField(node: PresentationField, d: DrawContext, drawn: DrawnField[]): Item {
     trace("select", node.key);
-    let state = baseFieldState(node, d);
+    let state = baseFieldState(node, d.form);
     for (const feature of features) {
       if (feature.fieldState) {
         state = call(`${feature.id}.fieldState`, node.key, () => feature.fieldState?.(state, node, d)) ?? state;
