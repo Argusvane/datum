@@ -59,15 +59,7 @@ import {
 } from "./phone-tier.js";
 import { workspaceLabel, openLanguagesFor, leaveLanguagesFor } from "./workspaces.js";
 import { pdfTryMode, definitionPdf, syncBarTry, toggleTryIt } from "./try-it-wiring.js";
-import {
-  opensAsJourney,
-  syncLogic,
-  syncLanguages,
-  syncPrint,
-  syncData,
-  syncOverview,
-  backToOverview
-} from "./workspace-surfaces.js";
+import { opensAsJourney, retrySurface, backToOverview } from "./workspace-surfaces.js";
 import { wireTestsPanelHost, withTestsPanel, testsPanelRecording, showScenarioOnCanvas } from "./tests-wiring.js";
 import { applyFormulaFunctions, applyShellTexts } from "./words-and-glyphs.js";
 import { wireFileActions, suppliedFileActions, fileSave } from "./file-actions.js";
@@ -809,24 +801,10 @@ export function buildDom(shell: ShellInternals): void {
     }
   });
   listen(shell.rootNode, "click", (event) => {
-    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-logic-retry]")) {
-      syncLogic(shell);
-    }
-    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-languages-retry]")) {
-      syncLanguages(shell);
-    }
-    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-print-retry]")) {
-      syncPrint(shell);
-    }
-    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-data-retry]")) {
-      syncData(shell);
-    }
-    if ((event.target as Partial<HTMLElement> | null)?.closest?.("[data-overview-retry]")) {
-      syncOverview(shell);
-    }
+    const target = event.target as Partial<HTMLElement> | null;
+    retrySurface(shell, target);
     // A lazy strip panel's failure card.
-    const panelRetry = (event.target as Partial<HTMLElement> | null)?.closest?.<HTMLElement>("[data-panel-retry]")
-      ?.dataset.panelRetry;
+    const panelRetry = target?.closest?.<HTMLElement>("[data-panel-retry]")?.dataset.panelRetry;
     if (isLazyPanel(panelRetry)) {
       void ensureLazyPanel(shell, panelRetry);
     }

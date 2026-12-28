@@ -19,16 +19,7 @@ import type { ShellInternals } from "./shell-internals.js";
 import { syncTopRow, putPhoneSheetsAway, syncPhone } from "./phone-tier.js";
 import { endTrying } from "./try-it-wiring.js";
 import { supersedeActivation } from "./modes-and-documents.js";
-import {
-  bringFormBack,
-  syncLogic,
-  syncData,
-  syncLanguages,
-  syncPrint,
-  syncOverview,
-  syncCovered,
-  onOverview
-} from "./workspace-surfaces.js";
+import { bringFormBack, canvasPutAway, syncSurfaces, syncCovered } from "./workspace-surfaces.js";
 import { drawnParts, hostPanels, renderAddRail, hostStripItems } from "./shell-dom.js";
 import { setPanel, savePanels } from "./strip-panel-state.js";
 import { hold, offered, whileHeld } from "./held-facts.js";
@@ -148,7 +139,7 @@ export function switchWorkspace(
  * where a panel's "Open in Languages" line leads. The surface hears
  * `builder-languages-goto` on itself and filters its texts to it. The focus is kept while the
  * leave guard holds the switch behind its prompt, and while the surface's chunk is not on the
- * page yet (see {@link syncLanguages}); it is dropped only when there is no Languages
+ * page yet (see `feedLanguages`); it is dropped only when there is no Languages
  * workspace to go to.
  */
 export function openLanguagesFor(shell: ShellInternals, focus: BuilderLanguagesGotoDetail): void {
@@ -310,15 +301,10 @@ export function applyWorkspace(shell: ShellInternals): void {
     nav.hidden = available.length < 2;
   }
   renderAddRail(shell);
-  syncLogic(shell);
-  syncData(shell);
-  syncLanguages(shell);
-  syncPrint(shell);
-  syncOverview(shell);
+  syncSurfaces(shell);
   if (drawnParts(shell).propertiesEl) {
     // The surfaces in the canvas's place draw the inspector's prompt themselves.
-    shell.propertiesEl.promptsElsewhere =
-      id === "logic" || id === "data" || id === "languages" || id === "print" || onOverview(shell);
+    shell.propertiesEl.promptsElsewhere = canvasPutAway(shell);
   }
   for (const panel of [shell.propertiesEl, shell.formSettingsEl, shell.chromePanelEl]) {
     if (panel) {

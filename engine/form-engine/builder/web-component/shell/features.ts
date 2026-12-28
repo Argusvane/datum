@@ -4,7 +4,7 @@
  * fields panel a journey's step offers. Functions over the builder element, which keeps the list.
  */
 import type { BuilderTextKey } from "../../logic/builder-texts.js";
-import { PRIMARY_BUILDER_MODE } from "./builder-modes.js";
+import { PRIMARY_BUILDER_MODE, type BuilderMode } from "./builder-modes.js";
 import { featureOn, panelAllowed, type BuilderFeature, type BuilderFeatureSet } from "./builder-features.js";
 import type { DatumBuilderPanel } from "./element-types.js";
 import { type ShellPanel, SHELL_PANELS, WORKSPACE_DEFAULT_PANEL } from "./strip-panels.js";
@@ -59,6 +59,11 @@ export function panelOff(shell: ShellInternals, id: string | undefined): boolean
     SHELL_PANELS.some((panel) => panel.id === id) &&
     (!panelAllowed(shell.featuresValue, id) || shell.hiddenPanelsValue.includes(id))
   );
+}
+
+/** Whether `mode` shows the inspector's Rules tab: rules are Logic's, so without that feature no mode does. */
+export function rulesOffered(shell: ShellInternals, mode: BuilderMode): boolean {
+  return mode.inspector?.rules !== false && shell.featureEnabled("logic");
 }
 
 /** The panel to open for the one asked: itself, or the workspace's own when it is left off (none when that is too). */
@@ -211,8 +216,7 @@ export function syncFeatureParts(shell: ShellInternals): void {
   shell.formSettingsEl.managedSettings = shell.managedSettingsValue;
   shell.propertiesEl.inspectorFeatures = inspector;
   shell.formSettingsEl.inspectorFeatures = inspector;
-  // Rules are Logic's: the inspector's Rules tab goes with the feature, whatever the mode offers.
-  const rules = shell.activeMode.inspector?.rules !== false && on("logic");
+  const rules = rulesOffered(shell, shell.activeMode);
   shell.propertiesEl.showRulesTab = rules;
   shell.formSettingsEl.showRulesTab = rules;
   // What Submit does while the form is tried is Try it's.
