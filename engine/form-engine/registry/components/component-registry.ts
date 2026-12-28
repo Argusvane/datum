@@ -15,6 +15,11 @@ export class ComponentRegistry {
     this.definitions.set(definition.type, list);
   }
 
+  /** The latest definition of `type`, or `undefined` when none is registered; {@link resolve} throws instead. */
+  public find(type: string): ComponentDefinition | undefined {
+    return this.definitions.get(type)?.at(-1);
+  }
+
   public resolve(type: string, version?: string): ComponentDefinition {
     const list = this.definitions.get(type);
     if (!list || list.length === 0) {

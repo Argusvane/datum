@@ -203,14 +203,7 @@ export function fixedMoveReason(
 }
 
 export function isFixedType(controller: ControllerInternals, type: string): boolean {
-  if (!controller.componentRegistry) {
-    return false;
-  }
-  try {
-    return controller.componentRegistry.resolve(type).fixed === true;
-  } catch {
-    return false;
-  }
+  return controller.componentRegistry?.find(type)?.fixed === true;
 }
 
 /**
