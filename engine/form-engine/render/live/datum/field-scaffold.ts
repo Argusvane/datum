@@ -20,7 +20,7 @@ import { drawPart, normalizeParts, type DatumParts } from "./parts.js";
 export type FieldPart = "label" | "description" | "control" | "error";
 
 /** The engine's own order: the one a form with no `fieldOrder` is drawn in. */
-export const DEFAULT_FIELD_ORDER: readonly FieldPart[] = Object.freeze<FieldPart[]>([
+const DEFAULT_FIELD_ORDER: readonly FieldPart[] = Object.freeze<FieldPart[]>([
   "label",
   "description",
   "control",
@@ -55,7 +55,7 @@ export interface DatumFieldControls {
   inlineErrors: "alert" | "plain";
 }
 
-export const DEFAULT_FIELD_CONTROLS: Readonly<DatumFieldControls> = Object.freeze({
+const DEFAULT_FIELD_CONTROLS: Readonly<DatumFieldControls> = Object.freeze({
   number: "text",
   textareaRows: 4,
   selectPlaceholder: "hidden",

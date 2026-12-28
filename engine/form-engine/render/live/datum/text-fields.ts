@@ -118,7 +118,7 @@ export function createTextAdapter(
 
 // ── Textarea ───────────────────────────────────────────────────────────────────────────────
 
-export function createTextareaAdapter(
+function createTextareaAdapter(
   options: DatumFieldOptions = resolveFieldOptions(undefined)
 ): FieldAdapter<TextareaFieldState> {
   return {

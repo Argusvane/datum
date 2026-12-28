@@ -254,7 +254,7 @@ function wordRefusals(
 }
 
 /** The attachments a file field shows, as the list an adapter draws. */
-export function fileItemsOf(fieldId: string, attachments: readonly FileAttachment[]): FileItem[] {
+function fileItemsOf(fieldId: string, attachments: readonly FileAttachment[]): FileItem[] {
   const ids = fileItemIds(fieldId, attachments);
   return attachments.map((attachment, index) => ({
     id: ids[index] as string,

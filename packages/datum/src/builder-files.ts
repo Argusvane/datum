@@ -63,7 +63,7 @@ export function chosenAction<T>(override: T | null | undefined, own: T): T | und
 }
 
 /** `<form id>.json`, with anything a file system would object to in the id replaced; `form.json` for an id with nothing left. */
-export function formFileName(id: string): string {
+function formFileName(id: string): string {
   const stem = id
     .trim()
     .replace(/[^A-Za-z0-9._-]+/g, "-")

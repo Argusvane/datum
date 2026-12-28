@@ -55,8 +55,8 @@ import {
  * FIRST STRONG ISOLATE and POP DIRECTIONAL ISOLATE: the marks around each answer in a `template`
  * source's value, so its direction never reaches the author's words around it.
  */
-export const PDF_FILL_FSI = "\u2068";
-export const PDF_FILL_PDI = "\u2069";
+const PDF_FILL_FSI = "\u2068";
+const PDF_FILL_PDI = "\u2069";
 
 /** What an AcroForm field can be set to: text, a checkbox state, one option, or several. */
 export type PdfFillValue = string | boolean | string[] | null;

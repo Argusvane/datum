@@ -68,7 +68,7 @@ export interface DatumDateOptions {
   partHints?: boolean | undefined;
 }
 
-export const DEFAULT_DATE_PART_ORDER: readonly DatePartName[] = ["day", "month", "year"];
+const DEFAULT_DATE_PART_ORDER: readonly DatePartName[] = ["day", "month", "year"];
 
 /** A declared order validated as a field's parts are: every part once, unknown names dropped, an incomplete one falls back. */
 export function normalizeDatePartOrder(order: readonly string[] | undefined): readonly DatePartName[] {

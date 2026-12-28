@@ -75,7 +75,7 @@ function memoryOf(live: LiveContext): PageMemory {
 }
 
 /** The id of a page's heading: what focus goes to after a page change. */
-export const pageHeadingId = (pageId: string): string => `${pageId}__page-heading`;
+const pageHeadingId = (pageId: string): string => `${pageId}__page-heading`;
 
 // ── Datum's own page chrome ────────────────────────────────────────────────────────────────
 

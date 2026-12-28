@@ -70,7 +70,7 @@ const SCOPES = ["$row.", "$ancestor.", "$host."] as const;
  * `row.qty`, `$rowNumber` → `host.rowNumber`); `undefined` for a bare path (a field) and for a `$`
  * name the PDF does not supply.
  */
-export function pdfPlaceholderScopedPath(path: string): string | undefined {
+function pdfPlaceholderScopedPath(path: string): string | undefined {
   if (ROW_ALIASES.has(path)) {
     return `host.${path.slice(1)}`;
   }

@@ -619,6 +619,11 @@ release across npm, Maven Central and PyPI. 0.1.0, 0.2.0, 0.3.0, 0.4.0 and 0.5.0
 - Spring Boot: `POST /api/pdf/fill` no longer takes a `template` in the request. The template comes from the form's layout or
   the host.
 - Java: `PdfService.SealMode.TEST_FORCE`, which only the sign route used.
+- Engine: thirteen helpers and constants of the renderer that nothing outside their own file used are no longer exported
+  from the root or from `./render`: `labelInSentence`, `referencedComponentId`, `PDF_UPLOAD_RELATIONSHIP`,
+  `base64DecodedLength`, `PDF_PALETTE_GROUP_CONTENT`, `PDF_PALETTE_GROUP_LAYOUT`, `outputIntentProfileChoices`,
+  `PDF_FILL_FSI`, `PDF_FILL_PDI`, `mergePdfThemeOverBase`, `PDF_MESSAGE_ECHO_CHARS`, `pdfPlaceholderScopedPath` and
+  `PDF_MIME_TYPE` (`"application/pdf"`).
 
 ### Fixed
 

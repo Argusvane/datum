@@ -9,7 +9,7 @@ import { VersionedThemeRegistry } from "../../registry/versioned-theme-registry.
 import type { PdfThemeDefinition } from "./pdf-theme-defaults.js";
 
 /** A PDF theme that `extends` another, merged over its base: each field it sets, its whole `pdf` block included. */
-export function mergePdfThemeOverBase(variant: PdfThemeDefinition, base: PdfThemeDefinition): PdfThemeDefinition {
+function mergePdfThemeOverBase(variant: PdfThemeDefinition, base: PdfThemeDefinition): PdfThemeDefinition {
   return { ...base, ...variant };
 }
 

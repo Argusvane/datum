@@ -53,7 +53,7 @@ export function printSlotReadsAnswer(path: string): boolean {
 }
 
 /** A field's answer at `path` in the form scope: the exact key first (`items[0].note`), then nested. */
-export function formScopeValue(values: Readonly<Record<string, unknown>>, path: string): unknown {
+function formScopeValue(values: Readonly<Record<string, unknown>>, path: string): unknown {
   return Object.prototype.hasOwnProperty.call(values, path) ? values[path] : kernelExprReadNested(values, path);
 }
 

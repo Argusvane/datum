@@ -727,7 +727,7 @@ async function readCapped(response: Response, cap: () => number): Promise<string
  * `https://cdn.example` and `https://cdn.example/assets/` name the same one), and the words that
  * name no origin (`*`, a bare host, `data:`), which are left out.
  */
-export function allowedOrigins(raw: string | null | undefined): { origins: Set<string>; unusable: string[] } {
+function allowedOrigins(raw: string | null | undefined): { origins: Set<string>; unusable: string[] } {
   const origins = new Set<string>();
   const unusable: string[] = [];
   for (const word of (raw ?? "").split(/\s+/)) {
@@ -750,7 +750,7 @@ export function allowedOrigins(raw: string | null | undefined): { origins: Set<s
 }
 
 /** The `allow-origins` words that name no origin, in words; `undefined` when every word names one. */
-export function allowOriginsProblem(raw: string | null | undefined): string | undefined {
+function allowOriginsProblem(raw: string | null | undefined): string | undefined {
   const { unusable } = allowedOrigins(raw);
   if (unusable.length === 0) {
     return undefined;

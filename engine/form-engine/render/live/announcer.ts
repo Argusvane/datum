@@ -18,10 +18,10 @@ import { behaviourOf, capabilityOf, type TextFieldState } from "./contract.js";
 import type { LiveContext, LiveFeature } from "./mount.js";
 
 /** How long typing pauses before a count is read out. */
-export const COUNT_ANNOUNCE_DELAY_MS = 1000;
+const COUNT_ANNOUNCE_DELAY_MS = 1000;
 
 /** The live region the announcer writes into. */
-export const COUNT_ANNOUNCER_ATTRIBUTE = "data-count-announcer";
+const COUNT_ANNOUNCER_ATTRIBUTE = "data-count-announcer";
 
 export interface AnnouncerOptions {
   /** The pause after the last keystroke, in ms. */

@@ -62,13 +62,13 @@ import { journeyDiagnosticsLoaded } from "../journey-debug.js";
 import { definitionLoadProblem, emit, formDefinitionProblem } from "../support.js";
 
 /** How long the notice row stays without a further write or an edit of the person's. */
-export const AGENT_NOTICE_MS = 20_000;
+const AGENT_NOTICE_MS = 20_000;
 
 /** How long `selectDocument` waits for the document to be up in its designer. */
-export const AGENT_DOCUMENT_WAIT_MS = 10_000;
+const AGENT_DOCUMENT_WAIT_MS = 10_000;
 
 /** How long the site's template list may take (`pdfTemplates`). */
-export const AGENT_TEMPLATES_WAIT_MS = 5_000;
+const AGENT_TEMPLATES_WAIT_MS = 5_000;
 
 /**
  * The banner's and the notice's own styles, inside the wrapper's shadow root: drawn the way the

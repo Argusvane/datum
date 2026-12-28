@@ -342,7 +342,7 @@ export function mergeTexts(over: PdfThemeTexts | undefined): Required<PdfThemeTe
 }
 
 /** The most rules a `ruled` rendition draws for a blank answer: a page's worth, about. */
-export const PDF_RULED_LINES_MAX = 50;
+const PDF_RULED_LINES_MAX = 50;
 
 /** What each style field a built-in rendition reads must be, and how it is read. */
 const STYLE_FIELDS: Record<keyof PdfComponentStyle, { read: (value: unknown) => unknown; expected: string }> = {
