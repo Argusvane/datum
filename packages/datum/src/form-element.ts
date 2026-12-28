@@ -8,7 +8,6 @@ import {
   NoopJourneyRenderKit,
   WasmValidationHost,
   addressOf,
-  defineDataSources,
   declaredDefaultLocale,
   defineDatumFormRendererElement,
   downloadSubmission,
@@ -20,7 +19,6 @@ import {
   resolveText,
   supportedLocaleCodes,
   type AgentProvenance,
-  type ComponentDefinition,
   type DataSourceSet,
   type DatumFormActionDetail,
   type DownloadPdfResult,
@@ -30,7 +28,6 @@ import {
   type FormError,
   type FormNotice,
   type FormNoticePlacement,
-  type FormPlugin,
   type PrintCallOptions,
   type PrintRenditionsOffered,
   type PrintThemeChoice,
@@ -52,7 +49,6 @@ import {
   type WasmAbiCheck,
   type WasmLogLevel,
   type WasmPluginModule,
-  HTMLElementBase,
   adoptPreUpgradeProperties,
   canDefineCustomElements
 } from "@argusvane/datum-engine";
@@ -81,10 +77,9 @@ import {
   toRowsCap,
   toFormDefinition
 } from "./support.js";
-import { themes as sharedThemes, type DatumThemeRegistry, type PdfThemeInput } from "./themes.js";
 import { loadPdfSupport, type PdfModuleIntegrity } from "./pdf-loader.js";
 import { pdfServiceDependencies } from "./pdf-render.js";
-import { plugins as sharedPlugins, withPluginDataSources, type DatumPluginRegistry } from "./plugins.js";
+import { withPluginDataSources } from "./plugins.js";
 // Journey diagnostics come in a lazy chunk, loaded by `debug` alone.
 import { reportJourneyDiagnostics } from "./journey-debug.js";
 import type { DatumPdfSupport } from "./pdf.js";
@@ -111,6 +106,7 @@ import {
 // The agent tools: a lazy chunk the opt-in `agent` token asks for; the entry holds only the loader and types.
 import { loadAgent } from "./agent-loader.js";
 import { AgentSlot } from "./agent-slot.js";
+import { DatumHostElement, type SharedSetting } from "./host-element.js";
 import type { AgentMarks, FormAgentAttachment } from "./agent.js";
 import type { AgentTool, AgentToolResult } from "@argusvane/datum-engine/agent";
 import type {
@@ -119,8 +115,6 @@ import type {
   PdfSignatureOptions,
   PdfSigner,
   PdfTemplateResolver,
-  LiveAssets,
-  LiveBinding,
   PdfUnknownComponentPolicy
 } from "@argusvane/datum-engine";
 import type {
@@ -131,8 +125,7 @@ import type {
   DatumFormChangeOn,
   DatumFormWasmExternalData,
   DatumFormWasmHost,
-  DatumFormMode,
-  DatumFormDataSources
+  DatumFormMode
 } from "./form-element-types.js";
 import {
   WASM_LOG_LEVELS,
@@ -194,12 +187,20 @@ datum-form-renderer[hidden] { display: none !important; }
 
 type Update = "runtime" | "renderer" | "locale" | "values" | "pdf" | "journey" | "page" | "validator" | "host-context";
 
-const DRAFT_STORE_PREFIX = "datum-form:";
+/** What each setting the elements share (host-element.ts) has a form do over. */
+const SETTING_UPDATES: Readonly<Record<SharedSetting, Update>> = {
+  assets: "renderer",
+  binding: "renderer",
+  componentDefinitions: "runtime",
+  dataSources: "runtime",
+  locale: "locale",
+  pdfTheme: "pdf",
+  pluginRegistry: "runtime",
+  plugins: "runtime",
+  themes: "renderer"
+};
 
-/** Whether `dataSources` was given a set already built with `defineDataSources`, rather than what it takes. */
-export function isDataSourceSet(value: DatumFormDataSources): value is DataSourceSet {
-  return typeof (value as DataSourceSet).ids === "function" && typeof (value as DataSourceSet).has === "function";
-}
+const DRAFT_STORE_PREFIX = "datum-form:";
 
 /** The pair a form with no journeys is built with: nothing to load, so nothing is fetched. */
 const NOOP_JOURNEY_BUNDLE: Pick<JourneyEngineBundle, "engine" | "renderKit"> = {
@@ -304,7 +305,7 @@ function openBuildGate(): BuildGate {
  * (a function) or `validate-url` (a URL the element posts the check to, as a Datum host's
  * `POST /api/submissions/validate` takes it) is how the element reaches it; `validate-timeout` bounds each check.
  */
-export class DatumFormElement extends HTMLElementBase {
+export class DatumFormElement extends DatumHostElement {
   static get observedAttributes(): string[] {
     return [
       "definition",
@@ -366,7 +367,6 @@ export class DatumFormElement extends HTMLElementBase {
   /** `pdf-integrity`, `pdf-manifest` and `pdf-manifest-integrity`, trimmed; blank is unset. */
   private pdfPin: PdfModuleIntegrity = {};
   private pdfSupportValue: DatumPdfSupport | undefined;
-  private pdfThemeValue: PdfThemeInput = undefined;
   private pdfLoad: Promise<DatumPdfSupport> | undefined;
   private pdfTemplatesValue: PdfTemplateResolver | undefined;
   private pdfUnknownComponentsValue: PdfUnknownComponentPolicy | undefined;
@@ -452,18 +452,10 @@ export class DatumFormElement extends HTMLElementBase {
    * settles nothing; a failed one rejects it.
    */
   private readyState: (BuildGate & { settled: boolean }) | undefined;
-  private bindingValue: LiveBinding | string | undefined = undefined;
-  private assetsValue: LiveAssets | undefined = undefined;
   private colorSchemeValue: "light" | "dark" | undefined = undefined;
   /** `debug`: journey diagnostics are logged once the form is built. */
   private debugValue = false;
-  /** The registry the `pdf-theme` id resolves through: the page's shared one unless a host sets its own. */
-  private themesValue: DatumThemeRegistry = sharedThemes;
-  private unsubscribeThemes: (() => void) | undefined;
-  /** PDF theme ids reported as unknown and not resolved since: retried on every registration, reported once. */
-  private readonly unresolvedThemes = new Set<string>();
   private modeValue: DatumFormMode = "interactive";
-  private localeValue: string | undefined;
   private languageSwitcherValue = false;
   private chromeValue: FormChromeConfiguration | undefined;
   private frameValue: string | undefined;
@@ -476,7 +468,6 @@ export class DatumFormElement extends HTMLElementBase {
   private noticeValue: FormNotice | undefined;
   /** The print theme `print()` draws with; the renderer's basic one when unset. */
   private printThemeValue: PrintThemeChoice | undefined;
-  private dataSourcesValue: DataSourceSet | undefined;
   private translationsValue: TranslationCatalog | undefined;
   private valuesValue: Record<string, unknown> | undefined;
   /** What the rules' `host.` paths read: the page's `hostContext`, as {@link plainHostContext} copied it. */
@@ -506,13 +497,6 @@ export class DatumFormElement extends HTMLElementBase {
   private activeDraftStore: DraftStore | undefined;
   /** The stores the attribute has named, by URL (`local` for the browser's): a rebuilt form gets the one it had. */
   private readonly builtInDraftStores = new Map<string, DraftStore>();
-  private componentDefinitionsValue: ComponentDefinition[] = [];
-  /** Plugins for this form alone, beside the page's. */
-  private pluginsValue: FormPlugin[] = [];
-  /** The registry the page's plugins come from: the shared one unless a host sets its own. */
-  private pluginRegistryValue: DatumPluginRegistry = sharedPlugins;
-  private unsubscribePlugins: (() => void) | undefined;
-
   private runtimeValue: FormRuntime | undefined;
   /**
    * The agent tools, while the `agent` token is on and the element is on the page ({@link AgentSlot}).
@@ -575,8 +559,7 @@ export class DatumFormElement extends HTMLElementBase {
         this.showDefinitionUnavailable();
       }
     }
-    this.watchThemes();
-    this.watchPlugins();
+    this.watchRegistries();
     this.syncAgent();
     // A definition still on its way from `src` that the page says will run a journey: the journeys
     // runtime starts loading beside it, not after it.
@@ -610,74 +593,13 @@ export class DatumFormElement extends HTMLElementBase {
       gate.reject(new Error("<datum-form> was removed from the page before its journeys runtime was built"));
     }
     this.reports.unbind();
-    this.unsubscribeThemes?.();
-    this.unsubscribeThemes = undefined;
-    this.unsubscribePlugins?.();
-    this.unsubscribePlugins = undefined;
+    this.unwatchRegistries();
     // Off the page: the agent registration goes with it (synchronously, so the browser's tool list follows at once).
     this.syncAgent();
   }
 
-  /**
-   * The registry the `pdf-theme` id resolves through:
-   * the page's shared `themes` unless a host hands the element one of its own. A PDF theme
-   * registered after the element connected is picked up: an id the page could not resolve
-   * yet is retried on every registration.
-   */
-  public get themes(): DatumThemeRegistry {
-    return this.themesValue;
-  }
-
-  public set themes(value: DatumThemeRegistry | undefined) {
-    this.themesValue = value ?? sharedThemes;
-    // Off the page the element listens to nothing: connecting subscribes, and a subscription
-    // taken now would hold the element for the registry's lifetime (the page's, for the shared one).
-    if (this.isConnected) {
-      this.watchThemes();
-    }
-    this.request("renderer");
-  }
-
-  private watchThemes(): void {
-    this.unsubscribeThemes?.();
-    this.unsubscribeThemes = this.themesValue.subscribe(() => {
-      if (this.rendererEl) {
-        this.request("renderer");
-      }
-    });
-  }
-
-  /**
-   * The registry the page's plugins come from: the shared `plugins` unless a host
-   * hands the element one of its own. A plugin registered after the element connected is
-   * taken up: the runtime is rebuilt with it, as it is for `componentDefinitions`, and the
-   * answers typed so far carry over.
-   */
-  public get pluginRegistry(): DatumPluginRegistry {
-    return this.pluginRegistryValue;
-  }
-
-  public set pluginRegistry(value: DatumPluginRegistry | undefined) {
-    this.pluginRegistryValue = value ?? sharedPlugins;
-    // As for `themes`: connecting subscribes, so a detached element holds no subscription.
-    if (this.isConnected) {
-      this.watchPlugins();
-    }
-    this.request("runtime");
-  }
-
-  private watchPlugins(): void {
-    this.unsubscribePlugins?.();
-    this.unsubscribePlugins = this.pluginRegistryValue.subscribe(() => {
-      if (this.rendererEl) {
-        this.request("runtime");
-      }
-    });
-  }
-
-  /** The page's plugins, then this element's own. */
-  private allPlugins(): FormPlugin[] {
-    return [...this.pluginRegistryValue.plugins(), ...this.pluginsValue];
+  protected settingChanged(setting: SharedSetting): void {
+    this.request(SETTING_UPDATES[setting]);
   }
 
   public attributeChangedCallback(name: string, _previous: string | null, value: string | null): void {
@@ -1123,19 +1045,6 @@ export class DatumFormElement extends HTMLElementBase {
   }
 
   /**
-   * The `"pdf"`-target theme PDFs render under: `"default"`, a registered id (`"acme"`), or a theme object. A
-   * layout that names its own theme keeps it; this is the default for the rest.
-   */
-  public get pdfTheme(): PdfThemeInput {
-    return this.pdfThemeValue;
-  }
-
-  public set pdfTheme(value: PdfThemeInput) {
-    this.pdfThemeValue = value;
-    this.request("pdf");
-  }
-
-  /**
    * The host's template resolver: how a populated-form layout's PDF is found from
    * the source it names — an asset store, a URL. Absent: only inline (`base64`) templates fill.
    */
@@ -1525,30 +1434,6 @@ export class DatumFormElement extends HTMLElementBase {
     this.loadSrc(value);
   }
 
-  /**
-   * The design-system binding the form is drawn by: a `LiveBinding`, the id of one registered on
-   * the page (`bindings.register`), or nothing for Datum's own. An id nobody registered is
-   * reported as `datum-binding-error` and the form is drawn by Datum's binding meanwhile.
-   */
-  public get binding(): LiveBinding | string | undefined {
-    return this.bindingValue;
-  }
-
-  public set binding(value: LiveBinding | string | undefined) {
-    this.bindingValue = value;
-    this.request("renderer");
-  }
-
-  /** The design system's files as the host serves them (stylesheets, fonts, scripts), for a binding that needs them. */
-  public get assets(): LiveAssets | undefined {
-    return this.assetsValue;
-  }
-
-  public set assets(value: LiveAssets | undefined) {
-    this.assetsValue = value;
-    this.request("renderer");
-  }
-
   /** The host page's colour scheme: `"dark"` draws the binding's dark look where it has one. */
   public get colorScheme(): "light" | "dark" | undefined {
     return this.colorSchemeValue;
@@ -1571,20 +1456,6 @@ export class DatumFormElement extends HTMLElementBase {
     }
     this.modeValue = value;
     this.request("renderer");
-  }
-
-  /**
-   * The locale to render in. Negotiated against the form's `localization.supportedLocales`
-   * (case-insensitive, then region fall-back, then the default); "auto" negotiates the
-   * visitor's `navigator.languages`.
-   */
-  public get locale(): string | undefined {
-    return this.localeValue;
-  }
-
-  public set locale(value: string | undefined) {
-    this.localeValue = value;
-    this.request("locale");
   }
 
   /**
@@ -1759,24 +1630,6 @@ export class DatumFormElement extends HTMLElementBase {
     return this.submission.inFlight !== undefined;
   }
 
-  /**
-   * Data sources the form's selects, radios and checkboxes name in `data.sourceId`: a plain
-   * object of static lists (also as a JSON attribute), loader functions, or providers — what
-   * `defineDataSources` takes — or a set already built with it.
-   */
-  public get dataSources(): DataSourceSet | undefined {
-    return this.dataSourcesValue;
-  }
-
-  public set dataSources(value: DatumFormDataSources | null | undefined) {
-    if (value === undefined || value === null) {
-      this.dataSourcesValue = undefined;
-    } else {
-      this.dataSourcesValue = isDataSourceSet(value) ? value : defineDataSources(value);
-    }
-    this.request("runtime");
-  }
-
   /** Translations for the form's `LocalizedText.key` entries. */
   public get translations(): TranslationCatalog | undefined {
     return this.translationsValue;
@@ -1853,34 +1706,6 @@ export class DatumFormElement extends HTMLElementBase {
 
   public set draftStore(value: DraftStore | undefined) {
     this.draftStoreValue = value;
-    this.request("runtime");
-  }
-
-  /** Component types beyond the standard catalogue (each one's `ComponentDefinition.adapter` draws it). */
-  public get componentDefinitions(): ComponentDefinition[] {
-    return this.componentDefinitionsValue;
-  }
-
-  public set componentDefinitions(value: ComponentDefinition[]) {
-    this.componentDefinitionsValue = value;
-    this.request("runtime");
-  }
-
-  /**
-   * Plugins for this form alone, beside those the page registered with
-   * `plugins.register`: `FormPlugin` objects whose components join the catalogue (a type
-   * matching a standard one replaces it), whose validators run after the field constraints,
-   * whose hooks, submission handlers and PDF renditions the runtime takes up, whose sandbox
-   * modules the sandbox is wired with, and whose data sources resolve behind `dataSources`.
-   * A property only — a plugin is code, never markup. Assigning rebuilds the runtime; the
-   * answers typed so far carry over.
-   */
-  public get plugins(): FormPlugin[] {
-    return this.pluginsValue;
-  }
-
-  public set plugins(value: FormPlugin[]) {
-    this.pluginsValue = value;
     this.request("runtime");
   }
 

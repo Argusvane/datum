@@ -7,7 +7,6 @@ import {
   adoptBuilderHostControlStyles,
   builderFeatureOn,
   builderSides,
-  defineDataSources,
   declaredDefaultLocale,
   onBindingsChanged,
   registeredBindings,
@@ -44,7 +43,6 @@ import {
   type HostValidationCode,
   type DataSourceSet,
   type FormDefinition,
-  type FormPlugin,
   type IconSet,
   type JourneyBuilderMode,
   type JourneyBuilderModeModule,
@@ -56,8 +54,6 @@ import {
   bindingById,
   type FormulaFunctionsSource,
   type JourneyConfiguration,
-  type LiveAssets,
-  type LiveBinding,
   type PdfBuilderMode,
   type PdfBuilderModeModule,
   type PdfBuilderModeSupport,
@@ -67,22 +63,16 @@ import {
   type PrintThemeChoice,
   type TranslationCatalog,
   rootStyleMarkup,
-  HTMLElementBase,
   adoptPreUpgradeProperties,
   canDefineCustomElements
 } from "@argusvane/datum-engine";
-import { isDataSourceSet, type DatumFormDataSources } from "./form-element.js";
-import {
-  pluginComponents,
-  plugins as sharedPlugins,
-  withPluginDataSources,
-  type DatumPluginRegistry
-} from "./plugins.js";
+import { pluginComponents, withPluginDataSources } from "./plugins.js";
 import { createFormRuntime } from "./runtime-factory.js";
 import { mergeComponentDefinitions, standardComponentTypes } from "./standard-components.js";
 // The agent tools: a lazy chunk the opt-in `agent` token asks for; the entry holds only the loader and types.
 import { loadBuilderAgent as loadAgent } from "./agent-loader.js";
 import { AgentSlot } from "./agent-slot.js";
+import { DatumHostElement, type SharedSetting } from "./host-element.js";
 import type { BuilderAgentAttachment } from "./agent.js";
 import type { AgentTool, AgentToolResult, DesignerState } from "@argusvane/datum-engine/agent";
 import {
@@ -115,12 +105,7 @@ import {
   unknownBuilderFeatureTokens,
   utf8Length
 } from "./support.js";
-import {
-  themes as sharedThemes,
-  type BuilderThemeInput,
-  type DatumThemeRegistry,
-  type PdfThemeInput
-} from "./themes.js";
+import { type BuilderThemeInput } from "./themes.js";
 import type {
   RenamedDataPath,
   DatumFormBuilderChangeDetail,
@@ -275,7 +260,7 @@ const BUILDER_WRAPPER_STYLES = `
  * the inner builder's `strip` — is drawn in the builder's own look, from its tokens, which any
  * class of the page's still overrides.
  */
-export class DatumFormBuilderElement extends HTMLElementBase {
+export class DatumFormBuilderElement extends DatumHostElement {
   static get observedAttributes(): string[] {
     return [
       "definition",
@@ -366,36 +351,18 @@ export class DatumFormBuilderElement extends HTMLElementBase {
   /** The host's row cap the form is tried and tested under ({@link rowsCap}); `undefined`, the default. */
   private rowsCapValue: number | undefined;
   private themeValue: BuilderThemeInput = undefined;
-  /** The binding the canvas draws the form with: a binding, a registered id, or nothing for Datum's. */
-  private bindingValue: LiveBinding | string | undefined = undefined;
-  private assetsValue: LiveAssets | undefined = undefined;
   private loadFontsValue = false;
   private unsubscribeBindings: (() => void) | undefined;
-  /** The registry the `theme` and `pdf-theme` ids resolve through: the page's shared one unless a host sets its own. */
-  private themesValue: DatumThemeRegistry = sharedThemes;
-  private unsubscribeThemes: (() => void) | undefined;
-  /** Theme ids reported as unknown and not resolved since: retried on every registration, reported once. */
-  private readonly unresolvedThemes = new Set<string>();
   private layoutValue: DatumBuilderLayout = "page";
-  private localeValue: string | undefined;
-  private dataSourcesValue: DataSourceSet | undefined;
   private dataSourceIdsValue: string[] = [];
   private validationCodesValue: HostValidationCode[] = [];
   private componentTypesFilter: string[] | undefined;
   private componentTypesValue: DatumBuilderComponentType[] = [];
-  private componentDefinitionsValue: ComponentDefinition[] = [];
-  /** Plugins for this builder alone, beside the page's. */
-  private pluginsValue: FormPlugin[] = [];
-  /** The registry the page's plugins come from: the shared one unless a host sets its own. */
-  private pluginRegistryValue: DatumPluginRegistry = sharedPlugins;
-  private unsubscribePlugins: (() => void) | undefined;
-
   private pdfValue: string | undefined;
   private pdfPagesValue: string | undefined;
   /** `pdf-integrity`, `pdf-pages-integrity`, `pdf-manifest` and `pdf-manifest-integrity`, trimmed; blank is unset. */
   private pdfPin: PdfModulePins = {};
   private pdfSupportValue: PdfBuilderModeSupport | undefined;
-  private pdfThemeValue: PdfThemeInput = undefined;
   private pdfTemplatesValue: PdfTemplateResolver | undefined;
   private iconsValue: IconSet | undefined;
   private formulaFunctionsValue: FormulaFunctionsSource | undefined;
@@ -579,9 +546,8 @@ export class DatumFormBuilderElement extends HTMLElementBase {
       this.pending.add(side);
     }
     this.sides.failed.clear();
-    this.watchThemes();
+    this.watchRegistries();
     this.watchBindings();
-    this.watchPlugins();
     this.syncAgent();
     this.safeFlush();
     window.addEventListener("beforeunload", this.onBeforeUnload);
@@ -589,46 +555,37 @@ export class DatumFormBuilderElement extends HTMLElementBase {
 
   public disconnectedCallback(): void {
     window.removeEventListener("beforeunload", this.onBeforeUnload);
-    this.unsubscribeThemes?.();
-    this.unsubscribeThemes = undefined;
+    this.unwatchRegistries();
     this.unsubscribeBindings?.();
     this.unsubscribeBindings = undefined;
-    this.unsubscribePlugins?.();
-    this.unsubscribePlugins = undefined;
     // Off the page: the agent registration goes with it (synchronously, so the browser's tool list follows at once).
     this.syncAgent();
   }
 
-  /**
-   * The registry the `theme` and `pdf-theme` ids resolve through: the page's shared `themes` unless a host hands the element one of
-   * its own. A theme registered after the element connected reaches the pickers and
-   * resolves an id the page could not resolve yet.
-   */
-  public get themes(): DatumThemeRegistry {
-    return this.themesValue;
-  }
-
-  public set themes(value: DatumThemeRegistry | undefined) {
-    this.themesValue = value ?? sharedThemes;
-    // Off the page the element listens to nothing: connecting subscribes, and a subscription
-    // taken now would hold the element for the registry's lifetime (the page's, for the shared one).
-    if (this.isConnected) {
-      this.watchThemes();
+  protected settingChanged(setting: SharedSetting): void {
+    switch (setting) {
+      case "themes":
+        // The shell theme is re-resolved without reseeding the tree.
+        if (this.builderEl) {
+          this.request("theme");
+        }
+        break;
+      case "pluginRegistry":
+        this.onPluginsChanged();
+        break;
+      case "componentDefinitions":
+      case "plugins":
+        this.request("options");
+        break;
+      case "locale":
+        this.request("locale");
+        break;
+      case "pdfTheme":
+        this.request("pdf");
+        break;
+      default:
+        this.request("preview");
     }
-    this.onThemesChanged();
-  }
-
-  private watchThemes(): void {
-    this.unsubscribeThemes?.();
-    this.unsubscribeThemes = this.themesValue.subscribe(() => this.onThemesChanged());
-  }
-
-  /** The shell theme is re-resolved without reseeding the tree. */
-  private onThemesChanged(): void {
-    if (!this.builderEl) {
-      return;
-    }
-    this.request("theme");
   }
 
   /** The canvas's picker follows the bindings the page registers, without reseeding the tree. */
@@ -652,29 +609,6 @@ export class DatumFormBuilderElement extends HTMLElementBase {
         return { id: binding.id, label: binding.label, binding, ...(assets !== undefined ? { assets } : {}) };
       })
     ];
-  }
-
-  /**
-   * The registry the page's plugins come from: the shared `plugins` unless a host
-   * hands the element one of its own. A plugin registered after the element connected
-   * reaches the palette, the catalogue and the canvas without reseeding the tree.
-   */
-  public get pluginRegistry(): DatumPluginRegistry {
-    return this.pluginRegistryValue;
-  }
-
-  public set pluginRegistry(value: DatumPluginRegistry | undefined) {
-    this.pluginRegistryValue = value ?? sharedPlugins;
-    // As for `themes`: connecting subscribes, so a detached element holds no subscription.
-    if (this.isConnected) {
-      this.watchPlugins();
-    }
-    this.onPluginsChanged();
-  }
-
-  private watchPlugins(): void {
-    this.unsubscribePlugins?.();
-    this.unsubscribePlugins = this.pluginRegistryValue.subscribe(() => this.onPluginsChanged());
   }
 
   /**
@@ -717,11 +651,6 @@ export class DatumFormBuilderElement extends HTMLElementBase {
       }
     }
     return any ? registry : undefined;
-  }
-
-  /** The page's plugins, then this element's own. */
-  private allPlugins(): FormPlugin[] {
-    return [...this.pluginRegistryValue.plugins(), ...this.pluginsValue];
   }
 
   /** The catalogue the builder edits with: the standard one, the plugins' definitions, the element's own. */
@@ -1284,30 +1213,6 @@ export class DatumFormBuilderElement extends HTMLElementBase {
   }
 
   /**
-   * The design-system binding the canvas draws the form with: a `LiveBinding`, the id of one
-   * registered on the page (`bindings.register`), or nothing for Datum's own. The canvas's
-   * picker offers the registered bindings beside it.
-   */
-  public get binding(): LiveBinding | string | undefined {
-    return this.bindingValue;
-  }
-
-  public set binding(value: LiveBinding | string | undefined) {
-    this.bindingValue = value;
-    this.request("preview");
-  }
-
-  /** The design system's files as the host serves them, for a binding that needs them. */
-  public get assets(): LiveAssets | undefined {
-    return this.assetsValue;
-  }
-
-  public set assets(value: LiveAssets | undefined) {
-    this.assetsValue = value;
-    this.request("preview");
-  }
-
-  /**
    * Whether the element links the builder's own faces (the studio look's fonts) into the page
    * — the `load-fonts` attribute. The canvas form's files are not part of it: a binding's
    * files come through {@link assets}.
@@ -1336,30 +1241,6 @@ export class DatumFormBuilderElement extends HTMLElementBase {
       this.removeAttribute("layout");
     }
     this.request("layout");
-  }
-
-  /** The locale the canvas and inspector resolve labels in. */
-  public get locale(): string | undefined {
-    return this.localeValue;
-  }
-
-  public set locale(value: string | undefined) {
-    this.localeValue = value;
-    this.request("locale");
-  }
-
-  /** Data sources the canvas previews and the inspector's Data source picker lists (what `defineDataSources` takes, or a set). */
-  public get dataSources(): DataSourceSet | undefined {
-    return this.dataSourcesValue;
-  }
-
-  public set dataSources(value: DatumFormDataSources | undefined) {
-    if (value === undefined) {
-      this.dataSourcesValue = undefined;
-    } else {
-      this.dataSourcesValue = isDataSourceSet(value) ? value : defineDataSources(value);
-    }
-    this.request("preview");
   }
 
   /** Further source ids for the picker — ones the rendering page resolves itself. */
@@ -1409,32 +1290,6 @@ export class DatumFormBuilderElement extends HTMLElementBase {
 
   public set componentTypes(value: DatumBuilderComponentType[]) {
     this.componentTypesValue = value;
-    this.request("options");
-  }
-
-  /** Component types beyond the standard catalogue (a type matching a standard one replaces it). */
-  public get componentDefinitions(): ComponentDefinition[] {
-    return this.componentDefinitionsValue;
-  }
-
-  public set componentDefinitions(value: ComponentDefinition[]) {
-    this.componentDefinitionsValue = value;
-    this.request("options");
-  }
-
-  /**
-   * Plugins for this builder alone, beside those the page registered with
-   * `plugins.register`: their components join the catalogue and, through the palette entry
-   * each declares, the palette; their data sources the canvas and the picker; the rest
-   * (validators, hooks, handlers, renditions, sandbox modules) the previews' runtime. A
-   * property only. Assigning reseeds the builder, as `componentDefinitions` does.
-   */
-  public get plugins(): FormPlugin[] {
-    return this.pluginsValue;
-  }
-
-  public set plugins(value: FormPlugin[]) {
-    this.pluginsValue = value;
     this.request("options");
   }
 
@@ -1537,19 +1392,6 @@ export class DatumFormBuilderElement extends HTMLElementBase {
 
   public set pdfSupport(value: PdfBuilderModeSupport | undefined) {
     this.pdfSupportValue = value;
-    this.request("pdf");
-  }
-
-  /**
-   * The `"pdf"`-target theme the PDF side's previews and downloads render under: `"default"`,
-   * a registered id (`"acme"`), or a theme object. A layout that names its own theme keeps it.
-   */
-  public get pdfTheme(): PdfThemeInput {
-    return this.pdfThemeValue;
-  }
-
-  public set pdfTheme(value: PdfThemeInput) {
-    this.pdfThemeValue = value;
     this.request("pdf");
   }
 
