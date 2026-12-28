@@ -243,10 +243,8 @@ jobs:
       - name: Install every unit
         run: node scripts/setup.mjs
 
-      # Two worker threads, not one a core: each loads the type information of the units it lints, and four
-      # of them need nearly all of the runner's 16 GB.
       - name: Lint
-        run: npm run lint -- --concurrency 2
+        run: npm run lint
 
   engine:
     needs: changes
@@ -633,9 +631,9 @@ jobs:
       - name: Fetch the server hosts' engine module
         run: node integrations/fastapi/scripts/fetch-runtime.mjs
 
-      # vitest.config.ts limits the workers to three when CI is set, one fewer than the runner's cores:
-      # the tests start QuickJS sandboxes and spawn the bundled command, and a runner with every core
-      # busy starves vitest's own heartbeat.
+      # vitest.config.ts limits the workers to two when CI is set: the tests start QuickJS
+      # sandboxes and spawn the bundled command, and a runner with every core busy starves
+      # vitest's own heartbeat.
       - name: Run tests
         run: npm test
         working-directory: packages/conformance-suite
