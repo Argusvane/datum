@@ -770,7 +770,7 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "builder-logic-open-test", (event) => {
     const detail = (event as CustomEvent<BuilderLogicOpenTestDetail>).detail;
     if (typeof detail.entryId === "string" && detail.entryId !== "") {
-      void withTestsPanel(shell, (panel) => panel.openEntry?.(detail.entryId));
+      void withTestsPanel(shell, (panel) => panel.openEntry(detail.entryId));
     }
   });
   // The Journeys mode tells the shell itself when a page or a journey takes another id, so a host that
@@ -805,7 +805,7 @@ export function buildDom(shell: ShellInternals): void {
   listen(shell.rootNode, "builder-logic-write-test", (event) => {
     const detail = (event as CustomEvent<BuilderLogicWriteTestDetail>).detail;
     if (typeof detail.ruleId === "string" && detail.ruleId !== "") {
-      void withTestsPanel(shell, (panel) => panel.writeTestFor?.(detail.ruleId));
+      void withTestsPanel(shell, (panel) => panel.writeTestFor(detail.ruleId));
     }
   });
   listen(shell.rootNode, "click", (event) => {

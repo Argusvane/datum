@@ -375,6 +375,8 @@ export interface TestsCanvasRecording {
   readonly recording: boolean;
   /** The tried runtime's state now; `undefined` while Try it is off. */
   assertSnapshot(): TestsAssertSnapshot | undefined;
+  /** Whether {@link assertSnapshot} would answer a form now, without building it. */
+  readonly assertReady: boolean;
 }
 
 /** A test that reads what a rule decides (applied to one rule): the Logic editor's "Pinned by" line. */
