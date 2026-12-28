@@ -65,14 +65,11 @@ import {
   fetchJson,
   isDefinitionByteLimit,
   reportError,
-  resolveElementPdfTheme,
   reportWarning,
   resolveStorage,
   isRowsCap,
   toFormDefinition
 } from "./support.js";
-import { loadPdfSupport, type PdfModuleIntegrity } from "./pdf-loader.js";
-import { pdfServiceDependencies } from "./pdf-render.js";
 import { withPluginDataSources } from "./plugins.js";
 // Journey diagnostics come in a lazy chunk, loaded by `debug` alone.
 import { reportJourneyDiagnostics } from "./journey-debug.js";
@@ -130,6 +127,7 @@ import {
 } from "./form-attributes.js";
 import { noticeDraws, withPlainData } from "./form-notice.js";
 import { setFormAttribute } from "./form/attributes.js";
+import { FormPdf } from "./form/pdf.js";
 import { FormSandbox } from "./form/sandbox.js";
 import { FormSubmission } from "./form/submission.js";
 import { RuntimeReports } from "./form/runtime-reports.js";
@@ -345,18 +343,9 @@ export class DatumFormElement extends DatumHostElement {
 
   private readonly root: ShadowRoot;
   private rendererEl: DatumFormRendererElement | undefined;
-  private pdfSpec: string | undefined;
-  /** `pdf-integrity`, `pdf-manifest` and `pdf-manifest-integrity`, trimmed; blank is unset. */
-  private pdfPin: PdfModuleIntegrity = {};
-  private pdfSupportValue: DatumPdfSupport | undefined;
-  private pdfLoad: Promise<DatumPdfSupport> | undefined;
-  private pdfTemplatesValue: PdfTemplateResolver | undefined;
-  private pdfUnknownComponentsValue: PdfUnknownComponentPolicy | undefined;
   private formulaErrorsValue: FormulaErrorPolicy | undefined;
   private riskyPatternsValue: "refuse" | "allow" | undefined;
   private rowsCapValue: number | undefined;
-  private pdfSignerValue: PdfSigner | undefined;
-  private pdfSignatureValue: PdfSignatureOptions | undefined;
 
   /** The validation sandbox: `wasm`, the page's host, and the module loaded for them. */
   private readonly sandbox = new FormSandbox({
@@ -374,6 +363,17 @@ export class DatumFormElement extends DatumHostElement {
   private signingValue: SubmissionSigningOptions | undefined;
   private signWithValue: string | null = null;
   /** What the bound runtime is reported as: settled changes, page moves, the sandbox's exchange, and the autosave. */
+  private readonly pdfs = new FormPdf({
+    element: this,
+    unresolvedThemes: this.unresolvedThemes,
+    allows: (feature) => this.allows(feature),
+    ignoreLeftOut: (feature, asked) => this.ignoreLeftOut(feature, asked),
+    leftOut: (feature, what) => this.leftOut(feature, what),
+    allowsSigning: (asked) => this.allowsSigning(asked),
+    moduleOriginProblem: (name, spec) => this.moduleOriginProblem(name, spec),
+    agentProvenance: (by) => this.agentProvenance(by),
+    reportChunkLoadFailure: (error) => this.reportChunkLoadFailure(error)
+  });
   private readonly reports = new RuntimeReports({
     element: this,
     draft: () =>
@@ -801,20 +801,11 @@ export class DatumFormElement extends DatumHostElement {
    * PDFs unless `pdfSupport` is assigned.
    */
   public get pdf(): string | undefined {
-    return this.pdfSpec;
+    return this.pdfs.spec;
   }
 
   public set pdf(value: string | undefined) {
-    this.pdfSpec = value;
-    this.pdfLoad = undefined;
-  }
-
-  private setPdfPin(key: keyof PdfModuleIntegrity, value: string | undefined): void {
-    this.pdfPin = {
-      ...this.pdfPin,
-      [key]: typeof value === "string" && value.trim() !== "" ? value.trim() : undefined
-    };
-    this.pdfLoad = undefined;
+    this.pdfs.setSpec(value);
   }
 
   /**
@@ -826,11 +817,11 @@ export class DatumFormElement extends DatumHostElement {
    * imported by its URL.
    */
   public get pdfIntegrity(): string | undefined {
-    return this.pdfPin.integrity;
+    return this.pdfs.pin.integrity;
   }
 
   public set pdfIntegrity(value: string | undefined) {
-    this.setPdfPin("integrity", value);
+    this.pdfs.setPin("integrity", value);
   }
 
   /**
@@ -839,11 +830,11 @@ export class DatumFormElement extends DatumHostElement {
    * `pdf-manifest` attribute.
    */
   public get pdfManifest(): string | undefined {
-    return this.pdfPin.manifest;
+    return this.pdfs.pin.manifest;
   }
 
   public set pdfManifest(value: string | undefined) {
-    this.setPdfPin("manifest", value);
+    this.pdfs.setPin("manifest", value);
   }
 
   /**
@@ -852,20 +843,20 @@ export class DatumFormElement extends DatumHostElement {
    * for it, and one it does not list is refused.
    */
   public get pdfManifestIntegrity(): string | undefined {
-    return this.pdfPin.manifestIntegrity;
+    return this.pdfs.pin.manifestIntegrity;
   }
 
   public set pdfManifestIntegrity(value: string | undefined) {
-    this.setPdfPin("manifestIntegrity", value);
+    this.pdfs.setPin("manifestIntegrity", value);
   }
 
   /** The PDF provider and fonts in use, for a page that loaded the module itself. */
   public get pdfSupport(): DatumPdfSupport | undefined {
-    return this.pdfSupportValue;
+    return this.pdfs.support;
   }
 
   public set pdfSupport(value: DatumPdfSupport | undefined) {
-    this.pdfSupportValue = value;
+    this.pdfs.support = value;
     this.request("pdf");
   }
 
@@ -874,11 +865,11 @@ export class DatumFormElement extends DatumHostElement {
    * the source it names — an asset store, a URL. Absent: only inline (`base64`) templates fill.
    */
   public get pdfTemplates(): PdfTemplateResolver | undefined {
-    return this.pdfTemplatesValue;
+    return this.pdfs.templates;
   }
 
   public set pdfTemplates(value: PdfTemplateResolver | undefined) {
-    this.pdfTemplatesValue = value;
+    this.pdfs.templates = value;
     this.request("pdf");
   }
 
@@ -889,11 +880,11 @@ export class DatumFormElement extends DatumHostElement {
    * `pdf-unknown-components` attribute.
    */
   public get pdfUnknownComponents(): PdfUnknownComponentPolicy | undefined {
-    return this.pdfUnknownComponentsValue;
+    return this.pdfs.unknownComponents;
   }
 
   public set pdfUnknownComponents(value: PdfUnknownComponentPolicy | undefined) {
-    this.pdfUnknownComponentsValue = value;
+    this.pdfs.unknownComponents = value;
     this.request("pdf");
   }
 
@@ -961,21 +952,21 @@ export class DatumFormElement extends DatumHostElement {
    * A property only — a key never belongs in markup.
    */
   public get pdfSigner(): PdfSigner | undefined {
-    return this.pdfSignerValue;
+    return this.pdfs.signer;
   }
 
   public set pdfSigner(value: PdfSigner | undefined) {
-    this.pdfSignerValue = value;
+    this.pdfs.signer = value;
     this.request("pdf");
   }
 
   /** The settings (certification, reason, location…) and timestamper that go with `pdfSigner`. */
   public get pdfSignature(): PdfSignatureOptions | undefined {
-    return this.pdfSignatureValue;
+    return this.pdfs.signature;
   }
 
   public set pdfSignature(value: PdfSignatureOptions | undefined) {
-    this.pdfSignatureValue = value;
+    this.pdfs.signature = value;
     this.request("pdf");
   }
 
@@ -1709,7 +1700,7 @@ export class DatumFormElement extends DatumHostElement {
    * before anything renders and the signer is never called. Read by `agent-host.ts` alone.
    */
   public get agentPdfSigns(): boolean {
-    return this.pdfSignerValue !== undefined && this.allowsSigning("pdfSigner and pdfSignature");
+    return this.pdfs.signer !== undefined && this.allowsSigning("pdfSigner and pdfSignature");
   }
 
   /**
@@ -2122,12 +2113,7 @@ export class DatumFormElement extends DatumHostElement {
     if (later) {
       return later;
     }
-    await this.ensurePdfSupport();
-    const result = await this.rendererEl?.renderPdf(options).catch((error: unknown) => this.failPdf(error));
-    if (!result) {
-      throw new Error("No form to render as a PDF");
-    }
-    return result;
+    return this.pdfs.render(options);
   }
 
   /**
@@ -2142,20 +2128,7 @@ export class DatumFormElement extends DatumHostElement {
     if (later) {
       return later;
     }
-    await this.ensurePdfSupport();
-    const { agent, ...rest } = options;
-    const provenance = this.agentProvenance(agent ? "agent" : "page");
-    const result = await this.rendererEl
-      ?.downloadPdf({
-        ...rest,
-        ...(agent ? { trigger: "agent" as const } : {}),
-        ...(provenance !== undefined ? { agent: provenance } : {})
-      })
-      .catch((error: unknown) => this.failPdf(error));
-    if (!result) {
-      throw new Error("No form to render as a PDF");
-    }
-    return result;
+    return this.pdfs.download(options);
   }
 
   /** Switches locale; throws for one the form does not support. */
@@ -2338,7 +2311,7 @@ export class DatumFormElement extends DatumHostElement {
           break;
         case "pdf":
           // Served here only when PDFs are possible; otherwise it passes through as unhandled.
-          if (this.allows("pdf") && (this.pdfSpec !== undefined || this.pdfSupportValue)) {
+          if (this.allows("pdf") && this.pdfs.possible) {
             event.stopPropagation();
             this.root.querySelector("[data-pdf-error]")?.remove();
             // The button checks the answers first, as Submit does: an invalid form
@@ -2402,7 +2375,7 @@ export class DatumFormElement extends DatumHostElement {
       this.applyRendererConfig();
     }
     if (pending.has("pdf")) {
-      this.applyPdfSupport();
+      this.pdfs.apply();
     }
     // A form waiting for its runtime: values, locale, journey, page and the
     // validator are read when that runtime is built, so they wait with it rather than land on
@@ -2845,90 +2818,7 @@ export class DatumFormElement extends DatumHostElement {
     // No translations, no language switcher: the host's is dropped, and the form author's with
     // it (the chrome's own `formLanguageSwitcher: false`).
     renderer.chrome = translations ? chrome : this.withoutLanguageSwitchers(chrome);
-    this.applyPdfSupport();
-  }
-
-  private applyPdfSupport(): void {
-    const renderer = this.rendererEl;
-    if (!renderer) {
-      return;
-    }
-    // The list leaves PDFs out: the renderer gets none of the PDF wiring, and what the
-    // page set for it is ignored with one warning. formulaErrors and riskyPatterns are the
-    // runtime's, not the PDF's, and stay.
-    const pdf = this.allows("pdf");
-    if (
-      !pdf &&
-      (this.pdfSpec !== undefined || this.pdfSupportValue !== undefined || this.pdfThemeValue !== undefined)
-    ) {
-      this.ignoreLeftOut("pdf", "the pdf, pdfSupport and pdf-theme settings");
-    }
-    // The support and the element's settings map onto the PDF pipeline as `renderPdf(runtime)`
-    // in datum-pdf.js maps them (pdf-render.ts), so the element and the function draw one document.
-    const drawing = pdf
-      ? pdfServiceDependencies(this.pdfSupportValue, {
-          theme: resolveElementPdfTheme(this, this.themesValue, this.pdfThemeValue, this.unresolvedThemes),
-          themes: this.themesValue.pdfLookup,
-          templates: this.pdfTemplatesValue
-        })
-      : undefined;
-    renderer.pdfProvider = drawing?.provider;
-    renderer.pdfFonts = drawing?.fonts;
-    renderer.pdfImages = drawing?.images;
-    renderer.pdfTemplates = drawing?.templates;
-    renderer.pdfTheme = drawing?.theme;
-    renderer.pdfThemes = drawing?.themes;
-    renderer.pdfUnknownComponents = pdf ? this.pdfUnknownComponentsValue : undefined;
-    renderer.formulaErrors = this.formulaErrorsValue;
-    renderer.riskyPatterns = this.riskyPatternsValue;
-    const signs = pdf && this.allowsSigning("pdfSigner and pdfSignature");
-    renderer.pdfSigner = signs ? this.pdfSignerValue : undefined;
-    renderer.pdfSignature = signs ? this.pdfSignatureValue : undefined;
-  }
-
-  /** A PDF that failed in the renderer: the PDF service chunk not arriving is told to the page, then the failure goes on to the caller. */
-  private failPdf(error: unknown): never {
-    this.reportChunkLoadFailure(error);
-    throw error;
-  }
-
-  /** The PDF support, loading the module named by `pdf` the first time it is needed. */
-  private async ensurePdfSupport(): Promise<DatumPdfSupport> {
-    if (!this.allows("pdf")) {
-      throw this.leftOut("pdf", "PDF rendering");
-    }
-    if (this.pdfSupportValue) {
-      return this.pdfSupportValue;
-    }
-    if (this.pdfSpec === undefined) {
-      throw new Error('No PDF support: set the "pdf" attribute (e.g. pdf="auto") or assign pdfSupport');
-    }
-    const refused = this.moduleOriginProblem("pdf", this.pdfSpec);
-    if (refused !== undefined) {
-      throw new Error(refused);
-    }
-    const load = (this.pdfLoad ??= loadPdfSupport(this.pdfSpec, this.pdfPin));
-    let support: DatumPdfSupport;
-    try {
-      support = await load;
-    } catch (error) {
-      // A load that failed (a chunk that 404ed for a moment) is forgotten, so the next request asks again.
-      if (this.pdfLoad === load) {
-        this.pdfLoad = undefined;
-      }
-      // A module that is not there is told to the page as `datum-error`, as the
-      // WebAuthn and server-validator chunks are; the caller still gets the rejection.
-      this.reportChunkLoadFailure(error);
-      throw error;
-    }
-    // A pdfSupport the page assigned while the module loaded is kept.
-    const assigned = this.pdfSupportValue as DatumPdfSupport | undefined;
-    if (assigned) {
-      return assigned;
-    }
-    this.pdfSupportValue = support;
-    this.applyPdfSupport();
-    return this.pdfSupportValue;
+    this.pdfs.apply();
   }
 
   private applyValues(): void {
@@ -3121,7 +3011,7 @@ export class DatumFormElement extends DatumHostElement {
       this.signingProvidersValue !== undefined ||
       this.signingValue !== undefined ||
       this.signWithValue !== null ||
-      this.pdfSignerValue !== undefined
+      this.pdfs.signer !== undefined
     ) {
       this.ignoreLeftOut("signing", `the signing settings (${asked})`);
     }
