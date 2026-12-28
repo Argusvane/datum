@@ -5,7 +5,7 @@
 import type {
   AgentProvenance,
   DownloadPdfResult,
-  FormFeature,
+  FeatureGate,
   PdfSignatureOptions,
   PdfSigner,
   PdfTemplateResolver,
@@ -25,9 +25,8 @@ export interface FormPdfHost {
   element: Pick<DatumFormElement, "renderer" | "themes" | "pdfTheme" | "formulaErrors" | "riskyPatterns"> & HTMLElement;
   /** The theme ids already warned about as unknown. */
   unresolvedThemes: Set<string>;
-  allows: (feature: FormFeature) => boolean;
-  ignoreLeftOut: (feature: FormFeature, asked: string) => void;
-  leftOut: (feature: FormFeature, what: string) => Error;
+  /** The element's `features` list. */
+  gate: FeatureGate;
   allowsSigning: (asked: string) => boolean;
   moduleOriginProblem: (name: "pdf", spec: string) => string | undefined;
   agentProvenance: (by: "agent" | "page") => AgentProvenance | undefined;
@@ -106,9 +105,9 @@ export class FormPdf {
     // The list leaves PDFs out: the renderer gets none of the PDF wiring, and what the
     // page set for it is ignored with one warning. formulaErrors and riskyPatterns are the
     // runtime's, not the PDF's, and stay.
-    const pdf = this.host.allows("pdf");
+    const pdf = this.host.gate.allows("pdf");
     if (!pdf && (this.spec !== undefined || this.support !== undefined || this.host.element.pdfTheme !== undefined)) {
-      this.host.ignoreLeftOut("pdf", "the pdf, pdfSupport and pdf-theme settings");
+      this.host.gate.ignoreLeftOut("pdf", "the pdf, pdfSupport and pdf-theme settings");
     }
     // The support and the element's settings map onto the PDF pipeline as `renderPdf(runtime)`
     // in datum-pdf.js maps them (pdf-render.ts), so the element and the function draw one document.
@@ -146,8 +145,8 @@ export class FormPdf {
 
   /** The PDF support, loading the module named by `pdf` the first time it is needed. */
   private async ensure(): Promise<DatumPdfSupport> {
-    if (!this.host.allows("pdf")) {
-      throw this.host.leftOut("pdf", "PDF rendering");
+    if (!this.host.gate.allows("pdf")) {
+      throw this.host.gate.leftOut("pdf", "PDF rendering");
     }
     if (this.support) {
       return this.support;

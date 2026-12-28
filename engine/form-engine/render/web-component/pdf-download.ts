@@ -2,6 +2,7 @@ import type { AgentProvenance } from "../../core/events/hooks.js";
 import type { PdfLayoutChoice } from "../../core/schema/pdf-layout.js";
 import type { PdfWarning } from "../pdf/pdf-document.js";
 import type { RenderFormPdfOptions, RenderFormPdfSignature } from "../pdf/pdf-service.js";
+import { saveFile } from "../core/save-file.js";
 
 /**
  * Hands a rendered PDF to the person as a file the browser downloads — the PDF counterpart of
@@ -96,22 +97,12 @@ export function downloadPdf(
       cancelable: true
     })
   );
-  const downloaded = proceed && savePdfFile(announced.bytes, announced.fileName, options.document ?? document);
+  const downloaded =
+    proceed &&
+    saveFile(
+      new Blob([announced.bytes as BlobPart], { type: PDF_MIME_TYPE }),
+      announced.fileName,
+      options.document ?? document
+    );
   return { ...announced, downloaded, cancelled: !proceed };
-}
-
-/** The same blob-anchor pattern as `submission-download.ts`; see there for why the anchor is attached and the revoke deferred. */
-function savePdfFile(bytes: Uint8Array, fileName: string, doc: Document): boolean {
-  if (typeof URL.createObjectURL !== "function") {
-    return false;
-  }
-  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: PDF_MIME_TYPE }));
-  const link = doc.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  doc.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return true;
 }

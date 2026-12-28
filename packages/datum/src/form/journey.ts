@@ -8,7 +8,7 @@ import {
   readJourneys,
   resolveJourneySelection,
   type FormError,
-  type FormFeature,
+  type FeatureGate,
   type FormRuntime,
   type JourneyHostChoice,
   type JourneyRenderKit,
@@ -32,8 +32,8 @@ export interface FormJourneyHost {
   element: Pick<DatumFormElement, "definition" | "renderer"> & HTMLElement;
   /** The runtime bound now, if any. */
   runtime: () => FormRuntime | undefined;
-  allows: (feature: FormFeature) => boolean;
-  ignoreLeftOut: (feature: FormFeature, asked: string) => void;
+  /** The element's `features` list. */
+  gate: FeatureGate;
   /** A lazy chunk that did not arrive, told to the page as `datum-error`. */
   reportChunkLoadFailure: (error: unknown) => void;
 }
@@ -77,9 +77,9 @@ export class FormJourney {
 
   /** The way to the service a journey's checks take: the page's function, else one posting to `validate-url`. */
   public validator(): JourneyServerValidator | undefined {
-    if (!this.host.allows("server-validation")) {
+    if (!this.host.gate.allows("server-validation")) {
       if (this.serverValidator || this.validateUrl !== undefined) {
-        this.host.ignoreLeftOut("server-validation", "the serverValidator and validate-url settings");
+        this.host.gate.ignoreLeftOut("server-validation", "the serverValidator and validate-url settings");
       }
       return undefined;
     }
@@ -88,7 +88,7 @@ export class FormJourney {
     }
     const url = this.validateUrl;
     // Only journey checks use the validator, so without journeys its chunk is never requested.
-    if (url === undefined || !this.host.allows("journeys")) {
+    if (url === undefined || !this.host.gate.allows("journeys")) {
       return undefined;
     }
     if (this.fetchValidator?.url !== url) {
@@ -130,7 +130,7 @@ export class FormJourney {
     }
     // The list leaves journeys out: the runtime was built as the whole form and stays one; a
     // definition that has journeys, or a `journey` or `page` the page set, is ignored with one warning.
-    if (!this.host.allows("journeys")) {
+    if (!this.host.gate.allows("journeys")) {
       const definition = this.host.element.definition;
       // Asked of the definition itself: the runtime here is built with the Noop engine and lists no journeys.
       if (
@@ -138,7 +138,7 @@ export class FormJourney {
         (this.choice !== undefined && this.choice !== "form") ||
         this.page !== undefined
       ) {
-        this.host.ignoreLeftOut("journeys", "the definition's journeys and the journey and page settings");
+        this.host.gate.ignoreLeftOut("journeys", "the definition's journeys and the journey and page settings");
       }
       this.awaitingAnswers = false;
       return false;
@@ -178,7 +178,7 @@ export class FormJourney {
 
   /** Takes the running journey to `page`, as a jump the runtime allows only to a page already reached. */
   public applyPage(): void {
-    if (!this.host.allows("journeys")) {
+    if (!this.host.gate.allows("journeys")) {
       return;
     }
     const runtime = this.host.runtime();

@@ -8,9 +8,8 @@ import { FormEventType } from "../../core/events/event-types.js";
 import { LANGUAGE_SWITCHER_PART_TYPE, type FormChromeConfiguration } from "../../core/schema/form-chrome.js";
 import { NoopJourneyRenderKit, type JourneyRenderKit } from "../core/journey-render-kit.js";
 import { defaultJourneyRenderKit } from "../core/journey-render-kit-default.js";
+import { FeatureGate } from "./feature-gate.js";
 import {
-  featureIgnoredMessage,
-  featureLeftOutMessage,
   parseFormFeatures,
   unknownFeaturesMessage,
   type FormFeature,
@@ -93,6 +92,7 @@ export type {
 
 export const DATUM_FORM_RENDERER_TAG = "datum-form-renderer";
 
+export { FeatureGate } from "./feature-gate.js";
 // The `features` model is one module for every element that reads the list; the engine
 // root reaches it through this element's barrel, and `packages/datum` re-exports it.
 export {
@@ -250,10 +250,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
     return ["features"];
   }
 
-  /** The features that exist; `undefined`, the attribute absent, is every one. */
-  private featuresValue: ReadonlySet<FormFeature> | undefined;
-  /** Features already warned about as asked-for-but-left-out: once each, until the list changes. */
-  private readonly warnedFeatures = new Set<FormFeature>();
+  /** The `features` list, and what it leaves out. */
+  private readonly gate = new FeatureGate(this);
   private readonly root: ShadowRoot;
   private runtimeRef: RenderHostRuntime | undefined;
   private modeValue: FormRendererMode = "interactive";
@@ -474,11 +472,11 @@ export class DatumFormRendererElement extends HTMLElementBase {
     const datum = this.drawingDatum();
     const drawnAssets = this.drawnAssets();
     const kit = this.drawnJourneyKit();
-    const journeyPage = this.allows("journeys") ? kit.pageFeature?.() : undefined;
+    const journeyPage = this.gate.allows("journeys") ? kit.pageFeature?.() : undefined;
     const features = createDatumFeatures((binding as Partial<DatumBinding>).options ?? {}, {
       chrome: {
         chrome: () => this.chromeValue,
-        translations: () => this.allows("translations"),
+        translations: () => this.gate.allows("translations"),
         headingLevel: () => this.headingLevelValue ?? 1
       },
       formNotices: {
@@ -513,7 +511,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
       journeyKit: kit,
       ...(this.creationScopeValue !== undefined ? { creationScope: this.creationScopeProxy } : {}),
       // A features list without print leaves the page's own print to draw the form as on screen.
-      browserPrint: this.allows("print"),
+      browserPrint: this.gate.allows("print"),
       // Read at every build or draw: a setter asks for one (`request`, `redraw`) rather than mounting again.
       get messages() {
         return element.messagesValue;
@@ -701,7 +699,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * nothing with it.
    */
   public get features(): readonly FormFeature[] | undefined {
-    return this.featuresValue ? [...this.featuresValue] : undefined;
+    return this.gate.list && [...this.gate.list];
   }
 
   public set features(value: FormFeaturesInput | null | undefined) {
@@ -723,7 +721,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
     }
     // The same list again (a host writes the attribute on every set of its own) changes nothing:
     // no mount, so the answer being typed and the person's focus stay.
-    const previous = this.featuresValue;
+    const previous = this.gate.list;
     if (
       previous === undefined
         ? next === undefined
@@ -731,32 +729,9 @@ export class DatumFormRendererElement extends HTMLElementBase {
     ) {
       return;
     }
-    this.featuresValue = next;
-    this.warnedFeatures.clear();
+    this.gate.list = next;
     this.timedSources = undefined;
     this.scheduleMount();
-  }
-
-  /** Whether the `features` list (when there is one) has `feature`. */
-  private allows(feature: FormFeature): boolean {
-    return this.featuresValue === undefined || this.featuresValue.has(feature);
-  }
-
-  /**
-   * Something the page asked of a feature the list leaves out: ignored, with one console warning
-   * per feature (never a throw, never a `datum-error`: the page wrote the list).
-   */
-  private ignoreLeftOut(feature: FormFeature, asked: string): void {
-    if (this.warnedFeatures.has(feature)) {
-      return;
-    }
-    this.warnedFeatures.add(feature);
-    console.warn(featureIgnoredMessage(this.tagName.toLowerCase(), feature, asked));
-  }
-
-  /** The error a method of a left-out feature fails with. */
-  private leftOut(feature: FormFeature, what: string): Error {
-    return new Error(featureLeftOutMessage(this.tagName.toLowerCase(), feature, what));
   }
 
   /**
@@ -766,43 +741,43 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * Free when the attribute is absent.
    */
   private noteLeftOut(): void {
-    if (this.featuresValue === undefined) {
+    if (this.gate.list === undefined) {
       return;
     }
-    if (!this.allows("pdf") && this.pdfProviderValue !== undefined) {
-      this.ignoreLeftOut("pdf", "the pdfProvider and the other pdf settings");
+    if (!this.gate.allows("pdf") && this.pdfProviderValue !== undefined) {
+      this.gate.ignoreLeftOut("pdf", "the pdfProvider and the other pdf settings");
     }
-    if (!this.allows("signing") && this.pdfSignerValue !== undefined) {
-      this.ignoreLeftOut("signing", "the pdfSigner setting");
+    if (!this.gate.allows("signing") && this.pdfSignerValue !== undefined) {
+      this.gate.ignoreLeftOut("signing", "the pdfSigner setting");
     }
-    if (!this.allows("data-sources") && this.dataSourcesValue !== undefined) {
-      this.ignoreLeftOut("data-sources", "the dataSources setting");
+    if (!this.gate.allows("data-sources") && this.dataSourcesValue !== undefined) {
+      this.gate.ignoreLeftOut("data-sources", "the dataSources setting");
     }
     if (
-      !this.allows("translations") &&
+      !this.gate.allows("translations") &&
       this.chromeValue !== undefined &&
       JSON.stringify(this.chromeValue).includes(`"${LANGUAGE_SWITCHER_PART_TYPE}"`)
     ) {
-      this.ignoreLeftOut("translations", "the language switcher in chrome");
+      this.gate.ignoreLeftOut("translations", "the language switcher in chrome");
     }
-    if (!this.allows("journeys") && this.runtimeRef?.journeyView?.() !== undefined) {
-      this.ignoreLeftOut("journeys", "the runtime's journey");
+    if (!this.gate.allows("journeys") && this.runtimeRef?.journeyView?.() !== undefined) {
+      this.gate.ignoreLeftOut("journeys", "the runtime's journey");
     }
   }
 
   /** The runtime as the renderer should read it: a journey's page is the whole form when `journeys` is left out. */
   private drawnRuntime(runtime: RenderHostRuntime): RenderHostRuntime {
-    return this.allows("journeys") ? runtime : withoutJourneyReadings(runtime);
+    return this.gate.allows("journeys") ? runtime : withoutJourneyReadings(runtime);
   }
 
   /** What draws a journey page: the kit the host handed over (else the page's default), or, with `journeys` left out, the Noop one (the form whole). */
   private drawnJourneyKit(): JourneyRenderKit {
-    return this.allows("journeys") ? (this.journeyKitValue ?? defaultJourneyRenderKit()) : NoopJourneyRenderKit;
+    return this.gate.allows("journeys") ? (this.journeyKitValue ?? defaultJourneyRenderKit()) : NoopJourneyRenderKit;
   }
 
   /** The host's data sources under their timeout; none when `data-sources` is left out. */
   private drawnDataSources(): DataSourceSet | undefined {
-    if (!this.dataSourcesValue || !this.allows("data-sources")) {
+    if (!this.dataSourcesValue || !this.gate.allows("data-sources")) {
       return undefined;
     }
     return (this.timedSources ??= timedDataSourceSet(this.dataSourcesValue, this.dataSourceTimeoutValue));
@@ -1504,7 +1479,7 @@ export class DatumFormRendererElement extends HTMLElementBase {
    */
   public pdfLayouts(): PdfLayoutOption[] {
     const runtime = this.runtimeRef;
-    if (!runtime || !this.allows("pdf")) {
+    if (!runtime || !this.gate.allows("pdf")) {
       return [];
     }
     const locale = runtime.state().locale;
@@ -1532,9 +1507,9 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * nothing when there is no runtime or no provider.
    */
   public async renderPdf(options: RenderFormPdfOptions = {}): Promise<RenderFormPdfResult | undefined> {
-    if (!this.allows("pdf")) {
+    if (!this.gate.allows("pdf")) {
       // Before anything is asked of the PDF pipeline: its chunk is never requested.
-      throw this.leftOut("pdf", "renderPdf()");
+      throw this.gate.leftOut("pdf", "renderPdf()");
     }
     const runtime = this.runtimeRef;
     const provider = this.pdfProviderValue;
@@ -1579,8 +1554,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * this method's.
    */
   public async downloadPdf(options: Omit<DownloadPdfOptions, "document"> = {}): Promise<DownloadPdfResult | undefined> {
-    if (!this.allows("pdf")) {
-      throw this.leftOut("pdf", "downloadPdf()");
+    if (!this.gate.allows("pdf")) {
+      throw this.gate.leftOut("pdf", "downloadPdf()");
     }
     const { trigger, agent, ...render } = options;
     const result = await this.renderPdf(render);
@@ -1751,8 +1726,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * `document.body` until its `afterprint`, the next print, or this element leaving the page.
    */
   public async print(options: PrintCallOptions = {}): Promise<void> {
-    if (!this.allows("print")) {
-      throw this.leftOut("print", "print()");
+    if (!this.gate.allows("print")) {
+      throw this.gate.leftOut("print", "print()");
     }
     const runtime = this.runtimeRef;
     if (!runtime) {
@@ -1780,8 +1755,8 @@ export class DatumFormRendererElement extends HTMLElementBase {
    * is replaced while the document is built. A print already in flight is left to finish.
    */
   public async preparePrintDocument(options: PrintCallOptions = {}): Promise<PreparedPrint | undefined> {
-    if (!this.allows("print")) {
-      throw this.leftOut("print", "preparePrintDocument()");
+    if (!this.gate.allows("print")) {
+      throw this.gate.leftOut("print", "preparePrintDocument()");
     }
     const runtime = this.runtimeRef;
     return runtime ? this.buildPrintDocument(runtime, options, () => true) : undefined;

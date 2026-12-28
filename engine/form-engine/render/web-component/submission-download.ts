@@ -4,6 +4,7 @@ import {
   submissionFileName,
   type SubmissionFileDocument
 } from "../../core/submission/submission-file.js";
+import { saveFile } from "../core/save-file.js";
 
 /**
  * Hands an accepted submission to the person as a file the browser downloads.
@@ -70,27 +71,7 @@ export function downloadSubmission(
       cancelable: true
     })
   );
-  const downloaded = proceed && saveTextFile(json, fileName, options.document ?? document);
+  const downloaded =
+    proceed && saveFile(new Blob([json], { type: SUBMISSION_FILE_MIME_TYPE }), fileName, options.document ?? document);
   return { ...detail, downloaded };
-}
-
-/**
- * The blob-download pattern `<datum-form-renderer>` uses for an embedded attachment: an
- * object URL on an anchor that is in the document for the length of one click (Firefox will
- * not follow a detached one), revoked once the browser has had a moment to start the
- * download — not before, or the download reads an empty file.
- */
-function saveTextFile(text: string, fileName: string, doc: Document): boolean {
-  if (typeof URL.createObjectURL !== "function") {
-    return false;
-  }
-  const url = URL.createObjectURL(new Blob([text], { type: SUBMISSION_FILE_MIME_TYPE }));
-  const link = doc.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  doc.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return true;
 }

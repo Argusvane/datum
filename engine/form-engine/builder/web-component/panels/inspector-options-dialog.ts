@@ -32,6 +32,7 @@ import type { InspectorInternals } from "./inspector-shared.js";
 import { captureFocus, restoreFocus } from "./inspector-focus.js";
 import { closeTextEditor, finishTextEditor, textEditorChanged } from "./inspector-text-dialog.js";
 import { canonicalJson, isRecord } from "../../../core/util/values.js";
+import { canSaveFiles, saveFile } from "../../../render/core/save-file.js";
 import { formLoad, hold } from "../../held.js";
 
 /** The panel's words (its locale and the host's catalog), reading the dialogs' English too. */
@@ -689,19 +690,14 @@ function exportOptions(panel: InspectorInternals): void {
   if (!editor) {
     return;
   }
-  if (typeof URL.createObjectURL !== "function") {
+  if (!canSaveFiles()) {
     editor.error = dialogWords(panel).text("optionsEditor.err.downloads");
     panel.paint();
     return;
   }
   const json = JSON.stringify(editorToSchema(editor), null, 2);
-  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = editor.kind === "messages" ? "messages.json" : "options.json";
-  anchor.click();
-  // Revoked on a later turn: the browser may read the file only after the click returns.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const name = editor.kind === "messages" ? "messages.json" : "options.json";
+  saveFile(new Blob([json], { type: "application/json" }), name, document);
 }
 
 /** Replaces the working copy with an uploaded options document (nothing is applied until Apply). */

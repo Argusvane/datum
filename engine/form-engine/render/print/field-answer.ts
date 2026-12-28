@@ -10,6 +10,7 @@ import { kernelIsDateAnswer } from "../../core/schema/answer-kinds.js";
 import type { ComponentNode } from "../../core/schema/types.js";
 import type { RenderComponentModel } from "../core/component-model.js";
 import { printAnswerText } from "./answer-text.js";
+import { isBlankAnswer } from "../core/print-options.js";
 import { scalarText } from "../core/scalar-text.js";
 import type { PrintAnswer, PrintField, PrintOption, PrintRendition } from "./model-types.js";
 import { asRecord } from "../../core/util/values.js";
@@ -17,27 +18,6 @@ import { asRecord } from "../../core/util/values.js";
 /** A configuration as a record (never `null`, never an array). */
 function configurationOf(node: ComponentNode | undefined): Record<string, unknown> {
   return asRecord(node?.configuration);
-}
-
-/** No answer given, as validation reads one (`isEmptyValue`): text of spaces alone is none. */
-function isBlankAnswer(value: unknown): boolean {
-  if (value === undefined || value === null) {
-    return true;
-  }
-  if (typeof value === "string") {
-    return value.trim() === "";
-  }
-  if (typeof value === "number") {
-    return !Number.isFinite(value);
-  }
-  if (Array.isArray(value)) {
-    return value.length === 0;
-  }
-  if (typeof value === "object") {
-    // A checkboxes group: nothing ticked.
-    return Object.values(value as Record<string, unknown>).every((entry) => entry !== true);
-  }
-  return false;
 }
 
 /**

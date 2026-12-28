@@ -2,7 +2,7 @@
  * The draft of <datum-form>: the key it is kept under, which store keeps it, and what reads it
  * back. Writing it is form/runtime-reports.ts, which saves as the answers change.
  */
-import { BrowserLocalDraftStore, type DraftStore, type FormFeature, type FormRuntime } from "@argusvane/datum-engine";
+import { BrowserLocalDraftStore, type DraftStore, type FeatureGate, type FormRuntime } from "@argusvane/datum-engine";
 
 import { createUrlDraftStore, type DraftStoreSpec } from "../draft-store-url.js";
 import { reportWarning, resolveStorage } from "../support.js";
@@ -12,9 +12,8 @@ const DRAFT_STORE_PREFIX = "datum-form:";
 /** What {@link FormDrafts} reads of the element it serves. */
 export interface FormDraftsHost {
   element: HTMLElement;
-  allows: (feature: FormFeature) => boolean;
-  ignoreLeftOut: (feature: FormFeature, asked: string) => void;
-  leftOut: (feature: FormFeature, what: string) => Error;
+  /** The element's `features` list. */
+  gate: FeatureGate;
   requireRuntime: () => FormRuntime;
 }
 
@@ -48,8 +47,8 @@ export class FormDrafts {
   }
 
   public require(): { store: DraftStore; key: string } {
-    if (!this.host.allows("drafts")) {
-      throw this.host.leftOut("drafts", "Drafts");
+    if (!this.host.gate.allows("drafts")) {
+      throw this.host.gate.leftOut("drafts", "Drafts");
     }
     if (!this.active || !this.key) {
       throw new Error("<datum-form> has no draft key: set the `draft` attribute first");
@@ -97,8 +96,8 @@ export class FormDrafts {
     if (!this.key && this.assigned === undefined && this.spec === undefined) {
       return undefined;
     }
-    if (!this.host.allows("drafts")) {
-      this.host.ignoreLeftOut("drafts", "the draft, draft-store and draftStore settings");
+    if (!this.host.gate.allows("drafts")) {
+      this.host.gate.ignoreLeftOut("drafts", "the draft, draft-store and draftStore settings");
       return undefined;
     }
     if (!this.key) {

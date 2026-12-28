@@ -5,6 +5,7 @@
  * the rest of the shell only starts.
  */
 import { definitionSizeProblem } from "../shared/definition-size.js";
+import { canSaveFiles, saveFile } from "../../../render/core/save-file.js";
 import { hold, newest, whileHeld } from "../../held.js";
 import { showBuilderModal } from "../shared/modal-place.js";
 import { isStarterSubmitButton } from "../../starter-submit.js";
@@ -555,25 +556,17 @@ export function fileDownload(shell: ShellInternals): void {
       return;
     }
     flushPrintWrites(shell);
-    if (typeof URL.createObjectURL !== "function") {
+    if (!canSaveFiles()) {
       showFileError(shell, shell.words.text("shell.file.noDownload"), "[data-file-download]");
       return;
     }
     const file = download();
-    const url = URL.createObjectURL(new Blob([file.text], { type: file.type ?? "application/json" }));
-    const anchor = shell.ownerDocument.createElement("a");
-    anchor.href = url;
-    anchor.download = file.name;
-    anchor.hidden = true;
-    shell.rootNode.append(anchor);
-    anchor.click();
-    anchor.remove();
-    // Revoked a moment later rather than at once: a browser may start reading the blob only after the click.
-    setTimeout(() => {
-      if (typeof URL.revokeObjectURL === "function") {
-        URL.revokeObjectURL(url);
-      }
-    }, 1000);
+    saveFile(
+      new Blob([file.text], { type: file.type ?? "application/json" }),
+      file.name,
+      shell.ownerDocument,
+      shell.rootNode
+    );
     fileActionDone(shell, { action: "download", name: file.name });
   });
 }
