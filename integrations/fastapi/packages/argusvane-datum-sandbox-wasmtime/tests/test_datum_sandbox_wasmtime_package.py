@@ -7,7 +7,7 @@ import datum_sandbox_wasmtime
 
 
 def test_distribution_version() -> None:
-    assert metadata.version("argusvane-datum-sandbox-wasmtime") == "0.5.0"  # datum:release-version
+    assert metadata.version("argusvane-datum-sandbox-wasmtime") == "0.6.0"  # datum:release-version
 
 
 def test_typed_marker() -> None:
