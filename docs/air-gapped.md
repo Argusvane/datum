@@ -20,9 +20,9 @@ All three run from a checkout of Datum on a connected machine. None of them uplo
 
 The bundle is built from the repository, at the version its packages have:
 
-<!-- datum:release-version 0.5.0: the command below names the release -->
+<!-- datum:release-version 0.6.0: the command below names the release -->
 ```
-npm run offline:bundle -- --version 0.5.0 --build
+npm run offline:bundle -- --version 0.6.0 --build
 ```
 
 `--build` first runs the two server hosts' release scripts as dry runs, which build and check
@@ -191,16 +191,16 @@ service is consulted.
 
 Install from the bundle:
 
-<!-- datum:release-version 0.5.0: the two blocks below name the release -->
+<!-- datum:release-version 0.6.0: the two blocks below name the release -->
 ```
-pip install --no-index --find-links python/ --find-links /path/to/your/wheels "argusvane-datum-fastapi[all]==0.5.0"
+pip install --no-index --find-links python/ --find-links /path/to/your/wheels "argusvane-datum-fastapi[all]==0.6.0"
 ```
 
-<!-- datum:release-version 0.5.0 -->
+<!-- datum:release-version 0.6.0 -->
 ```xml
 <repository>
   <id>datum-offline</id>
-  <url>file:///path/to/datum-offline-0.5.0/maven</url>
+  <url>file:///path/to/datum-offline-0.6.0/maven</url>
 </repository>
 ```
 
