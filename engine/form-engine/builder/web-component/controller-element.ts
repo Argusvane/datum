@@ -96,7 +96,11 @@ export abstract class BuilderControllerElement extends HTMLElementBase {
   /** Draws the element from its controller as it stands. */
   protected abstract paint(): void;
 
-  /** Whether the shell hides the host the element sits in: another workspace is on. */
+  /**
+   * Whether the shell hides the host the element sits in: another workspace is on. Languages and
+   * Print, which do more than draw when they are hidden or shown again, are told so (`shown`) and
+   * answer from that.
+   */
   protected get hostHidden(): boolean {
     return this.parentElement?.hidden === true;
   }
