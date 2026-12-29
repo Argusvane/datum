@@ -296,8 +296,6 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
   private removeGuard: (() => void) | undefined;
   /** Whether the shell shows the surface; hidden, a change is only noted and drawn when it is back. */
   private shownValue = true;
-  /** Something the page draws from changed while it was hidden. */
-  private dirty = false;
   /** Set while a write of its own runs: the change it raises is settled by the caller, not repainted over the box being typed in. */
   private committing = false;
   /** The language whose card menu is open. */
@@ -365,10 +363,15 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
       return;
     }
     this.shownValue = next;
-    if (next && this.dirty) {
-      this.dirty = false;
+    if (next && this.owesPaint) {
+      this.painted();
       this.refresh();
     }
+  }
+
+  /** The shell says so ({@link shown}), rather than the host: what follows being hidden or shown is this surface's own. */
+  protected override get hostHidden(): boolean {
+    return !this.shownValue;
   }
 
   /** The form's controller: Languages reads and writes the form only. */
@@ -635,10 +638,10 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     if (this.committing) {
       return;
     }
-    if (!this.shownValue) {
+    if (this.hostHidden) {
       // Hidden: drawn when shown again. Typed cells of a text that has gone still go now, so the
       // leave guard never names one; with none typed (the usual case) nothing is listed.
-      this.dirty = true;
+      this.owePaint();
       if (this.pending.size > 0) {
         this.prunePending(this.computeTexts());
         this.syncGuard();
@@ -657,8 +660,8 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     if (!this.isConnected) {
       return;
     }
-    if (!this.shownValue) {
-      this.dirty = true;
+    if (this.hostHidden) {
+      this.owePaint();
       return;
     }
     if (!this.ctrl) {
@@ -771,10 +774,10 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     if (!this.isConnected) {
       return;
     }
-    if (!this.shownValue) {
+    if (this.hostHidden) {
       // Asked for while hidden (the leave guard's Discard from another workspace): drawn in
       // full once shown, whatever the texts say then, since the boxes may hold what went.
-      this.dirty = true;
+      this.owePaint();
       this.paintedKey = undefined;
       return;
     }
@@ -1559,7 +1562,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
    * Save asked from elsewhere (the guard's save from the shell or an agent) leaves focus where it is.
    */
   private focusSettled(): void {
-    if (!this.isConnected || !this.shownValue) {
+    if (!this.isConnected || this.hostHidden) {
       return;
     }
     const last = this.lastTyped;
@@ -1867,7 +1870,7 @@ export class DatumBuilderLanguagesElement extends BuilderControllerElement {
     if (!controller || !this.isConnected) {
       return;
     }
-    if (!this.shownValue) {
+    if (this.hostHidden) {
       this.refresh();
       return;
     }

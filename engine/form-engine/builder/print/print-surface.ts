@@ -221,8 +221,6 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
   private problem: string | undefined;
   /** Whether the shell shows the surface (the Print workspace is on); hidden, nothing is drawn. */
   private shownValue = true;
-  /** Something changed while the surface was hidden or off the page: the sheet is drawn again when it is back. */
-  private dirty = false;
   /** The "?" notes open on the component card, by property path: kept across the card's paints. */
   private readonly openHelp = new Set<string>();
   /** A typed value was dropped unwritten: the next paint gives every box the form's value, the focused one too. */
@@ -307,7 +305,7 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     const current = this.current;
     this.current = undefined;
     current?.dispose?.();
-    this.dirty = true;
+    this.owePaint();
   }
 
   /** The surface hears the controller's changes. */
@@ -342,9 +340,14 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     this.preview?.remeasure();
     this.paintPages();
     this.applyZoom();
-    if (this.dirty) {
+    if (this.owesPaint) {
       this.scheduleRefresh(0);
     }
+  }
+
+  /** The shell says so ({@link shown}), rather than the host: what follows being hidden or shown is this surface's own. */
+  protected override get hostHidden(): boolean {
+    return !this.shownValue;
   }
 
   // --- what the shell sets ------------------------------------------------------------------
@@ -1387,9 +1390,9 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
         this.scenarios = undefined;
       }
     }
-    if (!this.shownValue || !this.isConnected) {
+    if (this.hostHidden || !this.isConnected) {
       // Hidden: nothing is drawn now; the sheet and the card are drawn when the surface is back.
-      this.dirty = true;
+      this.owePaint();
       return;
     }
     if (reason === "select") {
@@ -2069,9 +2072,9 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
       clearTimeout(this.refreshTimer);
       this.refreshTimer = undefined;
     }
-    if (!this.shownValue || !this.isConnected) {
+    if (this.hostHidden || !this.isConnected) {
       // Hidden or off the page: drawn when it is back.
-      this.dirty = true;
+      this.owePaint();
       return;
     }
     this.refreshTimer = setTimeout(() => {
@@ -2085,11 +2088,11 @@ export class DatumBuilderPrintElement extends BuilderControllerElement {
     this.refreshToken += 1;
     const ticket = hold(() => this.refreshToken);
     const controller = this.ctrl;
-    if (!controller || !this.isConnected || !this.preview || !this.shownValue) {
-      this.dirty = true;
+    if (!controller || !this.isConnected || !this.preview || this.hostHidden) {
+      this.owePaint();
       return;
     }
-    this.dirty = false;
+    this.painted();
     this.paintEmpty();
     if (!hasContent(controller.snapshot())) {
       // Nothing to print: no document, no page count, no notice of a sheet that is gone.
