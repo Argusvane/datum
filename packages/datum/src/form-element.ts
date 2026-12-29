@@ -1,14 +1,11 @@
 import {
   DatumFormRendererElement,
   FormRuntime,
-  NoopJourneyEngine,
-  NoopJourneyRenderKit,
   WasmValidationHost,
   addressOf,
   declaredDefaultLocale,
   defineDatumFormRendererElement,
   downloadSubmission,
-  duplicateComponentIds,
   negotiateLocale,
   readJourneys,
   readPrintConfiguration,
@@ -30,10 +27,8 @@ import {
   type PrintThemeChoice,
   type FormTextCatalog,
   type HostError,
-  type JourneyEngine,
   type JourneyHostChoice,
   type JourneyNavigationResult,
-  type JourneyRenderKit,
   type JourneyServerValidator,
   type PdfLayoutOption,
   type RenderFormPdfOptions,
@@ -50,7 +45,7 @@ import {
   canDefineCustomElements
 } from "@argusvane/datum-engine";
 
-import { createFormRuntime } from "./runtime-factory.js";
+import type { FormRuntimeConfig } from "./runtime-factory.js";
 import {
   MAX_DEFINITION_BYTES,
   absoluteModuleAttribute,
@@ -72,11 +67,7 @@ import { withPluginDataSources } from "./plugins.js";
 import { reportJourneyDiagnostics } from "./journey-debug.js";
 import type { DatumPdfSupport } from "./pdf.js";
 import { loadWebAuthn } from "./webauthn-loader.js";
-import { ChunkLoadError, isChunkLoadError } from "./chunk-load-error.js";
-// The journeys runtime: the engine and the render kit a journey form runs and draws
-// with, in a lazy chunk; a form with no journeys builds with the Noop pair and never asks for it.
-import { loadJourneyEngine, loadedJourneyEngine, type JourneyEngineBundle } from "./journey-engine-loader.js";
-import { loadJourneyReview } from "./journey-review-loader.js";
+import { isChunkLoadError } from "./chunk-load-error.js";
 import { parseDraftStoreSpec } from "./draft-store-url.js";
 import {
   AGENT_ACCESS_VALUES,
@@ -107,7 +98,6 @@ import type {
 import type {
   DatumFormSubmitDetail,
   DatumFormValidatedDetail,
-  DatumFormReadyDetail,
   DatumFormJourneyOption,
   DatumFormChangeOn,
   DatumFormWasmExternalData,
@@ -122,9 +112,11 @@ import {
   originBoundUrl
 } from "./form-attributes.js";
 import { noticeDraws, withPlainData } from "./form-notice.js";
+import { FormAlerts, type FormAlertText } from "./form/alerts.js";
 import { setFormAttribute } from "./form/attributes.js";
 import { FormDrafts } from "./form/drafts.js";
 import { FormPdf } from "./form/pdf.js";
+import { FormBuild, prefetchJourneys } from "./form/runtime-build.js";
 import { FormSandbox } from "./form/sandbox.js";
 import { FormSubmission } from "./form/submission.js";
 import { RuntimeReports } from "./form/runtime-reports.js";
@@ -176,51 +168,6 @@ const SETTING_UPDATES: Readonly<Record<SharedSetting, Update>> = {
   plugins: "runtime",
   themes: "renderer"
 };
-
-/** The pair a form with no journeys is built with: nothing to load, so nothing is fetched. */
-const NOOP_JOURNEY_BUNDLE: Pick<JourneyEngineBundle, "engine" | "renderKit"> = {
-  engine: NoopJourneyEngine,
-  renderKit: NoopJourneyRenderKit
-};
-
-/**
- * The journeys runtime for a form that runs one: the journeys chunk's engine and the kit
- * the definition's journeys need (`forDefinition`: with a Check answers page, the kit over that
- * page's chunk). A definition with such a page starts both fetches at once, and a form with none never asks for the second. Either chunk failing rejects the
- * build as a journeys chunk failure.
- */
-function journeysBundle(definition: FormDefinition): Promise<Pick<JourneyEngineBundle, "engine" | "renderKit">> {
-  const review = readJourneys(definition).some((journey) => journey.pages.some((page) => page.kind === "review"))
-    ? loadJourneyReview()
-    : undefined;
-  return Promise.all([loadedJourneyEngine() ?? loadJourneyEngine(), review]).then(([journeys, check]) =>
-    journeys.forDefinition(definition, check)
-  );
-}
-
-/**
- * A form waiting for its runtime to be built: the calls a page makes meanwhile
- * (`nextPage`, `validate`, `submit`, ...) wait on `promise`. It resolves once a runtime is bound,
- * and they run then, in the order they were made; it rejects with why the runtime could not be
- * loaded, and they reject with that.
- */
-interface BuildGate {
-  promise: Promise<void>;
-  resolve(): void;
-  reject(error: unknown): void;
-}
-
-function openBuildGate(): BuildGate {
-  let resolve!: () => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<void>((yes, no) => {
-    resolve = yes;
-    reject = no;
-  });
-  // A failure no call waits on is told by the card and `datum-error`, never as an unhandled rejection.
-  promise.catch(() => {});
-  return { promise, resolve, reject };
-}
 
 /**
  * The form renderer as one element a page configures with a form definition and plain data.
@@ -347,7 +294,7 @@ export class DatumFormElement extends DatumHostElement {
   /** The validation sandbox: `wasm`, the page's host, and the module loaded for them. */
   private readonly sandbox = new FormSandbox({
     element: this,
-    runtime: () => this.runtimeValue,
+    runtime: () => this.build.runtime,
     gate: this.gate,
     moduleOriginProblem: (name, spec) => this.moduleOriginProblem(name, spec),
     rebuild: () => this.request("runtime")
@@ -369,7 +316,7 @@ export class DatumFormElement extends DatumHostElement {
   private readonly drafts = new FormDrafts({
     element: this,
     gate: this.gate,
-    requireRuntime: () => this.requireRuntime()
+    requireRuntime: () => this.build.require()
   });
   /** What the bound runtime is reported as: settled changes, page moves, the sandbox's exchange, and the autosave. */
   private readonly reports = new RuntimeReports({
@@ -380,7 +327,7 @@ export class DatumFormElement extends DatumHostElement {
   /** The journey: the page's choice and page, taken up on the running form, and the way to the service its checks take. */
   private readonly journeyControl = new FormJourney({
     element: this,
-    runtime: () => this.runtimeValue,
+    runtime: () => this.build.runtime,
     gate: this.gate,
     reportChunkLoadFailure: (error) => this.reportChunkLoadFailure(error)
   });
@@ -395,39 +342,12 @@ export class DatumFormElement extends DatumHostElement {
   private srcToken = 0;
   /** Whether a `src` fetch is on its way: until it lands (or `src` is cleared), no definition is assigned over it. */
   private srcLoading = false;
-  /** A definition could not be put in place (a failed `src`, a refused one): the card says so, until a definition arrives or `src` changes. */
-  private definitionFailed = false;
   private maxDefinitionBytesValue = MAX_DEFINITION_BYTES;
-  /** Every runtime build takes a new one; a journey form's build that ends under an older one is dropped. */
-  private buildToken = 0;
-  /** Open while a journey form waits for the journeys runtime: what the queueing methods wait on. */
-  private buildGate: BuildGate | undefined;
-  /** Why the journeys runtime could not be loaded, while the form has no runtime because of it (its card is up). */
-  private journeysFailure: Error | undefined;
-  /** The definition the bound runtime was built for: answers carry across a rebuild only when it is still the current one. */
-  private builtFor: FormDefinition | undefined;
-  /**
-   * Set when the page puts a definition in place (assigned, read from `src`, or cleared), until a
-   * build lands: that build starts the form fresh, even for the very object it had. Any other
-   * rebuild is for the form already on the page, and the answers typed so far go across it.
-   */
-  private freshDefinition = false;
   /**
    * Set when the page assigns `values`, until they are applied: a rebuild that lands meanwhile
    * puts them over the answers it carries across, as the page's latest word on them.
    */
   private valuesAssigned = false;
-  /**
-   * Set by `reset()` until the build it asks for lands: that build tells the page the form was
-   * cleared, as one `datum-change`, since a build applies the seed before anything listens.
-   */
-  private resetAnnounced = false;
-  /**
-   * What `ready` hands out: one promise for "becoming ready", settled when a
-   * build ends and kept until a new runtime request replaces a settled one. A superseded build
-   * settles nothing; a failed one rejects it.
-   */
-  private readyState: (BuildGate & { settled: boolean }) | undefined;
   private colorSchemeValue: "light" | "dark" | undefined = undefined;
   /** `debug`: journey diagnostics are logged once the form is built. */
   private debugValue = false;
@@ -460,7 +380,44 @@ export class DatumFormElement extends DatumHostElement {
   private readonly attributeModuleSpecs = new Map<string, string>();
   /** The `agent-access` policy as set; `undefined`, the attribute absent, is `DEFAULT_AGENT_ACCESS`. */
   private agentAccessValue: AgentAccess | undefined;
-  private runtimeValue: FormRuntime | undefined;
+  /** The alerts drawn in the form's place, or above it. */
+  private readonly alerts = new FormAlerts({
+    root: () => this.root,
+    renderer: () => this.rendererEl,
+    hasForm: () =>
+      this.definitionValue !== undefined || this.build.runtime !== undefined || this.build.failure !== undefined,
+    waitsForJourneys: () => this.build.failure !== undefined,
+    text: (key) => this.ownText(key)
+  });
+  /** The runtime the form runs on, and each build of it. */
+  private readonly build = new FormBuild({
+    element: this,
+    definition: () => this.definitionValue,
+    needsJourneys: () => this.needsJourneysRuntime(this.definitionValue),
+    config: () => this.runtimeConfig(),
+    requested: () => this.pending.has("runtime"),
+    request: () => this.request("runtime"),
+    postpone: () => this.pending.add("runtime"),
+    alerts: this.alerts,
+    reports: this.reports,
+    journey: this.journeyControl,
+    valuesAssigned: () => this.valuesAssigned,
+    applyValues: () => this.applyValues(),
+    settle: () => {
+      this.applyLocale();
+      this.journeyControl.apply();
+      this.applyRendererConfig();
+    },
+    built: () => {
+      if (this.debugValue && this.needsJourneysRuntime(this.definitionValue)) {
+        reportJourneyDiagnostics(this, this.definitionValue!);
+      }
+      // A new form has no receipt yet; the last one was for the form that went.
+      this.noticeValue = undefined;
+    },
+    landed: (runtime) => this.agentRuntimeLanded(runtime),
+    prefetchSandbox: () => this.sandbox.prefetch()
+  });
   /**
    * The agent tools, while the `agent` token is on and the element is on the page ({@link AgentSlot}).
    * The chunk is asked for one microtask later, not at once: an upgrade (markup parsed before the
@@ -474,7 +431,7 @@ export class DatumFormElement extends DatumHostElement {
     (signal) => Promise.resolve().then(() => (signal.aborted ? undefined : loadAgent())),
     (module, signal) => {
       const live = module.attachFormAgent(this, signal, this.agentMarks);
-      this.agentRuntime = this.runtimeValue;
+      this.agentRuntime = this.build.runtime;
       return live;
     }
   );
@@ -492,8 +449,8 @@ export class DatumFormElement extends DatumHostElement {
   /** The submits: the one in flight, and how each runs. */
   private readonly submission = new FormSubmission({
     element: this,
-    afterBuild: (run) => this.afterBuild(run),
-    requireRuntime: () => this.requireRuntime(),
+    afterBuild: (run) => this.build.after(run),
+    requireRuntime: () => this.build.require(),
     flushPendingChanges: (runtime) => this.reports.flushPendingChanges(runtime),
     allowsSigning: (asked, used) => this.allowsSigning(asked, used),
     agentProvenance: (by) => this.agentProvenance(by),
@@ -518,8 +475,8 @@ export class DatumFormElement extends DatumHostElement {
     if (!this.rendererEl) {
       this.buildDom();
       // A definition that failed before the element had a shadow tree to draw the card in.
-      if (this.definitionFailed) {
-        this.showDefinitionUnavailable();
+      if (this.alerts.definitionFailed) {
+        this.alerts.showDefinitionUnavailable();
       }
     }
     this.watchRegistries();
@@ -533,12 +490,12 @@ export class DatumFormElement extends DatumHostElement {
       ((this.journeyControl.choice !== undefined && this.journeyControl.choice !== "form") ||
         this.gate.names("journeys"))
     ) {
-      this.prefetchJourneys();
+      prefetchJourneys();
     }
-    if (this.runtimeValue && !this.pending.has("runtime")) {
+    if (this.build.runtime && !this.pending.has("runtime")) {
       // Re-attached with a live runtime (a host that moved the element): keep its state.
-      this.reports.bind(this.runtimeValue);
-      this.rendererEl!.runtime = this.runtimeValue;
+      this.reports.bind(this.build.runtime);
+      this.rendererEl!.runtime = this.build.runtime;
       this.flush();
       return;
     }
@@ -550,11 +507,7 @@ export class DatumFormElement extends DatumHostElement {
     // A detached element builds nothing (a `src` that arrives meanwhile waits for the page too),
     // so the calls queued on a pending journeys build are told so rather than left hanging; the
     // build is requested afresh when the element is attached again.
-    const gate = this.buildGate;
-    if (gate) {
-      this.buildGate = undefined;
-      gate.reject(new Error("<datum-form> was removed from the page before its journeys runtime was built"));
-    }
+    this.build.abandon(new Error("<datum-form> was removed from the page before its journeys runtime was built"));
     this.reports.unbind();
     this.unwatchRegistries();
     // Off the page: the agent registration goes with it (synchronously, so the browser's tool list follows at once).
@@ -592,7 +545,7 @@ export class DatumFormElement extends DatumHostElement {
           this.debugValue = value !== null;
           if (
             this.debugValue &&
-            this.runtimeValue &&
+            this.build.runtime &&
             this.definitionValue &&
             this.gate.allows("journeys") &&
             readJourneys(this.definitionValue).length > 0
@@ -623,7 +576,7 @@ export class DatumFormElement extends DatumHostElement {
       );
       // A definition attribute that does not hold up would otherwise leave the placeholder for ever.
       if (name === "definition") {
-        this.showDefinitionUnavailable();
+        this.alerts.showDefinitionUnavailable();
       }
     }
   }
@@ -1166,13 +1119,13 @@ export class DatumFormElement extends DatumHostElement {
     const problem = value === undefined ? undefined : definitionShapeProblem(value);
     if (problem !== undefined) {
       reportError(this, "definition.invalid", `The form was not loaded: ${problem}`);
-      this.showDefinitionUnavailable();
+      this.alerts.showDefinitionUnavailable();
       return false;
     }
     // A definition is in place: the card of an earlier failure has done its work.
-    this.clearDefinitionFailure();
+    this.alerts.clearDefinitionFailure();
     this.definitionValue = value;
-    this.freshDefinition = true;
+    this.build.startFresh();
     // A form with journeys starts loading the journeys runtime in the build this
     // schedules, not here: a `features` that leaves journeys out may still be assigned (or parsed
     // from a later attribute) in the same task, and a left-out feature's file is never requested.
@@ -1202,7 +1155,7 @@ export class DatumFormElement extends DatumHostElement {
     if (value === undefined) {
       this.srcToken += 1;
       this.srcLoading = false;
-      this.clearDefinitionFailure();
+      this.alerts.clearDefinitionFailure();
       return;
     }
     this.loadSrc(value);
@@ -1238,7 +1191,7 @@ export class DatumFormElement extends DatumHostElement {
    * form has a runtime.
    */
   public get activeLocale(): string | undefined {
-    return this.runtimeValue?.state().locale;
+    return this.build.runtime?.state().locale;
   }
 
   /**
@@ -1423,7 +1376,7 @@ export class DatumFormElement extends DatumHostElement {
    * stay in the browser (`presentationValues()` has them).
    */
   public get values(): Record<string, unknown> {
-    return this.runtimeValue?.formValues() ?? this.valuesValue ?? {};
+    return this.build.runtime?.formValues() ?? this.valuesValue ?? {};
   }
 
   public set values(value: Record<string, unknown> | undefined) {
@@ -1510,7 +1463,7 @@ export class DatumFormElement extends DatumHostElement {
    * journey runs.
    */
   public get page(): string | undefined {
-    return this.runtimeValue?.journeyView()?.pageId ?? this.journeyControl.page;
+    return this.build.runtime?.journeyView()?.pageId ?? this.journeyControl.page;
   }
 
   public set page(value: string | undefined) {
@@ -1632,7 +1585,7 @@ export class DatumFormElement extends DatumHostElement {
 
   /** The runtime behind the form, for a page that wants the engine's full surface. */
   public get runtime(): FormRuntime | undefined {
-    return this.runtimeValue;
+    return this.build.runtime;
   }
 
   /**
@@ -1643,13 +1596,13 @@ export class DatumFormElement extends DatumHostElement {
    * `"ready"`. Read by `agent-host.ts` alone; not part of the attribute reference.
    */
   public get agentBuildState(): "loading" | "failed" | "ready" {
-    if (this.pending.has("runtime") || this.buildGate !== undefined) {
+    if (this.pending.has("runtime") || this.build.building) {
       return "loading";
     }
-    if (this.journeysFailure !== undefined) {
+    if (this.build.failure !== undefined) {
       return "failed";
     }
-    return this.runtimeValue === undefined ? "loading" : "ready";
+    return this.build.runtime === undefined ? "loading" : "ready";
   }
 
   /**
@@ -1794,31 +1747,7 @@ export class DatumFormElement extends DatumHostElement {
    * once one is set and built. A promise that rejects unwaited is not an unhandled rejection.
    */
   public get ready(): Promise<void> {
-    this.readyState ??= { ...openBuildGate(), settled: false };
-    return this.readyState.promise;
-  }
-
-  /** A build ended (`error` when it failed): settles what `ready` handed out, or will hand out. */
-  private settleReady(error?: { error: unknown }): void {
-    // A build is already requested (a listener's own assignment, or a new definition set in the
-    // checkpoint where the old build failed): this outcome belongs to a build that is superseded,
-    // and the one requested settles `ready`, once. Only "runtime" counts: a queued values or
-    // locale update starts no build, so nothing would follow to settle it.
-    if (this.pending.has("runtime")) {
-      return;
-    }
-    // Reads the getter so a build nobody asked about yet still leaves its outcome to be asked for.
-    void this.ready;
-    const state = this.readyState!;
-    if (state.settled) {
-      return;
-    }
-    state.settled = true;
-    if (error) {
-      state.reject(error.error);
-    } else {
-      state.resolve();
-    }
+    return this.build.ready;
   }
 
   /** The inner `<datum-form-renderer>`. */
@@ -1828,7 +1757,7 @@ export class DatumFormElement extends DatumHostElement {
 
   /** The current validation errors. */
   public get errors(): FormError[] {
-    return this.runtimeValue?.errors() ?? [];
+    return this.build.runtime?.errors() ?? [];
   }
 
   /**
@@ -1836,11 +1765,11 @@ export class DatumFormElement extends DatumHostElement {
    * `datum-validated`. `{ focus: false }` shows the errors without moving focus or scrolling.
    */
   public async validate(options: { focus?: boolean } = {}): Promise<FormError[]> {
-    const later = this.afterBuild(() => this.validate(options));
+    const later = this.build.after(() => this.validate(options));
     if (later) {
       return later;
     }
-    const runtime = this.requireRuntime();
+    const runtime = this.build.require();
     if (this.rendererEl) {
       await this.rendererEl.validate(options);
     } else {
@@ -1861,7 +1790,7 @@ export class DatumFormElement extends DatumHostElement {
    */
   public setErrors(errors: HostError[]): FormError[] {
     // Synchronous, so it cannot wait for a journey form's runtime: it throws while one loads.
-    const stored = this.requireBuiltRuntime().setErrors(errors);
+    const stored = this.build.requireBuilt().setErrors(errors);
     this.rendererEl?.focusFirstError();
     return stored;
   }
@@ -1961,7 +1890,7 @@ export class DatumFormElement extends DatumHostElement {
     if (!this.gate.allows("print")) {
       throw this.gate.leftOut("print", "print()");
     }
-    const later = this.afterBuild(() => this.print(options));
+    const later = this.build.after(() => this.print(options));
     if (later) {
       return later;
     }
@@ -1985,7 +1914,7 @@ export class DatumFormElement extends DatumHostElement {
 
   /** The journeys the definition declares, for a page offering a choice (`journey`). */
   public journeys(): DatumFormJourneyOption[] {
-    const runtime = this.runtimeValue;
+    const runtime = this.build.runtime;
     if (!runtime || !this.gate.allows("journeys")) {
       return [];
     }
@@ -2010,7 +1939,7 @@ export class DatumFormElement extends DatumHostElement {
    * nothing is answered; an alias is not listed (its answer is the form field's).
    */
   public presentationValues(): Record<string, unknown> {
-    return this.runtimeValue?.presentationValues() ?? {};
+    return this.build.runtime?.presentationValues() ?? {};
   }
 
   /**
@@ -2020,11 +1949,11 @@ export class DatumFormElement extends DatumHostElement {
    */
   public async nextPage(): Promise<JourneyNavigationResult> {
     this.requireJourneys("nextPage()");
-    const later = this.afterBuild(() => this.nextPage());
+    const later = this.build.after(() => this.nextPage());
     if (later) {
       return later;
     }
-    const result = await this.requireRuntime().nextPage();
+    const result = await this.build.require().nextPage();
     if (!result.ok) {
       this.rendererEl?.focusFirstError();
     }
@@ -2039,7 +1968,7 @@ export class DatumFormElement extends DatumHostElement {
     // Not `async`, which would add turns before a built form moves; with no form the call still
     // rejects rather than throws, as it does for every other cause.
     try {
-      return this.afterBuild(() => this.previousPage()) ?? this.requireRuntime().previousPage();
+      return this.build.after(() => this.previousPage()) ?? this.build.require().previousPage();
     } catch (error) {
       return Promise.reject(error);
     }
@@ -2055,7 +1984,7 @@ export class DatumFormElement extends DatumHostElement {
     }
     // As `previousPage()`: no form is a rejection, never a throw.
     try {
-      return this.afterBuild(() => this.goToPage(pageId)) ?? this.requireRuntime().goToPage(pageId);
+      return this.build.after(() => this.goToPage(pageId)) ?? this.build.require().goToPage(pageId);
     } catch (error) {
       return Promise.reject(error);
     }
@@ -2067,7 +1996,7 @@ export class DatumFormElement extends DatumHostElement {
    * when there is no way to make PDFs.
    */
   public async renderPdf(options: RenderFormPdfOptions = {}): Promise<RenderFormPdfResult> {
-    const later = this.afterBuild(() => this.renderPdf(options));
+    const later = this.build.after(() => this.renderPdf(options));
     if (later) {
       return later;
     }
@@ -2082,7 +2011,7 @@ export class DatumFormElement extends DatumHostElement {
    * agent tools were ever live for this form.
    */
   public async downloadPdf(options: RenderFormPdfOptions & { agent?: true } = {}): Promise<DownloadPdfResult> {
-    const later = this.afterBuild(() => this.downloadPdf(options));
+    const later = this.build.after(() => this.downloadPdf(options));
     if (later) {
       return later;
     }
@@ -2097,7 +2026,7 @@ export class DatumFormElement extends DatumHostElement {
     this.localeValue = locale;
     // Synchronous, so it cannot wait for a journey form's runtime: it throws while one loads
     // (the locale is kept, and the runtime is built in it).
-    this.requireBuiltRuntime().setLocale(locale);
+    this.build.requireBuilt().setLocale(locale);
   }
 
   /**
@@ -2119,15 +2048,14 @@ export class DatumFormElement extends DatumHostElement {
     }
     // The same fresh start a newly assigned definition gets (nothing carried across the build),
     // with the seed applied again by that build.
-    this.freshDefinition = true;
-    this.resetAnnounced = true;
+    this.build.startFresh(true);
     this.request("runtime");
     return this.ready;
   }
 
   /** Whether a draft is stored under the `draft` key. */
   public async hasDraft(): Promise<boolean> {
-    const later = this.afterBuild(() => this.hasDraft());
+    const later = this.build.after(() => this.hasDraft());
     if (later) {
       return later;
     }
@@ -2140,12 +2068,12 @@ export class DatumFormElement extends DatumHostElement {
    * the saved draft's summary.
    */
   public async saveDraft(): Promise<FormDraftSummary> {
-    const later = this.afterBuild(() => this.saveDraft());
+    const later = this.build.after(() => this.saveDraft());
     if (later) {
       return later;
     }
     const { store, key } = this.drafts.require();
-    return this.reports.saveDraftOf(this.requireRuntime(), store, key);
+    return this.reports.saveDraftOf(this.build.require(), store, key);
   }
 
   /**
@@ -2157,7 +2085,7 @@ export class DatumFormElement extends DatumHostElement {
    * built-in stores and the runtime, or with a page-assigned store's own error.
    */
   public async restoreDraft(): Promise<{ updatedAt: number; locale: string; dropped?: string[] }> {
-    const later = this.afterBuild(() => this.restoreDraft());
+    const later = this.build.after(() => this.restoreDraft());
     if (later) {
       return later;
     }
@@ -2166,7 +2094,7 @@ export class DatumFormElement extends DatumHostElement {
 
   /** Deletes the draft stored under the `draft` key, once a save still on its way to the store has ended. */
   public async clearDraft(): Promise<void> {
-    const later = this.afterBuild(() => this.clearDraft());
+    const later = this.build.after(() => this.clearDraft());
     if (later) {
       return later;
     }
@@ -2263,7 +2191,7 @@ export class DatumFormElement extends DatumHostElement {
                 // and the filler is told too, in the form's own alert: the button would
                 // otherwise seem to do nothing.
                 if (isChunkLoadError(error)) {
-                  this.showPdfUnavailable();
+                  this.alerts.showPdfUnavailable();
                 } else {
                   reportError(this, "pdf.failed", "PDF failed", error);
                 }
@@ -2280,9 +2208,7 @@ export class DatumFormElement extends DatumHostElement {
     if (update === "runtime") {
       // A settled `ready` (resolved for the form that was, or rejected by a failure a Retry
       // answers) is over: the next one to ask gets the promise for the build this starts.
-      if (this.readyState?.settled) {
-        this.readyState = undefined;
-      }
+      this.build.renewReady();
     }
     this.pending.add(update);
     if (this.flushQueued) {
@@ -2303,7 +2229,7 @@ export class DatumFormElement extends DatumHostElement {
     const pending = new Set(this.pending);
     this.pending.clear();
     if (pending.has("runtime")) {
-      this.rebuildRuntime();
+      this.build.start();
       return;
     }
     if (pending.has("renderer")) {
@@ -2315,12 +2241,12 @@ export class DatumFormElement extends DatumHostElement {
     // A form waiting for its runtime: values, locale, journey, page and the
     // validator are read when that runtime is built, so they wait with it rather than land on
     // the form it replaces.
-    if (this.buildGate) {
+    if (this.build.building) {
       return;
     }
     // In place: the runtime works the form out again over the answers it holds.
     if (pending.has("host-context")) {
-      this.runtimeValue?.setHostContext(this.hostContextValue);
+      this.build.runtime?.setHostContext(this.hostContextValue);
     }
     if (pending.has("values")) {
       this.applyValues();
@@ -2329,7 +2255,7 @@ export class DatumFormElement extends DatumHostElement {
       this.applyLocale();
     }
     if (pending.has("validator")) {
-      this.runtimeValue?.setJourneyServerValidator(this.journeyControl.validator());
+      this.build.runtime?.setJourneyServerValidator(this.journeyControl.validator());
     }
     // A journey (re)started opens on `page` when it may; otherwise `page` is a jump. Values
     // arriving for a journey that had no page to open on may give it one.
@@ -2341,378 +2267,61 @@ export class DatumFormElement extends DatumHostElement {
     }
   }
 
-  /**
-   * The notice a refused definition draws inside the element: `data-form-error`, `role="alert"`,
-   * the error's message, and for a formula refusal one line per problem (where, then the text).
-   * The renderer has no runtime to paint then, so without this the page would be blank.
-   */
-  private showFormError(error: unknown): HTMLElement {
-    this.clearFormError();
-    const notice = document.createElement("div");
-    notice.setAttribute("data-form-error", "");
-    notice.setAttribute("role", "alert");
-    const message = document.createElement("p");
-    message.className = "form-error__message";
-    message.textContent = error instanceof Error ? error.message : String(error);
-    notice.append(message);
-    const problems = (error as { problems?: unknown } | null)?.problems;
-    if (Array.isArray(problems) && problems.length > 0) {
-      const list = document.createElement("ul");
-      list.className = "form-error__problems";
-      for (const problem of problems as Array<{ where?: unknown; message?: unknown }>) {
-        const item = document.createElement("li");
-        const where = document.createElement("code");
-        where.textContent = String(problem.where ?? "");
-        item.append(where, document.createTextNode(` ${String(problem.message ?? "")}`));
-        list.append(item);
-      }
-      notice.append(list);
-    }
-    this.root.insertBefore(notice, this.rendererEl ?? null);
-    return notice;
-  }
-
-  /**
-   * The card a definition that could not be put in place leaves: the form's alert marked
-   * `data-definition-error`, worded by the form's `definitionUnavailable` text for the person
-   * filling in the form. The reason (address, status) stays with `datum-error` and the console.
-   * It is drawn only when the element has no form at all: the renderer is hidden so its
-   * "Loading form…" line does not stand beside the card. An element that holds a definition, drawn
-   * or still being built, keeps that form and says nothing over it, as it does for any refused
-   * definition; so does one showing why its journeys could not start. The card stays until a
-   * definition arrives or `src` changes or goes (see {@link clearDefinitionFailure}), through any
-   * rebuild in between.
-   */
-  private showDefinitionUnavailable(): void {
-    if (this.definitionValue !== undefined || this.runtimeValue || this.journeysFailure) {
-      return;
-    }
-    this.definitionFailed = true;
-    // Before the element is connected there is no shadow tree yet: connecting draws the card.
-    if (!this.rendererEl) {
-      return;
-    }
-    this.root.querySelector("[data-definition-error]")?.remove();
-    this.showFormError(new Error(this.ownText("definitionUnavailable"))).setAttribute("data-definition-error", "");
-    this.rendererEl.hidden = true;
-  }
-
-  /** Takes the definition card down and brings the renderer (and its loading line, while there is no form) back. */
-  private clearDefinitionFailure(): void {
-    if (!this.definitionFailed) {
-      return;
-    }
-    this.definitionFailed = false;
-    this.root.querySelector("[data-definition-error]")?.remove();
-    if (this.rendererEl && !this.journeysFailure) {
-      this.rendererEl.hidden = false;
-    }
-  }
-
-  /** The alert the form's PDF button leaves when the PDF module is missing: `data-form-error` with `data-pdf-error`, worded by the form's `pdfUnavailable` text. */
-  private showPdfUnavailable(): void {
-    const message = resolveFormText(this.textsValue, "pdfUnavailable", this.localeValue ?? "en", undefined, undefined, {
-      catalog: this.runtimeValue?.translationCatalog()
-    });
-    this.showFormError(new Error(message)).setAttribute("data-pdf-error", "");
-  }
-
-  private clearFormError(): void {
-    // The definition card is not a build's to take down: no build mends a definition that never came.
-    this.root.querySelector("[data-form-error]:not([data-definition-error])")?.remove();
-  }
-
-  /**
-   * Builds the runtime for the definition as it stands, one way for every form. The form is building from here until the build lands: the form it replaces (if
-   * any) stays up and bound until the swap, the queueing methods wait (`afterBuild`), and a newer
-   * request takes over (a stale build is dropped by its token, and reuses the import already on
-   * its way). What the build waits for is the journey engine: a form with no journeys, or whose
-   * `features` leave journeys out, has the Noop pair at once and fetches nothing; a form with
-   * journeys awaits the chunk, which resolves at once when it is already on the page. Either way
-   * the runtime lands in a later microtask, and `datum-ready` with it. A journey with a page of
-   * kind `review` waits for the Check answers chunk too (fetched beside the journeys chunk), so that
-   * page is drawn with its list the first time it shows. A chunk that does not
-   * arrive leaves the card with Retry and a `datum-error`, never the form drawn as one page.
-   */
-  private rebuildRuntime(): void {
-    const token = ++this.buildToken;
-    // A new build replaces a failed one: the card goes, and the form shows it is loading again.
-    this.clearJourneysFailure();
-    this.buildGate ??= openBuildGate();
-    const bundle: Promise<Pick<JourneyEngineBundle, "engine" | "renderKit">> = this.needsJourneysRuntime(
-      this.definitionValue
-    )
-      ? journeysBundle(this.definitionValue!)
-      : Promise.resolve(NOOP_JOURNEY_BUNDLE);
-    bundle.then(
-      (loaded) => {
-        if (token !== this.buildToken) {
-          // A newer request builds (and settles the waiting calls) instead.
-          return;
-        }
-        if (!this.isConnected) {
-          // Taken out of the page meanwhile: built when it is attached again, as a request would be.
-          this.pending.add("runtime");
-          return;
-        }
-        try {
-          this.buildRuntime(loaded.engine, loaded.renderKit);
-        } catch (error) {
-          // Not a refused definition (that is told by the card): something broke the swap. The
-          // calls waiting on it go ahead rather than hang, and the error is not swallowed.
-          this.settleBuild();
-          this.settleReady({ error });
-          throw error;
-        }
-      },
-      (error: unknown) => {
-        if (token === this.buildToken) {
-          this.failJourneysRuntime(error);
-        }
-      }
-    );
-  }
-
-  /**
-   * The body of a build, with the journey engine the runtime runs and the kit its pages are drawn
-   * with: the Noop pair, or the pair the journeys chunk holds. Always passed, never the page's
-   * default (`setDefaultJourneyEngine`), which another bundle on the page may have set.
-   */
-  private buildRuntime(journeyEngine: JourneyEngine, journeyKit: JourneyRenderKit): void {
-    // A rebuild for the form already on the page (a new catalog, data sources, plugins, a
-    // timeout, a policy) hands the answers typed so far to the runtime that replaces it. Only a
-    // runtime built for this very definition hands its answers on: one built for another is
-    // still bound while a build waits, and its answers are not this form's. A definition the
-    // page has just put in place starts fresh, even the same object assigned again.
-    const fresh = this.freshDefinition;
-    this.freshDefinition = false;
-    const carried =
-      !fresh && this.runtimeValue && this.builtFor === this.definitionValue
-        ? this.runtimeValue.formValues()
-        : undefined;
-    // `values` the page assigned since they were last applied are its word on the answers, over
-    // the ones carried across; otherwise they are the seed the carried answers were typed over.
-    const valuesWin = this.valuesAssigned;
-    // A `reset()` asked for this build: the page hears of it once the form is up.
-    const announceReset = this.resetAnnounced;
-    this.resetAnnounced = false;
-    // The answers carry over, so what was typed into them is a change the page has yet to hear:
-    // reported now, as unbinding drops whatever is still pending.
-    if (carried && this.runtimeValue) {
-      this.reports.flushPendingChanges(this.runtimeValue);
-    }
-    this.reports.unbind();
-    const renderer = this.rendererEl!;
-    this.clearFormError();
-    if (!this.definitionValue) {
-      this.runtimeValue = undefined;
-      renderer.runtime = undefined;
-      this.settleBuild();
-      return;
-    }
-    let runtime: FormRuntime;
-    try {
-      const draftStore = this.drafts.choose();
-      const signing = this.allowsSigning("signingProvider, signingProviders and signing");
-      if (
-        signing &&
-        (this.signingProviderValue !== undefined ||
-          this.signingProvidersValue !== undefined ||
-          this.signingValue !== undefined)
-      ) {
-        // Signing is configured and allowed: fetch the WebAuthn chunk now so sign() does not
-        // spend Safari's user gesture on it. Never when signing is left out, even if the
-        // host built a provider. A failure surfaces, retried, through sign().
-        loadWebAuthn().catch(() => {});
-      }
-      runtime = createFormRuntime(this.definitionValue, {
-        dataSources: this.allowsDataSources() ? this.dataSourcesValue : this.ignoredDataSources(),
-        pluginDataSources: this.gate.allows("data-sources"),
-        translations: this.gate.allows("translations") ? this.translationsValue : undefined,
-        componentDefinitions: this.componentDefinitionsValue,
-        plugins: this.pluginsValue,
-        pluginRegistry: this.pluginRegistryValue,
-        draftStore,
-        signingProvider: signing ? this.reportingProvider(this.signingProviderValue) : undefined,
-        signingProviders: signing
-          ? this.signingProvidersValue?.map((provider) => this.reportingProvider(provider)!)
-          : undefined,
-        signing: signing ? this.signingValue : undefined,
-        // Built as the whole form: the journey the page asks for starts below, once
-        // the prefill is in. Its first page, and whether `page` may be opened, are decided over
-        // the answers the page seeded — a route's `when` may read a component on no page that
-        // only the host fills — never over an empty form.
-        journey: "form",
-        // What runs a journey: the journeys chunk's engine for a form with journeys, else the Noop one.
-        journeyEngine,
-        // The way to the service for the checks a journey asks of it.
-        journeyServerValidator: this.journeyControl.validator(),
-        journeyServerValidationTimeoutMs: this.gate.allows("server-validation") ? this.validateTimeoutValue : undefined,
-        ...(this.dataSourceTimeoutValue !== undefined ? { dataSourceTimeoutMs: this.dataSourceTimeoutValue } : {}),
-        // The policy for rules the parser rejects (formulas), for the runtime's compile and its sandbox.
-        ...(this.formulaErrorsValue !== undefined ? { formulaErrors: this.formulaErrorsValue } : {}),
-        ...(this.riskyPatternsValue !== undefined ? { riskyPatterns: this.riskyPatternsValue } : {}),
-        // The host's cap on a grid's or a section's rows, for the runtime and its sandbox.
-        ...(this.rowsCapValue !== undefined ? { rowsCap: this.rowsCapValue } : {}),
-        // What the rules' `host.` paths read, from the start: the first paint already follows it.
-        ...(this.hostContextValue !== undefined ? { hostContext: this.hostContextValue } : {}),
-        // The sandbox's ABI check, and with a way to a sandbox a stage that defers to it.
-        ...this.sandbox.runtimeOptions()
-      });
-    } catch (error) {
-      this.runtimeValue = undefined;
-      renderer.runtime = undefined;
-      this.showFormError(error);
-      reportError(this, "definition.build-failed", "The form definition could not be loaded into a runtime", error);
-      this.settleBuild();
-      this.settleReady({ error });
-      return;
-    }
-    this.runtimeValue = runtime;
-    this.builtFor = this.definitionValue;
-    // Two components with one id are one answer to the runtime: said once per build, in the
-    // notice a refused definition gets and as a `datum-error`; the form is still drawn.
-    const repeatedIds = duplicateComponentIds(this.definitionValue.root);
-    if (repeatedIds.length > 0) {
-      const message = `The form has more than one component with the id ${repeatedIds.map((id) => `"${id}"`).join(", ")}; they share one value. Give each component its own id.`;
-      this.showFormError(new Error(message));
-      reportError(this, "definition.duplicate-ids", message);
-    }
-    if (this.debugValue && this.gate.allows("journeys") && readJourneys(this.definitionValue).length > 0) {
-      reportJourneyDiagnostics(this, this.definitionValue);
-    }
-    // A new form has no receipt yet; the last one was for the form that went.
-    this.noticeValue = undefined;
-    // Prefill and locale go in before anything listens, so neither reads as a user change;
-    // then the journey starts over them, before the first paint and before anything listens
-    // (no `datum-page-change`, no draft save), as a start is the runtime's move.
-    this.journeyControl.awaitingAnswers = false;
-    if (!valuesWin) {
-      this.applyValues();
-    }
-    if (carried) {
-      for (const { path, error } of runtime.setValues(carried)) {
-        reportError(this, "answer.keep-failed", `Could not keep the answer of "${path}"`, error);
-      }
-    }
-    if (valuesWin) {
-      this.applyValues();
-    }
-    this.applyLocale();
-    this.journeyControl.apply();
-    this.applyRendererConfig();
-    // The kit before the runtime, so the renderer's first build of it draws the pages with it.
-    this.journeyControl.kit = journeyKit;
-    if (renderer.journeyKit !== journeyKit) {
-      renderer.journeyKit = journeyKit;
-    }
-    renderer.runtime = runtime;
-    this.reports.bind(runtime);
-    this.journeyControl.reportStartRedirect(runtime);
-    // Settled before `datum-ready` is heard, so a listener's own calls run at once; the calls that
-    // waited run after the listeners, in the order they were made.
-    this.settleBuild();
-    emit<DatumFormReadyDetail>(this, "datum-ready", { runtime });
-    // The agent registrar hears of a rebuilt runtime here: its revision moves and an open session ends.
-    this.agentRuntimeLanded(runtime);
-    // One settled change for the whole form, after `datum-ready` and before `reset()` resolves.
-    // Not through the write path: it arms no autosave, so a stored draft is left as it was.
-    if (announceReset) {
-      this.reports.emitChange(runtime, "", runtime.formValues());
-    }
-    // After the listeners have run, so whoever awaits `ready` meets a form its listeners have seen.
-    this.settleReady();
-    this.sandbox.prefetch();
-  }
-
-  /** A build ended, with a runtime or without one: the calls waiting on it go ahead (and meet what is there). */
-  private settleBuild(): void {
-    const gate = this.buildGate;
-    this.buildGate = undefined;
-    gate?.resolve();
-  }
-
   /** Whether the definition runs on the journeys runtime: it has journeys, and `features` (when set) lists them. */
   private needsJourneysRuntime(definition: FormDefinition | undefined): boolean {
     return definition !== undefined && this.gate.allows("journeys") && readJourneys(definition).length > 0;
   }
 
-  /** Starts the journeys runtime loading ahead of the build that needs it; a failure is the build's to report. */
-  private prefetchJourneys(): void {
-    loadJourneyEngine().catch(() => {});
-  }
-
-  /**
-   * The journeys runtime did not arrive (absent-code resilience): the form it was for
-   * cannot run without it, and is never drawn as one page instead; the form it was to replace
-   * belonged to another definition, so it goes too. The card says so, with Retry; the page hears
-   * it once as `datum-error`, with the browser's error as `cause`; the calls that waited reject
-   * with the same error, and so do the queueing methods until a build replaces it.
-   */
-  private failJourneysRuntime(error: unknown): void {
-    const failure = error instanceof Error ? error : new ChunkLoadError("The journeys runtime", error);
-    this.reports.unbind();
-    this.runtimeValue = undefined;
-    this.rendererEl!.runtime = undefined;
-    this.journeysFailure = failure;
-    this.showJourneysUnavailable();
-    reportError(this, "journeys.unavailable", failure.message, (failure as { cause?: unknown }).cause ?? failure);
-    const gate = this.buildGate;
-    this.buildGate = undefined;
-    gate?.reject(failure);
-    this.settleReady({ error: failure });
-  }
-
-  /**
-   * The card a journey form leaves when its runtime did not arrive: the form's alert
-   * (`data-form-error`, `role="alert"`) marked `data-journeys-error`, worded by the form's
-   * `journeysUnavailable` text, with a Retry button (`data-journeys-retry`, worded by `retry`)
-   * that builds again, the chunk asked for anew. The renderer is hidden meanwhile: it has no form
-   * to draw, and its "Loading form…" would never end.
-   */
-  private showJourneysUnavailable(): void {
-    const card = this.showFormError(new Error(this.ownText("journeysUnavailable")));
-    card.setAttribute("data-journeys-error", "");
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.setAttribute("data-journeys-retry", "");
-    retry.textContent = this.ownText("retry");
-    retry.addEventListener("click", () => this.request("runtime"));
-    card.append(retry);
-    this.rendererEl!.hidden = true;
-  }
-
-  /** Takes the card down and shows the renderer again, when a build replaces a failed one. */
-  private clearJourneysFailure(): void {
-    if (!this.journeysFailure) {
-      return;
-    }
-    this.journeysFailure = undefined;
-    this.root.querySelector("[data-journeys-error]")?.remove();
-    this.rendererEl!.hidden = false;
-  }
-
   /** A text the element words itself when the form has no runtime: the page's `texts` in the page's locale, else the engine's English (`DEFAULT_FORM_TEXTS`). */
-  private ownText(key: "definitionUnavailable" | "journeysUnavailable" | "retry"): string {
+  private ownText(key: FormAlertText): string {
+    const translations = this.gate.allows("translations") ? this.translationsValue : undefined;
     return resolveFormText(this.textsValue, key, this.localeValue ?? "en", undefined, undefined, {
-      catalog: this.gate.allows("translations") ? this.translationsValue : undefined
+      catalog: key === "pdfUnavailable" ? this.build.runtime?.translationCatalog() : translations
     });
   }
 
-  /**
-   * For a method that cannot run before the form's runtime is built: while it
-   * is building (every form does, for a microtask at least), `run` once it is (the calls in the order they were made), or the load's error
-   * when the journeys runtime does not arrive; after that failure, until a build replaces it, the
-   * same error at once. `undefined` when the method runs now.
-   */
-  private afterBuild<T>(run: () => Promise<T>): Promise<T> | undefined {
-    if (this.buildGate) {
-      return this.buildGate.promise.then(run);
+  /** What the settings, as they stand, build a runtime with; the build adds how journeys run. */
+  private runtimeConfig(): FormRuntimeConfig {
+    const draftStore = this.drafts.choose();
+    const signing = this.allowsSigning("signingProvider, signingProviders and signing");
+    if (
+      signing &&
+      (this.signingProviderValue !== undefined ||
+        this.signingProvidersValue !== undefined ||
+        this.signingValue !== undefined)
+    ) {
+      // Signing is configured and allowed: fetch the WebAuthn chunk now so sign() does not
+      // spend Safari's user gesture on it. Never when signing is left out, even if the
+      // host built a provider. A failure surfaces, retried, through sign().
+      loadWebAuthn().catch(() => {});
     }
-    if (this.journeysFailure) {
-      return Promise.reject(this.journeysFailure);
-    }
-    return undefined;
+    return {
+      dataSources: this.allowsDataSources() ? this.dataSourcesValue : this.ignoredDataSources(),
+      pluginDataSources: this.gate.allows("data-sources"),
+      translations: this.gate.allows("translations") ? this.translationsValue : undefined,
+      componentDefinitions: this.componentDefinitionsValue,
+      plugins: this.pluginsValue,
+      pluginRegistry: this.pluginRegistryValue,
+      draftStore,
+      signingProvider: signing ? this.reportingProvider(this.signingProviderValue) : undefined,
+      signingProviders: signing
+        ? this.signingProvidersValue?.map((provider) => this.reportingProvider(provider)!)
+        : undefined,
+      signing: signing ? this.signingValue : undefined,
+      // The way to the service for the checks a journey asks of it.
+      journeyServerValidator: this.journeyControl.validator(),
+      journeyServerValidationTimeoutMs: this.gate.allows("server-validation") ? this.validateTimeoutValue : undefined,
+      ...(this.dataSourceTimeoutValue !== undefined ? { dataSourceTimeoutMs: this.dataSourceTimeoutValue } : {}),
+      // The policy for rules the parser rejects (formulas), for the runtime's compile and its sandbox.
+      ...(this.formulaErrorsValue !== undefined ? { formulaErrors: this.formulaErrorsValue } : {}),
+      ...(this.riskyPatternsValue !== undefined ? { riskyPatterns: this.riskyPatternsValue } : {}),
+      // The host's cap on a grid's or a section's rows, for the runtime and its sandbox.
+      ...(this.rowsCapValue !== undefined ? { rowsCap: this.rowsCapValue } : {}),
+      // What the rules' `host.` paths read, from the start: the first paint already follows it.
+      ...(this.hostContextValue !== undefined ? { hostContext: this.hostContextValue } : {}),
+      // The sandbox's ABI check, and with a way to a sandbox a stage that defers to it.
+      ...this.sandbox.runtimeOptions()
+    };
   }
 
   private applyRendererConfig(): void {
@@ -2757,7 +2366,7 @@ export class DatumFormElement extends DatumHostElement {
   }
 
   private applyValues(): void {
-    const runtime = this.runtimeValue;
+    const runtime = this.build.runtime;
     if (!runtime) {
       return;
     }
@@ -2771,7 +2380,7 @@ export class DatumFormElement extends DatumHostElement {
   }
 
   private applyLocale(): void {
-    const runtime = this.runtimeValue;
+    const runtime = this.build.runtime;
     const requested = this.localeValue;
     if (!runtime || !requested) {
       return;
@@ -2951,7 +2560,7 @@ export class DatumFormElement extends DatumHostElement {
     const token = ++this.srcToken;
     this.srcLoading = true;
     // A new address: the card of the last one goes, and the placeholder says the form is on its way.
-    this.clearDefinitionFailure();
+    this.alerts.clearDefinitionFailure();
     fetchJson(url, () => this.maxDefinitionBytesValue).then(
       (json) => {
         if (token !== this.srcToken) {
@@ -2963,9 +2572,9 @@ export class DatumFormElement extends DatumHostElement {
           this.takeDefinition(toFormDefinition(json));
         } catch (error) {
           reportError(this, "definition.invalid", `The form definition at ${url} is not usable`, error);
-          this.showDefinitionUnavailable();
+          this.alerts.showDefinitionUnavailable();
           // Told to whoever awaits `ready` too: no definition will follow from this fetch.
-          this.settleReady({ error });
+          this.build.settleReady({ error });
         }
       },
       (error: unknown) => {
@@ -2977,35 +2586,11 @@ export class DatumFormElement extends DatumHostElement {
             `Could not load the form definition from ${url}: ${error instanceof Error ? error.message : String(error)}`,
             error
           );
-          this.showDefinitionUnavailable();
-          this.settleReady({ error });
+          this.alerts.showDefinitionUnavailable();
+          this.build.settleReady({ error });
         }
       }
     );
-  }
-
-  private requireRuntime(): FormRuntime {
-    if (!this.runtimeValue) {
-      // A journey form whose runtime did not arrive: that is why there is no form.
-      if (this.journeysFailure) {
-        throw this.journeysFailure;
-      }
-      throw new Error("<datum-form> has no form yet: set `definition` (or `src`) first");
-    }
-    return this.runtimeValue;
-  }
-
-  /**
-   * The runtime, for a method that answers synchronously and so cannot wait for the form's
-   * runtime: it throws while a build is pending, even over the form it will replace.
-   */
-  private requireBuiltRuntime(): FormRuntime {
-    if (this.buildGate) {
-      throw new Error(
-        "<datum-form> has no form yet: the form is still building; call this after datum-ready (or await `ready`)"
-      );
-    }
-    return this.requireRuntime();
   }
 }
 
